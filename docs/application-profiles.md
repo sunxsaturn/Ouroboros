@@ -1,51 +1,56 @@
 # Application Profiles
 
-## Delivery policy
+## Non-negotiable delivery policy
 
-The project uses official Arch repositories first and Flathub second:
+Every user-facing application must be delivered as a Flatpak from the single approved remote, Flathub. This includes stable Firefox, communication, audio, plugin, gaming and emulator applications. Firefox Nightly is excluded.
 
-1. Use `pacman` for applications, libraries, drivers and system-integrated tools available in the official Arch repositories.
-2. Use Flatpak from the official Flathub remote for desktop applications not available through the official Arch repositories.
-
-Flatpak itself is an official Arch package and is included in the base package manifest. The Flathub remote is added only when a selected profile needs Flatpak applications. No other remote is accepted by the application manifest.
+Native Arch packages are limited to host components that cannot sensibly be sandboxed: kernel, firmware, GPU/Vulkan drivers, Hyprland, PipeWire/WirePlumber, portals, network/system services and Flatpak itself. They come exclusively from official Arch repositories. The application manifest cannot contain native package entries. No AUR, helper, PKGBUILD or third-party native application repository is permitted.
 
 ## Profiles
 
 | Profile | Includes |
 |---|---|
 | `desktop` | `communication` + `audio` |
-| `communication` | Firefox from the official Arch repositories |
-| `audio` | EasyEffects, qpwgraph, Guitarix and Calf from the official Arch repositories |
-| `gaming` | Steam, RPCS3 and Prism Launcher from the official Arch repositories |
-| `flatpak` | Discord, Spotify, Whatsie, REAPER and Heroic Games Launcher from Flathub |
-| `full` | `desktop` + `gaming` + `flatpak` |
+| `communication` | Stable Firefox |
+| `audio` | EasyEffects, qpwgraph, Guitarix and Calf plugins |
+| `gaming` | Steam, RPCS3, Prism Launcher and Heroic Games Launcher |
+| `communication-extras` | Discord, Spotify, Whatsie and REAPER |
+| `flatpak` / `full` | All application profiles |
 
-## Flathub application IDs
+## Fixed Flathub application IDs
 
-| Application | Application ID | Notes |
+| Application | ID | Notes |
 |---|---|---|
-| Discord | `com.discordapp.Discord` | Sandbox limitations include game-activity process detection |
-| Spotify | `com.spotify.Client` | Flathub marks this community package unverified |
-| Whatsie | `com.ktechpit.whatsie` | Flathub listing maintained by its publisher |
-| REAPER | `fm.reaper.Reaper` | Flathub marks this community package unverified |
-| Heroic Games Launcher | `com.heroicgameslauncher.hgl` | Upstream project documents Flathub as a Linux installation route |
+| Firefox stable | `org.mozilla.firefox` | Mozilla-verified Flathub listing |
+| EasyEffects | `com.github.wwmm.easyeffects` | PipeWire audio effects; Flatpak includes plugin support |
+| qpwgraph | `org.rncbc.qpwgraph` | PipeWire graph manager |
+| Guitarix | `org.guitarix.Guitarix` | Community Flatpak; verify JACK/PipeWire routing |
+| Calf plugins | `org.freedesktop.LinuxAudio.Plugins.Calf//25.08` | Flatpak audio plugin extension |
+| Steam | `com.valvesoftware.Steam` | Community package; not Valve-supported |
+| RPCS3 | `net.rpcs3.RPCS3` | Community package; not upstream-supported |
+| Prism Launcher | `org.prismlauncher.PrismLauncher` | Flathub build |
+| Discord | `com.discordapp.Discord` | Game Activity process detection unavailable in sandbox |
+| Spotify | `com.spotify.Client` | Community Flatpak package |
+| Whatsie | `com.ktechpit.whatsie` | Flathub package |
+| REAPER | `fm.reaper.Reaper` | Community Flatpak package |
+| Heroic | `com.heroicgameslauncher.hgl` | Flatpak is an upstream-documented installation route; Wine/Proton constraints apply |
 
-Unverified means the Flathub publisher has not completed Flathub's verification process; it is not by itself a security verdict. Application sandbox permissions, device access, audio integration, game-controller access and compatibility with Hyprland must be tested before stable acceptance.
+Unverified means Flathub has not completed publisher verification; it is not, by itself, a security verdict. Physical acceptance must test the actual workflows: PipeWire graph visibility, Guitarix audio routing and latency, EasyEffects input/output processing, plugin discovery, MIDI/audio devices, game controllers, Vulkan, external game libraries and Wayland behavior.
 
 ## Manifest and validation
 
-`manifests/applications.toml` stores a fixed source type and, for Flatpak entries, an explicit application ID. The loader accepts only `official` and `flatpak` sources. It validates application IDs and rejects arbitrary remotes, URLs, shell commands or install scripts.
+`manifests/applications.toml` stores only fixed Flathub application IDs and optional fixed branches. The loader rejects any source other than `flatpak`, malformed IDs, unsafe branch strings, arbitrary remotes, URLs, shell commands and install scripts.
 
-Profile resolution deduplicates applications and detects unknown references and dependency cycles. Official packages are checked with `pacman -Q`, `pacman -Si` and a print-only dependency-resolution call. Flatpak entries are checked against the configured Flathub remote when it exists. On a first-time setup, the dry-run states that the remote will be configured during apply; the installer then adds Flathub and verifies every selected application ID before installing anything from it.
+Profile resolution deduplicates applications and detects unknown references and dependency cycles. The preflight checks installed IDs and, when Flathub is configured, verifies each app/branch against the remote. During first-time setup the approved apply transaction adds only the official Flathub remote and verifies every selected reference before installation.
 
 ## Installation behavior
 
-- The application helper must run as the normal desktop user, never as root.
-- Official Arch packages are installed with `sudo pacman -S --needed`.
-- Flatpak applications are installed system-wide from the fixed `flathub` remote.
+- The application helper runs as the normal desktop user, never as root.
+- Flatpak itself is installed from the official Arch repositories as a host prerequisite.
+- Applications are installed system-wide from the fixed `flathub` remote.
 - The unified installer obtains authorization and confirmation before applying changes.
-- Flatpak installation is non-interactive only after the user's explicit approval of the unified installer plan.
-- A failed application-ID lookup stops the Flatpak transaction.
+- Flatpak installation is non-interactive only after explicit approval of the unified installer plan.
+- A failed app/branch lookup stops the Flatpak transaction.
 - The installer does not modify sandbox overrides or broaden application permissions automatically.
 
 ## Commands
@@ -57,14 +62,17 @@ bash install.sh --dry-run --profile flatpak
 bash install.sh --dry-run --profile full
 ```
 
-The default profile is `desktop`. Application selection never changes the storage allowlist or accesses `/mnt/storage`.
+Application selection never changes the storage allowlist or accesses `/mnt/storage`.
 
 ## References
 
-- [ArchWiki: Flatpak](https://wiki.archlinux.org/title/Flatpak)
-- [Arch Linux package: flatpak](https://archlinux.org/packages/extra/x86_64/flatpak/)
-- [Flathub: Discord](https://flathub.org/apps/com.discordapp.Discord)
-- [Flathub: Spotify](https://flathub.org/apps/com.spotify.Client)
-- [Flathub: Whatsie](https://flathub.org/apps/com.ktechpit.whatsie)
-- [Flathub: REAPER](https://flathub.org/apps/fm.reaper.Reaper)
-- [Flathub: Heroic Games Launcher](https://flathub.org/apps/com.heroicgameslauncher.hgl)
+- [Flathub setup](https://flathub.org/en/setup)
+- [Flatpak user vs system installation](https://docs.flathub.org/docs/for-users/user-vs-system-install)
+- [Firefox on Flathub](https://flathub.org/en/apps/org.mozilla.firefox)
+- [EasyEffects on Flathub](https://flathub.org/en/apps/com.github.wwmm.easyeffects)
+- [qpwgraph on Flathub](https://flathub.org/en/apps/org.rncbc.qpwgraph)
+- [Guitarix on Flathub](https://flathub.org/en/apps/org.guitarix.Guitarix)
+- [Steam on Flathub](https://flathub.org/en/apps/com.valvesoftware.Steam)
+- [RPCS3 on Flathub](https://flathub.org/en/apps/net.rpcs3.RPCS3)
+- [Prism Launcher on Flathub](https://flathub.org/en/apps/org.prismlauncher.PrismLauncher)
+- [Heroic on Flathub](https://flathub.org/en/apps/com.heroicgameslauncher.hgl)
