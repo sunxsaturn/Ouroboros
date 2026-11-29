@@ -33,7 +33,7 @@ jobs:
       - name: Run automated tests
         run: python -m unittest discover -s tests -v
 
-      - name: Preflight official audio profile without changes
+      - name: Preflight Flatpak audio profile without changes
         run: python scripts/install/install_applications.py --dry-run --profile audio
 
       - name: Validate shell syntax
