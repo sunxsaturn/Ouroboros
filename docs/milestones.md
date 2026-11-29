@@ -4,7 +4,7 @@
 |---|---|---|---|
 | M0 | Installer foundation, safety policies, tests and physical-runner CI | Main-branch CI passes; physical desktop boots into Hyprland | Complete |
 | M1 | Initial application-profile integration | Profile/schema tests and physical-runner checks | Complete: initial implementation validated |
-| M1.1 | Native-first application layer | Official Arch packages preferred; Flathub fallback only; AUR forbidden; source validation, permissions, updates and physical compatibility tested | In progress — major priority |
+| M1.1 | Native-first application layer | Repository-qualified `core`/`extra`/`multilib` packages; Flathub fallback prevalidated before native install; AUR forbidden; permissions, updates and physical compatibility tested | In progress — major priority |
 | M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio, network, keyboard, storage and persistent WOL checks | Baseline verified; end-to-end audio playback and magic-packet wake test remain |
 | M3 | Backup, recovery, rollback and diagnostics | Backup restore drill and failed-update rollback evidence | Pending |
 | M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Pending |
