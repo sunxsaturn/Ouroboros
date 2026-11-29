@@ -116,10 +116,10 @@ class RecoveryDrillTests(unittest.TestCase):
 
     def test_simulated_failed_configuration_update_rolls_back(self):
         known_good = self.snapshot()
-        self.config.write_text("simulated broken update\\n", encoding="utf-8")
+        self.config.write_text("simulated broken update\n", encoding="utf-8")
         result = self.run_tool("restore", known_good, "--apply")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.config.read_text(encoding="utf-8"), "original configuration\\n")
+        self.assertEqual(self.config.read_text(encoding="utf-8"), "original configuration\n")
 
     def load_module(self):
         spec = importlib.util.spec_from_file_location("backup_recovery_under_test", TOOL)
