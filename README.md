@@ -101,3 +101,6 @@ Alpha.36 extends snapshot-source race hardening to parent directories, but its f
 
 
 **Alpha.37 — physically validated:** fresh shallow clone on the physical Arch workstation; manifest validation passed (33 unique base packages), all 88 unit tests passed including both source-race regressions, shell syntax checks passed, exit code 0. Alpha.36's failed run remains documented and is not counted as a pass. M3 remains open; PR #4 remains draft and unmerged pending further acceptance work.
+
+
+**Alpha.38 — pending physical validation:** snapshot payload verification now opens each payload with no-follow semantics, validates the opened descriptor as a regular file, and hashes/counts bytes from that same pinned descriptor. A new regression replaces a payload with a symlink immediately before open and verifies rejection without reading the external target. Fresh physical validation is pending.
