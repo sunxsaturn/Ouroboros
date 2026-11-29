@@ -87,3 +87,11 @@ This report records a first smoke test, not a claim that the installer, recovery
 - Base-manifest comparison in the installed VM found only `amd-ucode` absent; all other listed base packages were installed. This is an expected VM-specific exception: CPU microcode is managed by the physical host/hypervisor, while `amd-ucode` remains in the manifest for the target bare-metal AMD workstation. It was intentionally not installed into the guest.
 
 - The package baseline installer's `--dry-run` mode was executed from the VM's clean Git clone. It reported `PLAN ONLY`, listed all 31 manifest packages, and explicitly stated that no packages would be installed; no package operation was performed.
+
+## Recovery image verification
+
+- The VM was cleanly shut down before disk inspection and copying.
+- The original VM disk was confirmed as a standalone QCOW2 image with `corrupt: false` and no backing file.
+- Created an independent QCOW2 recovery copy at `/var/lib/libvirt/images/arch-desktop-tests/recovery/arch-desktop-foundation-test-baseline-20261129.qcow2`; `qemu-img check` reported no errors and `corrupt: false`.
+- `qemu-img compare` reported: `Images are identical.`
+- The original VM disk was not modified. A boot-from-recovery restore drill remains pending.
