@@ -95,3 +95,12 @@ This report records a first smoke test, not a claim that the installer, recovery
 - Created an independent QCOW2 recovery copy at `/var/lib/libvirt/images/arch-desktop-tests/recovery/arch-desktop-foundation-test-baseline-20261129.qcow2`; `qemu-img check` reported no errors and `corrupt: false`.
 - `qemu-img compare` reported: `Images are identical.`
 - The original VM disk was not modified. A boot-from-recovery restore drill remains pending.
+
+## Independent recovery VM boot — 2026-11-29
+
+- Registered a separate persistent libvirt domain, `arch-desktop-recovery-test`, with UUID `3f2532ef-62f9-48d5-8b8e-817b1ff84d96`.
+- The recovery domain uses only the writable overlay `/var/lib/libvirt/images/arch-desktop-tests/recovery-test/arch-desktop-recovery-test-overlay.qcow2`, backed by the verified standalone recovery image. It has a separate UEFI NVRAM file, Secure Boot enabled, no network interface, and no host-device passthrough.
+- Before boot, the effective libvirt XML and file permissions were verified. The original VM remained shut off. Both the recovery backing image and overlay passed `qemu-img check`; the original disk and recovery image compared identical.
+- Booted the recovery VM from the recovery overlay. The user confirmed that UEFI startup reached SDDM and that login successfully opened a Hyprland session.
+- This is a **successful independent recovery boot and session-start milestone**. Waybar, core application, audio, and post-login configuration checks remain pending. The VM remains intentionally offline because a copied GitHub CLI credential must be revoked before any restored copy is network-connected.
+- The recovery drill is not yet complete: clean shutdown, post-test backing-image integrity/immutability checks, and full graphical-session checks remain outstanding.
