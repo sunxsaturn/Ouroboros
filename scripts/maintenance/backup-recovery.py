@@ -29,7 +29,15 @@ class SafetyError(Exception):
 
 
 def home_dir() -> Path:
-    return Path(os.environ.get("HOME", str(Path.home()))).expanduser().absolute()
+    home = Path(os.environ.get("HOME", str(Path.home()))).expanduser().absolute()
+    if home == PROTECTED or PROTECTED in home.parents:
+        raise SafetyError("Refusing to use /mnt/storage as the home or backup location.")
+    current = home
+    while current != current.parent:
+        if current.is_symlink():
+            raise SafetyError(f"Refusing symlink in home path: {current}")
+        current = current.parent
+    return home
 
 
 def ensure_inside_home(path: Path, home: Path) -> Path:
