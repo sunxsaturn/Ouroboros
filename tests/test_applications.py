@@ -157,6 +157,23 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertEqual(result, 4)
         self.assertIn("remote-info", check.call_args_list[-1].args[0])
 
+    def test_flathub_remote_url_is_verified(self):
+        with patch.object(install_applications.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = "flathub https://dl.flathub.org/repo/\\n"
+            self.assertTrue(install_applications.flatpak_remote_configured())
+            run.return_value.stdout = "flathub https://mirror.example.invalid/repo/\\n"
+            self.assertFalse(install_applications.flatpak_remote_configured())
+
+    def test_existing_non_flathub_remote_named_flathub_is_rejected(self):
+        selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \\
+             patch.object(install_applications.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = "flathub https://mirror.example.invalid/repo/\\n"
+            result = install_applications.prepare_flatpak_apps(selected)
+        self.assertEqual(result, 4)
+
     def test_flatpak_fallback_can_bootstrap_from_official_arch_repo(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
         with patch.object(install_applications.shutil, "which", side_effect=[None, "/usr/bin/pacman"]), \
