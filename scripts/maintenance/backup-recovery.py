@@ -149,9 +149,9 @@ def open_source_beneath_home(source: Path, home: Path) -> int:
             os.close(parent_fd)
 
 
-def copy_source_snapshot(source: Path, target: Path) -> int:
+def copy_source_snapshot(source: Path, target: Path, home: Path) -> int:
     """Copy a pinned regular source without following a final-component symlink."""
-    source_fd = open_source_beneath_home(source, home_dir())
+    source_fd = open_source_beneath_home(source, home)
 
     try:
         before = os.fstat(source_fd)
@@ -219,7 +219,7 @@ def create_snapshot() -> Path:
         for relative, source in entries:
             target = temp_dir / "files" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            source_mode = copy_source_snapshot(source, target)
+            source_mode = copy_source_snapshot(source, target, home)
             os.chmod(target, 0o600)
             fsync_file(target)
             records.append({
