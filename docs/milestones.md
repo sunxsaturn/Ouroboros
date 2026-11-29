@@ -103,3 +103,8 @@ The physical alpha.22 validation failed: `redact-diagnostics.py` had an untermin
 ### Alpha.23 physical validation — passed
 
 Fresh shallow clone of `m3/recovery-drills-alpha.17` on the user's physical Arch workstation. Manifest validation passed (33 unique base packages; application profiles, TOML and safety defaults valid). Full unit suite: **67 tests passed**, zero failures/errors. Shell syntax checks passed. Final validation exit code: **0**. This validates the exact alpha.23 branch head after the alpha.22 diagnostics-regex syntax failure was corrected. It does not establish whole-system rollback or complete M3 acceptance.
+
+
+### M3 package inventory metadata — alpha.24
+
+Added read-only Pacman package inventory capture before the unified installer makes its first system change. It records installed package names and versions, explicit/dependency reason, architecture and foreign-to-sync-database status, with atomic mode-0600 output under the user's local data directory. It does not imply AUR provenance or provide package rollback. Tests cover parsing, command failures, permissions, symlink safety and installer ordering. Alpha.24 requires fresh physical validation.
