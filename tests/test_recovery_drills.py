@@ -575,6 +575,27 @@ class RecoveryDrillTests(unittest.TestCase):
         self.assertIn("No pending restore transaction", output.getvalue())
         self.assertFalse(module.backup_root(self.home).exists())
 
+    def test_status_does_not_miss_journal_when_parent_becomes_symlink(self):
+        module = self.load_module()
+        outside = self.home / "external-backup-directory"
+        outside.mkdir()
+        local_dir = self.home / ".local"
+        real_open = os.open
+        swapped = {"done": False}
+
+        def insert_symlink_before_parent_open(path, flags, *args, **kwargs):
+            if path == ".local" and kwargs.get("dir_fd") is not None and not swapped["done"]:
+                local_dir.symlink_to(outside, target_is_directory=True)
+                swapped["done"] = True
+            return real_open(path, flags, *args, **kwargs)
+
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(module.os, "open", side_effect=insert_symlink_before_parent_open):
+                with self.assertRaisesRegex(module.SafetyError, "path changed or became unsafe"):
+                    module.inspect_restore_journal(self.home)
+        self.assertTrue(swapped["done"], "backup-parent replacement did not occur")
+        self.assertTrue(local_dir.is_symlink())
+
     def test_status_classifies_pending_restore_read_only(self):
         original_bytes = self.config.read_bytes()
         self.config.write_text("intended snapshot configuration\\n", encoding="utf-8")
