@@ -33,7 +33,7 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_firefox_is_stable_native_package(self):
         package = self.manifest["packages"]["firefox"]
-        self.assertEqual(package, {"source": "official", "package": "firefox"})
+        self.assertEqual(package, {"source": "official", "package": "firefox", "repository": "extra"})
         self.assertNotIn("firefox-nightly", self.manifest["packages"])
 
     def test_all_sources_are_explicitly_allowed(self):
@@ -120,7 +120,7 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertEqual(run.call_args.args[0][-1], "extra/firefox")
 
     def test_native_package_missing_from_official_repositories_blocks(self):
-        selected = [{"name": "firefox", "source": "official", "package": "firefox"}]
+        selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
              patch.object(install_applications, "run_check", side_effect=[False, False]):
             native, flatpak, blockers = install_applications.preflight(selected)
