@@ -93,3 +93,8 @@ Expanded the best-effort diagnostics text redactor to cover common credential la
 ### M3 config deployment transaction — alpha.22
 
 The unified installer now uses a controlled transaction wrapper for the allowlisted Hyprland Lua deployment. It records prepared/committed/rolled-back/rollback-failed states, snapshots the pre-existing config, restores it after a failed deployment, and safely removes only the exact repository config after a failed first deployment. Scope is explicitly limited to this config file; package/system rollback is not implemented. Temporary-home tests cover the transaction paths. Alpha.22 requires full physical validation.
+
+
+### Alpha.22 validation regression and alpha.23 correction
+
+The physical alpha.22 validation failed: `redact-diagnostics.py` had an unterminated string literal in the credential-field regex, preventing the diagnostics test module from importing. The transaction tests and other displayed tests ran, but the full suite failed and alpha.22 is not accepted. Alpha.23 corrects the regex using a triple-quoted raw pattern. A fresh full physical test run is required; no pass is claimed yet.
