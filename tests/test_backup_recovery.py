@@ -47,6 +47,13 @@ class BackupRecoveryTests(unittest.TestCase):
             restored = self.run_tool(home, "restore", snapshots[0], "--apply")
             self.assertEqual(restored.returncode, 0, restored.stderr)
             self.assertEqual(config.read_text(encoding="utf-8"), "original config\n")
+            snapshots_after_restore = list((home / ".local/share/arch-hyprland-desktop/backups").glob("snapshot-*"))
+            self.assertEqual(len(snapshots_after_restore), 2)
+            safety_copy = next(p for p in snapshots_after_restore if p != snapshots[0])
+            self.assertEqual(
+                (safety_copy / "files/.config/hypr/hyprland.lua").read_text(encoding="utf-8"),
+                "changed config\n",
+            )
 
     def test_snapshot_checksum_mismatch_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
