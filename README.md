@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop for the owner's everyday workstation. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.4` — the base package manifest and Hyprland Lua configuration have now been deployed on bare-metal Arch. The first SDDM-to-Hyprland login succeeded, with Waybar and Kitty visible. The unified installer has been added but still requires an end-to-end clean-install test; this alpha is not a production release.
+> **Status:** `0.1.0-alpha.4` — the base package manifest and Hyprland Lua configuration have been deployed on bare-metal Arch. The first SDDM-to-Hyprland login succeeded, with Waybar and Kitty visible. The unified installer now includes persistent magic-packet Wake-on-LAN setup; clean-install validation remains outstanding. This alpha is not a production release.
 
 ## Quick installation
 
@@ -12,7 +12,9 @@ On a clean Arch installation, paste this as one command:
 sudo pacman -S --needed git && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
 ```
 
-The installer asks for confirmation, upgrades the system and installs the curated official-repository package manifest, backs up and deploys the Hyprland Lua configuration, and enables SDDM. It does not reboot automatically.
+The installer asks for confirmation, upgrades the system and installs the curated official-repository package manifest, backs up and deploys the Hyprland Lua configuration, configures persistent magic-packet Wake-on-LAN for the reference wired interface `enp8s0`, and enables SDDM. It does not reboot automatically.
+
+Wake-on-LAN is applied by a systemd oneshot unit tied to the `enp8s0` device. The installer verifies that the interface exists and advertises magic-packet support before enabling the unit. Firmware/UEFI Wake-on-LAN support must also be enabled on the motherboard; the machine must remain connected to wired Ethernet and receive standby power.
 
 To inspect the planned changes without applying them, run `bash install.sh --dry-run`.
 
@@ -36,7 +38,8 @@ docs/qa/             Dated acceptance evidence
 manifests/           Curated official-repository package manifests
 scripts/ci/          Static validation
 scripts/host/        Read-only workstation inventory
-scripts/install/     Package and user-config setup components
+scripts/install/     Package, user-config and Wake-on-LAN setup components
+systemd/             System services installed by the project
 tests/               Standard-library automated tests
 install.sh           Unified installation entry point
 ```
@@ -47,11 +50,9 @@ The Hyprland 0.57+ Lua baseline is `config/hyprland/hyprland.lua`. Older `.conf`
 
 - **M0 — Infrastructure scaffold:** repository, safety policies, manifests, tests and main-branch CI.
 - **M1 — Bare-metal foundation:** base packages, SDDM login, Hyprland session and core desktop launch.
-- **M2 — Nested compositor and hardware validation:** safe nested Hyprland test, AMD graphics/Vulkan, display mode, networking, audio, keyboard and storage validation.
+- **M2 — Physical hardware validation:** AMD graphics/Vulkan, display mode, Wake-on-LAN, networking, audio, keyboard and storage validation.
 - **M3 — Application integration:** approved communication, production and gaming applications.
 - **M4 — Reliability tools:** backup, rollback, diagnostics and guided recovery.
 - **M5 — Control Center and System Manager.**
 - **M6 — Visual refinement.**
 - **M7 — Wallpaper system.**
-
-Historical VM and independent recovery evidence is retained under [docs/qa](docs/qa/); it is not a substitute for current bare-metal or nested-compositor validation.
