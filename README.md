@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.24` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under alpha.24 validation. This alpha is not a production release.
+> **Status:** `0.1.0-alpha.24` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under alpha.25 validation. This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -67,3 +67,8 @@ Alpha.17 adds adversarial manifest/payload tests, failed-restore rollback covera
 a best-effort diagnostics redactor. See
 [the recovery drill matrix](docs/maintenance/m3-backup-recovery.md). These additions
 do not declare M3 complete.
+
+
+## Local diagnostics
+
+Run `make diagnostics` to print a small, allowlisted, best-effort-redacted report for troubleshooting. It is not saved or uploaded automatically. Review the output before sharing. See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md) for the collection limits.
