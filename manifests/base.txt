@@ -5,7 +5,6 @@ base
 bluez
 bluez-utils
 ethtool
-flatpak
 hyprland
 kitty
 mesa
