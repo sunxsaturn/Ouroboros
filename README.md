@@ -82,7 +82,7 @@ Alpha.28 corrects the race-hardening regression test to assert the public restor
 Alpha.29 fixes the regression's expected newline literal; alpha.28 physical validation exposed this test-only assertion typo after the restore safety behavior and chained error checks passed.
 
 
-Alpha.30 hardens snapshot-manifest loading: the manifest is opened with no-follow semantics, validated as a regular file through the opened descriptor, and parsed from that pinned descriptor. A regression swaps the manifest for a symlink between the initial verification phase and open; the open must reject it. This narrows a manifest final-component race and does not claim protection against every concurrent parent-directory mutation. Physical validation is pending.
+Alpha.30 hardens snapshot-manifest loading: the manifest is opened with no-follow semantics, validated as a regular file through the opened descriptor, and parsed from that pinned descriptor. A regression swaps the manifest for a symlink between the initial verification phase and open; the open must reject it. This narrows a manifest final-component race and does not claim protection against every concurrent parent-directory mutation. Physical validation passed: 84 tests, manifest validation and shell syntax checks; exit 0.
 
 
-Alpha.31 bounds snapshot-manifest reads to 1 MiB. The reader requests at most one byte beyond the limit and rejects oversized manifests before JSON parsing, preventing unbounded manifest allocation. A regression test verifies oversized input is rejected. Physical validation is pending.
+Alpha.31 bounds snapshot-manifest reads to 1 MiB. The reader requests at most one byte beyond the limit and rejects oversized manifests before JSON parsing, preventing unbounded manifest allocation. A regression test verifies oversized input is rejected. Physical validation passed: 85 tests, manifest validation and shell syntax checks; exit 0.
