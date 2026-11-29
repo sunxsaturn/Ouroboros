@@ -138,14 +138,15 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_flatpak_fallback_is_verified_before_native_transaction(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
-        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \\
-             patch.object(install_applications.subprocess, "run") as run, \\
-             patch.object(install_applications, "run_check", side_effect=[False, False]):
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
+             patch.object(install_applications.subprocess, "run") as run, \
+             patch.object(install_applications, "run_check") as check:
             run.return_value.returncode = 0
             run.return_value.stdout = "flathub\\n"
+            check.side_effect = [False, False]
             result = install_applications.prepare_flatpak_apps(selected)
         self.assertEqual(result, 4)
-        self.assertIn("remote-info", run.call_args_list[-1].args[0])
+        self.assertIn("remote-info", check.call_args_list[-1].args[0])
 
     def test_flatpak_fallback_can_bootstrap_from_official_arch_repo(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
