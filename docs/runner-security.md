@@ -38,3 +38,8 @@ The runner account is `actions-runner`, separate from the interactive user, with
 - Keep the runner registration token out of Git; registration tokens are short-lived.
 - Review workflow changes before merging them to `main`.
 - Recheck the systemd unit and runner labels whenever the runner is re-registered.
+
+
+## Local diagnostics collection
+
+The shareable diagnostics interface is `make diagnostics`. It uses a fixed allowlist of read-only commands, no shell, a minimal fixed environment, bounded timeouts/output and best-effort redaction. It does not inspect user files, environment variables, disks, mounts, `/mnt/storage`, browser data or private keys; it does not write files or transmit data. Review output before sharing. The separate host baseline and hardware status scripts are local inventory tools, not a safe-to-share diagnostics bundle.
