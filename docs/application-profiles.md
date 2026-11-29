@@ -19,8 +19,8 @@ Any other source, including `aur`, is rejected. Native packages are installed be
 | `desktop` | Firefox stable; EasyEffects, qpwgraph, Guitarix, Calf | Official Arch |
 | `communication` | Firefox stable | Official Arch |
 | `audio` | EasyEffects, qpwgraph, Guitarix, Calf | Official Arch |
-| `gaming` | Steam, RPCS3, Prism Launcher; Heroic | Official Arch for first three; Flathub fallback for Heroic |
-| `communication-extras` | REAPER; Discord, Spotify, Whatsie | Official Arch for REAPER; Flathub fallback for the others |
+| `gaming` | Steam, Prism Launcher; RPCS3 and Heroic | Official Arch for first two; Flathub fallback for RPCS3 and Heroic |
+| `communication-extras` | REAPER and Spotify launcher; Discord and Whatsie | Official Arch for REAPER and Spotify launcher; Flathub fallback for Discord and Whatsie |
 | `flatpak` / `full` | All applications | Native-first mixed profile |
 
 ## Native official Arch packages
@@ -33,7 +33,7 @@ Any other source, including `aur`, is rejected. Native packages are installed be
 | Guitarix | `guitarix` | Use PipeWire JACK compatibility |
 | Calf plugins | `calf` | Native plugin bundle |
 | Steam | `steam` | Requires official `multilib` repository and 32-bit graphics support |
-| RPCS3 | `rpcs3` | Official repository package |
+| RPCS3 | `net.rpcs3.RPCS3` | Flathub fallback; official Arch package is not available |
 | Prism Launcher | `prismlauncher` | Official repository package |
 | REAPER | `reaper` | Official repository package |
 
@@ -43,7 +43,7 @@ Any other source, including `aur`, is rejected. Native packages are installed be
 |---|---|---|
 | Heroic Games Launcher | `com.heroicgameslauncher.hgl` | Wine/Proton runtime and library access require physical acceptance |
 | Discord | `com.discordapp.Discord` | Game Activity process detection is restricted in the sandbox |
-| Spotify | `com.spotify.Client` | Flathub fallback |
+| Spotify | `spotify-launcher` | Official Arch package; launches the upstream Spotify client |
 | Whatsie | `com.ktechpit.whatsie` | Flathub fallback |
 
 Flathub is the only permitted Flatpak remote. Flatpak itself is installed from the official Arch repositories and only when a selected profile requires a fallback. The installer does not silently broaden sandbox permissions.
