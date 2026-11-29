@@ -449,6 +449,54 @@ def open_restore_journal_beneath_home(home: Path) -> int:
             os.close(parent_fd)
 
 
+def sha256_allowlisted_destination(home: Path, relative: str) -> str | None:
+    """Hash the current allowlisted config through pinned no-follow descriptors."""
+    if relative not in ALLOWED_RELATIVE_PATHS:
+        raise SafetyError("Refusing to inspect a destination outside the allowlist.")
+    nofollow = getattr(os, "O_NOFOLLOW", None)
+    directory = getattr(os, "O_DIRECTORY", None)
+    if nofollow is None or directory is None or not _OPEN_SUPPORTS_DIR_FD:
+        raise SafetyError("Safe descriptor-relative destination inspection is unavailable on this platform.")
+    relative_path = Path(relative)
+    directory_flags = os.O_RDONLY | directory | nofollow | getattr(os, "O_CLOEXEC", 0)
+    file_flags = os.O_RDONLY | nofollow | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+    parent_fd = -1
+    file_fd = -1
+    try:
+        parent_fd = os.open(home, directory_flags)
+        for component in relative_path.parts[:-1]:
+            try:
+                next_fd = os.open(component, directory_flags, dir_fd=parent_fd)
+            except FileNotFoundError:
+                return None
+            os.close(parent_fd)
+            parent_fd = next_fd
+        try:
+            file_fd = os.open(relative_path.parts[-1], file_flags, dir_fd=parent_fd)
+        except FileNotFoundError:
+            return None
+        info = os.fstat(file_fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise SafetyError("Current allowlisted configuration is not a regular file.")
+        digest = hashlib.sha256()
+        with os.fdopen(file_fd, "rb") as stream:
+            file_fd = -1
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+            after = os.fstat(stream.fileno())
+        stable_fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
+        if any(getattr(info, field) != getattr(after, field) for field in stable_fields):
+            raise SafetyError("Current allowlisted configuration changed during status inspection.")
+        return digest.hexdigest()
+    except OSError as exc:
+        raise SafetyError("Current allowlisted configuration path changed or became unsafe during status inspection.") from exc
+    finally:
+        if file_fd >= 0:
+            os.close(file_fd)
+        if parent_fd >= 0:
+            os.close(parent_fd)
+
+
 def inspect_restore_journal(home: Path) -> int:
     """Validate and classify a pending restore journal without changing files."""
     journal = restore_journal_path(home)
@@ -511,12 +559,7 @@ def inspect_restore_journal(home: Path) -> int:
         raise SafetyError("Pending restore journal has inconsistent original metadata.")
     destination = ensure_inside_home(home / relative, home)
     reject_symlink_components(destination, home)
-    if destination.exists():
-        if not stat.S_ISREG(destination.stat().st_mode):
-            raise SafetyError("Current allowlisted configuration is not a regular file.")
-        current_digest = sha256_file(destination)
-    else:
-        current_digest = None
+    current_digest = sha256_allowlisted_destination(home, relative)
     if current_digest == intended:
         assessment = "matches the intended restored snapshot"
     elif exists and current_digest == original_digest:
