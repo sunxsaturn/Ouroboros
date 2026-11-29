@@ -134,3 +134,23 @@ public issues.
   data, secrets or external volumes.
 - Physical validation must run as the normal unprivileged user. Never use sudo or
   test `restore --apply` against the working desktop.
+
+
+## Snapshot durability hardening (alpha.18)
+
+Snapshot creation now flushes each copied payload and the manifest, then fsyncs
+staged payload directories and the staging directory before atomically publishing
+the snapshot. It finally fsyncs the backup-root directory so the published
+snapshot name is persisted as far as the filesystem supports.
+
+If payload or staging-directory fsync fails before publication, the incomplete
+staging directory is removed and no snapshot is published. If the final
+backup-root fsync fails after rename, the tool reports that the snapshot exists
+but its crash durability is unconfirmed; it deliberately does not claim success
+or silently delete the visible snapshot. Verify that snapshot before relying on
+it.
+
+These checks improve ordering and error reporting; they do not guarantee survival
+of every power-loss, controller-cache, filesystem or hardware failure. The new
+tests assert the fsync sequence, cleanup before publication, and explicit
+handling of uncertain durability after publication.
