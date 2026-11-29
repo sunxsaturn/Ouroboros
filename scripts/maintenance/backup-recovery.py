@@ -119,6 +119,42 @@ def reject_symlink_components(path: Path, stop: Path) -> None:
             raise SafetyError(f"Refusing symlink path component: {current}")
 
 
+def copy_source_snapshot(source: Path, target: Path) -> int:
+    """Copy a pinned regular source without following a final-component symlink."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    try:
+        source_fd = os.open(source, flags)
+    except OSError as exc:
+        raise SafetyError("Snapshot source changed or became unsafe before it could be opened.") from exc
+
+    try:
+        before = os.fstat(source_fd)
+        if not stat.S_ISREG(before.st_mode):
+            raise SafetyError("Snapshot source is no longer a regular file.")
+        mode = stat.S_IMODE(before.st_mode)
+        if mode not in (0o600, 0o640, 0o644):
+            raise SafetyError("Snapshot source permissions changed to an unsafe mode.")
+        copied = 0
+        with os.fdopen(source_fd, "rb") as input_stream:
+            source_fd = -1
+            with target.open("xb") as output_stream:
+                for chunk in iter(lambda: input_stream.read(1024 * 1024), b""):
+                    output_stream.write(chunk)
+                    copied += len(chunk)
+                output_stream.flush()
+                os.fsync(output_stream.fileno())
+            after = os.fstat(input_stream.fileno())
+        stable_fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
+        if any(getattr(before, field) != getattr(after, field) for field in stable_fields):
+            raise SafetyError("Snapshot source changed while it was being copied.")
+        if copied != before.st_size:
+            raise SafetyError("Snapshot source size changed while it was being copied.")
+        return mode
+    finally:
+        if source_fd >= 0:
+            os.close(source_fd)
+
+
 def create_snapshot() -> Path:
     home = home_dir()
     root = backup_root(home)
@@ -157,14 +193,14 @@ def create_snapshot() -> Path:
         for relative, source in entries:
             target = temp_dir / "files" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target, follow_symlinks=False)
+            source_mode = copy_source_snapshot(source, target)
             os.chmod(target, 0o600)
             fsync_file(target)
             records.append({
                 "path": relative,
                 "sha256": sha256_file(target),
                 "size": target.stat().st_size,
-                "mode": stat.S_IMODE(source.stat().st_mode),
+                "mode": source_mode,
             })
         manifest = {
             "format_version": FORMAT_VERSION,
