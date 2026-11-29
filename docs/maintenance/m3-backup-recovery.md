@@ -465,4 +465,4 @@ inspection before another restore. Fresh physical validation is pending.
 
 ## Alpha.44 — regression-test corrections
 
-The alpha.43 physical run executed 100 tests with 98 passing and two failures in newly added tests. Alpha.44 corrects the newline fixture in the interruption test and adjusts the rollback fault injection to fail the initial post-replacement directory sync, thereby entering the rollback path, and fail the rollback sync as intended. No physical pass is claimed until a fresh run completes.
+The alpha.43 physical run executed 100 tests with 98 passing and two failures in newly added tests. Alpha.44 corrects the newline fixture in the interruption test and adjusts the rollback fault injection to fail the initial post-replacement directory sync, thereby entering the rollback path, and fail the rollback sync as intended. Fresh physical validation passed: 100/100 unit tests, manifest validation, shell syntax checks, exit code 0. The optional Discord Flathub fallback was unavailable and correctly reported as blocked; this did not fail validation.
