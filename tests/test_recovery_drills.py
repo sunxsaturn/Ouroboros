@@ -347,7 +347,7 @@ class RecoveryDrillTests(unittest.TestCase):
         real_replace = os.replace
 
         def fail_restore_replace(source, destination):
-            if Path(source).name.startswith(".restore-"):
+            if Path(source).name.startswith(".restore-") and not Path(source).name.startswith(".restore-journal-"):
                 raise OSError("simulated interrupted write")
             return real_replace(source, destination)
 
@@ -381,7 +381,7 @@ class RecoveryDrillTests(unittest.TestCase):
         real_fsync_file = module.fsync_file
 
         def fail_staged_sync(path):
-            if Path(path).name.startswith(".restore-"):
+            if Path(path).name.startswith(".restore-") and not Path(path).name.startswith(".restore-journal-"):
                 raise OSError("simulated post-chmod metadata fsync failure")
             return real_fsync_file(path)
 
