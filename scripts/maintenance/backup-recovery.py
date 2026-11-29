@@ -162,7 +162,13 @@ def create_snapshot() -> Path:
             suffix += 1
         os.replace(temp_dir, final)
         # Persist the published snapshot name in the backup-root directory.
-        fsync_directory(root)
+        try:
+            fsync_directory(root)
+        except OSError as exc:
+            raise SafetyError(
+                f"Snapshot was published at {final}, but backup-directory fsync "
+                "failed; its crash durability is unconfirmed. Verify it before relying on it."
+            ) from exc
         return final
     except Exception:
         shutil.rmtree(temp_dir, ignore_errors=True)
