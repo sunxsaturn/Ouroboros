@@ -73,3 +73,13 @@ Only the disposable guest disk was partitioned and formatted during this test. P
 - Capture package inventory and boot/session logs for both runs.
 
 This report records a first smoke test, not a claim that the installer, recovery tooling, physical hardware integration, or stable release is complete.
+
+## Deployment helper VM verification
+
+- The private GitHub repository was cloned successfully into `~/arch-hyprland-desktop` from the VM using GitHub CLI authentication.
+- `deploy-hyprland-config.sh --dry-run` reported plan-only behavior and identified only `~/.config/hypr/hyprland.lua` as the destination.
+- `deploy-hyprland-config.sh --apply` completed as the normal VM user, created the timestamped backup `~/.config/hypr/hyprland.lua.backup.20261129-000358`, and installed the repository config at `~/.config/hypr/hyprland.lua`.
+- The active Hyprland session reloaded the deployed config successfully; `hyprctl reload` returned `ok`.
+- `hyprctl configerrors` returned no errors after deployment.
+- File-content equality against the repository source and backup integrity are pending explicit verification.
+
