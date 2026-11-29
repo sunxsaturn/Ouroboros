@@ -419,6 +419,36 @@ def clear_restore_journal(home: Path) -> None:
 
 
 
+def open_restore_journal_beneath_home(home: Path) -> int:
+    """Open the pending journal by walking pinned, no-follow home descriptors."""
+    nofollow = getattr(os, "O_NOFOLLOW", None)
+    directory = getattr(os, "O_DIRECTORY", None)
+    if nofollow is None or directory is None or not _OPEN_SUPPORTS_DIR_FD:
+        raise SafetyError("Safe descriptor-relative journal opening is unavailable on this platform.")
+    journal = restore_journal_path(home)
+    try:
+        relative = journal.relative_to(home)
+    except ValueError as exc:
+        raise SafetyError("Pending restore journal is outside the current home directory.") from exc
+    if not relative.parts:
+        raise SafetyError("Pending restore journal path is empty.")
+    directory_flags = os.O_RDONLY | directory | nofollow | getattr(os, "O_CLOEXEC", 0)
+    file_flags = os.O_RDONLY | nofollow | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+    parent_fd = -1
+    try:
+        parent_fd = os.open(home, directory_flags)
+        for component in relative.parts[:-1]:
+            next_fd = os.open(component, directory_flags, dir_fd=parent_fd)
+            os.close(parent_fd)
+            parent_fd = next_fd
+        return os.open(relative.parts[-1], file_flags, dir_fd=parent_fd)
+    except OSError as exc:
+        raise SafetyError("Pending restore journal path changed or became unsafe before it could be opened.") from exc
+    finally:
+        if parent_fd >= 0:
+            os.close(parent_fd)
+
+
 def inspect_restore_journal(home: Path) -> int:
     """Validate and classify a pending restore journal without changing files."""
     journal = restore_journal_path(home)
@@ -426,11 +456,7 @@ def inspect_restore_journal(home: Path) -> int:
         print("No pending restore transaction.")
         return 0
     reject_symlink_components(journal, home)
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-    try:
-        fd = os.open(journal, flags)
-    except OSError as exc:
-        raise SafetyError("Pending restore journal is missing or unsafe.") from exc
+    fd = open_restore_journal_beneath_home(home)
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600:
