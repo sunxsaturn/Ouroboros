@@ -6,12 +6,12 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 MODE="--dry-run"
 PROFILE="desktop"
-ALLOW_AUR=0
+MODE_SET=0
 
 while (( $# )); do
     case "$1" in
         --dry-run|--apply)
-            if [[ "$MODE" != "--dry-run" || "$1" == "--dry-run" && "${MODE_SET:-0}" == 1 ]]; then
+            if (( MODE_SET )); then
                 echo "Refusing: choose exactly one of --dry-run or --apply." >&2
                 exit 2
             fi
@@ -24,12 +24,8 @@ while (( $# )); do
             PROFILE="$2"
             shift 2
             ;;
-        --allow-aur)
-            ALLOW_AUR=1
-            shift
-            ;;
         *)
-            echo "Usage: ./install.sh [--dry-run|--apply] [--profile NAME] [--allow-aur]" >&2
+            echo "Usage: ./install.sh [--dry-run|--apply] [--profile NAME]" >&2
             exit 2
             ;;
     esac
@@ -62,7 +58,6 @@ if ! command -v sudo >/dev/null 2>&1; then
 fi
 
 APP_ARGS=(--profile "$PROFILE")
-if (( ALLOW_AUR )); then APP_ARGS+=(--allow-aur); fi
 
 if [[ "$MODE" == "--dry-run" ]]; then
     echo "PLAN ONLY — no packages, files, disks, or services will be changed."
@@ -73,14 +68,10 @@ if [[ "$MODE" == "--dry-run" ]]; then
     bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
     sudo bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
     echo "Selected application profile: $PROFILE"
-    echo "The apply run upgrades Arch, installs the base and selected application profiles, deploys the Hyprland Lua config, enables Wake-on-LAN and core services, and configures only the explicitly allowlisted data disks."
-    echo "AUR packages are never enabled by default; --allow-aur requires an existing paru installation."
+    echo "The apply run upgrades Arch, installs the base and selected applications, deploys the Hyprland Lua config, enables Wake-on-LAN and core services, and configures only the explicitly allowlisted data disks."
+    echo "Applications use official Arch packages first and Flathub for desktop apps. Flathub is configured only when a selected Flatpak profile is applied."
     echo "The installer never partitions or formats disks and never accesses or modifies /mnt/storage."
-    if (( ALLOW_AUR )); then
-        echo "Review the plan, then run: ./install.sh --apply --profile $PROFILE --allow-aur"
-    else
-        echo "Review the plan, then run: ./install.sh --apply --profile $PROFILE"
-    fi
+    echo "Review the plan, then run: ./install.sh --apply --profile $PROFILE"
     exit 0
 fi
 
@@ -89,8 +80,8 @@ python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}
 
 printf '%s\n' \
     "This will:" \
-    "  1. Upgrade Arch and install the base package manifest." \
-    "  2. Install application profile: $PROFILE." \
+    "  1. Upgrade Arch and install the base package manifest, including Flatpak." \
+    "  2. Install application profile: $PROFILE (official Arch packages and/or Flathub)." \
     "  3. Back up and deploy ~/.config/hypr/hyprland.lua." \
     "  4. Enable persistent magic-packet Wake-on-LAN on enp8s0." \
     "  5. Configure only explicitly allowlisted data disks for persistent mounting." \
