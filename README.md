@@ -104,3 +104,6 @@ Alpha.36 extends snapshot-source race hardening to parent directories, but its f
 
 
 **Alpha.38 — pending physical validation:** snapshot payload verification now opens each payload with no-follow semantics, validates the opened descriptor as a regular file, and hashes/counts bytes from that same pinned descriptor. A new regression replaces a payload with a symlink immediately before open and verifies rejection without reading the external target. Fresh physical validation is pending.
+
+
+**Alpha.38 physical validation — failed/incomplete:** the fresh Arch run passed manifest validation, but `test_snapshot_checksum_mismatch_is_rejected` failed because the diagnostic capitalization differed from the assertion. The subsequent FIFO payload test blocked in `open()` and the run was manually interrupted. The cleanup trap printed exit 0, but the test suite did not complete; this is not a successful validation. Alpha.39 adds nonblocking no-follow opens before descriptor type checks, aligns the checksum diagnostic, and bounds recovery-drill subprocesses to 10 seconds. Fresh physical validation is pending.
