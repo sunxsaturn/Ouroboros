@@ -2,6 +2,7 @@ from pathlib import Path
 import importlib.util
 import json
 import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -55,6 +56,7 @@ class RecoveryDrillTests(unittest.TestCase):
         self.assertTrue(any(path.name == "hyprland.lua" and path.parts[-4:] == ("files", ".config", "hypr", "hyprland.lua") for path in file_syncs))
         self.assertTrue(any(path.name == "manifest.json" for path in file_syncs))
         self.assertTrue(any(path.parts[-3:] == ("files", ".config", "hypr") for path in directory_syncs))
+        self.assertTrue(any(path.name.startswith(".snapshot-") for path in directory_syncs))
         self.assertTrue(any(path.name.startswith(".snapshot-") for path in directory_syncs))
         self.assertIn(snapshot.parent, directory_syncs)
 
@@ -215,24 +217,32 @@ class RecoveryDrillTests(unittest.TestCase):
 
     def test_directory_sync_failure_rolls_back_replaced_configuration(self):
         snapshot = self.snapshot()
-        self.config.write_text("must be restored after failed commit\n", encoding="utf-8")
+        self.config.write_text("must be restored after failed commit\\n", encoding="utf-8")
         module = self.load_module()
         real_fsync = os.fsync
-        calls = {"count": 0}
+        destination_dir = self.config.parent.stat()
+        failed = {"value": False}
 
-        def fail_first_directory_sync(fd):
-            calls["count"] += 1
-            if calls["count"] == 2:
-                raise OSError("simulated directory sync interruption")
+        def fail_restore_directory_sync(fd):
+            descriptor_stat = os.fstat(fd)
+            is_destination_dir = (
+                stat.S_ISDIR(descriptor_stat.st_mode)
+                and descriptor_stat.st_dev == destination_dir.st_dev
+                and descriptor_stat.st_ino == destination_dir.st_ino
+            )
+            if is_destination_dir and not failed["value"]:
+                failed["value"] = True
+                raise OSError("simulated restore directory sync interruption")
             return real_fsync(fd)
 
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
-            with mock.patch("os.fsync", side_effect=fail_first_directory_sync):
+            with mock.patch("os.fsync", side_effect=fail_restore_directory_sync):
                 with self.assertRaisesRegex(module.SafetyError, "original configuration preserved"):
                     module.restore_snapshot(snapshot, apply=True)
+        self.assertTrue(failed["value"], "fault injection did not reach restore commit")
         self.assertEqual(
             self.config.read_text(encoding="utf-8"),
-            "must be restored after failed commit\n",
+            "must be restored after failed commit\\n",
         )
 
 
