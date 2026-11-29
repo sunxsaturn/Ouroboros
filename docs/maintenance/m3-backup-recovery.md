@@ -405,3 +405,8 @@ Fresh physical Arch validation passed manifest validation (33 unique base packag
 ## Alpha.40 — preserve precise payload rejection reasons
 
 `load_and_verify` now propagates the specific `SafetyError` from pinned payload verification instead of replacing it with a generic message. Missing files, non-regular objects (including FIFOs), and checksum/size mismatches therefore retain distinct controlled diagnostics. A size or digest mismatch is reported as a checksum mismatch to preserve the established verification contract. The symlink-swap regression now asserts the specific no-follow open refusal. Both backup and recovery test subprocess helpers have bounded 10-second timeouts. Fresh physical validation is pending.
+
+
+## Alpha.40 physical validation — passed
+
+A fresh shallow clone of `m3/recovery-drills-alpha.17` was tested on the physical Arch workstation. Manifest validation passed with 33 unique base packages. All 89 unit tests passed, including checksum mismatch, FIFO rejection without blocking, missing payload, truncated/corrupted payload, and payload symlink-swap regressions. Shell syntax checks passed and the final exit code was 0. The earlier alpha.38 incomplete run and alpha.39 four-test failure remain recorded accurately and are not counted as successful validation. No installer or recovery apply ran against the working desktop.
