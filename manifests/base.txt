@@ -1,10 +1,11 @@
 # Official Arch repository packages for the minimum desktop foundation.
-# No AUR packages are used in this milestone.
+# Flatpak is installed from the official Arch repositories; Flathub apps are managed separately.
 amd-ucode
 base
 bluez
 bluez-utils
 ethtool
+flatpak
 hyprland
 kitty
 mesa
