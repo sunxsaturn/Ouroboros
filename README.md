@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.53` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release. Alpha.47 physical validation passed on the existing `arch-desktop-primary` runner: manifest/safety checks, **107/107 tests**, audio-profile preflight, shell syntax and installer dry-runs; workflow exit 0. Alpha.48 pins every restore-journal path component through no-follow directory descriptors and adds parent-directory and final-component symlink-swap regressions. Fresh physical validation passed: **109/109 tests**, manifest/safety validation, audio preflight, shell syntax and installer dry-runs; exit 0.
+> **Status:** `0.1.0-alpha.54` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release. Alpha.47 physical validation passed on the existing `arch-desktop-primary` runner: manifest/safety checks, **107/107 tests**, audio-profile preflight, shell syntax and installer dry-runs; workflow exit 0. Alpha.48 pins every restore-journal path component through no-follow directory descriptors and adds parent-directory and final-component symlink-swap regressions. Fresh physical validation passed: **109/109 tests**, manifest/safety validation, audio preflight, shell syntax and installer dry-runs; exit 0.
 
 ## Package delivery policy
 
@@ -157,3 +157,10 @@ Alpha.52 extends subprocess recovery integration: rollback-sync uncertainty reta
 
 
 Alpha.53 hardens the restore-journal publication boundary: if the atomic rename succeeds but the backup-directory fsync fails, the command reports crash durability as unconfirmed, confirms the config was not replaced, and retains the journal for inspection. The new subprocess drill verifies status classification and fail-closed retry. All 119 tests passed on the registered self-hosted runner. M3 remains open.
+
+
+Alpha.54 distinguishes a journal unlink from durable cleanup: if the backup
+directory cannot be synced after unlink, the CLI reports that the journal is
+absent in the current namespace but may reappear after a crash. An isolated
+subprocess drill covers this boundary; it does not simulate physical power
+loss. M3 remains open.
