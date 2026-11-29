@@ -38,6 +38,37 @@ class RecoveryDrillTests(unittest.TestCase):
         path = snapshot / "manifest.json"
         return path, json.loads(path.read_text(encoding="utf-8"))
 
+    def test_source_parent_replaced_by_symlink_during_walk_is_rejected(self):
+        module = self.load_module()
+        outside = self.home / "attacker-controlled-directory"
+        outside.mkdir()
+        sentinel = outside / "hyprland.lua"
+        sentinel.write_text("external content must not be copied\\n", encoding="utf-8")
+        config_dir = self.home / ".config"
+        original_open = os.open
+        swapped = {"done": False}
+
+        def swap_parent_before_open(path, flags, *args, **kwargs):
+            if path == ".config" and kwargs.get("dir_fd") is not None and not swapped["done"]:
+                config_dir.rename(self.home / ".config-original")
+                config_dir.symlink_to(outside, target_is_directory=True)
+                swapped["done"] = True
+            return original_open(path, flags, *args, **kwargs)
+
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(module.os, "open", side_effect=swap_parent_before_open):
+                with self.assertRaisesRegex(
+                    module.SafetyError, "source path changed or became unsafe"
+                ):
+                    module.create_snapshot()
+
+        self.assertTrue(swapped["done"], "parent-directory replacement did not occur")
+        self.assertTrue(config_dir.is_symlink())
+        self.assertEqual(sentinel.read_text(encoding="utf-8"), "external content must not be copied\\n")
+        backup_root = self.home / ".local/share/arch-hyprland-desktop/backups"
+        self.assertFalse(list(backup_root.glob("snapshot-*")))
+        self.assertFalse(list(backup_root.glob(".snapshot-*")))
+
     def test_source_replaced_by_symlink_before_snapshot_open_is_rejected(self):
         module = self.load_module()
         outside = self.home / "attacker-controlled-source"
