@@ -262,7 +262,7 @@ class RecoveryDrillTests(unittest.TestCase):
             return real_open(path, flags, *args, **kwargs)
 
         with mock.patch.object(module.os, "open", side_effect=swap_before_payload_open):
-            with self.assertRaisesRegex(module.SafetyError, "payload is missing, unsafe, or corrupt"):
+            with self.assertRaisesRegex(module.SafetyError, "Snapshot file is missing or unsafe"):
                 module.load_and_verify(snapshot, self.home)
 
         self.assertTrue(swapped["done"], "payload replacement did not occur")
