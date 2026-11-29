@@ -6,7 +6,7 @@
 | M1 | Initial application-profile integration | Profile/schema tests and physical-runner checks | Complete: initial implementation validated |
 | M1.1 | Native-first application layer | Repository-qualified `core`/`extra`/`multilib` packages; Flathub fallback prevalidated before native install; AUR forbidden; permissions, updates and physical compatibility tested | In progress — implementation and CI validated; clean-install and compatibility acceptance remain |
 | M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — physical hardware evidence and functional audio confirmed; external magic-packet wake test remains |
-| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-update rollback and redacted diagnostics | In progress — allowlisted config snapshot, SHA-256 verification and explicit plan/apply restore implemented; recovery drills and update rollback remain |
+| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-update rollback and redacted diagnostics | In progress — isolated configuration restore/rollback drills and redaction tests pass; updater transaction integration, package inventory metadata and collector enforcement remain |
 | M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Pending |
 | M5 | Dark-fantasy visual refinement | Performance and accessibility checks | Pending |
 | M6 | Wallpaper system | Independent, non-AI source and palette tests | Deferred |
