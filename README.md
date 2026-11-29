@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop for the owner's everyday workstation. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.4` — the base package manifest and Hyprland Lua configuration have been deployed on bare-metal Arch. The first SDDM-to-Hyprland login succeeded, with Waybar and Kitty visible. The unified installer now includes persistent magic-packet Wake-on-LAN setup; clean-install validation remains outstanding. This alpha is not a production release.
+> **Status:** `0.1.0-alpha.5` — the base package manifest and Hyprland Lua configuration have been deployed on bare-metal Arch. The first SDDM-to-Hyprland login succeeded, with Waybar and Kitty visible. The physical workstation has validated AMD graphics/Vulkan, 2560×1440 at 155 Hz, audio services, networking, US-International keyboard with Num Lock, and persistent Wake-on-LAN. The Kingston SATA data SSD is mounted and verified through `/etc/fstab`. The unified installer now includes an explicit UUID allowlist for persistent data-disk mounting; clean-install validation remains outstanding. This alpha is not a production release.
 
 ## Quick installation
 
@@ -12,7 +12,9 @@ On a clean Arch installation, paste this as one command:
 sudo pacman -S --needed git && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
 ```
 
-The installer asks for confirmation, upgrades the system and installs the curated official-repository package manifest, backs up and deploys the Hyprland Lua configuration, configures persistent magic-packet Wake-on-LAN for the reference wired interface `enp8s0`, enables Num Lock by default in Hyprland, and enables SDDM. It does not reboot automatically.
+The installer asks for confirmation, upgrades the system and installs the curated official-repository package manifest, backs up and deploys the Hyprland Lua configuration, configures persistent magic-packet Wake-on-LAN for the reference wired interface `enp8s0`, enables Num Lock by default in Hyprland, configures the explicitly allowlisted Kingston SATA data SSD for automatic mounting at boot, and enables SDDM. It does not reboot automatically.
+
+The storage allowlist is `manifests/storage-mounts.tsv`. It identifies the reference data SSD by filesystem UUID and mounts it at `/mnt/SSD SATA` using ext4 with `noatime,nofail` and a bounded device timeout. Root and boot filesystems remain managed by the operating-system installation. Additional data disks must be explicitly inventoried and allowlisted; the installer never guesses mount targets for unknown devices.
 
 Wake-on-LAN is applied by a systemd oneshot unit tied to the `enp8s0` device. The installer verifies that the interface exists and advertises magic-packet support before enabling the unit. Firmware/UEFI Wake-on-LAN support must also be enabled on the motherboard; the machine must remain connected to wired Ethernet and receive standby power.
 
@@ -20,8 +22,10 @@ To inspect the planned changes without applying them, run `bash install.sh --dry
 
 ## Safety guarantees
 
-- No project installation script partitions, formats, repartitions, or mounts disks.
-- `/mnt/storage` is a protected path and is never modified by project scripts.
+- No project installation script partitions, formats, repartitions, repairs, or performs filesystem checks that modify disks.
+- Data-disk mounting is restricted to explicit UUID-to-target mappings in `manifests/storage-mounts.tsv`; unknown devices are never auto-mounted.
+- `/mnt/storage` is an absolute protected boundary: project scripts never access, mount over, unmount, or modify it. The storage installer rejects that path and descendants.
+- The storage installer backs up `/etc/fstab`, validates the complete table with `findmnt --verify`, uses UUIDs rather than unstable device names, and uses `nofail` with a bounded device timeout.
 - The package installer runs only on Arch Linux and requires explicit `--apply` plus interactive confirmation.
 - The Hyprland config deployer refuses root, symlink destinations and targets under `/mnt/storage`, and backs up an existing regular config before replacing it.
 - Hyprland enables Num Lock by default at session startup.
@@ -36,10 +40,10 @@ To inspect the planned changes without applying them, run `bash install.sh --dry
 config/              Desktop defaults and Hyprland configurations
 docs/                Architecture, safety, installation and QA policy
 docs/qa/             Dated acceptance evidence
-manifests/           Curated official-repository package manifests
+manifests/           Curated package and storage allowlists
 scripts/ci/          Static validation
 scripts/host/        Read-only workstation inventory
-scripts/install/     Package, user-config and Wake-on-LAN setup components
+scripts/install/     Package, user-config, Wake-on-LAN and storage setup
 systemd/             System services installed by the project
 tests/               Standard-library automated tests
 install.sh           Unified installation entry point
