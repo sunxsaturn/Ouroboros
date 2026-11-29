@@ -46,7 +46,9 @@ Only the disposable guest disk was partitioned and formatted during this test. P
 - `hyprctl reload` returned `ok`.
 - `hyprctl configerrors` returned no errors.
 - `pgrep -cx waybar` reported exactly one process after the reload.
-- Application/workspace key bindings still require interactive confirmation against this clean baseline; the earlier key results above were from the previous working config.
+- Clean-baseline interactive test: `Super+Q` launched Kitty.
+- Clean-baseline interactive test: `Super+R` launched Fuzzel.
+- Thunar and remaining window/workspace bindings still require interactive confirmation against this clean baseline.
 
 ## Limitations and non-passes
 
