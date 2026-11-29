@@ -41,11 +41,11 @@ Perform the explicitly requested restore:
 python scripts/maintenance/backup-recovery.py restore ~/.local/share/arch-hyprland-desktop/backups/snapshot-TIMESTAMP --apply
 ```
 
-The restore operation writes only the allowlisted file and uses a temporary file plus atomic replacement. It does not reload Hyprland; the user decides when to reload or log out.
+The restore operation first creates a safety snapshot of the current allowlisted file, then writes only the selected file using a temporary file plus atomic replacement. It does not reload Hyprland; the user decides when to reload or log out.
 
 ## Automated evidence
 
-The unit tests cover snapshot creation, checksum verification, plan-only restore, explicit restore, checksum tampering rejection and rejection of snapshot sources outside the user's home directory. The existing physical CI discovers the new tests through `python -m unittest discover -s tests -v`.
+The unit tests cover snapshot creation, checksum verification, plan-only restore, explicit restore, preservation of the pre-restore file, checksum tampering rejection, symlinked payload rejection and rejection of snapshot sources outside the user's home directory. The existing physical CI discovers the new tests through `python -m unittest discover -s tests -v`.
 
 ## Remaining M3 work
 
