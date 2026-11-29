@@ -71,6 +71,50 @@ class ProjectManifestTests(unittest.TestCase):
             self.assertEqual(result.returncode, 4)
             self.assertIn("protected /mnt/storage", result.stderr)
 
+    def test_unified_installer_dry_run_is_plan_only(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            fake_bin = Path(temp_dir) / "bin"
+            fake_bin.mkdir()
+            fake_sudo = fake_bin / "sudo"
+            fake_sudo.write_text("#!/usr/bin/env bash\nexec \"$@\"\n", encoding="utf-8")
+            fake_sudo.chmod(0o755)
+            env = {
+                **os.environ,
+                "PATH": str(fake_bin) + os.pathsep + os.environ.get("PATH", ""),
+                "HOME": temp_dir,
+            }
+            result = subprocess.run(
+                ["bash", str(ROOT / "install.sh"), "--dry-run"],
+                check=False,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("PLAN ONLY", result.stdout)
+            self.assertIn("install-base.sh", result.stdout)
+
+    def test_nested_hyprland_dry_run_does_not_launch_compositor(self):
+        result = subprocess.run(
+            ["bash", str(ROOT / "scripts" / "host" / "test-nested-hyprland.sh"), "--dry-run"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("PLAN ONLY", result.stdout)
+        self.assertIn("parent compositor", result.stdout.lower())
+
+    def test_nested_hyprland_workflow_is_isolated_from_parent(self):
+        script = (ROOT / "scripts" / "host" / "test-nested-hyprland.sh").read_text(encoding="utf-8")
+        self.assertIn("HYPRLAND_NO_SD_VARS=1", script)
+        self.assertIn("XDG_CONFIG_HOME=\"$WORK/config\"", script)
+        self.assertIn("XDG_RUNTIME_DIR=\"$WORK/runtime\"", script)
+        self.assertIn("parent_check", script)
+        self.assertIn('kill -TERM "$NESTED_PID"', script)
+        self.assertNotIn("pkill", script)
+        self.assertNotIn("killall", script)
+
 
 if __name__ == "__main__":
     unittest.main()
