@@ -83,3 +83,8 @@ directory-sync rollback drill: its broad `os.fsync` mock interrupted the
 pre-restore safety snapshot rather than the restore commit. The test now targets
 the destination directory by descriptor identity and allows rollback syncing to
 complete. Alpha.20 requires a fresh full physical validation; M3 remains open.
+
+
+### M3 diagnostics redaction expansion — alpha.21
+
+Expanded the best-effort diagnostics text redactor to cover common credential labels, Authorization bearer/basic values, common GitHub/OpenAI-style and AWS token prefixes, URL user/password credentials, and PEM/OpenSSH private-key blocks. Added regression coverage and documented limitations. This does not replace allowlisted collection or manual review; it does not guarantee arbitrary secrets are removed. Alpha.21 requires a fresh physical test run.
