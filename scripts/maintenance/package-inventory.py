@@ -41,6 +41,17 @@ def package_rows(output: str, label: str) -> dict[str, str]:
         rows[fields[0]] = fields[1]
     return rows
 
+def package_names(output: str, label: str) -> set[str]:
+    names: set[str] = set()
+    for line in output.splitlines():
+        name = line.strip()
+        if not name or len(name.split()) != 1 or PACKAGE_NAME.fullmatch(name) is None:
+            raise ValueError(f"Invalid {label} package inventory row.")
+        if name in names:
+            raise ValueError(f"Duplicate package in {label} inventory.")
+        names.add(name)
+    return names
+
 
 def collect_inventory() -> dict:
     all_result = subprocess.run(
@@ -53,7 +64,7 @@ def collect_inventory() -> dict:
         ["pacman", "-Qm"], check=True, capture_output=True, text=True
     )
     installed = package_rows(all_result.stdout, "installed")
-    explicit = set(package_rows(explicit_result.stdout, "explicit"))
+    explicit = package_names(explicit_result.stdout, "explicit")
     foreign = set(package_rows(foreign_result.stdout, "foreign"))
     if not explicit.issubset(installed) or not foreign.issubset(installed):
         raise ValueError("Pacman returned inconsistent package inventory data.")
