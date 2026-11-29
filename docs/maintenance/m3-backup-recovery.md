@@ -108,11 +108,13 @@ bash scripts/host/collect-baseline.sh | python scripts/maintenance/redact-diagno
 bash scripts/host/collect-hardware-status.sh | python scripts/maintenance/redact-diagnostics.py
 ```
 
-The filter covers common MAC addresses, IPv4 addresses, UUIDs, serial/service-tag
-labels, home/root paths, mount paths, device-by-id/device-by-UUID paths and user
-runtime paths. It is best-effort: unusual identifier formats, hostnames, usernames
-embedded in arbitrary text and proprietary hardware identifiers may remain. Review
-sanitized output before publishing; never paste raw diagnostics into public issues.
+The filter covers common MAC addresses, IPv4 and IPv6 addresses (including IPv6
+interface zone identifiers), UUIDs, serial/service-tag/asset-tag/machine-id labels,
+home/root paths, mount and removable-media paths, device-by-id/device-by-UUID paths
+and user runtime paths. It is best-effort: unusual identifier formats, hostnames,
+usernames embedded in arbitrary text and proprietary hardware identifiers may
+remain. Review sanitized output before publishing; never paste raw diagnostics into
+public issues.
 
 ### Guarantees and limitations
 
