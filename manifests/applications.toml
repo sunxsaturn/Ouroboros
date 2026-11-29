@@ -11,7 +11,7 @@ packages = ["firefox"]
 packages = ["easyeffects", "qpwgraph", "guitarix", "calf-plugins"]
 
 [profiles.gaming]
-packages = ["steam", "rpcs3", "prismlauncher", "heroic-games-launcher"]
+packages = ["steam-32bit-mesa", "steam-32bit-vulkan-radeon", "steam", "rpcs3", "prismlauncher", "heroic-games-launcher"]
 
 [profiles.communication-extras]
 packages = ["discord", "spotify", "whatsie", "reaper"]
@@ -46,6 +46,16 @@ repository = "extra"
 source = "official"
 package = "calf"
 repository = "extra"
+
+[packages.steam-32bit-mesa]
+source = "official"
+package = "lib32-mesa"
+repository = "multilib"
+
+[packages.steam-32bit-vulkan-radeon]
+source = "official"
+package = "lib32-vulkan-radeon"
+repository = "multilib"
 
 [packages.steam]
 source = "official"
