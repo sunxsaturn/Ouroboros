@@ -170,6 +170,12 @@ def install_official_apps(packages: list[dict[str, str]]) -> int:
 def install_flatpak_apps(packages: list[dict[str, str]]) -> int:
     if not packages:
         return 0
+    if not shutil.which("flatpak"):
+        result = subprocess.run(
+            ["sudo", "pacman", "-S", "--needed", "--noconfirm", "flatpak"], check=False
+        )
+        if result.returncode:
+            return result.returncode
     if not run_check(["flatpak", "remotes", "--columns=name"]):
         return 4
     if not flatpak_remote_configured():
