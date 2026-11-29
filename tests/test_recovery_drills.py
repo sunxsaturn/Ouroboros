@@ -641,6 +641,61 @@ class RecoveryDrillTests(unittest.TestCase):
             with self.assertRaisesRegex(module.SafetyError, "mode 0600"):
                 module.inspect_restore_journal(self.home)
 
+    def test_status_rejects_journal_parent_replaced_by_symlink_during_open(self):
+        module = self.load_module()
+        backup_root = module.backup_root(self.home)
+        backup_root.mkdir(parents=True, exist_ok=True)
+        journal = module.restore_journal_path(self.home)
+        journal.write_text("{}", encoding="utf-8")
+        journal.chmod(0o600)
+        outside = self.home / "external-journal-directory"
+        outside.mkdir()
+        sentinel = outside / "restore-pending.json"
+        sentinel.write_text("external sentinel must not be read", encoding="utf-8")
+        real_open = os.open
+        swapped = {"done": False}
+
+        def swap_backup_parent(path, flags, *args, **kwargs):
+            if path == "backups" and kwargs.get("dir_fd") is not None and not swapped["done"]:
+                backup_root.rename(self.home / "backups-original")
+                backup_root.symlink_to(outside, target_is_directory=True)
+                swapped["done"] = True
+            return real_open(path, flags, *args, **kwargs)
+
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(module.os, "open", side_effect=swap_backup_parent):
+                with self.assertRaisesRegex(module.SafetyError, "path changed or became unsafe"):
+                    module.inspect_restore_journal(self.home)
+        self.assertTrue(swapped["done"], "backup-directory replacement did not occur")
+        self.assertTrue(backup_root.is_symlink())
+        self.assertEqual(sentinel.read_text(encoding="utf-8"), "external sentinel must not be read")
+
+    def test_status_rejects_journal_replaced_by_symlink_during_open(self):
+        module = self.load_module()
+        journal = module.restore_journal_path(self.home)
+        journal.parent.mkdir(parents=True, exist_ok=True)
+        journal.write_text("{}", encoding="utf-8")
+        journal.chmod(0o600)
+        sentinel = self.home / "external-journal-sentinel"
+        sentinel.write_text("external sentinel must not be read", encoding="utf-8")
+        real_open = os.open
+        swapped = {"done": False}
+
+        def swap_journal_before_open(path, flags, *args, **kwargs):
+            if path == journal.name and kwargs.get("dir_fd") is not None and not swapped["done"]:
+                journal.unlink()
+                journal.symlink_to(sentinel)
+                swapped["done"] = True
+            return real_open(path, flags, *args, **kwargs)
+
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(module.os, "open", side_effect=swap_journal_before_open):
+                with self.assertRaisesRegex(module.SafetyError, "path changed or became unsafe"):
+                    module.inspect_restore_journal(self.home)
+        self.assertTrue(swapped["done"], "journal replacement did not occur")
+        self.assertTrue(journal.is_symlink())
+        self.assertEqual(sentinel.read_text(encoding="utf-8"), "external sentinel must not be read")
+
     def test_status_rejects_journal_symlink(self):
         module = self.load_module()
         journal = module.restore_journal_path(self.home)
