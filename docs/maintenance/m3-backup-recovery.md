@@ -305,3 +305,22 @@ protected-storage access was performed. This validates the alpha.34 test suite
 and scripts, not whole-system rollback, package rollback, or power-loss
 recovery. M3 remains open pending further recovery-edge-case coverage and
 independent acceptance review.
+
+
+## Alpha.35 — pin source files during snapshot capture
+
+Snapshot creation previously validated an allowlisted source path and later copied
+it by pathname. A concurrent final-component replacement between those operations
+could change what object was copied. Alpha.35 opens the source with no-follow
+semantics, validates regular-file type and permitted mode using `fstat` on the
+opened descriptor, and copies bytes from that pinned descriptor. It compares
+device, inode, size, modification time and change time before and after copying,
+and checks the copied byte count against the initial size. A source swapped for
+a symlink immediately before open must be rejected, with no snapshot published.
+
+This narrows the final-component source replacement race and detects ordinary
+in-place mutation during capture. It is not a claim of protection against every
+concurrent parent-directory mutation or a hostile process capable of manipulating
+filesystem metadata. The new regression uses a synthetic external sentinel and
+a disposable home; physical validation is pending. Production restore behavior
+is unchanged. M3 remains open.
