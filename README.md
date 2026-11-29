@@ -10,7 +10,7 @@ A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the
 
 For every application, the installer prefers a package in the official Arch repositories. Flathub is used only when no suitable official native package is available. It never falls back to the AUR. No AUR helper, PKGBUILD, build-from-AUR workflow or third-party native repository is allowed.
 
-Stable Firefox is installed natively as `firefox`. Native packages are also preferred for EasyEffects, qpwgraph, Guitarix, Calf plugins, Steam, RPCS3, Prism Launcher and REAPER. Discord, Spotify, Whatsie and Heroic currently use Flathub as fallback applications. The manifest is explicit: `source = "official"` or `source = "flatpak"`; any other source, including `aur`, is rejected.
+Stable Firefox is installed natively as `firefox`. Native packages are also preferred for EasyEffects, qpwgraph, Guitarix, Calf plugins, Steam, Prism Launcher, Spotify (via the official `spotify-launcher`) and REAPER. RPCS3, Discord, Whatsie and Heroic currently use Flathub as fallback applications. The manifest is explicit: `source = "official"` or `source = "flatpak"`; any other source, including `aur`, is rejected.
 
 Native application packages are installed only with `pacman` from configured official Arch repositories. Steam requires the official `multilib` repository. Flatpak itself is a native official Arch package and is installed only when a selected fallback needs it. Flathub is the sole Flatpak remote, added only when required. App IDs and optional branches are fixed in the manifest; arbitrary remotes, IDs, URLs and install scripts are rejected. The project does not silently widen sandbox permissions.
 
@@ -31,8 +31,8 @@ The application manifest records the preferred source for every application. Nat
 | `desktop` | Firefox stable, EasyEffects, qpwgraph, Guitarix, Calf plugins | Official Arch |
 | `communication` | Firefox stable | Official Arch |
 | `audio` | EasyEffects, qpwgraph, Guitarix, Calf plugins | Official Arch |
-| `gaming` | Steam, RPCS3, Prism Launcher | Official Arch; Heroic via Flathub |
-| `communication-extras` | REAPER | Official Arch; Discord, Spotify and Whatsie via Flathub |
+| `gaming` | Steam, Prism Launcher | Official Arch; RPCS3 and Heroic via Flathub |
+| `communication-extras` | REAPER and Spotify launcher | Official Arch; Discord and Whatsie via Flathub |
 | `flatpak` / `full` | All applications | Native-first mixed profile |
 
 ### Source mapping
@@ -45,12 +45,12 @@ The application manifest records the preferred source for every application. Nat
 | Guitarix | Official Arch: `guitarix` |
 | Calf plugins | Official Arch: `calf` |
 | Steam | Official Arch: `steam` (requires multilib) |
-| RPCS3 | Official Arch: `rpcs3` |
+| RPCS3 | Flathub fallback: `net.rpcs3.RPCS3` |
 | Prism Launcher | Official Arch: `prismlauncher` |
 | REAPER | Official Arch: `reaper` |
 | Heroic Games Launcher | Flathub fallback: `com.heroicgameslauncher.hgl` |
 | Discord | Flathub fallback: `com.discordapp.Discord` |
-| Spotify | Flathub fallback: `com.spotify.Client` |
+| Spotify | Official Arch: `spotify-launcher` |
 | Whatsie | Flathub fallback: `com.ktechpit.whatsie` |
 
 
