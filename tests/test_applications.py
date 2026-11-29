@@ -85,7 +85,7 @@ class ApplicationManifestTests(unittest.TestCase):
             pending, blockers = install_applications.preflight(selected)
         self.assertFalse(pending)
         self.assertTrue(blockers)
-        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
+        with patch.object(install_applications.shutil, "which", side_effect=[None, "/usr/bin/pacman"]), \
              patch.object(install_applications, "run_check", side_effect=[True, False]), \
              patch.object(install_applications, "flatpak_remote_configured", return_value=False):
             pending, blockers = install_applications.preflight(
