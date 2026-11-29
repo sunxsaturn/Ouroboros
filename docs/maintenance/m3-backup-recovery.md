@@ -9,7 +9,7 @@
 - Restore is plan-only unless the user supplies `--apply`.
 - The maintenance tool must run as the normal desktop user, never with `sudo`.
 - Restore accepts only known project-managed paths and verifies SHA-256 before writing.
-- Symlink paths, unknown manifest paths, checksum mismatches, and paths outside the user's home are rejected.
+- Symlink paths, unknown manifest paths, checksum mismatches, paths outside the user's home, and unsafe file permissions are rejected. Only owner-private or non-world-writable configuration modes (0600, 0640, 0644) are accepted.
 - No package changes, service restarts, boot changes, partitioning, formatting, mount traversal or network activity.
 - `/mnt/storage` is protected and must never be read, traversed, backed up, restored to, or modified.
 
@@ -41,7 +41,7 @@ Perform the explicitly requested restore:
 python scripts/maintenance/backup-recovery.py restore ~/.local/share/arch-hyprland-desktop/backups/snapshot-TIMESTAMP --apply
 ```
 
-The restore operation first creates a safety snapshot of the current allowlisted file, then writes only the selected file using a temporary file plus atomic replacement. It does not reload Hyprland; the user decides when to reload or log out.
+The restore operation first creates a safety snapshot of the current allowlisted file, then writes only the selected file using a temporary file, fsync, atomic replacement and parent-directory fsync. It does not reload Hyprland; the user decides when to reload or log out.
 
 ## Automated evidence
 
@@ -59,3 +59,7 @@ The unit tests cover snapshot creation, checksum verification, plan-only restore
 ## Completion gate
 
 M3 remains open until backup integrity, restore drills, rollback after a simulated failed project update, recovery documentation and diagnostics redaction are all tested. A passing unit-test run validates the implementation, not a real-world recovery claim.
+
+## Recovery hardening increment (alpha.16)
+
+The restore path now rejects group/world-writable or executable config modes, and snapshot creation refuses a source file with unsafe permissions. After atomic replacement, the containing directory is fsynced to improve rename durability. Tests exercise malicious manifest permission metadata and unsafe source permissions. This improves crash safety but does not replace a full power-loss recovery drill.
