@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.32` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release.
+> **Status:** `0.1.0-alpha.33` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -88,4 +88,7 @@ Alpha.30 hardens snapshot-manifest loading: the manifest is opened with no-follo
 Alpha.31 bounds snapshot-manifest reads to 1 MiB. The reader requests at most one byte beyond the limit and rejects oversized manifests before JSON parsing, preventing unbounded manifest allocation. A regression test verifies oversized input is rejected. Physical validation passed: 85 tests, manifest validation and shell syntax checks; exit 0.
 
 
-Alpha.32 hardens malformed-manifest handling: deeply nested JSON that exceeds the parser's recursion capacity is rejected through the normal safety-error path, without an uncaught traceback. Physical validation is pending.
+Alpha.32's physical run exposed a regression-fixture issue: 2,000 levels of nesting are accepted by the platform JSON decoder and rejected later by schema validation, so the test did not exercise the `RecursionError` handler. Alpha.33 increases nesting to 12,000 levels while remaining below the 1 MiB byte limit; physical validation is pending.
+
+
+Alpha.33 corrects the deep-nesting regression fixture to exceed the JSON decoder's recursion capacity (12,000 nested arrays) while remaining below the manifest byte limit. The production handler remains unchanged; physical validation is pending.
