@@ -93,6 +93,9 @@ def create_snapshot() -> Path:
             continue
         if not source.is_file():
             raise SafetyError(f"Refusing non-regular source: {relative}")
+        source_mode = stat.S_IMODE(source.stat().st_mode)
+        if source_mode not in (0o600, 0o640, 0o644):
+            raise SafetyError(f"Refusing unsafe source permissions: {relative}")
         entries.append((relative, source))
 
     if not entries:
