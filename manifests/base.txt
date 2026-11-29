@@ -1,5 +1,5 @@
 # Official Arch repository packages for the minimum desktop foundation.
-# Flatpak is installed from the official Arch repositories; Flathub apps are managed separately.
+# Flatpak is installed from official Arch repositories only when a selected app needs a fallback.
 amd-ucode
 base
 bluez
