@@ -73,3 +73,13 @@ does not constitute a power-loss guarantee or complete M3 acceptance.
 ### M3 alpha.19 regression correction
 
 Fix snapshot manifest newline serialization and assert fsync calls using the temporary staging paths that are atomically renamed at publication. Alpha.18 failed physical validation; alpha.19 awaits a fresh complete run.
+
+
+
+### M3 alpha.20 recovery-drill correction
+
+The alpha.19 physical run reduced the reported failures to one error in the
+directory-sync rollback drill: its broad `os.fsync` mock interrupted the
+pre-restore safety snapshot rather than the restore commit. The test now targets
+the destination directory by descriptor identity and allows rollback syncing to
+complete. Alpha.20 requires a fresh full physical validation; M3 remains open.
