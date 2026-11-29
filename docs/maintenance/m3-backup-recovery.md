@@ -284,3 +284,24 @@ directly at the JSON decoder boundary. The test verifies the public CLI refusal
 the absence of an uncaught traceback. This avoids relying on implementation-
 dependent nesting limits across Python builds. Production code is unchanged;
 alpha.34 physical validation is pending.
+
+
+## Alpha.34 physical validation — passed
+
+A fresh shallow clone of the alpha.34 branch was tested on the user's physical
+Arch workstation. Manifest validation passed (33 unique base packages); **all
+86 unit tests passed** with zero failures/errors; shell syntax checks passed;
+final validation exit code was **0**. The deterministic
+`test_manifest_json_recursion_error_is_rejected_without_traceback` regression
+passed, confirming that an injected decoder `RecursionError` is converted to
+the documented CLI refusal (exit code 4) without an uncaught traceback.
+
+The earlier alpha.32 and alpha.33 failures remain recorded as failed and are
+not counted as successful evidence. The alpha.33 run was from an older fixture;
+the subsequent alpha.34 fresh clone is the successful run. Tests use disposable
+temporary homes and synthetic files; no installer or recovery apply ran against
+the working desktop. No reboot, logout, service change, mount operation or
+protected-storage access was performed. This validates the alpha.34 test suite
+and scripts, not whole-system rollback, package rollback, or power-loss
+recovery. M3 remains open pending further recovery-edge-case coverage and
+independent acceptance review.
