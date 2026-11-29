@@ -22,7 +22,7 @@ On a clean Arch installation, paste this as one command:
 sudo pacman -S --needed git python && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
 ```
 
-The default `desktop` profile installs native Firefox and native audio applications. Other profiles are `communication`, `audio`, `gaming`, `communication-extras`, `flatpak` and `full`.
+The default `desktop` profile installs native Firefox and native audio applications. Other profiles are `communication`, `audio`, `gaming`, `communication-extras`, `all-applications` and `full`.
 
 ## Application profiles
 
@@ -35,7 +35,7 @@ The application manifest records the preferred source for every application. Nat
 | `audio` | EasyEffects, qpwgraph, Guitarix, Calf plugins | Official Arch |
 | `gaming` | Steam, Prism Launcher | Official Arch; RPCS3 and Heroic via Flathub |
 | `communication-extras` | REAPER and Spotify launcher | Official Arch; Discord and Whatsie via Flathub |
-| `flatpak` / `full` | All applications | Native-first mixed profile |
+| `all-applications` / `full` | All applications | Native-first mixed profile |
 
 ### Source mapping
 
