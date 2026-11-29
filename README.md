@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.46` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release.
+> **Status:** `0.1.0-alpha.47` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -141,4 +141,4 @@ Alpha.44 corrects two regression-test fault-injection assumptions exposed by phy
 Alpha.45 adds a read-only status command for interrupted restore journals. It validates the private journal and referenced snapshot, classifies the current allowlisted configuration against recorded hashes, and never attempts automatic recovery or changes files. Fresh physical validation is pending.
 
 
-Alpha.45 physical validation ran 104 tests: 103 passed and one new status-classification test failed because its fixture made the original and intended snapshot identical. Alpha.46 separates those fixture states so the read-only classifier is tested meaningfully. Fresh physical validation is pending.
+Alpha.45 physical validation ran 104 tests: 103 passed and one new status-classification test failed because its fixture made the original and intended snapshot identical. Alpha.46 separates those fixture states; fresh physical validation passed 104/104 tests and all manifest, safety, dry-run and shell checks on `arch-desktop-primary`. Alpha.47 adds read-only journal inspection tests for FIFO, oversized and non-private journal files; fresh physical validation is pending.
