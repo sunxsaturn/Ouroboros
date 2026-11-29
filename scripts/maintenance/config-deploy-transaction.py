@@ -31,10 +31,13 @@ def transaction_directory(home: Path) -> Path:
         home / ".local/share/arch-hyprland-desktop/transactions", home
     )
     BACKUP.reject_symlink_components(path, home)
-    path.mkdir(parents=True, exist_ok=True)
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
     BACKUP.reject_symlink_components(path, home)
     if path.is_symlink() or not path.is_dir():
         raise BACKUP.SafetyError("Transaction log path is not a safe directory.")
+    # Transaction records can disclose recovery locations and deployment state.
+    # Enforce private permissions even when the directory already existed.
+    os.chmod(path, 0o700)
     return path
 
 
@@ -99,11 +102,25 @@ def execute_transaction(project_root: Path, apply: bool = False) -> int:
     }
     record_path = write_record(directory, record)
 
-    result = subprocess.run(
-        ["bash", str(deploy_script), "--apply"],
-        cwd=project_root,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            ["bash", str(deploy_script), "--apply"],
+            cwd=project_root,
+            check=False,
+        )
+    except OSError as exc:
+        # Popen could not start the deployment process. No deployment command
+        # ran, so the pre-existing configuration remains the authoritative copy.
+        record["status"] = "not_started"
+        record["launch_error"] = type(exc).__name__
+        record["finished_at"] = datetime.now(timezone.utc).isoformat()
+        write_record(directory, record)
+        print(
+            f"Deployment did not start; configuration was not changed: {record_path.name}",
+            file=sys.stderr,
+        )
+        return 4
+
     if result.returncode == 0:
         record["status"] = "committed"
         record["finished_at"] = datetime.now(timezone.utc).isoformat()
