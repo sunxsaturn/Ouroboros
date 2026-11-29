@@ -5,8 +5,8 @@
 | M0 | Installer foundation, safety policies, tests and physical-runner CI | Main-branch CI passes; physical desktop boots into Hyprland | Complete |
 | M1 | Initial application-profile integration | Profile/schema tests and physical-runner checks | Complete: initial implementation validated |
 | M1.1 | Native-first application layer | Repository-qualified `core`/`extra`/`multilib` packages; Flathub fallback prevalidated before native install; AUR forbidden; permissions, updates and physical compatibility tested | In progress — implementation and CI validated; clean-install and compatibility acceptance remain |
-| M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio, network, keyboard and persistent WOL checks | In progress — desktop boot and physical-runner CI confirmed; recorded hardware evidence, end-to-end audio and external magic-packet wake test remain |
-| M3 | Backup, recovery, rollback and diagnostics | Backup restore drill and failed-update rollback evidence | Pending |
+| M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — physical hardware evidence and functional audio confirmed; external magic-packet wake test remains |
+| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-update rollback and redacted diagnostics | In progress — allowlisted config snapshot, SHA-256 verification and explicit plan/apply restore implemented; recovery drills and update rollback remain |
 | M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Pending |
 | M5 | Dark-fantasy visual refinement | Performance and accessibility checks | Pending |
 | M6 | Wallpaper system | Independent, non-AI source and palette tests | Deferred |
@@ -37,3 +37,11 @@ This is a physical-workstation project. Virtual machines, nested compositors and
 - `1.0.0` requires critical M0/M1/M1.1/M2 acceptance tests, documented recovery and no unresolved critical/high-severity defects.
 - A green static CI is not a working-desktop claim. End-to-end and physical-hardware claims require recorded evidence.
 - A failed required test blocks a stable release. A waiver must be explicit, scoped, dated and documented; it cannot waive data-loss protections.
+
+## M2 — Physical hardware acceptance
+
+The current physical evidence and remaining external wake gate are recorded in [M2 hardware acceptance](qa/m2-hardware-acceptance.md). Audio playback and microphone capture have both been confirmed by the user. WOL configuration and service persistence are verified; successful wake from a second device is not yet demonstrated.
+
+## M3 — Backup and recovery foundation
+
+The first implementation and its safety boundaries are documented in [M3 backup and recovery](maintenance/m3-backup-recovery.md). The initial tool snapshots only the project-managed Hyprland Lua configuration, verifies SHA-256, and keeps restore plan-only unless `--apply` is supplied. This is a foundation, not completion of M3.
