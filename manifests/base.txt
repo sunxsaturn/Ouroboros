@@ -4,6 +4,7 @@ amd-ucode
 base
 bluez
 bluez-utils
+ethtool
 hyprland
 kitty
 mesa
