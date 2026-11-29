@@ -49,3 +49,13 @@ The first implementation and its safety boundaries are documented in [M3 backup 
 ### M3 recovery hardening — alpha.16
 
 Restore now validates restrictive configuration permissions and fsyncs the containing directory after atomic replacement. Unsafe source permissions and tampered manifest modes are covered by tests. This remains an incremental reliability improvement; M3 recovery drills and transaction rollback are still outstanding.
+
+### M3 recovery drills — alpha.17
+
+Alpha.17 adds isolated adversarial drills for malformed/tampered and duplicate
+manifests, missing/corrupt payloads, traversal, symlinks and special files, interrupted
+atomic writes, failed-restore rollback, a simulated failed configuration-update
+rollback and best-effort diagnostics redaction. Acceptance remains blocked until the
+complete suite and physical-workstation validation pass, the final diff and exact PR
+head are reviewed, and all evidence is recorded. M3 remains open; these tests do not
+establish whole-system or power-loss recovery.

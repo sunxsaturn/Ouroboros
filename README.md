@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.16` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; recovery drills and update rollback remain outstanding. This alpha is not a production release.
+> **Status:** `0.1.0-alpha.17` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, simulated update rollback and diagnostics redaction are under alpha.17 validation. This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -60,3 +60,10 @@ The application manifest records the preferred source for every application. Nat
 ## Backup and recovery (initial M3 foundation)
 
 The maintenance tool snapshots only the project-managed Hyprland Lua configuration, stores snapshots under `~/.local/share/arch-hyprland-desktop/backups`, and verifies SHA-256 checksums. It never runs with `sudo`. Restore is plan-only by default; `--apply` is required to write the allowlisted file. See [M3 backup and recovery](docs/maintenance/m3-backup-recovery.md) and [M2 hardware acceptance](docs/qa/m2-hardware-acceptance.md). This initial tool is not a whole-system backup and does not back up packages, secrets, application data, system configuration or external volumes.
+
+### Recovery validation (alpha.17)
+
+Alpha.17 adds adversarial manifest/payload tests, failed-restore rollback coverage and
+a best-effort diagnostics redactor. See
+[the recovery drill matrix](docs/maintenance/m3-backup-recovery.md). These additions
+do not declare M3 complete.

@@ -1,0 +1,38 @@
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts" / "maintenance"))
+from redact_diagnostics import redact
+
+
+class DiagnosticsRedactionTests(unittest.TestCase):
+    def test_redacts_mac_ip_uuid_serial_and_private_paths(self):
+        sample = (
+            "mac=aa:bb:cc:dd:ee:ff ip=192.0.2.44 "
+            "uuid=123e4567-e89b-12d3-a456-426614174000 "
+            "Serial Number: ABC123XYZ path=/home/alice/.ssh/id_ed25519 "
+            "mount=/mnt/storage/private device=/dev/disk/by-uuid/1234"
+        )
+        result = redact(sample)
+        for secret in (
+            "aa:bb:cc:dd:ee:ff", "192.0.2.44",
+            "123e4567-e89b-12d3-a456-426614174000",
+            "ABC123XYZ", "/home/alice", "/mnt/storage", "/dev/disk/by-uuid",
+        ):
+            self.assertNotIn(secret, result)
+        self.assertIn("<MAC_REDACTED>", result)
+        self.assertIn("<IP_REDACTED>", result)
+        self.assertIn("<UUID_REDACTED>", result)
+        self.assertIn("<SERIAL_REDACTED>", result)
+        self.assertIn("<PRIVATE_PATH>", result)
+        self.assertIn("<MOUNT_PATH>", result)
+
+    def test_preserves_non_sensitive_diagnostic_content(self):
+        sample = "Kernel: Linux 6.12\nPipeWire: active\nHyprland: running\n"
+        self.assertEqual(redact(sample), sample)
+
+
+if __name__ == "__main__":
+    unittest.main()

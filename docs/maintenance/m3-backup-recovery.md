@@ -63,3 +63,72 @@ M3 remains open until backup integrity, restore drills, rollback after a simulat
 ## Recovery hardening increment (alpha.16)
 
 The restore path now rejects group/world-writable or executable config modes, and snapshot creation refuses a source file with unsafe permissions. After atomic replacement, the containing directory is fsynced to improve rename durability. Tests exercise malicious manifest permission metadata and unsafe source permissions. This improves crash safety but does not replace a full power-loss recovery drill.
+
+## Recovery drill hardening (alpha.17)
+
+The alpha.17 drill suite uses disposable temporary homes and synthetic configuration
+files. It never targets the interactive user's home or the live Hyprland configuration.
+Run it with the complete suite:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The regression matrix exercises malformed JSON and duplicate JSON keys; duplicate
+file records and invalid manifest schema/scope; missing, truncated and corrupted
+payloads; traversal and unexpected paths; symlink payloads and FIFO/special objects;
+failed temporary-file replacement; and parent-directory fsync failure with rollback.
+
+Restore validation fixes manifest and record schemas, rejects duplicate JSON keys,
+requires the supported format version and scope, accepts only allowlisted paths,
+validates lowercase SHA-256 metadata and non-negative integer sizes, requires regular
+payload files, and permits only modes 0600, 0640 or 0644.
+
+The write path stages a temporary file in the destination directory, flushes and
+fsyncs it, atomically replaces the destination and fsyncs the parent directory. If
+directory sync fails after replacement, the tool attempts to restore the exact
+pre-restore file from the safety snapshot (or remove a newly created destination).
+If rollback itself fails, it reports that rollback could not be confirmed. No
+software can guarantee recovery after a filesystem or hardware failure that also
+prevents rollback.
+
+### Simulated failed-update rollback
+
+The automated rollback scenario is a controlled test, not an updater integration.
+It creates a disposable home, snapshots a known-good configuration, writes a
+simulated bad update, and restores the known-good snapshot. It does not prove rollback
+of package databases, boot entries, system services or arbitrary application state.
+
+### Diagnostics redaction
+
+Sanitize captured diagnostic text before sharing:
+
+```bash
+bash scripts/host/collect-baseline.sh | python scripts/maintenance/redact-diagnostics.py
+bash scripts/host/collect-hardware-status.sh | python scripts/maintenance/redact-diagnostics.py
+```
+
+The filter covers common MAC addresses, IPv4 addresses, UUIDs, serial/service-tag
+labels, home/root paths, mount paths, device-by-id/device-by-UUID paths and user
+runtime paths. It is best-effort: unusual identifier formats, hostnames, usernames
+embedded in arbitrary text and proprietary hardware identifiers may remain. Review
+sanitized output before publishing; never paste raw diagnostics into public issues.
+
+### Guarantees and limitations
+
+- Every destructive regression test creates a temporary directory/home and removes
+  it on completion.
+- Tests do not invoke the installer, mount filesystems, restart services, reload
+  Hyprland or access external storage.
+- The protected `/mnt/storage` path is only represented as a constant/pattern or
+  synthetic test text; drills never stat, list, open or traverse it.
+- SHA-256 provides integrity checking, not encryption or authenticity. An attacker
+  able to rewrite both manifest and payload can create a new internally consistent
+  snapshot; signatures and key management are out of scope.
+- Atomic rename and fsync improve local consistency but cannot promise survival
+  against every controller, device, filesystem or power-loss failure.
+- Only the allowlisted Hyprland Lua file is backed up. This is not a whole-system
+  backup and does not restore packages, services, boot configuration, application
+  data, secrets or external volumes.
+- Physical validation must run as the normal unprivileged user. Never use sudo or
+  test `restore --apply` against the working desktop.

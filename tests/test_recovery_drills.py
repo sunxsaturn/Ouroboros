@@ -1,0 +1,164 @@
+from pathlib import Path
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOL = ROOT / "scripts" / "maintenance" / "backup-recovery.py"
+
+
+class RecoveryDrillTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.home = Path(self.temp.name)
+        self.config = self.home / ".config/hypr/hyprland.lua"
+        self.config.parent.mkdir(parents=True)
+        self.config.write_text("original configuration\n", encoding="utf-8")
+
+    def run_tool(self, *args):
+        env = {**os.environ, "HOME": str(self.home)}
+        return subprocess.run(
+            [sys.executable, str(TOOL), *map(str, args)],
+            capture_output=True, text=True, env=env, check=False,
+        )
+
+    def snapshot(self):
+        result = self.run_tool("create")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return next((self.home / ".local/share/arch-hyprland-desktop/backups").glob("snapshot-*"))
+
+    def manifest(self, snapshot):
+        path = snapshot / "manifest.json"
+        return path, json.loads(path.read_text(encoding="utf-8"))
+
+    def test_malformed_manifest_is_rejected(self):
+        snapshot = self.snapshot()
+        (snapshot / "manifest.json").write_text("{not-json", encoding="utf-8")
+        result = self.run_tool("verify", snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("Cannot read snapshot manifest", result.stderr)
+
+    def test_duplicate_json_manifest_keys_are_rejected(self):
+        snapshot = self.snapshot()
+        path = snapshot / "manifest.json"
+        raw = path.read_text(encoding="utf-8")
+        path.write_text(raw.replace('"scope":', '"scope": "tampered", "scope":', 1), encoding="utf-8")
+        result = self.run_tool("verify", snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("duplicate JSON keys", result.stderr)
+
+    def test_duplicate_manifest_entries_are_rejected(self):
+        snapshot = self.snapshot()
+        path, manifest = self.manifest(snapshot)
+        manifest["files"].append(dict(manifest["files"][0]))
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        result = self.run_tool("verify", snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("duplicate path", result.stderr)
+
+    def test_manifest_schema_tampering_is_rejected(self):
+        snapshot = self.snapshot()
+        path, manifest = self.manifest(snapshot)
+        manifest["scope"] = "whole-system"
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        result = self.run_tool("verify", snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("invalid scope", result.stderr)
+
+    def test_missing_payload_is_rejected(self):
+        snapshot = self.snapshot()
+        (snapshot / "files/.config/hypr/hyprland.lua").unlink()
+        result = self.run_tool("verify", snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("missing or unsafe", result.stderr)
+
+    def test_truncated_or_corrupted_payload_is_rejected(self):
+        snapshot = self.snapshot()
+        payload = snapshot / "files/.config/hypr/hyprland.lua"
+        payload.write_bytes(b"partial")
+        result = self.run_tool("verify", snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("Checksum mismatch", result.stderr)
+
+    def test_path_traversal_and_unexpected_paths_are_rejected(self):
+        snapshot = self.snapshot()
+        path, manifest = self.manifest(snapshot)
+        manifest["files"][0]["path"] = "../outside"
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        result = self.run_tool("verify", snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("unknown or duplicate path", result.stderr)
+
+    def test_symlink_payload_is_rejected(self):
+        snapshot = self.snapshot()
+        payload = snapshot / "files/.config/hypr/hyprland.lua"
+        real = payload.with_name("real-payload")
+        payload.rename(real)
+        payload.symlink_to(real)
+        result = self.run_tool("verify", snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("symlink", result.stderr.lower())
+
+    def test_fifo_payload_is_rejected_without_opening_it(self):
+        snapshot = self.snapshot()
+        payload = snapshot / "files/.config/hypr/hyprland.lua"
+        payload.unlink()
+        os.mkfifo(payload)
+        result = self.run_tool("verify", snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("regular file", result.stderr)
+
+    def load_module(self):
+        spec = importlib.util.spec_from_file_location("backup_recovery_under_test", TOOL)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_failed_atomic_write_preserves_original_configuration(self):
+        snapshot = self.snapshot()
+        self.config.write_text("must remain intact\n", encoding="utf-8")
+        module = self.load_module()
+        real_replace = os.replace
+
+        def fail_restore_replace(source, destination):
+            if Path(source).name.startswith(".restore-"):
+                raise OSError("simulated interrupted write")
+            return real_replace(source, destination)
+
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch("os.replace", side_effect=fail_restore_replace):
+                with self.assertRaisesRegex(module.SafetyError, "original configuration preserved"):
+                    module.restore_snapshot(snapshot, apply=True)
+        self.assertEqual(self.config.read_text(encoding="utf-8"), "must remain intact\n")
+
+    def test_directory_sync_failure_rolls_back_replaced_configuration(self):
+        snapshot = self.snapshot()
+        self.config.write_text("must be restored after failed commit\n", encoding="utf-8")
+        module = self.load_module()
+        real_fsync = os.fsync
+        calls = {"count": 0}
+
+        def fail_first_directory_sync(fd):
+            calls["count"] += 1
+            if calls["count"] == 2:
+                raise OSError("simulated directory sync interruption")
+            return real_fsync(fd)
+
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch("os.fsync", side_effect=fail_first_directory_sync):
+                with self.assertRaisesRegex(module.SafetyError, "original configuration preserved"):
+                    module.restore_snapshot(snapshot, apply=True)
+        self.assertEqual(
+            self.config.read_text(encoding="utf-8"),
+            "must be restored after failed commit\n",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

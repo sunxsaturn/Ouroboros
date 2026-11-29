@@ -194,6 +194,7 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
         print("No files changed. Re-run with --apply to restore the allowlisted files.")
         return 0
 
+    safety_snapshot = None
     if any((home / relative).exists() for relative, _ in files):
         safety_snapshot = create_snapshot()
         print(f"Pre-restore safety snapshot: {safety_snapshot}")
@@ -205,24 +206,66 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
         if destination.is_symlink():
             raise SafetyError(f"Refusing symlink destination: {relative}")
         fd, temp_name = tempfile.mkstemp(prefix=".restore-", dir=destination.parent)
+        replaced = False
         try:
             with os.fdopen(fd, "wb") as output, stored.open("rb") as source:
                 shutil.copyfileobj(source, output)
                 output.flush()
                 os.fsync(output.fileno())
-            os.chmod(temp_name, next(r["mode"] for r in manifest["files"] if r["path"] == relative))
+            mode = next(r["mode"] for r in manifest["files"] if r["path"] == relative)
+            os.chmod(temp_name, mode)
             os.replace(temp_name, destination)
+            replaced = True
             directory_fd = os.open(destination.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
             try:
                 os.fsync(directory_fd)
             finally:
                 os.close(directory_fd)
-        except Exception:
+        except Exception as exc:
             try:
                 os.unlink(temp_name)
             except FileNotFoundError:
                 pass
-            raise
+            if replaced:
+                try:
+                    if safety_snapshot is not None:
+                        safety_payload = safety_snapshot / "files" / relative
+                        safety_manifest = json.loads(
+                            (safety_snapshot / "manifest.json").read_text(encoding="utf-8")
+                        )
+                        original_mode = next(
+                            record["mode"] for record in safety_manifest["files"]
+                            if record["path"] == relative
+                        )
+                        rollback_fd, rollback_name = tempfile.mkstemp(
+                            prefix=".rollback-", dir=destination.parent
+                        )
+                        try:
+                            with os.fdopen(rollback_fd, "wb") as output, safety_payload.open("rb") as source:
+                                shutil.copyfileobj(source, output)
+                                output.flush()
+                                os.fsync(output.fileno())
+                            os.chmod(rollback_name, original_mode)
+                            os.replace(rollback_name, destination)
+                        finally:
+                            try:
+                                os.unlink(rollback_name)
+                            except FileNotFoundError:
+                                pass
+                    else:
+                        destination.unlink(missing_ok=True)
+                    directory_fd = os.open(destination.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                    try:
+                        os.fsync(directory_fd)
+                    finally:
+                        os.close(directory_fd)
+                except Exception as rollback_error:
+                    raise SafetyError(
+                        f"Restore failed and rollback could not be confirmed for {relative}."
+                    ) from rollback_error
+            raise SafetyError(
+                f"Restore failed; original configuration preserved for {relative}."
+            ) from exc
         print(f"Restored: {destination}")
     return 0
 
