@@ -54,6 +54,29 @@ class DiagnosticsRedactionTests(unittest.TestCase):
         self.assertEqual(result.count("<IDENTIFIER_REDACTED>"), 3)
         self.assertIn("<MOUNT_PATH>", result)
 
+    def test_redacts_credentials_tokens_private_keys_and_url_auth(self):
+        sample = (
+            "Authorization: Bearer abc.def.ghi "
+            "password='correct horse battery staple' api_key=sk-abcdefghijklmnopqrstuvwxyz "
+            "github=ghp_abcdefghijklmnopqrstuvwxyz123456 "
+            "aws=AKIA1234567890ABCDEF "
+            "url=https://alice:secret@example.invalid/path\n"
+            "-----BEGIN OPENSSH PRIVATE KEY-----\nprivate-material\n"
+            "-----END OPENSSH PRIVATE KEY-----\n"
+        )
+        result = redact(sample)
+        for secret in (
+            "abc.def.ghi", "correct horse battery staple",
+            "sk-abcdefghijklmnopqrstuvwxyz", "ghp_abcdefghijklmnopqrstuvwxyz123456",
+            "AKIA1234567890ABCDEF", "alice:secret@example.invalid",
+            "private-material",
+        ):
+            self.assertNotIn(secret, result)
+        self.assertIn("<SECRET_REDACTED>", result)
+        self.assertIn("<TOKEN_REDACTED>", result)
+        self.assertIn("<URL_CREDENTIALS_REDACTED>", result)
+        self.assertIn("<PRIVATE_KEY_REDACTED>", result)
+
     def test_preserves_non_sensitive_diagnostic_content(self):
         sample = "Kernel: Linux 6.12\nPipeWire: active\nHyprland: running\n"
         self.assertEqual(redact(sample), sample)
