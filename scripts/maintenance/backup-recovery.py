@@ -13,7 +13,6 @@ import json
 import os
 import shutil
 import stat
-import re
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -140,44 +139,20 @@ def create_snapshot() -> Path:
         raise
 
 
-def _unique_json_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise SafetyError("Snapshot manifest contains duplicate JSON keys.")
-        result[key] = value
-    return result
-
-
 def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, Path]]]:
     snapshot = ensure_inside_home(snapshot, home)
     reject_symlink_components(snapshot, home)
     if snapshot.is_symlink() or not snapshot.is_dir():
         raise SafetyError("Snapshot must be an existing, non-symlink directory.")
     manifest_path = snapshot / "manifest.json"
+    if manifest_path.is_symlink() or not manifest_path.is_file():
+        raise SafetyError("Snapshot manifest is missing or unsafe.")
     try:
-        manifest_stat = manifest_path.lstat()
-    except OSError as exc:
-        raise SafetyError("Snapshot manifest is missing or unsafe.") from exc
-    if not stat.S_ISREG(manifest_stat.st_mode):
-        raise SafetyError("Snapshot manifest must be a regular file.")
-    try:
-        manifest = json.loads(
-            manifest_path.read_text(encoding="utf-8"),
-            object_pairs_hook=_unique_json_object,
-        )
-    except (OSError, UnicodeError, json.JSONDecodeError, SafetyError) as exc:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
         raise SafetyError(f"Cannot read snapshot manifest: {exc}") from exc
-    if not isinstance(manifest, dict) or set(manifest) != {
-        "format_version", "created_at", "scope", "files"
-    }:
-        raise SafetyError("Snapshot manifest has an invalid schema.")
-    if isinstance(manifest.get("format_version"), bool) or manifest.get("format_version") != FORMAT_VERSION:
+    if not isinstance(manifest, dict) or manifest.get("format_version") != FORMAT_VERSION:
         raise SafetyError("Unsupported snapshot format version.")
-    if not isinstance(manifest.get("created_at"), str) or not manifest["created_at"]:
-        raise SafetyError("Snapshot manifest has an invalid creation timestamp.")
-    if manifest.get("scope") != "allowlisted-user-configuration":
-        raise SafetyError("Snapshot manifest has an invalid scope.")
     records = manifest.get("files")
     if not isinstance(records, list) or not records:
         raise SafetyError("Snapshot contains no file records.")
@@ -185,29 +160,19 @@ def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, P
     verified = []
     seen = set()
     for record in records:
-        if not isinstance(record, dict) or set(record) != {"path", "sha256", "size", "mode"}:
+        if not isinstance(record, dict):
             raise SafetyError("Snapshot contains an invalid file record.")
         relative = record.get("path")
-        if not isinstance(relative, str) or relative not in ALLOWED_RELATIVE_PATHS or relative in seen:
+        if relative not in ALLOWED_RELATIVE_PATHS or relative in seen:
             raise SafetyError("Snapshot contains an unknown or duplicate path.")
         seen.add(relative)
-        digest = record.get("sha256")
-        size = record.get("size")
-        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
-            raise SafetyError(f"Invalid checksum metadata: {relative}")
-        if isinstance(size, bool) or not isinstance(size, int) or size < 0:
-            raise SafetyError(f"Invalid payload size metadata: {relative}")
         stored = snapshot / "files" / relative
         reject_symlink_components(stored, snapshot)
-        try:
-            payload_stat = stored.lstat()
-        except OSError as exc:
-            raise SafetyError(f"Snapshot file is missing or unsafe: {relative}") from exc
-        if not stat.S_ISREG(payload_stat.st_mode):
-            raise SafetyError(f"Snapshot payload must be a regular file: {relative}")
-        if sha256_file(stored) != digest:
+        if stored.is_symlink() or not stored.is_file():
+            raise SafetyError(f"Snapshot file is missing or unsafe: {relative}")
+        if sha256_file(stored) != record.get("sha256"):
             raise SafetyError(f"Checksum mismatch: {relative}")
-        if payload_stat.st_size != size:
+        if stored.stat().st_size != record.get("size"):
             raise SafetyError(f"Size mismatch: {relative}")
         mode = record.get("mode")
         if isinstance(mode, bool) or mode not in (0o600, 0o640, 0o644):

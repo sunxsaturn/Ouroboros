@@ -1,10 +1,13 @@
-import sys
+import importlib.util
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts" / "maintenance"))
-from redact_diagnostics import redact
+REDACTOR = ROOT / "scripts" / "maintenance" / "redact-diagnostics.py"
+SPEC = importlib.util.spec_from_file_location("redact_diagnostics", REDACTOR)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+redact = MODULE.redact
 
 
 class DiagnosticsRedactionTests(unittest.TestCase):
