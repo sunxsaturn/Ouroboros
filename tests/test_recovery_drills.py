@@ -77,7 +77,7 @@ class RecoveryDrillTests(unittest.TestCase):
         swapped = {"done": False}
 
         def swap_before_open(path, flags, *args, **kwargs):
-            if Path(path) == self.config and not swapped["done"]:
+            if path == self.config.name and kwargs.get("dir_fd") is not None and not swapped["done"]:
                 self.config.unlink()
                 self.config.symlink_to(outside)
                 swapped["done"] = True
@@ -86,7 +86,7 @@ class RecoveryDrillTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
             with mock.patch.object(module.os, "open", side_effect=swap_before_open):
                 with self.assertRaisesRegex(
-                    module.SafetyError, "source changed or became unsafe"
+                    module.SafetyError, "source path changed or became unsafe"
                 ):
                     module.create_snapshot()
 
