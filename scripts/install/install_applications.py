@@ -108,7 +108,7 @@ def flatpak_remote_configured() -> bool:
         return False
 
 
-def preflight(selected: list[dict[str, str]]) -> tuple[list[dict[str, str]], list[str]]:
+def preflight(selected: list[dict[str, str]], flatpak_will_be_installed: bool = False) -> tuple[list[dict[str, str]], list[str]]:
     blockers: list[str] = []
     pending: list[dict[str, str]] = []
     official = [p for p in selected if p["source"] == "official"]
@@ -119,6 +119,10 @@ def preflight(selected: list[dict[str, str]]) -> tuple[list[dict[str, str]], lis
     if official and not shutil.which("sudo"):
         blockers.append("sudo is required for official Arch packages")
     flatpak_available = bool(shutil.which("flatpak")) if flatpak else True
+    if flatpak and not flatpak_available and flatpak_will_be_installed:
+        flatpak_available = bool(shutil.which("pacman")) and run_check(["pacman", "-Si", "flatpak"])
+        if flatpak_available:
+            print("Flatpak will be installed by the base system transaction before application installation.")
     if flatpak and not flatpak_available:
         blockers.append("flatpak is required; install it from the official Arch repositories")
 
@@ -185,6 +189,7 @@ def main() -> int:
     mode.add_argument("--dry-run", action="store_true", help="show the plan without changing the system (default)")
     mode.add_argument("--apply", action="store_true", help="install the selected applications")
     parser.add_argument("--profile", default="desktop", help="profile name (default: desktop)")
+    parser.add_argument("--flatpak-will-be-installed", action="store_true", help="allow first-run preflight when the base transaction will install Flatpak")
     parser.add_argument("--yes", action="store_true", help="skip helper confirmation after unified installer confirmation")
     args = parser.parse_args()
 
@@ -203,7 +208,7 @@ def main() -> int:
         print(f"APPLICATION VALIDATION FAILED: {exc}", file=sys.stderr)
         return 2
 
-    pending, blockers = preflight(selected)
+    pending, blockers = preflight(selected, args.flatpak_will_be_installed)
     print(f"Application profile: {args.profile}")
     print("PLAN ONLY — no package, repository, or configuration changes will be made." if not args.apply else "Preflight complete; preparing the approved package transaction.")
     if selected:
