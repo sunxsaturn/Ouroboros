@@ -69,19 +69,36 @@ class BackupRecoveryTests(unittest.TestCase):
             self.assertEqual(checked.returncode, 4)
             self.assertIn("exceeds the 1 MiB safety limit", checked.stderr)
 
-    def test_deeply_nested_manifest_is_rejected_without_traceback(self):
+    def test_manifest_json_recursion_error_is_rejected_without_traceback(self):
         with tempfile.TemporaryDirectory() as temp:
             home = Path(temp)
             config = home / ".config" / "hypr" / "hyprland.lua"
             config.parent.mkdir(parents=True)
-            config.write_text("safe\n", encoding="utf-8")
+            config.write_text("safe\\n", encoding="utf-8")
             created = self.run_tool(home, "create")
             self.assertEqual(created.returncode, 0, created.stderr)
             snapshot = next((home / ".local/share/arch-hyprland-desktop/backups").glob("snapshot-*"))
-            deeply_nested = ("[" * 12000 + "0" + "]" * 12000).encode("ascii")
-            self.assertLess(len(deeply_nested), 1024 * 1024)
-            (snapshot / "manifest.json").write_bytes(deeply_nested)
-            checked = self.run_tool(home, "verify", snapshot)
+
+            # Inject the decoder failure directly: JSON nesting limits vary by
+            # Python build/runtime, so a byte-depth fixture is not portable.
+            script = (
+                "import importlib.util, sys; "
+                "from unittest.mock import patch; "
+                "spec = importlib.util.spec_from_file_location('backup_recovery', sys.argv[1]); "
+                "module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module); "
+                "patcher = patch.object(module.json, 'loads', side_effect=RecursionError('decoder depth')); "
+                "patcher.start(); "
+                "sys.argv = [sys.argv[1], 'verify', sys.argv[2]]; "
+                "raise SystemExit(module.main())"
+            )
+            env = {**os.environ, "HOME": str(home)}
+            checked = subprocess.run(
+                [sys.executable, "-c", script, str(TOOL), str(snapshot)],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
             self.assertEqual(checked.returncode, 4)
             self.assertIn("Cannot read snapshot manifest", checked.stderr)
             self.assertNotIn("Traceback", checked.stderr)
