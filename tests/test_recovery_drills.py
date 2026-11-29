@@ -1,4 +1,6 @@
 from pathlib import Path
+import contextlib
+import io
 import importlib.util
 import json
 import os
@@ -584,7 +586,7 @@ class RecoveryDrillTests(unittest.TestCase):
             "intended_sha256": module.sha256_file(saved),
             "original_exists": True,
             "original_sha256": module.sha256_file(self.config),
-            "original_mode": 0o600,
+            "original_mode": stat.S_IMODE(self.config.stat().st_mode),
         }
         journal = module.restore_journal_path(self.home)
         journal.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
