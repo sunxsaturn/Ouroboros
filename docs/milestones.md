@@ -6,7 +6,7 @@
 | M1 | Initial application-profile integration | Profile/schema tests and physical-runner checks | Complete: initial implementation validated |
 | M1.1 | Native-first application layer | Repository-qualified `core`/`extra`/`multilib` packages; Flathub fallback prevalidated before native install; AUR forbidden; permissions, updates and physical compatibility tested | In progress — implementation and CI validated; clean-install and compatibility acceptance remain |
 | M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — physical hardware evidence and functional audio confirmed; external magic-packet wake test remains |
-| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-update rollback and redacted diagnostics | In progress — isolated configuration restore/rollback drills and redaction tests pass; updater transaction integration, package inventory metadata and collector enforcement remain |
+| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-update rollback and redacted diagnostics | In progress — alpha.25 physical validation passed (81 tests); independent review and remaining acceptance gates remain |
 | M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Pending |
 | M5 | Dark-fantasy visual refinement | Performance and accessibility checks | Pending |
 | M6 | Wallpaper system | Independent, non-AI source and palette tests | Deferred |
@@ -118,3 +118,8 @@ Fresh shallow clone of the exact alpha.24 branch head tested on the user's physi
 ### M3 allowlisted diagnostics collector — alpha.25
 
 Added `make diagnostics` backed by a fixed allowlist: selected OS-release fields, kernel version, installed package list and failed system-service summary. Commands run without a shell, with a fixed minimal environment, bounded timeout and output, and best-effort redaction. The collector refuses root, does not inspect user files, environment variables, disks, mounts, `/mnt/storage`, browser data or private keys, and does not save or transmit the report. Output requires user review before sharing. Legacy host inventory scripts remain separate and are not the safe-to-share diagnostics interface. Unit tests cover command allowlisting and privacy boundaries. Alpha.25 requires fresh physical validation.
+
+
+### Alpha.25 physical validation — passed
+
+Fresh shallow clone of the exact alpha.25 branch head tested on the user's physical Arch workstation. Manifest validation passed (33 unique base packages); **81 unit tests passed**, zero failures/errors; shell syntax checks passed; final validation exit code: **0**. This includes the new allowlisted diagnostics collector tests. No installer/recovery apply operation or live desktop change was performed. M3 remains open; the result does not establish whole-system rollback or complete recovery acceptance.
