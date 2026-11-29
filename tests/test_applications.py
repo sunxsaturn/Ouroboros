@@ -142,7 +142,7 @@ class ApplicationManifestTests(unittest.TestCase):
              patch.object(install_applications.subprocess, "run") as run, \
              patch.object(install_applications, "run_check") as check:
             run.return_value.returncode = 0
-            run.return_value.stdout = "flathub\\n"
+            run.return_value.stdout = "flathub\n"
             check.side_effect = [False, False]
             result = install_applications.prepare_flatpak_apps(selected)
         self.assertEqual(result, 4)
