@@ -475,4 +475,8 @@ The new status command validates a pending restore journal using a bounded no-fo
 
 ## Alpha.46 — status classification fixture correction
 
-Alpha.45 physical validation ran 104 tests: 103 passed and one new read-only status test failed. The test fixture accidentally created the intended snapshot from the same bytes as the recorded original configuration, so its expected classification was ambiguous. Alpha.46 now creates a distinct intended snapshot, then restores the original bytes before inspecting the journal. This tests classification of the recorded pre-restore state without weakening assertions. The failed Alpha.45 run remains documented; fresh validation is pending.
+Alpha.45 physical validation ran 104 tests: 103 passed and one new read-only status test failed. The test fixture accidentally created the intended snapshot from the same bytes as the recorded original configuration, so its expected classification was ambiguous. Alpha.46 creates a distinct intended snapshot, then restores the original bytes before inspecting the journal. Fresh physical validation on `arch-desktop-primary` passed all **104/104 tests**, manifest and safety validation, audio-profile dry-run, shell syntax, and installer dry-runs. Exit code: **0**. The failed Alpha.45 run remains documented and is not counted as a pass.
+
+## Alpha.47 — pending restore journal boundary tests
+
+Alpha.47 adds isolated regression tests for read-only journal inspection rejecting a FIFO without blocking, a journal larger than the 1 MiB limit before JSON parsing, and a journal whose permissions are not owner-private mode 0600. These tests use only synthetic objects inside disposable test homes; they do not perform recovery, change the live desktop, or access external storage. Fresh physical validation is pending.
