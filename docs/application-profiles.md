@@ -9,6 +9,12 @@ The application installer separates package metadata from orchestration:
 - `scripts/install/install_applications.py` resolves profile inheritance, validates references, checks installed state, verifies package availability and resolves the package transaction in print-only mode.
 - `install.sh` performs the application preflight before the first system change and invokes the selected profile within the one-command workflow.
 
+## Browser: Firefox Nightly
+
+The default `communication` profile installs `firefox-nightly` from the Arch User Repository (AUR), not the stable `firefox` package from the official repositories. The default `desktop` profile includes `communication`, so it also includes Firefox Nightly.
+
+Because AUR build recipes execute third-party build instructions, this package is deliberately subject to the project's AUR safety policy: `--allow-aur` must be explicitly supplied and `paru` must already be installed. The installer does not bootstrap an AUR helper. Firefox Nightly is an experimental development channel and may be less stable than the regular Firefox release.
+
 ## Sources
 
 ### Official Arch repositories
@@ -30,7 +36,7 @@ The unified installer repeats the preflight before showing its apply confirmatio
 ## Commands
 
 ```bash
-bash install.sh --dry-run
+bash install.sh --dry-run --allow-aur
 bash install.sh --dry-run --profile gaming
 bash install.sh --dry-run --profile external --allow-aur
 ```
