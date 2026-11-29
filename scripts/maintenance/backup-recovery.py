@@ -64,6 +64,22 @@ def backup_root(home: Path) -> Path:
     return ensure_inside_home(home / BACKUP_RELATIVE, home)
 
 
+def fsync_directory(path: Path) -> None:
+    """Persist directory-entry changes where the platform supports it."""
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    fd = os.open(path, flags)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def fsync_file(path: Path) -> None:
+    """Flush a completed file's data and metadata to the filesystem."""
+    with path.open("rb") as stream:
+        os.fsync(stream.fileno())
+
+
 def reject_symlink_components(path: Path, stop: Path) -> None:
     try:
         relative = path.relative_to(stop)
@@ -112,6 +128,7 @@ def create_snapshot() -> Path:
             target = temp_dir / "files" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target, follow_symlinks=False)
+            fsync_file(target)
             records.append({
                 "path": relative,
                 "sha256": sha256_file(target),
@@ -124,16 +141,28 @@ def create_snapshot() -> Path:
             "scope": "allowlisted-user-configuration",
             "files": records,
         }
-        (temp_dir / "manifest.json").write_text(
-            json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+        manifest_path = temp_dir / "manifest.json"
+        manifest_path.write_text(
+            json.dumps(manifest, indent=2, sort_keys=True) + "\\n",
             encoding="utf-8",
         )
+        fsync_file(manifest_path)
+        # Persist nested payload directory entries before publishing the snapshot.
+        for directory in sorted(
+            (path for path in temp_dir.rglob("*") if path.is_dir()),
+            key=lambda path: len(path.parts),
+            reverse=True,
+        ):
+            fsync_directory(directory)
+        fsync_directory(temp_dir)
         final = root / f"snapshot-{stamp}"
         suffix = 1
         while final.exists():
             final = root / f"snapshot-{stamp}-{suffix}"
             suffix += 1
         os.replace(temp_dir, final)
+        # Persist the published snapshot name in the backup-root directory.
+        fsync_directory(root)
         return final
     except Exception:
         shutil.rmtree(temp_dir, ignore_errors=True)
