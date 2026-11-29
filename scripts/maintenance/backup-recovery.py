@@ -79,9 +79,6 @@ def create_snapshot() -> Path:
     home = home_dir()
     root = backup_root(home)
     reject_symlink_components(root, home)
-    root.mkdir(parents=True, exist_ok=True)
-    if root.is_symlink():
-        raise SafetyError("Backup directory must not be a symlink.")
 
     entries = []
     for relative in ALLOWED_RELATIVE_PATHS:
@@ -100,6 +97,11 @@ def create_snapshot() -> Path:
 
     if not entries:
         raise SafetyError("No allowlisted project-managed files exist; nothing was backed up.")
+
+    # Validate every source before creating backup directories or files.
+    root.mkdir(parents=True, exist_ok=True)
+    if root.is_symlink():
+        raise SafetyError("Backup directory must not be a symlink.")
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     temp_dir = Path(tempfile.mkdtemp(prefix=".snapshot-", dir=root))
