@@ -396,3 +396,12 @@ A fresh physical Arch run passed manifest validation (33 unique base packages), 
 ## Alpha.39 — nonblocking payload opens and bounded drills
 
 Payload verification and restore-copy opens now include `O_NONBLOCK` alongside `O_NOFOLLOW`, allowing the opened descriptor to be checked with `fstat` and a FIFO to be rejected without waiting for a writer. The checksum diagnostic now matches the established public test contract. Recovery-drill subprocesses have a 10-second timeout so an unexpected hang becomes a bounded test failure instead of stalling the suite. Fresh physical validation is pending. These changes do not broaden the backup scope or permit access to protected storage.
+
+
+## Alpha.39 physical validation — failed
+
+Fresh physical Arch validation passed manifest validation (33 unique base packages), but **4 of 89 unit tests failed** and `make test` exited 2. The FIFO test no longer blocked, confirming the nonblocking open change addressed the hang. The failures were `test_snapshot_checksum_mismatch_is_rejected`, `test_fifo_payload_is_rejected_without_opening_it`, `test_missing_payload_is_rejected`, and `test_truncated_or_corrupted_payload_is_rejected`. The common cause was a broad `SafetyError` wrapper in `load_and_verify`, which replaced precise payload verification diagnostics with a generic message. The checksum diagnostic also treated size mismatch separately from digest mismatch, contrary to the existing truncated-payload test contract. Alpha.39 is not accepted as passed.
+
+## Alpha.40 — preserve precise payload rejection reasons
+
+`load_and_verify` now propagates the specific `SafetyError` from pinned payload verification instead of replacing it with a generic message. Missing files, non-regular objects (including FIFOs), and checksum/size mismatches therefore retain distinct controlled diagnostics. A size or digest mismatch is reported as a checksum mismatch to preserve the established verification contract. The symlink-swap regression now asserts the specific no-follow open refusal. Both backup and recovery test subprocess helpers have bounded 10-second timeouts. Fresh physical validation is pending.
