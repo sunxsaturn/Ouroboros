@@ -55,6 +55,20 @@ class BackupRecoveryTests(unittest.TestCase):
                 "changed config\n",
             )
 
+    def test_oversized_manifest_is_rejected_before_parsing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            config = home / ".config" / "hypr" / "hyprland.lua"
+            config.parent.mkdir(parents=True)
+            config.write_text("safe\n", encoding="utf-8")
+            created = self.run_tool(home, "create")
+            self.assertEqual(created.returncode, 0, created.stderr)
+            snapshot = next((home / ".local/share/arch-hyprland-desktop/backups").glob("snapshot-*"))
+            (snapshot / "manifest.json").write_bytes(b" " * (1024 * 1024 + 1))
+            checked = self.run_tool(home, "verify", snapshot)
+            self.assertEqual(checked.returncode, 4)
+            self.assertIn("exceeds the 1 MiB safety limit", checked.stderr)
+
     def test_snapshot_checksum_mismatch_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             home = Path(temp)
