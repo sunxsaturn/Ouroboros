@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.28` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under alpha.28 validation. This alpha is not a production release.
+> **Status:** `0.1.0-alpha.29` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under alpha.28 validation. This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -78,3 +78,5 @@ Alpha.27 additionally rechecks snapshot payload identity and integrity at the mo
 
 
 Alpha.28 corrects the race-hardening regression test to assert the public restore failure contract and separately inspect the chained safety cause. The first alpha.27 physical run exposed an assertion mismatch: restore correctly wrapped the lower-level payload rejection in its documented `original configuration preserved` error, while the test expected the inner message at the top level.
+
+Alpha.29 fixes the regression's expected newline literal; alpha.28 physical validation exposed this test-only assertion typo after the restore safety behavior and chained error checks passed.
