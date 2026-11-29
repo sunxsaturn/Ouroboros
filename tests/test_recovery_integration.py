@@ -307,5 +307,47 @@ raise SystemExit(module.main())
         self.assertEqual(journal.read_bytes(), journal_before)
 
 
+    def test_journal_cleanup_sync_failure_reports_unlink_durability_uncertainty(self):
+        snapshot = self.create_snapshot()
+        self.config.write_bytes(self.changed)
+        bootstrap = r"""
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("backup_recovery", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+original_sync = module.fsync_directory
+backup_root = Path.home() / ".local/share/arch-hyprland-desktop/backups"
+root_syncs = 0
+def fail_journal_cleanup_sync(path):
+    global root_syncs
+    if Path(path) == backup_root:
+        root_syncs += 1
+        # 1: pre-restore safety snapshot publication
+        # 2: pending-journal publication
+        # 3: journal unlink after the destination has been synced
+        if root_syncs == 3:
+            raise OSError("injected restore-journal cleanup directory sync failure")
+    return original_sync(path)
+module.fsync_directory = fail_journal_cleanup_sync
+sys.argv = [sys.argv[1], "restore", sys.argv[2], "--apply"]
+raise SystemExit(module.main())
+"""
+        result = self.run_injected_cli(bootstrap, snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("Restore replacement and destination-directory sync completed", result.stderr)
+        self.assertIn("journal was removed from the current filesystem namespace", result.stderr)
+        self.assertIn("crash durability of the removal is unconfirmed", result.stderr)
+        self.assertIn("journal may reappear after a crash", result.stderr)
+        self.assertEqual(self.config.read_bytes(), self.original)
+
+        journal = self.home / BACKUP_RELATIVE / "restore-pending.json"
+        self.assertFalse(journal.exists(), "unlink is visible in the current namespace despite failed fsync")
+        status = self.run_cli("status")
+        self.assertEqual(status.returncode, 0, status.stderr)
+        self.assertIn("No pending restore transaction", status.stdout)
+        self.assertEqual(self.config.read_bytes(), self.original)
+
+
 if __name__ == "__main__":
     unittest.main()
