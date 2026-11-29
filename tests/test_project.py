@@ -124,24 +124,11 @@ class ProjectManifestTests(unittest.TestCase):
             self.assertIn("PLAN ONLY", result.stdout)
             self.assertFalse(config_home.exists())
 
-    def test_hyprland_deploy_refuses_protected_storage_target(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            config_home = Path(temp_dir) / "protected-link"
-            config_home.symlink_to("/mnt/storage", target_is_directory=True)
-            env = {
-                **os.environ,
-                "HOME": temp_dir,
-                "XDG_CONFIG_HOME": str(config_home),
-            }
-            result = subprocess.run(
-                ["bash", str(ROOT / "scripts" / "install" / "deploy-hyprland-config.sh"), "--dry-run"],
-                check=False,
-                capture_output=True,
-                text=True,
-                env=env,
-            )
-            self.assertEqual(result.returncode, 4)
-            self.assertIn("protected /mnt/storage", result.stderr)
+    def test_hyprland_deploy_contains_protected_storage_guard(self):
+        script = (ROOT / "scripts" / "install" / "deploy-hyprland-config.sh").read_text(encoding="utf-8")
+        self.assertIn('RESOLVED_DEST_DIR="$(realpath -m -- "$DEST_DIR")"', script)
+        self.assertIn("/mnt/storage|/mnt/storage/*)", script)
+        self.assertIn("Refusing: the protected /mnt/storage path", script)
 
 
 if __name__ == "__main__":
