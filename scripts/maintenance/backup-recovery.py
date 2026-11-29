@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Safe, allowlisted snapshots for Arch Hyprland Desktop.
+
+Only the project-managed Hyprland Lua config is included in this first M3
+increment. Restore is plan-only unless --apply is supplied. No sudo, package
+changes, service changes, mount traversal, or access to /mnt/storage occurs.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import stat
+import sys
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+FORMAT_VERSION = 1
+ALLOWED_RELATIVE_PATHS = (".config/hypr/hyprland.lua",)
+BACKUP_RELATIVE = Path(".local/share/arch-hyprland-desktop/backups")
+PROTECTED = Path("/mnt/storage")
+
+
+class SafetyError(Exception):
+    pass
+
+
+def home_dir() -> Path:
+    return Path(os.environ.get("HOME", str(Path.home()))).expanduser().absolute()
+
+
+def ensure_inside_home(path: Path, home: Path) -> Path:
+    absolute = Path(os.path.abspath(path))
+    try:
+        absolute.relative_to(home)
+    except ValueError as exc:
+        raise SafetyError("Refusing a path outside the current user's home directory.") from exc
+    if absolute == PROTECTED or PROTECTED in absolute.parents:
+        raise SafetyError("Refusing any path under the protected /mnt/storage location.")
+    return absolute
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def backup_root(home: Path) -> Path:
+    return ensure_inside_home(home / BACKUP_RELATIVE, home)
+
+
+def reject_symlink_components(path: Path, stop: Path) -> None:
+    current = path
+    while current != stop and current != current.parent:
+        if current.is_symlink():
+            raise SafetyError(f"Refusing symlink path component: {current}")
+        current = current.parent
+    if current != stop and stop not in path.parents:
+        raise SafetyError("Path is not contained by the expected home directory.")
+
+
+def create_snapshot() -> Path:
+    home = home_dir()
+    root = backup_root(home)
+    reject_symlink_components(root, home)
+    root.mkdir(parents=True, exist_ok=True)
+    if root.is_symlink():
+        raise SafetyError("Backup directory must not be a symlink.")
+
+    entries = []
+    for relative in ALLOWED_RELATIVE_PATHS:
+        source = ensure_inside_home(home / relative, home)
+        reject_symlink_components(source, home)
+        if source.is_symlink():
+            raise SafetyError(f"Refusing symlink source: {relative}")
+        if not source.exists():
+            continue
+        if not source.is_file():
+            raise SafetyError(f"Refusing non-regular source: {relative}")
+        entries.append((relative, source))
+
+    if not entries:
+        raise SafetyError("No allowlisted project-managed files exist; nothing was backed up.")
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    temp_dir = Path(tempfile.mkdtemp(prefix=".snapshot-", dir=root))
+    try:
+        records = []
+        for relative, source in entries:
+            target = temp_dir / "files" / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target, follow_symlinks=False)
+            records.append({
+                "path": relative,
+                "sha256": sha256_file(target),
+                "size": target.stat().st_size,
+                "mode": stat.S_IMODE(source.stat().st_mode),
+            })
+        manifest = {
+            "format_version": FORMAT_VERSION,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "scope": "allowlisted-user-configuration",
+            "files": records,
+        }
+        (temp_dir / "manifest.json").write_text(
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        final = root / f"snapshot-{stamp}"
+        suffix = 1
+        while final.exists():
+            final = root / f"snapshot-{stamp}-{suffix}"
+            suffix += 1
+        os.replace(temp_dir, final)
+        return final
+    except Exception:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        raise
+
+
+def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, Path]]]:
+    snapshot = snapshot.absolute()
+    if snapshot.is_symlink() or not snapshot.is_dir():
+        raise SafetyError("Snapshot must be an existing, non-symlink directory.")
+    manifest_path = snapshot / "manifest.json"
+    if manifest_path.is_symlink() or not manifest_path.is_file():
+        raise SafetyError("Snapshot manifest is missing or unsafe.")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SafetyError(f"Cannot read snapshot manifest: {exc}") from exc
+    if manifest.get("format_version") != FORMAT_VERSION:
+        raise SafetyError("Unsupported snapshot format version.")
+    records = manifest.get("files")
+    if not isinstance(records, list) or not records:
+        raise SafetyError("Snapshot contains no file records.")
+
+    verified = []
+    seen = set()
+    for record in records:
+        relative = record.get("path")
+        if relative not in ALLOWED_RELATIVE_PATHS or relative in seen:
+            raise SafetyError("Snapshot contains an unknown or duplicate path.")
+        seen.add(relative)
+        stored = snapshot / "files" / relative
+        if stored.is_symlink() or not stored.is_file():
+            raise SafetyError(f"Snapshot file is missing or unsafe: {relative}")
+        if sha256_file(stored) != record.get("sha256"):
+            raise SafetyError(f"Checksum mismatch: {relative}")
+        if stored.stat().st_size != record.get("size"):
+            raise SafetyError(f"Size mismatch: {relative}")
+        destination = ensure_inside_home(home / relative, home)
+        reject_symlink_components(destination, home)
+        verified.append((relative, stored))
+    return manifest, verified
+
+
+def restore_snapshot(snapshot: Path, apply: bool) -> int:
+    home = home_dir()
+    manifest, files = load_and_verify(snapshot, home)
+    print(f"Snapshot verified: {snapshot}")
+    print(f"Created: {manifest.get('created_at', 'unknown')}")
+    for relative, _ in files:
+        print(f"{'RESTORE' if apply else 'PLAN ONLY'}: {relative}")
+    if not apply:
+        print("No files changed. Re-run with --apply to restore the allowlisted files.")
+        return 0
+
+    for relative, stored in files:
+        destination = ensure_inside_home(home / relative, home)
+        reject_symlink_components(destination, home)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if destination.is_symlink():
+            raise SafetyError(f"Refusing symlink destination: {relative}")
+        fd, temp_name = tempfile.mkstemp(prefix=".restore-", dir=destination.parent)
+        try:
+            with os.fdopen(fd, "wb") as output, stored.open("rb") as source:
+                shutil.copyfileobj(source, output)
+                output.flush()
+                os.fsync(output.fileno())
+            os.chmod(temp_name, int(next(r["mode"] for r in manifest["files"] if r["path"] == relative)))
+            os.replace(temp_name, destination)
+        except Exception:
+            try:
+                os.unlink(temp_name)
+            except FileNotFoundError:
+                pass
+            raise
+        print(f"Restored: {destination}")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("create", help="create a verified snapshot of allowlisted config")
+    verify = sub.add_parser("verify", help="verify a snapshot without changing files")
+    verify.add_argument("snapshot", type=Path)
+    restore = sub.add_parser("restore", help="plan a restore; --apply is required to write")
+    restore.add_argument("snapshot", type=Path)
+    restore.add_argument("--apply", action="store_true", help="perform the restore")
+    args = parser.parse_args()
+
+    if os.geteuid() == 0:
+        print("Refusing: run this user-configuration tool as the normal desktop user, never with sudo.", file=sys.stderr)
+        return 3
+    try:
+        if args.command == "create":
+            snapshot = create_snapshot()
+            manifest, files = load_and_verify(snapshot, home_dir())
+            print(f"Snapshot created and verified: {snapshot}")
+            for record in manifest["files"]:
+                print(f"Saved: {record['path']} ({record['size']} bytes, SHA-256 {record['sha256']})")
+            return 0
+        if args.command == "verify":
+            manifest, files = load_and_verify(args.snapshot, home_dir())
+            print(f"PASS: {len(files)} allowlisted file(s) verified.")
+            return 0
+        if args.command == "restore":
+            return restore_snapshot(args.snapshot, args.apply)
+    except (OSError, SafetyError, ValueError, KeyError, TypeError) as exc:
+        print(f"Refusing: {exc}", file=sys.stderr)
+        return 4
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
