@@ -479,7 +479,7 @@ class RecoveryDrillTests(unittest.TestCase):
 
     def test_interrupted_after_replace_leaves_pending_journal(self):
         snapshot = self.snapshot()
-        self.config.write_text("changed before interrupted restore\\n", encoding="utf-8")
+        self.config.write_text("changed before interrupted restore\n", encoding="utf-8")
         module = self.load_module()
         real_replace = os.replace
         class SimulatedProcessInterruption(BaseException):
@@ -497,7 +497,7 @@ class RecoveryDrillTests(unittest.TestCase):
         journal = module.restore_journal_path(self.home)
         self.assertTrue(journal.is_file())
         self.assertEqual(json.loads(journal.read_text())["state"], "prepared")
-        self.assertEqual(self.config.read_text(), "original configuration\\n")
+        self.assertEqual(self.config.read_text(), "original configuration\n")
 
     def test_new_restore_refuses_to_overwrite_interrupted_transaction(self):
         snapshot = self.snapshot()
@@ -536,13 +536,12 @@ class RecoveryDrillTests(unittest.TestCase):
         self.config.write_text("pre-restore configuration\\n")
         module = self.load_module()
         real_sync = module.fsync_directory
-        failed = {"destination": False}
+        attempts = {"destination": 0}
         def fail_both_destination_syncs(path):
             if Path(path) == self.config.parent:
-                if not failed["destination"]:
-                    failed["destination"] = True
-                else:
-                    raise OSError("simulated rollback directory sync failure")
+                attempts["destination"] += 1
+                if attempts["destination"] >= 1:
+                    raise OSError("simulated destination/rollback directory sync failure")
             return real_sync(path)
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
             with mock.patch.object(module, "fsync_directory", side_effect=fail_both_destination_syncs):
