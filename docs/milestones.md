@@ -4,8 +4,8 @@
 |---|---|---|---|
 | M0 | Installer foundation, safety policies, tests and physical-runner CI | Main-branch CI passes; physical desktop boots into Hyprland | Complete |
 | M1 | Initial application-profile integration | Profile/schema tests and physical-runner checks | Complete: initial implementation validated |
-| M1.1 | Native-first application layer | Repository-qualified `core`/`extra`/`multilib` packages; Flathub fallback prevalidated before native install; AUR forbidden; permissions, updates and physical compatibility tested | In progress — major priority |
-| M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio, network, keyboard, storage and persistent WOL checks | Baseline verified; end-to-end audio playback and magic-packet wake test remain |
+| M1.1 | Native-first application layer | Repository-qualified `core`/`extra`/`multilib` packages; Flathub fallback prevalidated before native install; AUR forbidden; permissions, updates and physical compatibility tested | In progress — implementation and CI validated; clean-install and compatibility acceptance remain |
+| M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio, network, keyboard and persistent WOL checks | In progress — desktop boot and physical-runner CI confirmed; recorded hardware evidence, end-to-end audio and external magic-packet wake test remain |
 | M3 | Backup, recovery, rollback and diagnostics | Backup restore drill and failed-update rollback evidence | Pending |
 | M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Pending |
 | M5 | Dark-fantasy visual refinement | Performance and accessibility checks | Pending |
@@ -17,7 +17,7 @@ This is a major project priority and a strict project rule:
 
 1. Prefer native application packages from the official Arch Linux repositories.
 2. Use Flatpak from Flathub only when no suitable official native package is available.
-3. Never use the AUR: no AUR helpers, PKGBUILDs, makepkg-based AUR builds or third-party native repositories.
+3. Never use the AUR: no AUR helpers, PKGBUILDs, `makepkg`-based AUR builds or third-party native repositories.
 4. Native application packages are installed directly with pacman; no package helper is permitted.
 5. Flatpak itself is installed from the official Arch repositories only when a selected fallback requires it.
 6. Use one fixed Flathub remote and explicit app IDs/branches.
@@ -25,7 +25,7 @@ This is a major project priority and a strict project rule:
 
 The application manifest permits only `official` and `flatpak` sources. Unknown sources, including `aur`, are rejected. If an official package is unavailable and no Flatpak fallback is explicitly declared, preflight blocks rather than searching for an AUR package.
 
-Acceptance requires deterministic manifest validation, clean-install bootstrap, official package availability checks, app/branch verification, update behavior, explicit user approval, reproducible CI coverage and physical testing of audio, GPU, gamepad, external library and desktop integration. A green unit-test run alone does not establish application compatibility.
+Acceptance requires deterministic manifest validation, clean-install bootstrap, official package availability checks, app/branch verification, update behavior, explicit user approval, reproducible CI coverage and physical testing of audio, GPU, gamepad, external library and desktop integration. Green unit-test and preflight runs validate automation, not complete application compatibility.
 
 ## Project boundary
 
