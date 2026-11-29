@@ -367,4 +367,13 @@ the external sentinel remains unchanged, and checks that no snapshot is
 published. This closes the tested intermediate-component symlink traversal
 race on the supported Linux platform; it does not claim protection against
 every hostile concurrent mutation of the home directory's ancestors.
-Physical validation is pending. M3 remains open.
+The first physical validation failed: 86 of 88 unit tests passed, while both new source-race regressions stopped at the capability precheck. The tests wrap `os.open` for deterministic fault injection; checking the wrapped function's identity against `os.supports_dir_fd` incorrectly reported descriptor-relative opening as unavailable. Alpha.36 is recorded as failed overall. Alpha.37 captures the platform capability at module import, before test hooks can wrap `os.open`; fresh physical validation is pending. M3 remains open.
+
+
+## Alpha.36 physical validation — failed
+
+A fresh physical Arch run passed manifest validation but failed two of 88 unit tests: `test_source_parent_replaced_by_symlink_during_walk_is_rejected` and `test_source_replaced_by_symlink_before_snapshot_open_is_rejected`. Both failures occurred because the capability check compared the monkeypatched `os.open` test hook against `os.supports_dir_fd`, rather than checking the platform's original capability. The tests therefore stopped before executing their race simulations. Alpha.36 is not accepted as a pass. No installer or recovery apply ran against the working desktop.
+
+## Alpha.37 — stable descriptor-relative capability detection
+
+The platform's `os.open` descriptor-relative capability is now captured when the recovery module is imported. Runtime checks use that captured capability instead of comparing a potentially wrapped function object. This preserves fail-closed behavior on platforms without `dir_fd` support while allowing deterministic fault-injection wrappers to exercise the source traversal code. The two alpha.36 regressions remain unchanged and must now reach their intended symlink-swap simulations. Fresh physical validation is pending.
