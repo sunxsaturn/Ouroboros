@@ -191,6 +191,18 @@ class RecoveryDrillTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.config.read_text(encoding="utf-8"), "original configuration\n")
 
+    def test_snapshot_artifacts_are_private_even_for_readable_source(self):
+        self.config.chmod(0o644)
+        snapshot = self.snapshot()
+        backup_root = snapshot.parent
+        payload = snapshot / "files/.config/hypr/hyprland.lua"
+        manifest = snapshot / "manifest.json"
+
+        self.assertEqual(stat.S_IMODE(backup_root.stat().st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(snapshot.stat().st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(payload.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(manifest.stat().st_mode), 0o600)
+
     def load_module(self):
         spec = importlib.util.spec_from_file_location("backup_recovery_under_test", TOOL)
         module = importlib.util.module_from_spec(spec)
