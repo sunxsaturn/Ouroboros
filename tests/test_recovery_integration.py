@@ -260,5 +260,52 @@ raise SystemExit(module.main())
         self.assertIn("No pending restore transaction", status.stdout)
 
 
+    def test_journal_publication_sync_failure_retains_inspectable_journal(self):
+        snapshot = self.create_snapshot()
+        self.config.write_bytes(self.changed)
+        bootstrap = r"""
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("backup_recovery", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+original_sync = module.fsync_directory
+backup_root = Path.home() / ".local/share/arch-hyprland-desktop/backups"
+root_syncs = 0
+def fail_journal_publication_sync(path):
+    global root_syncs
+    if Path(path) == backup_root:
+        root_syncs += 1
+        if root_syncs == 2:
+            raise OSError("injected restore-journal publication sync failure")
+    return original_sync(path)
+module.fsync_directory = fail_journal_publication_sync
+sys.argv = [sys.argv[1], "restore", sys.argv[2], "--apply"]
+raise SystemExit(module.main())
+"""
+        result = self.run_injected_cli(bootstrap, snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("journal was published", result.stderr)
+        self.assertIn("crash durability is unconfirmed", result.stderr)
+        self.assertIn("original configuration was not replaced", result.stderr)
+        self.assertEqual(self.config.read_bytes(), self.changed)
+
+        journal = self.home / BACKUP_RELATIVE / "restore-pending.json"
+        self.assertTrue(journal.is_file())
+        self.assertEqual(journal.stat().st_mode & 0o777, 0o600)
+        journal_before = journal.read_bytes()
+        status = self.run_cli("status")
+        self.assertEqual(status.returncode, 0, status.stderr)
+        self.assertIn("Pending restore journal: valid", status.stdout)
+        self.assertIn("matches the recorded pre-restore configuration", status.stdout)
+        self.assertEqual(journal.read_bytes(), journal_before)
+        self.assertEqual(self.config.read_bytes(), self.changed)
+
+        refused = self.run_cli("restore", snapshot, "--apply")
+        self.assertEqual(refused.returncode, 4)
+        self.assertIn("unfinished restore transaction", refused.stderr)
+        self.assertEqual(journal.read_bytes(), journal_before)
+
+
 if __name__ == "__main__":
     unittest.main()
