@@ -2,22 +2,24 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.9` — M0 foundation and M1 application-profile integration passed static and physical-runner CI. Application availability and dependency preflight passed on the physical runner. No applications were installed on the working desktop. This alpha is not a production release; clean-install validation remains outstanding.
+> **Status:** `0.1.0-alpha.10` — M0 foundation and M1 application-profile integration passed static and physical-runner CI. M2 read-only hardware diagnostics and acceptance procedure are in place; physical acceptance remains pending. This alpha is not a production release; clean-install validation remains outstanding.
 
 ## Quick installation
 
-On a clean Arch installation, paste this as one command:
+On a clean Arch installation, the default desktop profile includes Firefox Nightly from the AUR. Install and configure `paru` first, then paste this as one command:
 
 ```bash
-sudo pacman -S --needed git python && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
+sudo pacman -S --needed git python && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply --allow-aur
 ```
 
-The default `desktop` profile includes communication and audio applications. Select another profile with `--profile NAME`; available profiles are `desktop`, `communication`, `audio`, `gaming`, `external` and `full`. The `full` profile includes all profiles, including AUR packages, and therefore requires explicit `--allow-aur` plus an already-installed `paru` helper. The installer never bootstraps an AUR helper.
+The default `desktop` profile includes communication and audio applications. Firefox Nightly is the browser; the stable `firefox` package is not selected. The Nightly package is an AUR package, so the default profile requires explicit `--allow-aur` and an already-installed `paru` helper. The installer will not bootstrap an AUR helper.
+
+Select another profile with `--profile NAME`; available profiles are `desktop`, `communication`, `audio`, `gaming`, `external` and `full`. Profiles containing AUR packages require `--allow-aur` plus an existing `paru`.
 
 For a plan without changes:
 
 ```bash
-bash install.sh --dry-run
+bash install.sh --dry-run --allow-aur
 bash install.sh --dry-run --profile gaming
 bash install.sh --dry-run --profile external --allow-aur
 ```
@@ -28,14 +30,14 @@ Profiles are declared in `manifests/applications.toml`. The installer resolves i
 
 | Profile | Applications | Source |
 |---|---|---|
-| `desktop` | Communication + audio | Official Arch repositories |
-| `communication` | Firefox | Official Arch repositories |
+| `desktop` | Firefox Nightly, EasyEffects, qpwgraph, Guitarix, Calf | Mixed; AUR opt-in required |
+| `communication` | Firefox Nightly | AUR; opt-in only |
 | `audio` | EasyEffects, qpwgraph, Guitarix, Calf | Official Arch repositories |
 | `gaming` | Steam, RPCS3, Prism Launcher | Official Arch repositories |
 | `external` | Discord, Spotify, Whatsie, REAPER, Heroic Games Launcher | AUR; opt-in only |
 | `full` | All profiles | Mixed; AUR opt-in required |
 
-AUR packages execute third-party build scripts. They are excluded by default, require `--allow-aur`, and require `paru` to be installed already. The installer runs `paru` as the normal user, never as root, and does not automatically install helpers or add third-party repositories. Review PKGBUILDs and their dependencies before approving an AUR transaction.
+AUR packages execute third-party build scripts. They are excluded unless `--allow-aur` is supplied, and require `paru` to be installed already. The installer runs `paru` as the normal user, never as root, and does not automatically install helpers or add third-party repositories. Review PKGBUILDs and their dependencies before approving an AUR transaction.
 
 The preflight checks the configured package metadata and installed package database. If metadata is stale or a package is unavailable, it stops before changing the system. Official package dependencies are resolved by pacman during the explicitly approved transaction; AUR dependencies are handled by paru.
 
@@ -72,8 +74,8 @@ install.sh           Unified one-command installation entry point
 ## Milestones
 
 - **M0 — Installer foundation:** validated.
-- **M1 — Application integration:** implementation in alpha; awaiting CI acceptance.
-- **M2 — Physical hardware integration:** baseline verified; remaining acceptance evidence documented in `docs/milestones.md`.
+- **M1 — Application integration:** validated by static and physical-runner CI.
+- **M2 — Physical hardware integration:** diagnostics and acceptance procedure added; physical evidence pending.
 - **M3 — Recovery and diagnostics.**
 - **M4 — Control Center and System Manager.**
 - **M5 — Visual refinement.**
