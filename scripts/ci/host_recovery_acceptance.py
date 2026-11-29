@@ -2,6 +2,7 @@
 """Non-destructive acceptance against the real Arch user's Hyprland config."""
 from __future__ import annotations
 
+import argparse
 import os
 import pwd
 import re
@@ -10,7 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-RECOVERY = Path("scripts/maintenance/backup-recovery.py")
+ROOT = Path(__file__).resolve().parents[2]
+RECOVERY = ROOT / "scripts" / "maintenance" / "backup-recovery.py"
 RELATIVE = Path(".config/hypr/hyprland.lua")
 BACKUPS = Path(".local/share/arch-hyprland-desktop/backups")
 
@@ -29,6 +31,9 @@ def run(*args: str) -> str:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--local", action="store_true", help="run from the active user's terminal")
+    args = parser.parse_args()
     if os.geteuid() == 0:
         raise RuntimeError("Refusing to run as root.")
     home = Path(os.environ["HOME"])
@@ -38,7 +43,7 @@ def main() -> int:
         raise RuntimeError("Refusing a protected home location.")
     if pwd.getpwuid(os.geteuid()).pw_dir != str(home):
         raise RuntimeError("HOME does not match the account database.")
-    if os.environ.get("GITHUB_REF") != "refs/heads/host-acceptance/alpha56":
+    if not args.local and os.environ.get("GITHUB_REF") != "refs/heads/host-acceptance/alpha56":
         raise RuntimeError("Refusing an unexpected workflow ref.")
     os_release = Path("/etc/os-release").read_text(encoding="utf-8")
     if not re.search(r"^ID=arch$", os_release, re.MULTILINE):
