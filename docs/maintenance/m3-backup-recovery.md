@@ -347,3 +347,24 @@ change, mount operation or protected-storage access was performed. This
 validates the alpha.35 test suite and scripts, not whole-system rollback,
 package rollback or power-loss recovery. M3 remains open pending further
 recovery-edge-case coverage and independent acceptance review.
+
+
+## Alpha.36 — pin source parent directories during traversal
+
+Alpha.35 pinned the final source file descriptor but still resolved parent
+directories by pathname. A concurrent replacement of an intermediate directory
+with a symlink could therefore redirect the final open outside the intended
+directory tree. Alpha.36 walks the allowlisted relative path from an opened home
+directory descriptor. Each parent component is opened relative to the already
+pinned descriptor using directory and no-follow flags; the final regular file
+is opened relative to the pinned parent descriptor. The implementation fails
+closed if the platform lacks the required descriptor-relative/no-follow
+capabilities.
+
+The new regression replaces the source's `.config` parent with a symlink
+immediately before that component is opened. It verifies rejection, confirms
+the external sentinel remains unchanged, and checks that no snapshot is
+published. This closes the tested intermediate-component symlink traversal
+race on the supported Linux platform; it does not claim protection against
+every hostile concurrent mutation of the home directory's ancestors.
+Physical validation is pending. M3 remains open.
