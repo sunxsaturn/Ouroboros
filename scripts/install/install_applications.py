@@ -174,7 +174,8 @@ def install_official_apps(packages: list[dict[str, str]]) -> int:
     ).returncode
 
 
-def install_flatpak_apps(packages: list[dict[str, str]]) -> int:
+def prepare_flatpak_apps(packages: list[dict[str, str]]) -> int:
+    """Prepare and validate every fallback before native app installation."""
     if not packages:
         return 0
     if not shutil.which("flatpak"):
@@ -183,9 +184,16 @@ def install_flatpak_apps(packages: list[dict[str, str]]) -> int:
         )
         if result.returncode:
             return result.returncode
-    if not run_check(["flatpak", "remotes", "--columns=name"]):
+    try:
+        result = subprocess.run(
+            ["flatpak", "remotes", "--columns=name"], capture_output=True,
+            text=True, check=False
+        )
+    except OSError:
         return 4
-    if not flatpak_remote_configured():
+    if result.returncode:
+        return result.returncode
+    if "flathub" not in result.stdout.split():
         result = subprocess.run(
             ["sudo", "flatpak", "remote-add", "--system", "--if-not-exists",
              "flathub", FLATHUB_URL], check=False
@@ -199,14 +207,18 @@ def install_flatpak_apps(packages: list[dict[str, str]]) -> int:
         ):
             print(f"BLOCKED — Flathub application or branch unavailable: {ref}", file=sys.stderr)
             return 4
+    return 0
+
+
+def install_flatpak_apps(packages: list[dict[str, str]]) -> int:
     refs = [flatpak_ref(p) for p in packages
             if not run_check(["flatpak", "info", "--system", flatpak_ref(p)])]
-    if refs:
-        return subprocess.run(
-            ["sudo", "flatpak", "install", "--system", "--noninteractive",
-             "--assumeyes", "flathub", *refs], check=False
-        ).returncode
-    return 0
+    if not refs:
+        return 0
+    return subprocess.run(
+        ["sudo", "flatpak", "install", "--system", "--noninteractive",
+         "--assumeyes", "flathub", *refs], check=False
+    ).returncode
 
 
 def main() -> int:
@@ -256,7 +268,7 @@ def main() -> int:
         return 0
     if not args.apply:
         if flatpak_pending and not flatpak_remote_configured():
-            print("Flathub will be configured only during the approved apply run.")
+            print("Flathub will be configured and fallback refs verified during the approved apply run, before native app installation.")
         print("Preflight passed; official native packages will be installed before Flatpak fallbacks.")
         return 0
     if not args.yes:
@@ -264,6 +276,10 @@ def main() -> int:
         if answer not in {"y", "yes"}:
             print("Application installation cancelled.")
             return 0
+    # Resolve and validate all Flatpak fallbacks before installing native applications.
+    result = prepare_flatpak_apps(flatpak_pending)
+    if result:
+        return result
     result = install_official_apps(native_pending)
     if result:
         return result
