@@ -212,3 +212,8 @@ The collector does not inspect home directories, environment variables, disks, m
 ## Alpha.25 physical validation — passed
 
 A fresh shallow clone of the exact alpha.25 branch head was tested on the user's physical Arch workstation. Manifest validation passed (33 unique base packages); **81 unit tests passed** with zero failures/errors; shell syntax checks passed; final validation exit code was **0**. This includes the alpha.25 collector's command allowlist, shell-free execution, minimal environment, timeout/output bounds, redaction and no-file/no-network-output tests. The validation used disposable test homes and synthetic files; no installer or recovery apply operation was run against the working desktop. It does not establish whole-system rollback, package rollback, or a power-loss guarantee. M3 remains open pending further recovery-edge-case work and independent acceptance review.
+
+
+## Private snapshot artifacts — alpha.26
+
+Recovery snapshots are private regardless of the source configuration file's original read permissions. The backup root is restricted to mode 0700, each published snapshot directory is created owner-only, copied payload files are set to mode 0600, and the manifest is set to mode 0600 before it is synced. This prevents a source file that is mode 0644 from becoming a world-readable backup artifact. Restore continues to apply the original validated mode recorded in the manifest to the destination configuration; the stored backup copy itself remains private. A regression test verifies all four permission boundaries using a deliberately world-readable synthetic source. Alpha.26 requires fresh physical validation.
