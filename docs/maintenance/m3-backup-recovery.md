@@ -200,3 +200,10 @@ This is recovery metadata, not a package rollback mechanism. It does not save pa
 ## Alpha.24 physical validation — passed
 
 Fresh shallow clone of the exact alpha.24 branch head tested on the user's physical Arch workstation. Manifest validation passed (33 unique base packages); **75 unit tests passed**, zero failures/errors; shell syntax checks passed; final validation exit code **0**. Package inventory tests confirmed read-only Pacman queries, parsing and consistency checks, failure-stop behavior, atomic mode-0600 output, symlink refusal and installer ordering. No package or system mutation was performed by this validation. Inventory is metadata only and does not provide package rollback.
+
+
+## Allowlisted local diagnostics collector — alpha.25
+
+Use `make diagnostics` (or run `python scripts/maintenance/collect-diagnostics.py`) to emit a small report to stdout. The collector uses a fixed command allowlist only: selected `/etc/os-release` fields, `uname -sr`, `pacman -Q`, and `systemctl --failed --no-legend --plain`. It invokes commands without a shell, supplies a minimal fixed environment, uses an eight-second per-command timeout, bounds each captured output section, and passes all text through the best-effort redactor. It refuses to run as root.
+
+The collector does not inspect home directories, environment variables, disks, mount tables, `/mnt/storage`, device identifiers, browser data, private keys or application files. It does not create a report file, upload data or use the network. Output is displayed only in the terminal; the user must review it before sharing. The legacy host baseline/hardware collectors are separate local inventory tools and are not the safe shareable diagnostics interface. Tests verify the exact command allowlist, shell-free invocation, minimal environment, timeouts, output bounds, redaction and absence of file/network output paths. Redaction remains best-effort and does not guarantee arbitrary secrets are removed.
