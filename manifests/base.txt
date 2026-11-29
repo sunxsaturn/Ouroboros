@@ -1,0 +1,32 @@
+# Official Arch repository packages for the minimum desktop foundation.
+# No AUR packages are used in this milestone.
+amd-ucode
+base
+bluez
+bluez-utils
+hyprland
+kitty
+mesa
+networkmanager
+noto-fonts
+pipewire
+pipewire-alsa
+pipewire-audio
+pipewire-pulse
+polkit
+polkit-gnome
+qt6-wayland
+sddm
+sudo
+vulkan-radeon
+vulkan-tools
+waybar
+wireplumber
+xorg-xwayland
+xdg-desktop-portal
+xdg-desktop-portal-gtk
+xdg-desktop-portal-hyprland
+zsh
+fuzzel
+linux
+linux-firmware

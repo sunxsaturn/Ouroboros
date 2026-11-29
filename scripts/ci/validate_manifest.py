@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Validate project manifests and safety-critical defaults using stdlib only."""
+from __future__ import annotations
+
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PACKAGE_RE = re.compile(r"^[a-z0-9][a-z0-9@._+:-]*$")
+
+
+def read_packages(path: Path) -> list[str]:
+    packages: list[str] = []
+    for line_number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        entry = raw.split("#", 1)[0].strip()
+        if not entry:
+            continue
+        if not PACKAGE_RE.fullmatch(entry):
+            raise ValueError(f"{path.relative_to(ROOT)}:{line_number}: invalid package token: {entry!r}")
+        packages.append(entry)
+    if not packages:
+        raise ValueError(f"{path.relative_to(ROOT)}: package manifest is empty")
+    duplicates = sorted({name for name in packages if packages.count(name) > 1})
+    if duplicates:
+        raise ValueError(f"{path.relative_to(ROOT)}: duplicate packages: {', '.join(duplicates)}")
+    return packages
+
+
+def validate() -> list[str]:
+    manifest = ROOT / "manifests/base.txt"
+    config_path = ROOT / "config/desktop.toml"
+    packages = read_packages(manifest)
+    config = tomllib.loads(config_path.read_text(encoding="utf-8"))
+
+    protected = config.get("storage", {}).get("protected_paths", [])
+    if "/mnt/storage" not in protected:
+        raise ValueError("/mnt/storage must remain in storage.protected_paths")
+    if config.get("display", {}).get("mode_policy") != "verify-before-apply":
+        raise ValueError("display mode must be verified before applying a fixed mode")
+    if config.get("display", {}).get("connector_policy") != "discover-at-runtime":
+        raise ValueError("display connector must be discovered at runtime")
+    if config.get("keyboard", {}).get("layout") != "us" or config.get("keyboard", {}).get("variant") != "intl":
+        raise ValueError("keyboard baseline must remain us(intl)")
+    if config.get("session", {}).get("automatic_screen_off") is not False:
+        raise ValueError("automatic screen-off must remain disabled")
+    if config.get("session", {}).get("inactivity_lock") is not False:
+        raise ValueError("inactivity lock must remain disabled")
+    return packages
+
+
+if __name__ == "__main__":
+    try:
+        packages = validate()
+    except (OSError, ValueError, tomllib.TOMLDecodeError) as exc:
+        print(f"VALIDATION FAILED: {exc}", file=sys.stderr)
+        raise SystemExit(1)
+    print(f"VALIDATION PASSED: {len(packages)} unique base packages; TOML and safety defaults are valid.")

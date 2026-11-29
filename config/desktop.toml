@@ -1,0 +1,30 @@
+[desktop]
+name = "Arch Hyprland Desktop"
+release_channel = "alpha"
+
+[display]
+width = 2560
+height = 1440
+refresh_rate_hz = 155
+mode_policy = "verify-before-apply"
+connector_policy = "discover-at-runtime"
+
+[keyboard]
+layout = "us"
+variant = "intl"
+dead_keys = true
+
+[session]
+compositor = "hyprland"
+display_manager = "sddm"
+wayland = true
+automatic_screen_off = false
+inactivity_lock = false
+
+[storage]
+protected_paths = ["/mnt/storage"]
+automatic_mounting = "deferred-until-device-inventory-and-explicit-allowlist"
+
+[updates]
+project_updates = "validated-and-rollback-capable"
+system_updates = "explicit-approval-for-high-impact-changes"
