@@ -685,3 +685,23 @@ Run: https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/4632418535
 The injected sync failure is not a physical power-loss or storage-device test.
 All integration scenarios remain isolated to disposable temporary homes.
 M3 remains open.
+
+
+## Alpha.54 — distinguish journal unlink from durable journal cleanup
+
+The restore-journal cleanup boundary now reports the exact state when unlink
+succeeds but the backup-root directory fsync fails. The journal is absent from
+the current filesystem namespace, while persistence of that absence is
+unconfirmed and the entry may reappear after a crash. Restore diagnostics no
+longer imply that the journal was retained in this case. The same distinction
+is applied when cleanup follows a completed rollback or a pre-replacement
+failure.
+
+A subprocess integration drill injects failure specifically on the third
+backup-root sync: after the safety snapshot and pending-journal publication,
+when cleanup unlinks the journal after the destination file and its parent
+directory have been synced. It verifies the restored configuration bytes, the
+currently absent journal, and the read-only status result. This is fault
+injection, not a physical power-loss or storage-device test. A status result
+describes the current namespace; it cannot prove that an unsynced unlink will
+survive a crash.
