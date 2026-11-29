@@ -38,6 +38,33 @@ class RecoveryDrillTests(unittest.TestCase):
         path = snapshot / "manifest.json"
         return path, json.loads(path.read_text(encoding="utf-8"))
 
+    def test_source_replaced_by_symlink_before_snapshot_open_is_rejected(self):
+        module = self.load_module()
+        outside = self.home / "attacker-controlled-source"
+        outside.write_text("must never be copied\\n", encoding="utf-8")
+        real_open = os.open
+        swapped = {"done": False}
+
+        def swap_before_open(path, flags, *args, **kwargs):
+            if Path(path) == self.config and not swapped["done"]:
+                self.config.unlink()
+                self.config.symlink_to(outside)
+                swapped["done"] = True
+            return real_open(path, flags, *args, **kwargs)
+
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(module.os, "open", side_effect=swap_before_open):
+                with self.assertRaisesRegex(
+                    module.SafetyError, "source changed or became unsafe"
+                ):
+                    module.create_snapshot()
+
+        self.assertTrue(swapped["done"], "source replacement did not occur")
+        self.assertTrue(self.config.is_symlink())
+        backup_root = self.home / ".local/share/arch-hyprland-desktop/backups"
+        self.assertFalse(list(backup_root.glob("snapshot-*")))
+        self.assertFalse(list(backup_root.glob(".snapshot-*")))
+
     def test_snapshot_creation_fsyncs_payload_manifest_and_directories(self):
         module = self.load_module()
         file_syncs = []
