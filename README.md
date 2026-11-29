@@ -98,3 +98,6 @@ Alpha.35 hardens snapshot creation against a final-component source-file replace
 
 
 Alpha.36 extends snapshot-source race hardening to parent directories, but its first physical validation failed: two of 88 tests stopped at a capability check because the test hook wrapped `os.open`. Alpha.36 is not counted as passed. Alpha.37 captures the platform's descriptor-relative capability before test hooks can wrap the function; physical validation is pending.
+
+
+**Alpha.37 — physically validated:** fresh shallow clone on the physical Arch workstation; manifest validation passed (33 unique base packages), all 88 unit tests passed including both source-race regressions, shell syntax checks passed, exit code 0. Alpha.36's failed run remains documented and is not counted as a pass. M3 remains open; PR #4 remains draft and unmerged pending further acceptance work.
