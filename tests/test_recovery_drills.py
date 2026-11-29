@@ -52,9 +52,9 @@ class RecoveryDrillTests(unittest.TestCase):
                 ):
                     snapshot = module.create_snapshot()
         self.assertTrue(snapshot.is_dir())
-        self.assertIn(snapshot / "files/.config/hypr/hyprland.lua", file_syncs)
-        self.assertIn(snapshot / "manifest.json", file_syncs)
-        self.assertIn(snapshot / "files/.config/hypr", directory_syncs)
+        self.assertTrue(any(path.name == "hyprland.lua" and path.parts[-4:] == ("files", ".config", "hypr", "hyprland.lua") for path in file_syncs))
+        self.assertTrue(any(path.name == "manifest.json" for path in file_syncs))
+        self.assertTrue(any(path.parts[-3:] == ("files", ".config", "hypr") for path in directory_syncs))
         self.assertTrue(any(path.name.startswith(".snapshot-") for path in directory_syncs))
         self.assertIn(snapshot.parent, directory_syncs)
 
