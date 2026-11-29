@@ -14,9 +14,9 @@ PATTERNS = (
     (re.compile(r"(?i)\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b"), "<MAC_REDACTED>"),
     (re.compile(r"(?i)\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b"), "<UUID_REDACTED>"),
     (re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])"), "<IP_REDACTED>"),
-    (re.compile(r"(?i)(\b(?:serial(?: number)?|service tag)\s*[:=]\s*)[^\s,;]+"), r"\1<SERIAL_REDACTED>"),
+    (re.compile(r"(?i)(\b(?:serial(?:[ _-]?number)?|service[ _-]?tag|asset[ _-]?tag|machine[ _-]?id)\s*[:=]\s*)[^\s,;]+"), r"\1<IDENTIFIER_REDACTED>"),
     (re.compile(r"(?<![\w])/(?:home|root)/[^\s,;]+"), "<PRIVATE_PATH>"),
-    (re.compile(r"(?<![\w])/(?:mnt|media)/[^\s,;]+"), "<MOUNT_PATH>"),
+    (re.compile(r"(?<![\w])/(?:mnt|media|run/media)/[^\s,;]+"), "<MOUNT_PATH>"),
     (re.compile(r"(?<![\w])/dev/disk/by-(?:id|uuid)/[^\s,;]+"), "<DEVICE_PATH>"),
     (re.compile(r"(?<![\w])/run/user/\d+(?:/[^\s,;]*)?"), "<RUNTIME_PATH>"),
 )
