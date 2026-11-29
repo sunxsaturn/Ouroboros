@@ -28,29 +28,45 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertIn("ethtool", packages)
         self.assertEqual(config["storage"]["automatic_mounting"], "explicit-uuid-allowlist")
 
-    def test_storage_allowlist_contains_only_reference_data_ssd(self):
-        rows = []
-        for line in (ROOT / "manifests" / "storage-mounts.tsv").read_text(encoding="utf-8").splitlines():
-            if line and not line.startswith("#"):
-                rows.append(line.split("\t"))
-        self.assertEqual(len(rows), 1)
-        uuid, target, fstype, options = rows[0]
-        self.assertEqual(uuid, "17245c0f-83b2-4f51-ae23-fedac9c1c7c0")
-        self.assertEqual(target, "/mnt/SSD SATA")
-        self.assertEqual(fstype, "ext4")
-        self.assertIn("nofail", options)
+    def test_storage_allowlist_is_machine_local_and_ignored(self):
+        gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("manifests/storage-mounts.local.tsv", gitignore)
+        example = ROOT / "manifests" / "storage-mounts.tsv.example"
+        self.assertTrue(example.is_file())
+        content = example.read_text(encoding="utf-8")
+        self.assertIn("/mnt/data-disk", content)
+        self.assertNotIn("/mnt/SSD SATA", content)
+        self.assertNotIn("17245c0f-83b2-4f51-ae23-fedac9c1c7c0", content)
 
-    def test_storage_installer_dry_run_is_plan_only(self):
-        result = subprocess.run(
-            ["bash", str(ROOT / "scripts" / "install" / "mount-data-disks.sh"), "--dry-run"],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("PLAN ONLY", result.stdout)
-        self.assertIn("/mnt/SSD SATA", result.stdout)
-        self.assertNotIn("/mnt/storage", result.stdout)
+    def test_storage_installer_dry_run_does_not_disclose_machine_identifiers(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            manifest = Path(temp_dir) / "storage.tsv"
+            private_uuid = "11111111-2222-4333-8444-555555555555"
+            private_target = "/mnt/private-data"
+            manifest.write_text(
+                f"{private_uuid}\\t{private_target}\\text4\\tdefaults,nofail\\n",
+                encoding="utf-8",
+            )
+            env = {**os.environ, "FENRIR_STORAGE_MANIFEST": str(manifest)}
+            result = subprocess.run(
+                ["bash", str(ROOT / "scripts" / "install" / "mount-data-disks.sh"), "--dry-run"],
+                check=False, capture_output=True, text=True, env=env,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("PLAN ONLY", result.stdout)
+            self.assertIn("private identifiers and mount paths withheld", result.stdout)
+            self.assertNotIn(private_uuid, result.stdout + result.stderr)
+            self.assertNotIn(private_target, result.stdout + result.stderr)
+
+    def test_storage_installer_without_local_allowlist_is_safe_noop(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            env = {**os.environ, "FENRIR_STORAGE_MANIFEST": str(Path(temp_dir) / "absent.tsv")}
+            result = subprocess.run(
+                ["bash", str(ROOT / "scripts" / "install" / "mount-data-disks.sh"), "--dry-run"],
+                check=False, capture_output=True, text=True, env=env,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("no disks will be inspected or changed", result.stdout)
 
     def test_storage_installer_rejects_protected_target(self):
         script = (ROOT / "scripts" / "install" / "mount-data-disks.sh").read_text(encoding="utf-8")
