@@ -217,7 +217,7 @@ class RecoveryDrillTests(unittest.TestCase):
         self.assertIsInstance(raised.exception.__cause__, module.SafetyError)
         self.assertRegex(str(raised.exception.__cause__), "changed or became unsafe")
         self.assertTrue(swapped["done"], "payload replacement did not occur")
-        self.assertEqual(self.config.read_text(encoding="utf-8"), "original configuration\\n")
+        self.assertEqual(self.config.read_text(encoding="utf-8"), "original configuration\n")
 
     def test_snapshot_artifacts_are_private_even_for_readable_source(self):
         self.config.chmod(0o644)
