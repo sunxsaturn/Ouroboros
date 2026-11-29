@@ -430,5 +430,137 @@ class RecoveryDrillTests(unittest.TestCase):
         )
 
 
+
+
+    def test_restore_journal_is_durable_before_destination_replace(self):
+        snapshot = self.snapshot()
+        module = self.load_module()
+        events = []
+        real_replace, real_fsync = os.replace, os.fsync
+        root = self.home / ".local/share/arch-hyprland-desktop/backups"
+        def observe_replace(source, destination):
+            name = Path(source).name
+            if name.startswith(".restore-") and not name.startswith(".restore-journal-"):
+                journal = module.restore_journal_path(self.home)
+                self.assertTrue(journal.is_file())
+                self.assertEqual(json.loads(journal.read_text())["state"], "prepared")
+                events.append("replace")
+            return real_replace(source, destination)
+        def observe_fsync(fd):
+            info = os.fstat(fd)
+            if stat.S_ISDIR(info.st_mode) and info.st_ino == root.stat().st_ino:
+                events.append("journal-dir-fsync")
+            return real_fsync(fd)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch("os.replace", side_effect=observe_replace):
+                with mock.patch("os.fsync", side_effect=observe_fsync):
+                    self.assertEqual(module.restore_snapshot(snapshot, apply=True), 0)
+        self.assertLess(events.index("journal-dir-fsync"), events.index("replace"))
+        self.assertFalse(module.restore_journal_path(self.home).exists())
+
+    def test_restore_journal_fsync_failure_prevents_destination_replace(self):
+        snapshot = self.snapshot()
+        original = b"must remain before publication\\n"
+        self.config.write_bytes(original)
+        module = self.load_module()
+        real_fsync = os.fsync
+        root = self.home / ".local/share/arch-hyprland-desktop/backups"
+        def fail_root_sync(fd):
+            info = os.fstat(fd)
+            if stat.S_ISDIR(info.st_mode) and info.st_ino == root.stat().st_ino:
+                raise OSError("simulated journal directory fsync failure")
+            return real_fsync(fd)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch("os.fsync", side_effect=fail_root_sync):
+                with self.assertRaises(module.SafetyError):
+                    module.restore_snapshot(snapshot, apply=True)
+        self.assertEqual(self.config.read_bytes(), original)
+
+    def test_interrupted_after_replace_leaves_pending_journal(self):
+        snapshot = self.snapshot()
+        module = self.load_module()
+        real_replace = os.replace
+        class SimulatedProcessInterruption(BaseException):
+            pass
+        def interrupt_after_publish(source, destination):
+            result = real_replace(source, destination)
+            name = Path(source).name
+            if name.startswith(".restore-") and not name.startswith(".restore-journal-"):
+                raise SimulatedProcessInterruption()
+            return result
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch("os.replace", side_effect=interrupt_after_publish):
+                with self.assertRaises(SimulatedProcessInterruption):
+                    module.restore_snapshot(snapshot, apply=True)
+        journal = module.restore_journal_path(self.home)
+        self.assertTrue(journal.is_file())
+        self.assertEqual(json.loads(journal.read_text())["state"], "prepared")
+
+    def test_new_restore_refuses_to_overwrite_interrupted_transaction(self):
+        snapshot = self.snapshot()
+        module = self.load_module()
+        journal = module.restore_journal_path(self.home)
+        journal.parent.mkdir(parents=True, exist_ok=True)
+        journal.write_text(json.dumps({"state": "prepared"}))
+        original = self.config.read_bytes()
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with self.assertRaisesRegex(module.SafetyError, "unfinished restore transaction"):
+                module.restore_snapshot(snapshot, apply=True)
+        self.assertEqual(self.config.read_bytes(), original)
+        self.assertTrue(journal.exists())
+
+    def test_successful_restore_clears_journal_after_destination_directory_sync(self):
+        snapshot = self.snapshot()
+        module = self.load_module()
+        events = []
+        real_sync, real_clear = module.fsync_directory, module.clear_restore_journal
+        def record_sync(path):
+            if Path(path) == self.config.parent:
+                events.append("destination-sync")
+            return real_sync(path)
+        def record_clear(home):
+            events.append("journal-clear")
+            return real_clear(home)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(module, "fsync_directory", side_effect=record_sync):
+                with mock.patch.object(module, "clear_restore_journal", side_effect=record_clear):
+                    self.assertEqual(module.restore_snapshot(snapshot, apply=True), 0)
+        self.assertLess(events.index("destination-sync"), events.index("journal-clear"))
+        self.assertFalse(module.restore_journal_path(self.home).exists())
+
+    def test_rollback_failure_retains_pending_restore_journal(self):
+        snapshot = self.snapshot()
+        self.config.write_text("pre-restore configuration\\n")
+        module = self.load_module()
+        real_sync = module.fsync_directory
+        failed = {"destination": False}
+        def fail_both_destination_syncs(path):
+            if Path(path) == self.config.parent:
+                if not failed["destination"]:
+                    failed["destination"] = True
+                else:
+                    raise OSError("simulated rollback directory sync failure")
+            return real_sync(path)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(module, "fsync_directory", side_effect=fail_both_destination_syncs):
+                with self.assertRaisesRegex(module.SafetyError, "rollback could not be confirmed"):
+                    module.restore_snapshot(snapshot, apply=True)
+        self.assertTrue(module.restore_journal_path(self.home).exists())
+
+    def test_pending_journal_is_private(self):
+        snapshot = self.snapshot()
+        module = self.load_module()
+        real_replace = os.replace
+        def inspect_journal(source, destination):
+            name = Path(source).name
+            if name.startswith(".restore-") and not name.startswith(".restore-journal-"):
+                journal = module.restore_journal_path(self.home)
+                self.assertEqual(stat.S_IMODE(journal.stat().st_mode), 0o600)
+                self.assertEqual(stat.S_IMODE(journal.parent.stat().st_mode), 0o700)
+            return real_replace(source, destination)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch("os.replace", side_effect=inspect_journal):
+                self.assertEqual(module.restore_snapshot(snapshot, apply=True), 0)
+
 if __name__ == "__main__":
     unittest.main()
