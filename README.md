@@ -144,4 +144,4 @@ Alpha.45 adds a read-only status command for interrupted restore journals. It va
 Alpha.45 physical validation ran 104 tests: 103 passed and one new status-classification test failed because its fixture made the original and intended snapshot identical. Alpha.46 separates those fixture states; fresh physical validation passed 104/104 tests and all manifest, safety, dry-run and shell checks on `arch-desktop-primary`. Alpha.47 adds read-only journal inspection tests for FIFO, oversized and non-private journal files; fresh physical validation is pending.
 
 
-Alpha.49 pins current-configuration hashing during read-only restore status inspection and adds parent-directory/final-component symlink-swap regressions. Fresh physical validation is pending.
+Alpha.49 pins current-configuration hashing during read-only restore status inspection and adds parent-directory/final-component symlink-swap regressions. Fresh physical validation passed: **111/111 tests**, manifest/safety validation, audio preflight, shell syntax and installer dry-runs; exit 0.
