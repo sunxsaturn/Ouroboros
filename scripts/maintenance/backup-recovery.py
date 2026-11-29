@@ -418,6 +418,94 @@ def clear_restore_journal(home: Path) -> None:
     fsync_directory(journal.parent)
 
 
+
+def inspect_restore_journal(home: Path) -> int:
+    """Validate and classify a pending restore journal without changing files."""
+    journal = restore_journal_path(home)
+    if not journal.exists() and not journal.is_symlink():
+        print("No pending restore transaction.")
+        return 0
+    reject_symlink_components(journal, home)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(journal, flags)
+    except OSError as exc:
+        raise SafetyError("Pending restore journal is missing or unsafe.") from exc
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600:
+            raise SafetyError("Pending restore journal must be a regular file with mode 0600.")
+        if info.st_size > MAX_MANIFEST_BYTES:
+            raise SafetyError("Pending restore journal exceeds the 1 MiB safety limit.")
+        with os.fdopen(fd, "rb") as stream:
+            fd = -1
+            raw = stream.read(MAX_MANIFEST_BYTES + 1)
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    if len(raw) > MAX_MANIFEST_BYTES:
+        raise SafetyError("Pending restore journal exceeds the 1 MiB safety limit.")
+    try:
+        record = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (UnicodeError, json.JSONDecodeError, RecursionError, SafetyError) as exc:
+        raise SafetyError("Pending restore journal is invalid.") from exc
+    required = {"format_version", "state", "path", "snapshot", "intended_sha256",
+                "original_exists", "original_sha256", "original_mode"}
+    if not isinstance(record, dict) or set(record) != required:
+        raise SafetyError("Pending restore journal has an invalid schema.")
+    if type(record["format_version"]) is not int or record["format_version"] != 1:
+        raise SafetyError("Pending restore journal has an unsupported format version.")
+    relative = record["path"]
+    if record["state"] != "prepared" or relative not in ALLOWED_RELATIVE_PATHS:
+        raise SafetyError("Pending restore journal has an invalid state or allowlisted path.")
+    snapshot_value = record["snapshot"]
+    if not isinstance(snapshot_value, str):
+        raise SafetyError("Pending restore journal snapshot path is invalid.")
+    snapshot_relative = Path(snapshot_value)
+    if snapshot_relative.is_absolute() or not snapshot_relative.parts or ".." in snapshot_relative.parts:
+        raise SafetyError("Pending restore journal snapshot path is unsafe.")
+    snapshot = ensure_inside_home(home / snapshot_relative, home)
+    manifest, verified = load_and_verify(snapshot, home)
+    saved = next((item for item in manifest["files"] if item["path"] == relative), None)
+    if saved is None or not any(path == relative for path, _ in verified):
+        raise SafetyError("Pending restore journal snapshot does not contain its allowlisted file.")
+    intended = record["intended_sha256"]
+    if not isinstance(intended, str) or re.fullmatch(r"[0-9a-f]{64}", intended) is None or intended != saved["sha256"]:
+        raise SafetyError("Pending restore journal intended checksum does not match its snapshot.")
+    exists = record["original_exists"]
+    original_digest, original_mode = record["original_sha256"], record["original_mode"]
+    if type(exists) is not bool:
+        raise SafetyError("Pending restore journal original-existence field is invalid.")
+    if exists:
+        if not isinstance(original_digest, str) or re.fullmatch(r"[0-9a-f]{64}", original_digest) is None:
+            raise SafetyError("Pending restore journal original checksum is invalid.")
+        if type(original_mode) is not int or original_mode not in (0o600, 0o640, 0o644):
+            raise SafetyError("Pending restore journal original mode is invalid.")
+    elif original_digest is not None or original_mode is not None:
+        raise SafetyError("Pending restore journal has inconsistent original metadata.")
+    destination = ensure_inside_home(home / relative, home)
+    reject_symlink_components(destination, home)
+    if destination.exists():
+        if not stat.S_ISREG(destination.stat().st_mode):
+            raise SafetyError("Current allowlisted configuration is not a regular file.")
+        current_digest = sha256_file(destination)
+    else:
+        current_digest = None
+    if current_digest == intended:
+        assessment = "matches the intended restored snapshot"
+    elif exists and current_digest == original_digest:
+        assessment = "matches the recorded pre-restore configuration"
+    elif not exists and current_digest is None:
+        assessment = "matches the recorded pre-restore absence"
+    else:
+        assessment = "matches neither recorded state"
+    print("Pending restore journal: valid")
+    print(f"Allowlisted path: {relative}")
+    print(f"Verified snapshot: {snapshot}")
+    print(f"Current configuration: {assessment}")
+    print("Read-only inspection only; no files were changed and no recovery was attempted.")
+    return 0
+
 def restore_snapshot(snapshot: Path, apply: bool) -> int:
     home = home_dir()
     journal = restore_journal_path(home)
@@ -532,6 +620,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("create", help="create a verified snapshot of allowlisted config")
+    sub.add_parser("status", help="inspect a pending restore journal without changing files")
     verify = sub.add_parser("verify", help="verify a snapshot without changing files")
     verify.add_argument("snapshot", type=Path)
     restore = sub.add_parser("restore", help="plan a restore; --apply is required to write")
@@ -554,6 +643,8 @@ def main() -> int:
             manifest, files = load_and_verify(args.snapshot, home_dir())
             print(f"PASS: {len(files)} allowlisted file(s) verified.")
             return 0
+        if args.command == "status":
+            return inspect_restore_journal(home_dir())
         if args.command == "restore":
             return restore_snapshot(args.snapshot, args.apply)
     except (OSError, SafetyError, ValueError, KeyError, TypeError) as exc:
