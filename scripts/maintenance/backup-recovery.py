@@ -172,7 +172,7 @@ def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, P
         "format_version", "created_at", "scope", "files"
     }:
         raise SafetyError("Snapshot manifest has an invalid schema.")
-    if isinstance(manifest.get("format_version"), bool) or manifest.get("format_version") != FORMAT_VERSION:
+    if type(manifest.get("format_version")) is not int or manifest["format_version"] != FORMAT_VERSION:
         raise SafetyError("Unsupported snapshot format version.")
     if not isinstance(manifest.get("created_at"), str) or not manifest["created_at"]:
         raise SafetyError("Snapshot manifest has an invalid creation timestamp.")
@@ -210,7 +210,7 @@ def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, P
         if payload_stat.st_size != size:
             raise SafetyError(f"Size mismatch: {relative}")
         mode = record.get("mode")
-        if isinstance(mode, bool) or mode not in (0o600, 0o640, 0o644):
+        if type(mode) is not int or mode not in (0o600, 0o640, 0o644):
             raise SafetyError(f"Unsafe or invalid file mode: {relative}")
         destination = ensure_inside_home(home / relative, home)
         reject_symlink_components(destination, home)
