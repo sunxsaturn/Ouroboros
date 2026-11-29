@@ -63,6 +63,22 @@ class BackupRecoveryTests(unittest.TestCase):
             self.assertEqual(checked.returncode, 4)
             self.assertIn("Checksum mismatch", checked.stderr)
 
+    def test_snapshot_symlinked_payload_directory_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            config = home / ".config" / "hypr" / "hyprland.lua"
+            config.parent.mkdir(parents=True)
+            config.write_text("safe\\n", encoding="utf-8")
+            created = self.run_tool(home, "create")
+            self.assertEqual(created.returncode, 0, created.stderr)
+            snapshot = next((home / ".local/share/arch-hyprland-desktop/backups").glob("snapshot-*"))
+            payload = snapshot / "files/.config"
+            payload.rename(snapshot / "files/config-real")
+            payload.symlink_to(snapshot / "files/config-real", target_is_directory=True)
+            checked = self.run_tool(home, "verify", snapshot)
+            self.assertEqual(checked.returncode, 4)
+            self.assertIn("symlink", checked.stderr.lower())
+
     def test_restore_refuses_snapshot_outside_home(self):
         with tempfile.TemporaryDirectory() as temp:
             home = Path(temp) / "home"
