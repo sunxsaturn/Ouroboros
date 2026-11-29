@@ -2,14 +2,18 @@
 
 | Milestone | Scope | Exit evidence | Status |
 |---|---|---|---|
-| M0 | Repository scaffold, safe scripts, manifests, static tests and CI | Main-branch static CI passed | Complete |
-| M1 | Bare-metal Arch foundation | Base packages installed; SDDM login; Hyprland, Waybar and Kitty visibly running | Complete: first bare-metal login confirmed |
-| M2 | Nested compositor and workstation hardware integration | Nested Hyprland launches/exits without disrupting parent session; GPU/Vulkan, display, audio, network, keyboard and storage checks | In progress |
-| M3 | Approved applications | Install/launch/update tests for each application | Pending |
-| M4 | Backup, recovery, rollback and diagnostics | Restore drill and failed-update rollback evidence | Pending |
+| M0 | Repository scaffold, safe scripts, manifests, automated tests and physical-runner CI | Main-only CI completes successfully on the self-hosted Arch runner | In progress: workflow added; first run pending |
+| M1 | Bare-metal Arch foundation | Base packages installed; SDDM login; Hyprland, Waybar and Kitty visibly running | Complete: physical login confirmed |
+| M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio stack, network, keyboard, storage and persistent WOL checks | In progress: all listed baselines verified; end-to-end audio playback and magic-packet wake test remain |
+| M3 | Approved applications | Install, launch and update tests for each application | Pending |
+| M4 | Backup, recovery, rollback and diagnostics on the physical workstation | Backup restore drill and failed-update rollback evidence | Pending |
 | M5 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Pending |
 | M6 | Dark-fantasy visual refinement | Performance and accessibility checks | Pending |
 | M7 | Wallpaper system | Independent, non-AI source and palette tests | Deferred |
+
+## Project boundary
+
+This is a physical-workstation project. Virtual machines, nested compositors and VM-based acceptance tests are out of scope. CI runs non-destructive checks on the dedicated, restricted self-hosted runner; physical hardware acceptance is performed on the actual workstation with read-only checks wherever possible.
 
 ## Release policy
 
