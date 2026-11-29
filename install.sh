@@ -27,7 +27,7 @@ if [[ "${ID:-}" != "arch" ]]; then
     exit 3
 fi
 
-for required in scripts/install/install-base.sh scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh systemd/arch-hyprland-desktop-wol.service; do
+for required in scripts/install/install-base.sh scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/mount-data-disks.sh manifests/storage-mounts.tsv systemd/arch-hyprland-desktop-wol.service; do
     if [[ ! -f "$ROOT/$required" ]]; then
         echo "Refusing: missing installer component: $required" >&2
         exit 4
@@ -40,12 +40,13 @@ if ! command -v sudo >/dev/null 2>&1; then
 fi
 
 if [[ "$MODE" == "--dry-run" ]]; then
-    echo "PLAN ONLY — no packages, files, or services will be changed."
+    echo "PLAN ONLY — no packages, files, disks, or services will be changed."
     sudo bash "$ROOT/scripts/install/install-base.sh" --dry-run
     bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --dry-run
     bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
-    echo "The apply run installs the base packages, deploys the Hyprland Lua config, enables magic-packet Wake-on-LAN on enp8s0, and enables SDDM."
-    echo "It will not partition, format, mount disks, edit fstab, or modify /mnt/storage."
+    sudo bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
+    echo "The apply run installs base packages, deploys the Hyprland Lua config, enables magic-packet Wake-on-LAN on enp8s0, enables SDDM, and configures only the explicitly allowlisted data disks for persistent mounting."
+    echo "It never partitions or formats disks and never accesses or modifies /mnt/storage."
     echo "Review the plan, then run: ./install.sh --apply"
     exit 0
 fi
@@ -55,9 +56,10 @@ printf '%s\n' \
     "  1. Upgrade Arch packages and install the curated official-repository package manifest." \
     "  2. Back up and deploy ~/.config/hypr/hyprland.lua." \
     "  3. Enable persistent magic-packet Wake-on-LAN on enp8s0." \
-    "  4. Enable SDDM for graphical login." \
+    "  4. Configure the explicitly allowlisted data SSD for automatic mounting at boot." \
+    "  5. Enable SDDM for graphical login." \
     "" \
-    "It will NOT partition, format, mount disks, edit fstab, or modify /mnt/storage."
+    "It will NOT partition or format disks, guess mounts for unknown disks, or access/modify /mnt/storage."
 read -r -p "Continue? [y/N] " answer
 case "$answer" in
     y|Y|yes|YES) ;;
@@ -68,9 +70,11 @@ sudo -v
 sudo bash "$ROOT/scripts/install/install-base.sh" --apply
 bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --apply
 sudo bash "$ROOT/scripts/install/enable-wol.sh" --apply
+sudo bash "$ROOT/scripts/install/mount-data-disks.sh" --apply
 sudo systemctl enable sddm
 
 echo
 echo "Installation completed."
+echo "Configured allowlisted data disks are mounted now and set to mount at boot."
 echo "Reboot when convenient to start the configured graphical session."
 echo "No reboot was initiated."
