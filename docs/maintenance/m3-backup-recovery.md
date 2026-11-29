@@ -52,9 +52,8 @@ The unit tests cover snapshot creation, checksum verification, plan-only restore
 1. Expand the backup manifest only after each additional path has a documented owner, sensitivity classification, restore semantics and tests.
 2. Add package inventory capture as metadata, without automatically reinstalling or downgrading packages.
 3. Add transaction records for project-managed installer changes, with pre-change snapshots and explicit rollback plans.
-4. Add a reproducible restore drill using temporary test homes, including interrupted-write and symlink adversarial cases.
-5. Add diagnostics that collect only allowlisted, non-secret state and redact host-specific identifiers before any CI artifact upload.
-6. Define a tested recovery workflow for a failed project update. Do not use broad filesystem rollback or automatic package downgrades.
+4. Integrate the tested configuration rollback primitive with a controlled project-update transaction; do not attempt package-database or whole-system rollback.
+5. Define an allowlisted diagnostics collection contract and verify that every collector routes output through redaction before any artifact upload.
 
 ## Completion gate
 
