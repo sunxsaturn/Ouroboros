@@ -97,7 +97,7 @@ esac
 sudo -v
 sudo bash "$ROOT/scripts/install/install-base.sh" --apply
 python "$ROOT/scripts/install/install_applications.py" --apply --yes "${APP_ARGS[@]}"
-bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --apply
+python "$ROOT/scripts/maintenance/config-deploy-transaction.py" --apply
 sudo bash "$ROOT/scripts/install/enable-wol.sh" --apply
 sudo bash "$ROOT/scripts/install/mount-data-disks.sh" --apply
 sudo bash "$ROOT/scripts/install/enable-core-services.sh" --apply
