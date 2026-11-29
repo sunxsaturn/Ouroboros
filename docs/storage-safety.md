@@ -17,7 +17,10 @@ The installer reads only `manifests/storage-mounts.tsv`. Each row must explicitl
 - UUIDs are used instead of unstable `/dev/sdX` names.
 - The installer checks that the UUID exists and the filesystem type matches the allowlist.
 - Duplicate UUIDs, duplicate targets, conflicting existing fstab entries and symlink mount targets are rejected.
-- The installer backs up `/etc/fstab` before adding an entry, validates the complete table with `findmnt --verify`, reloads systemd's generated mount units and mounts the target.
+- Mount targets must be direct children of `/mnt`; nested paths and `/mnt/storage` are rejected.
+- A target must be an empty directory when it is not already mounted, preventing existing files from being hidden under a new mount.
+- The new fstab table is built in a temporary file and validated with `findmnt --verify` before replacing `/etc/fstab`; a uniquely named backup is retained.
+- An already-mounted target is accepted only when it resolves to the allowlisted block device.
 - `nofail` and a bounded device timeout keep a missing secondary data disk from blocking boot.
 - No partitioning, formatting, filesystem repair, ownership change or permission change is performed.
 
