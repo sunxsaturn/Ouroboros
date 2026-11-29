@@ -131,6 +131,15 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertIn('python "$ROOT/scripts/maintenance/config-deploy-transaction.py" --apply', installer)
         self.assertIn('python "$ROOT/scripts/maintenance/config-deploy-transaction.py"', installer)
 
+    def test_unified_installer_captures_package_inventory_before_upgrades(self):
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        helper = 'scripts/maintenance/package-inventory.py'
+        self.assertIn(helper, installer)
+        capture = installer.index('python "$ROOT/scripts/maintenance/package-inventory.py"')
+        upgrade = installer.index('sudo bash "$ROOT/scripts/install/install-base.sh" --apply')
+        self.assertLess(capture, upgrade)
+        self.assertIn("scripts/maintenance/package-inventory.py", installer.split("for required in", 1)[1].split("; do", 1)[0])
+
     def test_hyprland_deploy_contains_protected_storage_guard(self):
         script = (ROOT / "scripts" / "install" / "deploy-hyprland-config.sh").read_text(encoding="utf-8")
         self.assertIn('RESOLVED_DEST_DIR="$(realpath -m -- "$DEST_DIR")"', script)
