@@ -104,5 +104,6 @@ This report records a first smoke test, not a claim that the installer, recovery
 - Booted the recovery VM from the recovery overlay. The user confirmed that UEFI startup reached SDDM and that login successfully opened a Hyprland session.
 - In the recovery VM's Hyprland session, the user visually confirmed that `Super+Q` opens Kitty, `Super+R` opens Fuzzel, and `Super+E` opens Thunar. No terminal input was required inside the guest.
 - The user visually confirmed that Waybar appeared automatically in the recovery VM after logging into Hyprland.
+- Visual note: Waybar autostart is functionally verified, but its current default appearance was judged unattractive by the user. This is not an M1 functional failure; visual styling is explicitly deferred to M6.
 - This is a **successful independent recovery boot and session-start milestone**. Waybar, core application, audio, and post-login configuration checks remain pending. The VM remains intentionally offline because a copied GitHub CLI credential must be revoked before any restored copy is network-connected.
 - The recovery drill is not yet complete: clean shutdown, post-test backing-image integrity/immutability checks, and full graphical-session checks remain outstanding.
