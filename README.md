@@ -6,11 +6,13 @@ A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the
 
 ## Package delivery policy
 
-**Every user-facing application is installed as a Flatpak from Flathub.** This includes stable Firefox, communication tools, audio applications, plugins, game launchers and emulators. Firefox Nightly is not used.
+**Priority 1 — native official Arch packages. Priority 2 — Flatpak from Flathub. AUR is never permitted.**
 
-Native Arch packages are reserved for the operating system and components that must integrate directly with the host: the kernel, firmware, GPU/Vulkan drivers, Hyprland, PipeWire/WirePlumber, portals, networking, system services, Flatpak itself and other essential host utilities. These are installed only from the official Arch repositories. No AUR, package helper, build recipe or third-party native application repository is used.
+For every application, the installer prefers a package in the official Arch repositories. Flathub is used only when no suitable official native package is available. It never falls back to the AUR. No AUR helper, PKGBUILD, build-from-AUR workflow or third-party native repository is allowed.
 
-Flathub is the sole application remote. The installer adds it only when a selected profile requires applications. Application IDs and optional branches are fixed in the manifest; arbitrary remotes, IDs, URLs and install scripts are rejected. Flatpak applications are installed system-wide. The project does not silently widen sandbox permissions: hardware, audio, controller and filesystem access must be documented and tested.
+Stable Firefox is installed natively as `firefox`. Native packages are also preferred for EasyEffects, qpwgraph, Guitarix, Calf plugins, Steam, RPCS3, Prism Launcher and REAPER. Discord, Spotify, Whatsie and Heroic currently use Flathub as fallback applications. The manifest is explicit: `source = "official"` or `source = "flatpak"`; any other source, including `aur`, is rejected.
+
+Native application packages are installed only with `pacman` from configured official Arch repositories. Steam requires the official `multilib` repository. Flatpak itself is a native official Arch package and is installed only when a selected fallback needs it. Flathub is the sole Flatpak remote, added only when required. App IDs and optional branches are fixed in the manifest; arbitrary remotes, IDs, URLs and install scripts are rejected. The project does not silently widen sandbox permissions.
 
 ## Quick installation
 
@@ -20,88 +22,35 @@ On a clean Arch installation, paste this as one command:
 sudo pacman -S --needed git python && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
 ```
 
-The default `desktop` profile installs stable Firefox and the audio desktop applications, all through Flathub. Other profiles are `communication`, `audio`, `gaming`, `communication-extras`, `flatpak` and `full`.
+The default `desktop` profile installs native Firefox and native audio applications. Other profiles are `communication`, `audio`, `gaming`, `communication-extras`, `flatpak` and `full`.## Application profiles
 
-Dry-run examples:
-
-```bash
-bash install.sh --dry-run
-bash install.sh --dry-run --profile gaming
-bash install.sh --dry-run --profile flatpak
-bash install.sh --dry-run --profile full
-```
-
-## Application profiles
-
-All application entries in `manifests/applications.toml` must have `source = "flatpak"` and a validated Flathub application ID. The application installer refuses native application entries. The base manifest remains separate and contains only host-level Arch packages.
+The application manifest records the preferred source for every application. Native official Arch packages are installed first; Flathub is reserved for fallback applications.
 
 | Profile | Applications | Delivery |
 |---|---|---|
-| `desktop` | Firefox stable, EasyEffects, qpwgraph, Guitarix, Calf plugins | Flathub |
-| `communication` | Firefox stable | Flathub |
-| `audio` | EasyEffects, qpwgraph, Guitarix, Calf plugins | Flathub |
-| `gaming` | Steam, RPCS3, Prism Launcher, Heroic | Flathub |
-| `communication-extras` | Discord, Spotify, Whatsie, REAPER | Flathub |
-| `flatpak` / `full` | All applications | Flathub |
+| `desktop` | Firefox stable, EasyEffects, qpwgraph, Guitarix, Calf plugins | Official Arch |
+| `communication` | Firefox stable | Official Arch |
+| `audio` | EasyEffects, qpwgraph, Guitarix, Calf plugins | Official Arch |
+| `gaming` | Steam, RPCS3, Prism Launcher | Official Arch; Heroic via Flathub |
+| `communication-extras` | REAPER | Official Arch; Discord, Spotify and Whatsie via Flathub |
+| `flatpak` / `full` | All applications | Native-first mixed profile |
 
-### Fixed Flathub IDs
+### Source mapping
 
-| Application | Flathub ID |
+| Application | Preferred package/source |
 |---|---|
-| Firefox stable | `org.mozilla.firefox` |
-| EasyEffects | `com.github.wwmm.easyeffects` |
-| qpwgraph | `org.rncbc.qpwgraph` |
-| Guitarix | `org.guitarix.Guitarix` |
-| Calf plugins | `org.freedesktop.LinuxAudio.Plugins.Calf` (branch `25.08`) |
-| Steam | `com.valvesoftware.Steam` |
-| RPCS3 | `net.rpcs3.RPCS3` |
-| Prism Launcher | `org.prismlauncher.PrismLauncher` |
-| Discord | `com.discordapp.Discord` |
-| Spotify | `com.spotify.Client` |
-| Whatsie | `com.ktechpit.whatsie` |
-| REAPER | `fm.reaper.Reaper` |
-| Heroic Games Launcher | `com.heroicgameslauncher.hgl` |
+| Firefox stable | Official Arch: `firefox` |
+| EasyEffects | Official Arch: `easyeffects` |
+| qpwgraph | Official Arch: `qpwgraph` |
+| Guitarix | Official Arch: `guitarix` |
+| Calf plugins | Official Arch: `calf` |
+| Steam | Official Arch: `steam` (requires multilib) |
+| RPCS3 | Official Arch: `rpcs3` |
+| Prism Launcher | Official Arch: `prismlauncher` |
+| REAPER | Official Arch: `reaper` |
+| Heroic Games Launcher | Flathub fallback: `com.heroicgameslauncher.hgl` |
+| Discord | Flathub fallback: `com.discordapp.Discord` |
+| Spotify | Flathub fallback: `com.spotify.Client` |
+| Whatsie | Flathub fallback: `com.ktechpit.whatsie` |
 
-Some Flathub packages are community-maintained or unverified by the upstream developer. Discord's sandbox cannot scan running processes for game activity. Heroic's Flatpak has documented Wine/Proton and runtime constraints. Steam's Flathub package is community-maintained and not supported by Valve. These are explicit acceptance risks, not reasons to silently fall back to native packages.
 
-## Safety guarantees
-
-- The unified installer defaults to dry-run; application installation requires explicit `--apply` and interactive confirmation.
-- Host packages are installed from official Arch repositories only.
-- Flathub is the only application remote; every app ID and branch is checked before installation.
-- Flatpak installs are system-wide; no arbitrary remote or app ID can be injected through user input.
-- Existing Hyprland configuration is backed up before replacement; symlink destinations and protected paths are rejected.
-- Data-disk mounting is restricted to explicit UUID-to-target mappings in `manifests/storage-mounts.tsv`; unknown devices are never auto-mounted.
-- `/mnt/storage` is an absolute protected boundary: project scripts never access, mount over, unmount, or modify it.
-- No project script partitions or formats disks.
-- The installer does not reboot or log out automatically.
-
-## Continuous integration
-
-Static validation and Physical CI run on trusted pushes to `main` using the configured self-hosted physical runner. They validate manifests, run automated tests, check shell syntax and exercise non-privileged dry-runs. They do not run `install.sh --apply`.
-
-## Repository layout
-
-```text
-.github/workflows/   Main-branch-only CI
-config/              Desktop defaults and Hyprland configuration
-docs/                Architecture, safety, installation and QA
-manifests/           Base, application-profile and storage allowlists
-scripts/ci/          Static validation
-scripts/host/        Read-only workstation inventory
-scripts/install/     Base packages, Flatpak apps, user config, services and storage
-systemd/             Project system services
-tests/               Standard-library automated tests
-install.sh           Unified one-command installation entry point
-```
-
-## Milestones
-
-- **M0 — Installer foundation:** validated.
-- **M1 — Application integration:** initial profile integration validated.
-- **M1.1 — Flatpak-only application layer:** major priority; implementation and physical compatibility validation in progress.
-- **M2 — Physical hardware integration:** diagnostics and acceptance procedure added; physical evidence pending.
-- **M3 — Recovery and diagnostics.**
-- **M4 — Control Center and System Manager.**
-- **M5 — Visual refinement.**
-- **M6 — Wallpaper system.**
