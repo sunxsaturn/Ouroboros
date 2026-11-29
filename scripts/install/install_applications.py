@@ -18,6 +18,7 @@ FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 PACKAGE_RE = re.compile(r"^[a-z0-9][a-z0-9@._+:-]*$")
 APP_ID_RE = re.compile(r"^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$")
 BRANCH_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+OFFICIAL_REPOSITORIES = {"core", "extra", "multilib"}
 
 
 def load_manifest(path: Path = MANIFEST) -> dict[str, Any]:
@@ -37,12 +38,14 @@ def load_manifest(path: Path = MANIFEST) -> dict[str, Any]:
         if source == "official":
             if not PACKAGE_RE.fullmatch(record.get("package", "")):
                 raise ValueError(f"{name}: a valid official Arch package name is required")
+            if record.get("repository") not in OFFICIAL_REPOSITORIES:
+                raise ValueError(f"{name}: repository must be one of {', '.join(sorted(OFFICIAL_REPOSITORIES))}")
             if "app_id" in record or "branch" in record:
                 raise ValueError(f"{name}: native records cannot contain Flatpak fields")
         elif source == "flatpak":
             if not APP_ID_RE.fullmatch(record.get("app_id", "")):
                 raise ValueError(f"{name}: a valid Flatpak app_id is required")
-            if "package" in record:
+            if "package" in record or "repository" in record:
                 raise ValueError(f"{name}: Flatpak records cannot contain native package fields")
             if "branch" in record and not BRANCH_RE.fullmatch(record["branch"]):
                 raise ValueError(f"{name}: invalid Flatpak branch")
@@ -130,17 +133,21 @@ def preflight(selected: list[dict[str, str]], flatpak_will_be_installed: bool = 
         else:
             for package in native:
                 name = package["package"]
+                qualified = f"{package['repository']}/{name}"
                 if run_check(["pacman", "-Q", name]):
                     continue
-                if not run_check(["pacman", "-Si", name]):
-                    blockers.append(f"not available in configured official Arch repositories: {name}")
+                if not run_check(["pacman", "-Si", qualified]):
+                    if package["repository"] == "multilib":
+                        blockers.append(f"{qualified} is unavailable; enable the official [multilib] repository in /etc/pacman.conf")
+                    else:
+                        blockers.append(f"not available in the official {package['repository']} repository: {name}")
                 else:
                     native_pending.append(package)
 
     if flatpak:
         flatpak_available = bool(shutil.which("flatpak"))
         if not flatpak_available and flatpak_will_be_installed:
-            flatpak_available = bool(shutil.which("pacman")) and run_check(["pacman", "-Si", "flatpak"])
+            flatpak_available = bool(shutil.which("pacman")) and run_check(["pacman", "-Si", "extra/flatpak"])
             if flatpak_available:
                 print("Flatpak will be installed from the official Arch repositories before fallback applications.")
         if not flatpak_available:
@@ -158,12 +165,12 @@ def preflight(selected: list[dict[str, str]], flatpak_will_be_installed: bool = 
 
 
 def install_official_apps(packages: list[dict[str, str]]) -> int:
-    names = [p["package"] for p in packages]
-    if not names:
+    targets = [f"{p['repository']}/{p['package']}" for p in packages]
+    if not targets:
         return 0
-    # Explicit pacman invocation only: no helper, AUR, PKGBUILD or third-party repository.
+    # Explicit official repository-qualified pacman targets only: no helper or AUR.
     return subprocess.run(
-        ["sudo", "pacman", "-S", "--needed", "--noconfirm", *names], check=False
+        ["sudo", "pacman", "-S", "--needed", "--noconfirm", *targets], check=False
     ).returncode
 
 
@@ -172,7 +179,7 @@ def install_flatpak_apps(packages: list[dict[str, str]]) -> int:
         return 0
     if not shutil.which("flatpak"):
         result = subprocess.run(
-            ["sudo", "pacman", "-S", "--needed", "--noconfirm", "flatpak"], check=False
+            ["sudo", "pacman", "-S", "--needed", "--noconfirm", "extra/flatpak"], check=False
         )
         if result.returncode:
             return result.returncode
@@ -234,7 +241,7 @@ def main() -> int:
         print("Selected applications (official native first; Flatpak only as fallback):")
         for package in selected:
             pending = native_pending if package["source"] == "official" else flatpak_pending
-            detail = package["package"] if package["source"] == "official" else flatpak_ref(package)
+            detail = f"{package['repository']}/{package['package']}" if package["source"] == "official" else flatpak_ref(package)
             state = "already installed" if package not in pending else "planned"
             print(f"  {package['name']:24} {detail} [{package['source']}] ({state})")
     else:
