@@ -48,6 +48,7 @@ Only the disposable guest disk was partitioned and formatted during this test. P
 - `pgrep -cx waybar` reported exactly one process after the reload.
 - Clean-baseline interactive test: `Super+Q` launched Kitty.
 - Clean-baseline interactive test: `Super+R` launched Fuzzel.
+- Clean-baseline interactive test: `Super+E` launched Thunar.
 - Thunar and remaining window/workspace bindings still require interactive confirmation against this clean baseline.
 
 ## Limitations and non-passes
