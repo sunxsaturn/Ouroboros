@@ -65,7 +65,7 @@ def sha256_file(path: Path) -> str:
 
 def copy_verified_payload(path: Path, output, expected_digest: str, expected_size: int) -> None:
     """Copy a pinned, no-follow regular payload and recheck it while reading."""
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
         fd = os.open(path, flags)
     except OSError as exc:
@@ -282,7 +282,7 @@ def _unique_json_object(pairs):
 
 def verify_snapshot_payload(path: Path, expected_digest: str, expected_size: int) -> None:
     """Hash a pinned, no-follow regular payload descriptor during verification."""
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
         fd = os.open(path, flags)
     except OSError as exc:
@@ -304,7 +304,7 @@ def verify_snapshot_payload(path: Path, expected_digest: str, expected_size: int
     if size != expected_size:
         raise SafetyError("Snapshot payload size mismatch.")
     if digest.hexdigest() != expected_digest:
-        raise SafetyError("Snapshot payload checksum mismatch.")
+        raise SafetyError("Snapshot payload Checksum mismatch.")
 
 
 def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, Path]]]:
@@ -314,7 +314,7 @@ def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, P
         raise SafetyError("Snapshot must be an existing, non-symlink directory.")
     manifest_path = snapshot / "manifest.json"
     try:
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         manifest_fd = os.open(manifest_path, flags)
         try:
             manifest_stat = os.fstat(manifest_fd)
