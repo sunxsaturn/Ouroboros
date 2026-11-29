@@ -51,4 +51,4 @@ Configuration is modular and deployed only after tests. Monitor connector names 
 
 ## Update and recovery strategy
 
-Project configuration updates are staged, backed up, validated, and rolled back on failure. System package upgrades remain a separate operation. Kernel, bootloader, graphics stack and critical service changes require explicit approval and a recovery path. CI must never run the installer or privileged host modifications.
+The unified installer deploys the allowlisted Hyprland Lua configuration through a transaction wrapper: it snapshots the prior file, records transaction state, and restores the prior file if deployment fails. This transaction does not cover package or Flatpak operations, services, boot entries, mounts or system upgrades. System package upgrades remain a separate operation. Kernel, bootloader, graphics stack and critical service changes require explicit approval and a recovery path. CI must never run the installer or privileged host modifications.
