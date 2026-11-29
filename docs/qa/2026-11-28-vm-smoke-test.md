@@ -103,5 +103,6 @@ This report records a first smoke test, not a claim that the installer, recovery
 - Before boot, the effective libvirt XML and file permissions were verified. The original VM remained shut off. Both the recovery backing image and overlay passed `qemu-img check`; the original disk and recovery image compared identical.
 - Booted the recovery VM from the recovery overlay. The user confirmed that UEFI startup reached SDDM and that login successfully opened a Hyprland session.
 - In the recovery VM's Hyprland session, the user visually confirmed that `Super+Q` opens Kitty, `Super+R` opens Fuzzel, and `Super+E` opens Thunar. No terminal input was required inside the guest.
+- The user visually confirmed that Waybar appeared automatically in the recovery VM after logging into Hyprland.
 - This is a **successful independent recovery boot and session-start milestone**. Waybar, core application, audio, and post-login configuration checks remain pending. The VM remains intentionally offline because a copied GitHub CLI credential must be revoked before any restored copy is network-connected.
 - The recovery drill is not yet complete: clean shutdown, post-test backing-image integrity/immutability checks, and full graphical-session checks remain outstanding.
