@@ -13,6 +13,7 @@ noto-fonts
 pipewire
 pipewire-alsa
 pipewire-audio
+pipewire-jack
 pipewire-pulse
 polkit
 polkit-gnome
