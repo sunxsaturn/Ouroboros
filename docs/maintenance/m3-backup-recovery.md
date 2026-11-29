@@ -367,7 +367,7 @@ the external sentinel remains unchanged, and checks that no snapshot is
 published. This closes the tested intermediate-component symlink traversal
 race on the supported Linux platform; it does not claim protection against
 every hostile concurrent mutation of the home directory's ancestors.
-The first physical validation failed: 86 of 88 unit tests passed, while both new source-race regressions stopped at the capability precheck. The tests wrap `os.open` for deterministic fault injection; checking the wrapped function's identity against `os.supports_dir_fd` incorrectly reported descriptor-relative opening as unavailable. Alpha.36 is recorded as failed overall. Alpha.37 captures the platform capability at module import, before test hooks can wrap `os.open`; fresh physical validation is pending. M3 remains open.
+The first physical validation failed: 86 of 88 unit tests passed, while both new source-race regressions stopped at the capability precheck. The tests wrap `os.open` for deterministic fault injection; checking the wrapped function's identity against `os.supports_dir_fd` incorrectly reported descriptor-relative opening as unavailable. Alpha.36 is recorded as failed overall. Alpha.37 captures the platform capability at module import, before test hooks can wrap `os.open`; fresh physical validation passed: manifest validation (33 unique base packages), all 88 unit tests, and shell syntax checks; exit code 0. M3 remains open.
 
 
 ## Alpha.36 physical validation — failed
@@ -377,3 +377,8 @@ A fresh physical Arch run passed manifest validation but failed two of 88 unit t
 ## Alpha.37 — stable descriptor-relative capability detection
 
 The platform's `os.open` descriptor-relative capability is now captured when the recovery module is imported. Runtime checks use that captured capability instead of comparing a potentially wrapped function object. This preserves fail-closed behavior on platforms without `dir_fd` support while allowing deterministic fault-injection wrappers to exercise the source traversal code. The parent-directory regression is retained; the final-component regression's fault-injection hook now intercepts the descriptor-relative filename and checks the corresponding controlled rejection. Both attack simulations must now execute. Fresh physical validation is pending.
+
+
+## Alpha.37 physical validation — passed
+
+A fresh shallow clone of `m3/recovery-drills-alpha.17` was validated on the physical Arch workstation. Manifest validation passed with 33 unique base packages; all 88 unit tests passed, including `test_source_parent_replaced_by_symlink_during_walk_is_rejected` and `test_source_replaced_by_symlink_before_snapshot_open_is_rejected`; shell syntax checks passed; final exit code was 0. The earlier alpha.36 run remains recorded as failed and is not counted as a pass. No installer or recovery apply ran against the working desktop.
