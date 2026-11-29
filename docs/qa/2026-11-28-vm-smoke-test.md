@@ -54,6 +54,7 @@ Only the disposable guest disk was partitioned and formatted during this test. P
 - Clean-baseline interactive test: `Super+1` returned to workspace 1 and `Super+Shift+2` moved Thunar to workspace 2.
 - Clean-baseline interactive test: `Super+C` closed Thunar without ending the Hyprland session.
 - Clean-baseline input test: US International dead-key input was confirmed again; apostrophe followed by `e` produced `é`.
+- Clean-baseline session test: Hyprland was exited to SDDM using the documented Lua dispatch; after a fresh SDDM login, Waybar appeared automatically.
 - Thunar and remaining window/workspace bindings still require interactive confirmation against this clean baseline.
 
 ## Limitations and non-passes
