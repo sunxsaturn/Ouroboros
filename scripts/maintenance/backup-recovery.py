@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 FORMAT_VERSION = 1
+MAX_MANIFEST_BYTES = 1024 * 1024
 ALLOWED_RELATIVE_PATHS = (".config/hypr/hyprland.lua",)
 BACKUP_RELATIVE = Path(".local/share/arch-hyprland-desktop/backups")
 PROTECTED = Path("/mnt/storage")
@@ -230,7 +231,9 @@ def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, P
                 raise SafetyError("Snapshot manifest must be a regular file.")
             with os.fdopen(manifest_fd, "rb") as stream:
                 manifest_fd = -1
-                manifest_bytes = stream.read()
+                manifest_bytes = stream.read(MAX_MANIFEST_BYTES + 1)
+                if len(manifest_bytes) > MAX_MANIFEST_BYTES:
+                    raise SafetyError("Snapshot manifest exceeds the 1 MiB safety limit.")
         finally:
             if manifest_fd >= 0:
                 os.close(manifest_fd)
