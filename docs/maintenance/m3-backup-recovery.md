@@ -657,3 +657,31 @@ https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46324016516.
 
 The scenarios use disposable temporary homes and do not touch the live desktop
 or /mnt/storage. No privileged apply operation was run. M3 remains open.
+
+
+## Alpha.53 — distinguish an unpublished from an uncertainly published journal
+
+Restore-journal publication uses an atomic rename followed by a backup-root
+directory fsync. If that final sync fails, the journal already exists in the
+current filesystem namespace, but its crash durability is unconfirmed. The
+restore command now reports this precise state, explicitly confirms that the
+configuration replacement has not begun, and preserves the journal for
+read-only inspection instead of reporting an ordinary pre-replacement failure.
+
+A subprocess integration drill injects failure on the journal-publication
+sync (after the pre-restore safety snapshot has completed). It verifies that
+the original configuration remains unchanged, the mode-0600 journal remains
+present, a separate status process validates and classifies it, and another
+restore attempt fails closed.
+
+### Alpha.53 CI validation — passed
+
+The exact alpha.53 test commit ran on the registered self-hosted runner
+arch-desktop-primary. **All 119 tests passed**, including the new journal
+publication-sync uncertainty drill. Manifest/safety validation, audio
+preflight, shell syntax and installer dry-runs passed; workflow exit code: 0.
+Run: https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46324185356.
+
+The injected sync failure is not a physical power-loss or storage-device test.
+All integration scenarios remain isolated to disposable temporary homes.
+M3 remains open.
