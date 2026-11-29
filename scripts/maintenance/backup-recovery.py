@@ -116,9 +116,12 @@ def create_snapshot() -> Path:
         raise SafetyError("No allowlisted project-managed files exist; nothing was backed up.")
 
     # Validate every source before creating backup directories or files.
-    root.mkdir(parents=True, exist_ok=True)
-    if root.is_symlink():
-        raise SafetyError("Backup directory must not be a symlink.")
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if root.is_symlink() or not root.is_dir():
+        raise SafetyError("Backup directory must be a real directory, not a symlink.")
+    # Backups can contain private desktop configuration even when the source
+    # file was intentionally readable by other local users.
+    os.chmod(root, 0o700)
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     temp_dir = Path(tempfile.mkdtemp(prefix=".snapshot-", dir=root))
@@ -128,6 +131,7 @@ def create_snapshot() -> Path:
             target = temp_dir / "files" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target, follow_symlinks=False)
+            os.chmod(target, 0o600)
             fsync_file(target)
             records.append({
                 "path": relative,
@@ -146,6 +150,7 @@ def create_snapshot() -> Path:
             json.dumps(manifest, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
+        os.chmod(manifest_path, 0o600)
         fsync_file(manifest_path)
         # Persist nested payload directory entries before publishing the snapshot.
         for directory in sorted(
