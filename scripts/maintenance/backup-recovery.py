@@ -170,8 +170,8 @@ def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, P
         if stored.stat().st_size != record.get("size"):
             raise SafetyError(f"Size mismatch: {relative}")
         mode = record.get("mode")
-        if not isinstance(mode, int) or mode < 0 or mode > 0o777:
-            raise SafetyError(f"Invalid file mode: {relative}")
+        if isinstance(mode, bool) or mode not in (0o600, 0o640, 0o644):
+            raise SafetyError(f"Unsafe or invalid file mode: {relative}")
         destination = ensure_inside_home(home / relative, home)
         reject_symlink_components(destination, home)
         verified.append((relative, stored))
@@ -207,6 +207,11 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
                 os.fsync(output.fileno())
             os.chmod(temp_name, next(r["mode"] for r in manifest["files"] if r["path"] == relative))
             os.replace(temp_name, destination)
+            directory_fd = os.open(destination.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
         except Exception:
             try:
                 os.unlink(temp_name)
