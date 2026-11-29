@@ -68,3 +68,8 @@ before publication, and syncs the backup-root directory after atomic publication
 Regression tests cover pre-publication fsync failure cleanup and post-publication
 directory-sync failure reporting. This improves snapshot durability semantics but
 does not constitute a power-loss guarantee or complete M3 acceptance.
+
+
+### M3 alpha.19 regression correction
+
+Fix snapshot manifest newline serialization and assert fsync calls using the temporary staging paths that are atomically renamed at publication. Alpha.18 failed physical validation; alpha.19 awaits a fresh complete run.
