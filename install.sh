@@ -27,7 +27,7 @@ if [[ "${ID:-}" != "arch" ]]; then
     exit 3
 fi
 
-for required in scripts/install/install-base.sh scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/mount-data-disks.sh manifests/storage-mounts.tsv systemd/arch-hyprland-desktop-wol.service; do
+for required in scripts/install/install-base.sh scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh manifests/storage-mounts.tsv systemd/arch-hyprland-desktop-wol.service; do
     if [[ ! -f "$ROOT/$required" ]]; then
         echo "Refusing: missing installer component: $required" >&2
         exit 4
@@ -44,6 +44,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
     sudo bash "$ROOT/scripts/install/install-base.sh" --dry-run
     bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --dry-run
     bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
+    bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
     sudo bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
     echo "The apply run installs base packages, deploys the Hyprland Lua config, enables magic-packet Wake-on-LAN on enp8s0, enables SDDM, and configures only the explicitly allowlisted data disks for persistent mounting."
     echo "It never partitions or formats disks and never accesses or modifies /mnt/storage."
@@ -57,7 +58,7 @@ printf '%s\n' \
     "  2. Back up and deploy ~/.config/hypr/hyprland.lua." \
     "  3. Enable persistent magic-packet Wake-on-LAN on enp8s0." \
     "  4. Configure the explicitly allowlisted data SSD for automatic mounting at boot." \
-    "  5. Enable SDDM for graphical login." \
+    "  5. Enable NetworkManager, Bluetooth and SDDM at boot." \
     "" \
     "It will NOT partition or format disks, guess mounts for unknown disks, or access/modify /mnt/storage."
 read -r -p "Continue? [y/N] " answer
@@ -71,7 +72,7 @@ sudo bash "$ROOT/scripts/install/install-base.sh" --apply
 bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --apply
 sudo bash "$ROOT/scripts/install/enable-wol.sh" --apply
 sudo bash "$ROOT/scripts/install/mount-data-disks.sh" --apply
-sudo systemctl enable sddm
+sudo bash "$ROOT/scripts/install/enable-core-services.sh" --apply
 
 echo
 echo "Installation completed."
