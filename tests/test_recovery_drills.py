@@ -378,11 +378,12 @@ class RecoveryDrillTests(unittest.TestCase):
         original = b"must survive metadata durability failure\n"
         self.config.write_bytes(original)
         module = self.load_module()
+        real_fsync_file = module.fsync_file
 
         def fail_staged_sync(path):
             if Path(path).name.startswith(".restore-"):
                 raise OSError("simulated post-chmod metadata fsync failure")
-            return module.fsync_file(path)
+            return real_fsync_file(path)
 
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
             with mock.patch.object(module, "fsync_file", side_effect=fail_staged_sync):
