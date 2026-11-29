@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install all user-facing applications from the fixed Flathub remote."""
+"""Install official Arch applications first, using Flathub only as fallback."""
 from __future__ import annotations
 
 import argparse
@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "manifests" / "applications.toml"
 FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 PACKAGE_RE = re.compile(r"^[a-z0-9][a-z0-9@._+:-]*$")
-APP_ID_RE = re.compile(r"^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$")
+APP_ID_RE = re.compile(r"^[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+$")
 BRANCH_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
@@ -33,12 +33,21 @@ def load_manifest(path: Path = MANIFEST) -> dict[str, Any]:
     for name, record in packages.items():
         if not PACKAGE_RE.fullmatch(name) or not isinstance(record, dict):
             raise ValueError(f"invalid application record: {name!r}")
-        if record.get("source") != "flatpak":
-            raise ValueError(f"{name}: every application must use the flatpak source")
-        if not APP_ID_RE.fullmatch(record.get("app_id", "")):
-            raise ValueError(f"{name}: a valid Flatpak app_id is required")
-        if "branch" in record and not BRANCH_RE.fullmatch(record["branch"]):
-            raise ValueError(f"{name}: invalid Flatpak branch")
+        source = record.get("source")
+        if source == "official":
+            if not PACKAGE_RE.fullmatch(record.get("package", "")):
+                raise ValueError(f"{name}: a valid official Arch package name is required")
+            if "app_id" in record or "branch" in record:
+                raise ValueError(f"{name}: native records cannot contain Flatpak fields")
+        elif source == "flatpak":
+            if not APP_ID_RE.fullmatch(record.get("app_id", "")):
+                raise ValueError(f"{name}: a valid Flatpak app_id is required")
+            if "package" in record:
+                raise ValueError(f"{name}: Flatpak records cannot contain native package fields")
+            if "branch" in record and not BRANCH_RE.fullmatch(record["branch"]):
+                raise ValueError(f"{name}: invalid Flatpak branch")
+        else:
+            raise ValueError(f"{name}: source must be official or flatpak; AUR is forbidden")
     for name, profile in profiles.items():
         if not re.fullmatch(r"[a-z][a-z0-9_-]*", name) or not isinstance(profile, dict):
             raise ValueError(f"invalid profile: {name!r}")
@@ -81,11 +90,7 @@ def resolve_profile(data: dict[str, Any], selected: str) -> list[dict[str, str]]
         visited.add(name)
 
     visit(selected)
-    return [
-        {"name": name, "source": "flatpak", "app_id": packages[name]["app_id"],
-         **({"branch": packages[name]["branch"]} if "branch" in packages[name] else {})}
-        for name in ordered
-    ]
+    return [{"name": name, **packages[name]} for name in ordered]
 
 
 def run_check(command: list[str]) -> bool:
@@ -112,28 +117,54 @@ def flatpak_ref(package: dict[str, str]) -> str:
     return package["app_id"] + suffix
 
 
-def preflight(selected: list[dict[str, str]], flatpak_will_be_installed: bool = False) -> tuple[list[dict[str, str]], list[str]]:
+def preflight(selected: list[dict[str, str]], flatpak_will_be_installed: bool = False):
+    native_pending: list[dict[str, str]] = []
+    flatpak_pending: list[dict[str, str]] = []
     blockers: list[str] = []
-    if not selected:
-        return [], blockers
-    flatpak_available = bool(shutil.which("flatpak"))
-    if not flatpak_available and flatpak_will_be_installed:
-        flatpak_available = bool(shutil.which("pacman")) and run_check(["pacman", "-Si", "flatpak"])
-        if flatpak_available:
-            print("Flatpak will be installed by the base system transaction before applications.")
-    if not flatpak_available:
-        return [], ["flatpak is required; the base installer provides it from official Arch repositories"]
+    native = [p for p in selected if p["source"] == "official"]
+    flatpak = [p for p in selected if p["source"] == "flatpak"]
 
-    pending = []
-    remote_ready = flatpak_remote_configured()
-    for package in selected:
-        ref = flatpak_ref(package)
-        if run_check(["flatpak", "info", "--system", ref]):
-            continue
-        if remote_ready and not run_check(["flatpak", "remote-info", "--system", "flathub", ref]):
-            blockers.append(f"Flathub application or branch is unavailable: {ref}")
-        pending.append(package)
-    return pending, blockers
+    if native:
+        if not shutil.which("pacman"):
+            blockers.append("pacman is required for official Arch application packages")
+        else:
+            for package in native:
+                name = package["package"]
+                if run_check(["pacman", "-Q", name]):
+                    continue
+                if not run_check(["pacman", "-Si", name]):
+                    blockers.append(f"not available in configured official Arch repositories: {name}")
+                else:
+                    native_pending.append(package)
+
+    if flatpak:
+        flatpak_available = bool(shutil.which("flatpak"))
+        if not flatpak_available and flatpak_will_be_installed:
+            flatpak_available = bool(shutil.which("pacman")) and run_check(["pacman", "-Si", "flatpak"])
+            if flatpak_available:
+                print("Flatpak will be installed from the official Arch repositories before fallback applications.")
+        if not flatpak_available:
+            blockers.append("Flatpak is required for fallback applications; it must come from official Arch repositories")
+        else:
+            remote_ready = flatpak_remote_configured()
+            for package in flatpak:
+                ref = flatpak_ref(package)
+                if run_check(["flatpak", "info", "--system", ref]):
+                    continue
+                if remote_ready and not run_check(["flatpak", "remote-info", "--system", "flathub", ref]):
+                    blockers.append(f"Flathub application or branch is unavailable: {ref}")
+                flatpak_pending.append(package)
+    return native_pending, flatpak_pending, blockers
+
+
+def install_official_apps(packages: list[dict[str, str]]) -> int:
+    names = [p["package"] for p in packages]
+    if not names:
+        return 0
+    # Explicit pacman invocation only: no helper, AUR, PKGBUILD or third-party repository.
+    return subprocess.run(
+        ["sudo", "pacman", "-S", "--needed", "--noconfirm", *names], check=False
+    ).returncode
 
 
 def install_flatpak_apps(packages: list[dict[str, str]]) -> int:
@@ -158,11 +189,10 @@ def install_flatpak_apps(packages: list[dict[str, str]]) -> int:
     refs = [flatpak_ref(p) for p in packages
             if not run_check(["flatpak", "info", "--system", flatpak_ref(p)])]
     if refs:
-        result = subprocess.run(
+        return subprocess.run(
             ["sudo", "flatpak", "install", "--system", "--noninteractive",
              "--assumeyes", "flathub", *refs], check=False
-        )
-        return result.returncode
+        ).returncode
     return 0
 
 
@@ -170,9 +200,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="show the plan without changing the system (default)")
-    mode.add_argument("--apply", action="store_true", help="install the selected Flatpak applications")
+    mode.add_argument("--apply", action="store_true", help="install selected applications")
     parser.add_argument("--profile", default="desktop", help="profile name (default: desktop)")
-    parser.add_argument("--flatpak-will-be-installed", action="store_true", help="allow clean-install preflight before the base transaction installs Flatpak")
+    parser.add_argument("--flatpak-will-be-installed", action="store_true", help="allow clean-install preflight before base setup installs Flatpak")
     parser.add_argument("--yes", action="store_true", help="skip helper confirmation after unified installer confirmation")
     args = parser.parse_args()
 
@@ -191,14 +221,16 @@ def main() -> int:
         print(f"APPLICATION VALIDATION FAILED: {exc}", file=sys.stderr)
         return 2
 
-    pending, blockers = preflight(selected, args.flatpak_will_be_installed)
+    native_pending, flatpak_pending, blockers = preflight(selected, args.flatpak_will_be_installed)
     print(f"Application profile: {args.profile}")
-    print("PLAN ONLY — no package, repository, or configuration changes will be made." if not args.apply else "Preflight complete; preparing the approved Flatpak transaction.")
+    print("PLAN ONLY — no package, repository, or configuration changes will be made." if not args.apply else "Preflight complete; preparing the approved application transaction.")
     if selected:
-        print("Selected Flatpak applications:")
+        print("Selected applications (official native first; Flatpak only as fallback):")
         for package in selected:
+            pending = native_pending if package["source"] == "official" else flatpak_pending
+            detail = package["package"] if package["source"] == "official" else flatpak_ref(package)
             state = "already installed" if package not in pending else "planned"
-            print(f"  {package['name']:24} {flatpak_ref(package)} ({state})")
+            print(f"  {package['name']:24} {detail} [{package['source']}] ({state})")
     else:
         print("This profile contains no applications.")
     if blockers:
@@ -206,23 +238,26 @@ def main() -> int:
         for blocker in blockers:
             print(f"  - {blocker}")
         return 4
-    if not pending:
+    if not native_pending and not flatpak_pending:
         print("All selected applications are already installed.")
         return 0
     if not args.apply:
-        if not flatpak_remote_configured():
-            print("Flathub will be configured during the approved apply run; every app ID and branch will be verified before installation.")
-        print("Flatpak preflight passed; installation will be rechecked after explicit approval.")
+        if flatpak_pending and not flatpak_remote_configured():
+            print("Flathub will be configured only during the approved apply run.")
+        print("Preflight passed; official native packages will be installed before Flatpak fallbacks.")
         return 0
     if not args.yes:
-        answer = input("Install the listed Flatpak applications? [y/N] ").strip().lower()
+        answer = input("Install the listed applications using the approved sources? [y/N] ").strip().lower()
         if answer not in {"y", "yes"}:
             print("Application installation cancelled.")
             return 0
-    result = install_flatpak_apps(pending)
+    result = install_official_apps(native_pending)
     if result:
         return result
-    print("Flatpak application profile installation completed.")
+    result = install_flatpak_apps(flatpak_pending)
+    if result:
+        return result
+    print("Application profile installation completed.")
     return 0
 
 
