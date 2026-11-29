@@ -50,6 +50,7 @@ Only the disposable guest disk was partitioned and formatted during this test. P
 - Clean-baseline interactive test: `Super+R` launched Fuzzel.
 - Clean-baseline interactive test: `Super+E` launched Thunar.
 - Clean-baseline interactive test: `Super+V` toggled Thunar between floating and tiled layouts.
+- Clean-baseline interactive test: `Super+2` switched to workspace 2.
 - Thunar and remaining window/workspace bindings still require interactive confirmation against this clean baseline.
 
 ## Limitations and non-passes
