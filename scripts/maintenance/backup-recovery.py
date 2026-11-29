@@ -125,7 +125,8 @@ def create_snapshot() -> Path:
 
 
 def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, Path]]]:
-    snapshot = snapshot.absolute()
+    snapshot = ensure_inside_home(snapshot, home)
+    reject_symlink_components(snapshot, home)
     if snapshot.is_symlink() or not snapshot.is_dir():
         raise SafetyError("Snapshot must be an existing, non-symlink directory.")
     manifest_path = snapshot / "manifest.json"
