@@ -45,3 +45,7 @@ The current physical evidence and remaining external wake gate are recorded in [
 ## M3 — Backup and recovery foundation
 
 The first implementation and its safety boundaries are documented in [M3 backup and recovery](maintenance/m3-backup-recovery.md). The initial tool snapshots only the project-managed Hyprland Lua configuration, verifies SHA-256, and keeps restore plan-only unless `--apply` is supplied. This is a foundation, not completion of M3.
+
+### M3 recovery hardening — alpha.16
+
+Restore now validates restrictive configuration permissions and fsyncs the containing directory after atomic replacement. Unsafe source permissions and tampered manifest modes are covered by tests. This remains an incremental reliability improvement; M3 recovery drills and transaction rollback are still outstanding.

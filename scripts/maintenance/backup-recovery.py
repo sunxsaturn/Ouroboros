@@ -79,9 +79,6 @@ def create_snapshot() -> Path:
     home = home_dir()
     root = backup_root(home)
     reject_symlink_components(root, home)
-    root.mkdir(parents=True, exist_ok=True)
-    if root.is_symlink():
-        raise SafetyError("Backup directory must not be a symlink.")
 
     entries = []
     for relative in ALLOWED_RELATIVE_PATHS:
@@ -93,10 +90,18 @@ def create_snapshot() -> Path:
             continue
         if not source.is_file():
             raise SafetyError(f"Refusing non-regular source: {relative}")
+        source_mode = stat.S_IMODE(source.stat().st_mode)
+        if source_mode not in (0o600, 0o640, 0o644):
+            raise SafetyError(f"Refusing unsafe source permissions: {relative}")
         entries.append((relative, source))
 
     if not entries:
         raise SafetyError("No allowlisted project-managed files exist; nothing was backed up.")
+
+    # Validate every source before creating backup directories or files.
+    root.mkdir(parents=True, exist_ok=True)
+    if root.is_symlink():
+        raise SafetyError("Backup directory must not be a symlink.")
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     temp_dir = Path(tempfile.mkdtemp(prefix=".snapshot-", dir=root))
@@ -170,8 +175,8 @@ def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, P
         if stored.stat().st_size != record.get("size"):
             raise SafetyError(f"Size mismatch: {relative}")
         mode = record.get("mode")
-        if not isinstance(mode, int) or mode < 0 or mode > 0o777:
-            raise SafetyError(f"Invalid file mode: {relative}")
+        if isinstance(mode, bool) or mode not in (0o600, 0o640, 0o644):
+            raise SafetyError(f"Unsafe or invalid file mode: {relative}")
         destination = ensure_inside_home(home / relative, home)
         reject_symlink_components(destination, home)
         verified.append((relative, stored))
@@ -207,6 +212,11 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
                 os.fsync(output.fileno())
             os.chmod(temp_name, next(r["mode"] for r in manifest["files"] if r["path"] == relative))
             os.replace(temp_name, destination)
+            directory_fd = os.open(destination.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
         except Exception:
             try:
                 os.unlink(temp_name)
