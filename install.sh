@@ -76,7 +76,11 @@ if [[ "$MODE" == "--dry-run" ]]; then
     echo "The apply run upgrades Arch, installs the base and selected application profiles, deploys the Hyprland Lua config, enables Wake-on-LAN and core services, and configures only the explicitly allowlisted data disks."
     echo "AUR packages are never enabled by default; --allow-aur requires an existing paru installation."
     echo "The installer never partitions or formats disks and never accesses or modifies /mnt/storage."
-    echo "Review the plan, then run: ./install.sh --apply --profile $PROFILE"
+    if (( ALLOW_AUR )); then
+        echo "Review the plan, then run: ./install.sh --apply --profile $PROFILE --allow-aur"
+    else
+        echo "Review the plan, then run: ./install.sh --apply --profile $PROFILE"
+    fi
     exit 0
 fi
 
