@@ -244,3 +244,8 @@ A fresh shallow clone of the exact alpha.29 branch head was tested on the user's
 ## Alpha.30 — manifest no-follow hardening
 
 Snapshot manifest loading now opens the manifest with `O_NOFOLLOW` where supported, validates regular-file type with `fstat` on the opened descriptor, and parses bytes read from that descriptor. This avoids checking one pathname object and then following a replacement symlink during a later path-based read. A regression test swaps the manifest for a symlink immediately before the open and verifies rejection. This narrows the final-component manifest race; it is not a guarantee against all concurrent parent-directory mutation. Alpha.30 physical validation is pending; the next fresh physical run must pass manifest validation, all unit tests, and shell syntax checks.
+
+
+## Alpha.30 physical validation — passed
+
+A fresh shallow clone of the alpha.30 branch head was tested on the user's physical Arch workstation. Manifest validation passed (33 unique base packages); **all 84 unit tests passed** with zero failures/errors; shell syntax checks passed; final validation exit code was **0**. The new `test_manifest_replaced_by_symlink_during_open_is_rejected` regression passed, along with the existing payload symlink-swap, rollback, checksum, corruption, permissions, and fsync drills. Tests used disposable temporary homes and synthetic files; no installer or recovery apply ran against the working desktop. No reboot, logout, service change, mount operation or protected-storage access was performed. This validates the alpha.30 test suite and scripts, not whole-system rollback, package rollback, or power-loss recovery. M3 remains open pending further recovery-edge-case coverage and independent acceptance review.
