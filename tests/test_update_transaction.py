@@ -1,5 +1,7 @@
 import importlib.util
+import json
 import os
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -45,7 +47,6 @@ class ConfigDeployTransactionTests(unittest.TestCase):
                 self.assertEqual(MODULE.execute_transaction(ROOT, apply=True), 0)
         records = self.records()
         self.assertEqual(len(records), 1)
-        import json
         record = json.loads(records[0].read_text(encoding="utf-8"))
         self.assertEqual(record["status"], "committed")
         self.assertEqual(record["scope"], "hyprland-user-config-deployment")
@@ -59,11 +60,7 @@ class ConfigDeployTransactionTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
             with mock.patch.object(MODULE.subprocess, "run", side_effect=failed_deploy):
                 self.assertEqual(MODULE.execute_transaction(ROOT, apply=True), 7)
-        self.assertEqual(
-            self.config.read_text(encoding="utf-8"),
-            "known-good configuration\n",
-        )
-        import json
+        self.assertEqual(self.config.read_text(encoding="utf-8"), "known-good configuration\n")
         record = json.loads(self.records()[0].read_text(encoding="utf-8"))
         self.assertEqual(record["status"], "rolled_back")
         self.assertEqual(record["deploy_exit_code"], 7)
@@ -80,10 +77,31 @@ class ConfigDeployTransactionTests(unittest.TestCase):
             with mock.patch.object(MODULE.subprocess, "run", side_effect=failed_first_deploy):
                 self.assertEqual(MODULE.execute_transaction(ROOT, apply=True), 9)
         self.assertFalse(self.config.exists())
-        import json
         record = json.loads(self.records()[0].read_text(encoding="utf-8"))
         self.assertEqual(record["status"], "rolled_back")
         self.assertIsNone(record["snapshot"])
+
+    def test_deployment_process_launch_failure_is_recorded_without_rollback(self):
+        original = self.config.read_bytes()
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(
+                MODULE.subprocess, "run", side_effect=FileNotFoundError("missing bash")
+            ):
+                self.assertEqual(MODULE.execute_transaction(ROOT, apply=True), 4)
+        self.assertEqual(self.config.read_bytes(), original)
+        record = json.loads(self.records()[0].read_text(encoding="utf-8"))
+        self.assertEqual(record["status"], "not_started")
+        self.assertEqual(record["launch_error"], "FileNotFoundError")
+        self.assertNotIn("deploy_exit_code", record)
+
+    def test_transaction_directory_is_private_even_when_preexisting(self):
+        directory = self.home / ".local/share/arch-hyprland-desktop/transactions"
+        directory.mkdir(parents=True)
+        directory.chmod(0o755)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            result = MODULE.transaction_directory(self.home)
+        self.assertEqual(result, directory)
+        self.assertEqual(stat.S_IMODE(directory.stat().st_mode), 0o700)
 
 
 if __name__ == "__main__":
