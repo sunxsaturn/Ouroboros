@@ -440,3 +440,24 @@ package, service, boot or system rollback.
 ## Alpha.42 — persist final restore permissions before publication
 
 Restore and rollback now fsync each staged file again after applying its manifest-prescribed mode and before atomic replacement. The initial data flush alone did not persist a later chmod metadata change. Regression coverage verifies post-chmod restore fsync, preservation of the original destination when that fsync fails, and post-chmod fsync of rollback copies. Tests use disposable temporary homes and synthetic files. Fresh physical validation passed on the physical Arch workstation: manifest validation confirmed 33 unique base packages; all 93 unit tests passed, including the post-chmod restore metadata fsync, failure-preservation, and rollback metadata durability regressions; shell syntax checks passed; final exit code 0. Tests used disposable temporary homes and synthetic files. Restore scope remains the single allowlisted Hyprland Lua configuration; this does not establish whole-system or power-loss recovery.
+
+
+## Alpha.43 — durable interrupted-restore journal
+
+Before publishing a restored configuration, the tool writes a private
+`restore-pending.json` intent record under the backup root, fsyncs the record,
+atomically publishes it, and fsyncs the backup-root directory. Only then may the
+staged configuration replace the live file. The destination directory is synced
+before the journal is removed. A subsequent restore fails closed if a pending
+journal remains; it does not guess whether interruption happened before or after
+the atomic replacement. A rollback whose directory sync cannot be confirmed
+retains the journal for explicit inspection.
+
+Seven regression tests cover journal publication ordering, journal-directory fsync
+failure before replacement, interruption immediately after replacement, refusal
+to overwrite an unfinished transaction, cleanup ordering after destination sync,
+journal retention when rollback durability is uncertain, and private journal
+permissions. The journal records only the allowlisted relative path, snapshot
+location relative to the user's home, hashes and original mode metadata. It is not
+an automatic power-loss recovery engine: an interrupted transaction requires
+inspection before another restore. Fresh physical validation is pending.
