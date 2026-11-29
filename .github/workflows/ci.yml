@@ -3,8 +3,6 @@ name: Static validation
 on:
   push:
     branches: [main]
-  pull_request:
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,7 +14,8 @@ concurrency:
 jobs:
   validate:
     name: Validate manifests, tests and shell syntax
-    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64, arch-desktop]
     timeout-minutes: 10
     steps:
       - name: Check out source
