@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.14` — M0 foundation and M1 application-profile integration passed static and physical-runner CI. M1.1 is being expanded to a native-first application layer. M2 read-only hardware diagnostics and acceptance procedure are in place; physical acceptance remains pending. This alpha is not a production release; clean-install validation remains outstanding.
+> **Status:** `0.1.0-alpha.15` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; recovery drills and update rollback remain outstanding. This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -56,3 +56,7 @@ The application manifest records the preferred source for every application. Nat
 | Whatsie | Flathub fallback: `com.ktechpit.whatsie` |
 
 
+
+## Backup and recovery (initial M3 foundation)
+
+The maintenance tool snapshots only the project-managed Hyprland Lua configuration, stores snapshots under `~/.local/share/arch-hyprland-desktop/backups`, and verifies SHA-256 checksums. It never runs with `sudo`. Restore is plan-only by default; `--apply` is required to write the allowlisted file. See [M3 backup and recovery](docs/maintenance/m3-backup-recovery.md) and [M2 hardware acceptance](docs/qa/m2-hardware-acceptance.md). This initial tool is not a whole-system backup and does not back up packages, secrets, application data, system configuration or external volumes.
