@@ -144,7 +144,7 @@ def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, P
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise SafetyError(f"Cannot read snapshot manifest: {exc}") from exc
-    if manifest.get("format_version") != FORMAT_VERSION:
+    if not isinstance(manifest, dict) or manifest.get("format_version") != FORMAT_VERSION:
         raise SafetyError("Unsupported snapshot format version.")
     records = manifest.get("files")
     if not isinstance(records, list) or not records:
@@ -153,17 +153,23 @@ def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, P
     verified = []
     seen = set()
     for record in records:
+        if not isinstance(record, dict):
+            raise SafetyError("Snapshot contains an invalid file record.")
         relative = record.get("path")
         if relative not in ALLOWED_RELATIVE_PATHS or relative in seen:
             raise SafetyError("Snapshot contains an unknown or duplicate path.")
         seen.add(relative)
         stored = snapshot / "files" / relative
+        reject_symlink_components(stored, snapshot)
         if stored.is_symlink() or not stored.is_file():
             raise SafetyError(f"Snapshot file is missing or unsafe: {relative}")
         if sha256_file(stored) != record.get("sha256"):
             raise SafetyError(f"Checksum mismatch: {relative}")
         if stored.stat().st_size != record.get("size"):
             raise SafetyError(f"Size mismatch: {relative}")
+        mode = record.get("mode")
+        if not isinstance(mode, int) or mode < 0 or mode > 0o777:
+            raise SafetyError(f"Invalid file mode: {relative}")
         destination = ensure_inside_home(home / relative, home)
         reject_symlink_components(destination, home)
         verified.append((relative, stored))
@@ -181,6 +187,10 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
         print("No files changed. Re-run with --apply to restore the allowlisted files.")
         return 0
 
+    if any((home / relative).exists() for relative, _ in files):
+        safety_snapshot = create_snapshot()
+        print(f"Pre-restore safety snapshot: {safety_snapshot}")
+
     for relative, stored in files:
         destination = ensure_inside_home(home / relative, home)
         reject_symlink_components(destination, home)
@@ -193,7 +203,7 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
                 shutil.copyfileobj(source, output)
                 output.flush()
                 os.fsync(output.fileno())
-            os.chmod(temp_name, int(next(r["mode"] for r in manifest["files"] if r["path"] == relative)))
+            os.chmod(temp_name, next(r["mode"] for r in manifest["files"] if r["path"] == relative))
             os.replace(temp_name, destination)
         except Exception:
             try:
