@@ -370,7 +370,7 @@ class RecoveryDrillTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
             with mock.patch.object(module, "fsync_file", side_effect=record_sync):
                 self.assertEqual(module.restore_snapshot(snapshot, apply=True), 0)
-        self.assertTrue(any(name.startswith(".restore-") for name in synced))
+        self.assertTrue(any(name.startswith(".restore-") and not name.startswith(".restore-journal-") for name in synced))
         self.assertEqual(self.config.read_text(encoding="utf-8"), "original configuration\n")
 
     def test_restore_metadata_fsync_failure_preserves_original_configuration(self):
