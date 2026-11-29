@@ -32,6 +32,17 @@ class DiagnosticsRedactionTests(unittest.TestCase):
         self.assertIn("<PRIVATE_PATH>", result)
         self.assertIn("<MOUNT_PATH>", result)
 
+    def test_redacts_ipv6_addresses_and_interface_zone_ids(self):
+        sample = (
+            "global=2001:db8::1234 link-local=fe80::abcd%enp8s0 "
+            "mapped=::ffff:192.0.2.10\n"
+        )
+        result = redact(sample)
+        self.assertNotIn("2001:db8::1234", result)
+        self.assertNotIn("fe80::abcd", result)
+        self.assertNotIn("%enp8s0", result)
+        self.assertIn("<IPV6_REDACTED>", result)
+
     def test_preserves_non_sensitive_diagnostic_content(self):
         sample = "Kernel: Linux 6.12\nPipeWire: active\nHyprland: running\n"
         self.assertEqual(redact(sample), sample)
