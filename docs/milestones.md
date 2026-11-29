@@ -88,3 +88,8 @@ complete. Alpha.20 requires a fresh full physical validation; M3 remains open.
 ### M3 diagnostics redaction expansion — alpha.21
 
 Expanded the best-effort diagnostics text redactor to cover common credential labels, Authorization bearer/basic values, common GitHub/OpenAI-style and AWS token prefixes, URL user/password credentials, and PEM/OpenSSH private-key blocks. Added regression coverage and documented limitations. This does not replace allowlisted collection or manual review; it does not guarantee arbitrary secrets are removed. Alpha.21 requires a fresh physical test run.
+
+
+### M3 config deployment transaction — alpha.22
+
+The unified installer now uses a controlled transaction wrapper for the allowlisted Hyprland Lua deployment. It records prepared/committed/rolled-back/rollback-failed states, snapshots the pre-existing config, restores it after a failed deployment, and safely removes only the exact repository config after a failed first deployment. Scope is explicitly limited to this config file; package/system rollback is not implemented. Temporary-home tests cover the transaction paths. Alpha.22 requires full physical validation.
