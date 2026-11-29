@@ -156,5 +156,76 @@ raise SystemExit(module.main())
         self.assertIn("No pending restore transaction", status.stdout)
 
 
+    def test_rollback_sync_failure_retains_journal_and_fails_closed(self):
+        snapshot = self.create_snapshot()
+        self.config.write_bytes(self.changed)
+        bootstrap = r"""
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("backup_recovery", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+original_sync = module.fsync_directory
+destination_parent = Path.home() / ".config/hypr"
+failures = 0
+def fail_restore_and_rollback_sync(path):
+    global failures
+    if Path(path) == destination_parent:
+        failures += 1
+        if failures <= 2:
+            raise OSError("injected restore/rollback directory sync failure")
+    return original_sync(path)
+module.fsync_directory = fail_restore_and_rollback_sync
+sys.argv = [sys.argv[1], "restore", sys.argv[2], "--apply"]
+raise SystemExit(module.main())
+"""
+        result = self.run_injected_cli(bootstrap, snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("rollback could not be confirmed", result.stderr)
+        self.assertEqual(self.config.read_bytes(), self.changed)
+
+        journal = self.home / BACKUP_RELATIVE / "restore-pending.json"
+        self.assertTrue(journal.is_file(), "uncertain rollback must retain its journal")
+        journal_before = journal.read_bytes()
+        status = self.run_cli("status")
+        self.assertEqual(status.returncode, 0, status.stderr)
+        self.assertIn("Pending restore journal: valid", status.stdout)
+        self.assertIn("matches the recorded pre-restore configuration", status.stdout)
+        self.assertEqual(journal.read_bytes(), journal_before)
+        self.assertEqual(self.config.read_bytes(), self.changed)
+
+        refused = self.run_cli("restore", snapshot, "--apply")
+        self.assertEqual(refused.returncode, 4)
+        self.assertIn("unfinished restore transaction", refused.stderr)
+        self.assertEqual(journal.read_bytes(), journal_before)
+        self.assertEqual(self.config.read_bytes(), self.changed)
+
+    def test_snapshot_publication_sync_failure_reports_unconfirmed_durability(self):
+        bootstrap = r"""
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("backup_recovery", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+original_sync = module.fsync_directory
+backup_root = Path.home() / ".local/share/arch-hyprland-desktop/backups"
+def fail_published_root_sync(path):
+    if Path(path) == backup_root:
+        raise OSError("injected published snapshot directory sync failure")
+    return original_sync(path)
+module.fsync_directory = fail_published_root_sync
+sys.argv = [sys.argv[1], "create"]
+raise SystemExit(module.main())
+"""
+        result = self.run_injected_cli(bootstrap)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("crash durability is unconfirmed", result.stderr)
+        snapshots = list((self.home / BACKUP_RELATIVE).glob("snapshot-*"))
+        self.assertEqual(len(snapshots), 1)
+        verified = self.run_cli("verify", snapshots[0])
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn("PASS", verified.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
