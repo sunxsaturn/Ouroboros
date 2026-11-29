@@ -25,8 +25,7 @@ SPEC.loader.exec_module(REDACTOR)
 COMMANDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Kernel", ("uname", "-sr")),
     ("Installed packages", ("pacman", "-Q")),
-    ("Hyprland version", ("hyprctl", "version")),
-    ("Failed user services", ("systemctl", "--user", "--failed", "--no-legend", "--plain")),
+    ("Failed system services", ("systemctl", "--failed", "--no-legend", "--plain")),
 )
 MAX_OUTPUT_BYTES = 256 * 1024
 TIMEOUT_SECONDS = 8
