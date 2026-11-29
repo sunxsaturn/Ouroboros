@@ -87,7 +87,7 @@ class ApplicationManifestTests(unittest.TestCase):
             install_applications.resolve_profile(data, "one")
 
     def test_manifest_rejects_unknown_application_reference(self):
-        content = '[profiles.demo]\npackages=["missing"]\n[packages.present]\nsource="official"\npackage="present"\n'
+        content = '[profiles.demo]\npackages=["missing"]\n[packages.present]\nsource="official"\npackage="present"\nrepository="extra"\n'
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "applications.toml"
             path.write_text(content, encoding="utf-8")
@@ -95,13 +95,29 @@ class ApplicationManifestTests(unittest.TestCase):
                 install_applications.load_manifest(path)
 
     def test_native_preflight_uses_only_official_pacman_database(self):
-        selected = [{"name": "firefox", "source": "official", "package": "firefox"}]
+        selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
              patch.object(install_applications, "run_check", side_effect=[False, True]):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertEqual(native, selected)
         self.assertFalse(flatpak)
         self.assertFalse(blockers)
+
+    def test_native_manifest_requires_an_official_repository(self):
+        content = '[profiles.demo]\\npackages=["sample"]\\n[packages.sample]\\nsource="official"\\npackage="sample"\\nrepository="chaotic-aur"\\n'
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "applications.toml"
+            path.write_text(content, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "repository must be one of"):
+                install_applications.load_manifest(path)
+
+    def test_native_install_uses_repository_qualified_targets(self):
+        selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
+        with patch.object(install_applications.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            result = install_applications.install_official_apps(selected)
+        self.assertEqual(result, 0)
+        self.assertEqual(run.call_args.args[0][-1], "extra/firefox")
 
     def test_native_package_missing_from_official_repositories_blocks(self):
         selected = [{"name": "firefox", "source": "official", "package": "firefox"}]
