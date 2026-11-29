@@ -1,0 +1,47 @@
+# M2 Physical Hardware Integration
+
+**Project version:** `0.1.0-alpha.10`  
+**Status:** Diagnostic tooling and acceptance procedure added; physical acceptance remains pending.
+
+## Safety boundary
+
+M2 distinguishes read-only evidence collection from tests that require an actual user action or a physical power-state transition.
+
+- The hardware collector is read-only and does not require root.
+- It does not install packages, send packets, alter NIC settings, restart services, change audio/display configuration, or inspect storage.
+- No suspend, shutdown, reboot, or remote power-on test is initiated automatically.
+- The working desktop is not modified by CI.
+- A Wake-on-LAN packet test requires a second device and a deliberate powered-off/sleep state; it is not simulated or claimed from `ethtool` output.
+- End-to-end audio playback requires an actual output device and human confirmation that sound was heard. Device enumeration alone is not playback evidence.
+
+## Read-only collection
+
+Run from the repository root on the physical Arch workstation:
+
+```bash
+bash scripts/host/collect-hardware-status.sh
+```
+
+The collector reports OS/kernel, PCI driver bindings, OpenGL/Vulkan/video acceleration availability, connected display modes, Hyprland monitor state, PipeWire/WirePlumber state, audio endpoints, wired NIC capabilities, keyboard configuration and relevant service state. It intentionally excludes all storage inventory.
+
+## Acceptance checklist
+
+| Area | Evidence required | Current status |
+|---|---|---|
+| AMD GPU | RX 6750 XT bound to `amdgpu`; OpenGL renderer identifies Mesa; RADV Vulkan summary succeeds | Pending current-host evidence |
+| Display | Actual connected output and EDID-advertised 2560×1440 at 155 Hz mode; Hyprland uses intended mode | Pending current-host evidence |
+| Audio | PipeWire/WirePlumber active; intended sink/source visible; successful audible playback and microphone capture | Enumeration pending; audible playback pending |
+| Network | NetworkManager active; expected wired NIC and driver visible | Pending current-host evidence |
+| Keyboard | `us(intl)` active and dead-key behavior confirmed | Pending current-host evidence |
+| Wake-on-LAN | NIC supports magic packet; persistent service enabled; a second device successfully wakes the workstation | Capability/configuration and external wake test pending |
+| Storage | Existing mount policy remains unchanged; protected data boundary is excluded from M2 diagnostics | No storage operations performed |
+
+## Acceptance rules
+
+1. Record the collector output after reviewing it for private information.
+2. Do not change the monitor mode merely because a mode is advertised; confirm the connected display and current session first.
+3. Do not enable or alter Wake-on-LAN as part of diagnostics. The separate installer has an explicit apply path and is not run by CI.
+4. Do not claim audio playback based only on a visible sink or successful PipeWire connection.
+5. A physical Wake-on-LAN test is a separately scheduled user-approved test; no power transition is initiated by this milestone tooling.
+
+M2 remains open until the required physical evidence is recorded. Static CI success is not a substitute for hardware acceptance.
