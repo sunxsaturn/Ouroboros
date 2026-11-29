@@ -105,6 +105,6 @@ sudo bash "$ROOT/scripts/install/enable-core-services.sh" --apply
 
 echo
 echo "Installation completed."
-echo "Configured allowlisted data disks are mounted now and set to mount at boot."
+echo "Any configured machine-local data-disk allowlist has been processed; without one, disk setup is safely skipped."
 echo "Reboot when convenient to start the configured graphical session."
 echo "No reboot was initiated."
