@@ -410,3 +410,28 @@ Fresh physical Arch validation passed manifest validation (33 unique base packag
 ## Alpha.40 physical validation — passed
 
 A fresh shallow clone of `m3/recovery-drills-alpha.17` was tested on the physical Arch workstation. Manifest validation passed with 33 unique base packages. All 89 unit tests passed, including checksum mismatch, FIFO rejection without blocking, missing payload, truncated/corrupted payload, and payload symlink-swap regressions. Shell syntax checks passed and the final exit code was 0. The earlier alpha.38 incomplete run and alpha.39 four-test failure remain recorded accurately and are not counted as successful validation. No installer or recovery apply ran against the working desktop.
+
+
+## Transaction launch-failure and record privacy hardening — alpha.41
+
+The configuration deployment transaction now distinguishes a deployment process that
+could not be started from a process that started and returned a failure status. If
+process creation raises an operating-system error, the pre-deployment configuration
+is left untouched, the transaction record is finalized as `not_started`, and the
+launch exception class is recorded without copying host-specific error text. This
+avoids misclassifying a process-launch failure as a deployment rollback.
+
+The transaction log directory is explicitly set to mode `0700`, including when an
+older directory already exists with broader permissions. Individual records continue
+to be written through a private temporary file, flushed, atomically replaced and
+followed by a directory fsync.
+
+Regression tests inject a process-launch failure and verify that the configuration
+bytes remain unchanged, the record says `not_started`, and no deployment exit code
+is claimed. A separate test starts with a mode-`0755` transaction directory and
+verifies that the transaction helper restricts it to mode `0700`.
+
+These tests use disposable homes and mocked subprocess execution. They do not run
+the installer or modify the interactive desktop. Fresh physical validation of the
+alpha.41 commit is required; this increment does not establish full installer,
+package, service, boot or system rollback.
