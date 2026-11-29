@@ -6,7 +6,7 @@
 | M1 | Initial application-profile integration | Profile/schema tests and physical-runner checks | Complete: initial implementation validated |
 | M1.1 | Native-first application layer | Repository-qualified `core`/`extra`/`multilib` packages; Flathub fallback prevalidated before native install; AUR forbidden; permissions, updates and physical compatibility tested | In progress — implementation and CI validated; clean-install and compatibility acceptance remain |
 | M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — physical hardware evidence and functional audio confirmed; external magic-packet wake test remains |
-| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-update rollback and redacted diagnostics | In progress — alpha.25 physical validation passed (81 tests); independent review and remaining acceptance gates remain |
+| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-update rollback and redacted diagnostics | In progress — alpha.25 physical validation passed (81 tests); alpha.26 snapshot privacy hardening awaits physical validation |
 | M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Pending |
 | M5 | Dark-fantasy visual refinement | Performance and accessibility checks | Pending |
 | M6 | Wallpaper system | Independent, non-AI source and palette tests | Deferred |
@@ -123,3 +123,8 @@ Added `make diagnostics` backed by a fixed allowlist: selected OS-release fields
 ### Alpha.25 physical validation — passed
 
 Fresh shallow clone of the exact alpha.25 branch head tested on the user's physical Arch workstation. Manifest validation passed (33 unique base packages); **81 unit tests passed**, zero failures/errors; shell syntax checks passed; final validation exit code: **0**. This includes the new allowlisted diagnostics collector tests. No installer/recovery apply operation or live desktop change was performed. M3 remains open; the result does not establish whole-system rollback or complete recovery acceptance.
+
+
+### M3 private snapshot artifacts — alpha.26
+
+Recovery backup artifacts are now stored with owner-only permissions: backup root and snapshot directories mode 0700; copied payload and manifest files mode 0600. Restore still uses the original validated source mode recorded in the manifest. A regression test uses a mode-0644 synthetic source and verifies the private backup boundary. Fresh physical validation is pending; M3 remains open.
