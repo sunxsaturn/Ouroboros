@@ -138,8 +138,8 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_steam_requires_the_official_multilib_repository(self):
         selected = [{"name": "steam", "source": "official", "package": "steam", "repository": "multilib"}]
-        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \\
-             patch.object(install_applications, "run_check", side_effect=[False, False]):
+        with (patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"),
+              patch.object(install_applications, "run_check", side_effect=[False, False])):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertFalse(native)
         self.assertFalse(flatpak)
