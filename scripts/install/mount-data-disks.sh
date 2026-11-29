@@ -128,7 +128,7 @@ for i in "${!UUIDS[@]}"; do
         trap 'rm -f -- "${temp_fstab:-}"' EXIT
         cp -a /etc/fstab "$backup"
         cat /etc/fstab > "$temp_fstab"
-        printf 'UUID=%s %s %s %s 0 2\\n' "$uuid" "$escaped_target" "$fstype" "$options" >> "$temp_fstab"
+        printf 'UUID=%s %s %s %s 0 2\n' "$uuid" "$escaped_target" "$fstype" "$options" >> "$temp_fstab"
         findmnt --verify --verbose --tab-file "$temp_fstab"
         install -m 0644 "$temp_fstab" /etc/fstab
         rm -f -- "$temp_fstab"
