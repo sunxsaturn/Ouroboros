@@ -471,3 +471,8 @@ The alpha.43 physical run executed 100 tests with 98 passing and two failures in
 ## Alpha.45 — read-only interrupted-restore inspection
 
 The new status command validates a pending restore journal using a bounded no-follow regular-file read, requires private journal permissions, rejects duplicate JSON keys and inconsistent metadata, verifies the referenced snapshot and payload, and compares the current allowlisted configuration against the recorded intended and original checksums. It is strictly read-only: it does not clear the journal, roll back, or resume a transaction. Regression tests cover the no-journal path, read-only state classification, duplicate-key rejection, and symlink rejection. Fresh physical validation is pending.
+
+
+## Alpha.46 — status classification fixture correction
+
+Alpha.45 physical validation ran 104 tests: 103 passed and one new read-only status test failed. The test fixture accidentally created the intended snapshot from the same bytes as the recorded original configuration, so its expected classification was ambiguous. Alpha.46 now creates a distinct intended snapshot, then restores the original bytes before inspecting the journal. This tests classification of the recorded pre-restore state without weakening assertions. The failed Alpha.45 run remains documented; fresh validation is pending.
