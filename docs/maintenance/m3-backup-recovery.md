@@ -321,6 +321,29 @@ a symlink immediately before open must be rejected, with no snapshot published.
 This narrows the final-component source replacement race and detects ordinary
 in-place mutation during capture. It is not a claim of protection against every
 concurrent parent-directory mutation or a hostile process capable of manipulating
-filesystem metadata. The new regression uses a synthetic external sentinel and
-a disposable home; physical validation is pending. Production restore behavior
-is unchanged. M3 remains open.
+filesystem metadata. The new regression uses a synthetic external sentinel and a disposable home.
+Fresh physical validation passed: manifest validation (33 unique base packages),
+all 87 unit tests, and shell syntax checks; final exit code 0. The new
+`test_source_replaced_by_symlink_before_snapshot_open_is_rejected` regression
+passed. Production restore behavior is unchanged. This validates the alpha.35
+test suite and scripts, not whole-system rollback or power-loss recovery. M3
+remains open pending further recovery-edge-case coverage and independent
+acceptance review.
+
+
+## Alpha.35 physical validation — passed
+
+A fresh shallow clone of the exact alpha.35 branch head was tested on the
+physical Arch workstation. Manifest validation passed (33 unique base
+packages); **all 87 unit tests passed** with zero failures/errors; shell syntax
+checks passed; final validation exit code was **0**. The new
+`test_source_replaced_by_symlink_before_snapshot_open_is_rejected` regression
+passed, confirming that a source replaced by a symlink immediately before the
+no-follow open is rejected and no snapshot is published.
+
+Tests used disposable temporary homes and synthetic files. No installer or
+recovery apply ran against the working desktop. No reboot, logout, service
+change, mount operation or protected-storage access was performed. This
+validates the alpha.35 test suite and scripts, not whole-system rollback,
+package rollback or power-loss recovery. M3 remains open pending further
+recovery-edge-case coverage and independent acceptance review.
