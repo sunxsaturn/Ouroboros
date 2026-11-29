@@ -6,7 +6,7 @@ The application installer separates package metadata from orchestration:
 
 - `manifests/base.txt` contains the minimum desktop foundation.
 - `manifests/applications.toml` declares optional application profiles and each package source.
-- `scripts/install/install_applications.py` resolves profile inheritance, validates references, checks installed state and preflights availability.
+- `scripts/install/install_applications.py` resolves profile inheritance, validates references, checks installed state, verifies package availability and resolves the package transaction in print-only mode.
 - `install.sh` performs the application preflight before the first system change and invokes the selected profile within the one-command workflow.
 
 ## Sources
@@ -23,7 +23,7 @@ No arbitrary repository URL, shell command, install script, or remote binary can
 
 ## Preflight and dry-run
 
-The dry-run reports selected profile packages and whether each is already installed or planned. It checks package metadata and fails closed when a package is unavailable, an AUR package lacks explicit opt-in, or `paru` is absent. It does not refresh package databases or modify the host. A stale sync database must be refreshed separately by the administrator.
+The dry-run reports selected profile packages and whether each is already installed or planned. It checks package metadata and uses pacman/paru print-only sync operations to test dependency resolution; it fails closed when a package is unavailable, an AUR package lacks explicit opt-in, or `paru` is absent. It does not refresh package databases or modify the host. A stale sync database must be refreshed separately by the administrator.
 
 The unified installer repeats the preflight before showing its apply confirmation, so unavailable applications are detected before base packages, configuration, services or storage settings are changed.
 

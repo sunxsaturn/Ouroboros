@@ -119,6 +119,13 @@ def preflight(selected: list[dict[str, str]], allow_aur: bool) -> tuple[list[dic
             blockers.append(f"{source} package is not available in configured package metadata: {name}")
         else:
             pending.append(package)
+
+    # Print-only sync operations resolve dependencies without downloading or installing.
+    if not blockers:
+        for source, command in (("official", "pacman"), ("aur", "paru")):
+            names = [p["name"] for p in pending if p["source"] == source]
+            if names and not run_check([command, "-Sp", "--needed", "--print-format", "%n", *names]):
+                blockers.append(f"{source} dependency resolution failed for: {', '.join(names)}")
     return pending, blockers
 
 

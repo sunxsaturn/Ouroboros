@@ -68,6 +68,15 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertIn('["paru", "-S", "--needed", *aur]', script)
         self.assertNotIn('["sudo", "paru"', script)
 
+    def test_dependency_resolution_failure_blocks_before_apply(self):
+        from unittest.mock import patch
+        selected = [{"name": "sample", "source": "official"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/mock"), \
+             patch.object(install_applications, "run_check", side_effect=[False, True, False]):
+            pending, blockers = install_applications.preflight(selected, allow_aur=False)
+        self.assertTrue(pending)
+        self.assertTrue(any("dependency resolution failed" in item for item in blockers))
+
 
 if __name__ == "__main__":
     unittest.main()

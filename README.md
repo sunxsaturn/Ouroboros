@@ -24,7 +24,7 @@ bash install.sh --dry-run --profile external --allow-aur
 
 ## Application profiles
 
-Profiles are declared in `manifests/applications.toml`. The installer resolves included profiles, deduplicates packages, checks installed state and verifies package availability before any system changes.
+Profiles are declared in `manifests/applications.toml`. The installer resolves included profiles, deduplicates packages, checks installed state, package availability and dependency resolution before any system changes.
 
 | Profile | Applications | Source |
 |---|---|---|
