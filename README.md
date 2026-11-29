@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.10` — M0 foundation and M1 application-profile integration passed static and physical-runner CI. Flatpak-first application delivery is now a major implementation priority. M2 read-only hardware diagnostics and acceptance procedure are in place; physical acceptance remains pending. This alpha is not a production release; clean-install validation remains outstanding.
+> **Status:** `0.1.0-alpha.12` — M0 foundation and M1 application-profile integration passed static and physical-runner CI. Flatpak-first application delivery is now a major implementation priority. M2 read-only hardware diagnostics and acceptance procedure are in place; physical acceptance remains pending. This alpha is not a production release; clean-install validation remains outstanding.
 
 ## Application delivery policy
 
