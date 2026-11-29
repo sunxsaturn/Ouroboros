@@ -51,6 +51,7 @@ Only the disposable guest disk was partitioned and formatted during this test. P
 - Clean-baseline interactive test: `Super+E` launched Thunar.
 - Clean-baseline interactive test: `Super+V` toggled Thunar between floating and tiled layouts.
 - Clean-baseline interactive test: `Super+2` switched to workspace 2.
+- Clean-baseline interactive test: `Super+1` returned to workspace 1 and `Super+Shift+2` moved Thunar to workspace 2.
 - Thunar and remaining window/workspace bindings still require interactive confirmation against this clean baseline.
 
 ## Limitations and non-passes
