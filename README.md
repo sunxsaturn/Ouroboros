@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.9` — M0 foundation is validated on the physical workstation. M1 introduces application profiles and source-aware package preflight. This alpha is not a production release; clean-install validation remains outstanding.
+> **Status:** `0.1.0-alpha.9` — M0 foundation and M1 application-profile integration passed static and physical-runner CI. Application availability and dependency preflight passed on the physical runner. No applications were installed on the working desktop. This alpha is not a production release; clean-install validation remains outstanding.
 
 ## Quick installation
 

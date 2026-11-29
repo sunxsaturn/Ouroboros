@@ -3,7 +3,7 @@
 | Milestone | Scope | Exit evidence | Status |
 |---|---|---|---|
 | M0 | Installer foundation, safety policies, tests and physical-runner CI | Main-branch CI passes; physical desktop boots into Hyprland | Complete |
-| M1 | Application integration | Profile/schema tests, source preflight tests, shell validation and physical-runner dry-run pass | Implementation in alpha; CI pending |
+| M1 | Application integration | Profile/schema tests, source preflight, dependency resolution, shell validation and physical-runner dry-run pass | Complete: both CI workflows passed; no applications were installed on the working desktop |
 | M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio, network, keyboard, storage and persistent WOL checks | Baseline verified; end-to-end audio playback and magic-packet wake test remain |
 | M3 | Backup, recovery, rollback and diagnostics | Backup restore drill and failed-update rollback evidence | Pending |
 | M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Pending |
