@@ -448,7 +448,8 @@ class RecoveryDrillTests(unittest.TestCase):
             return real_replace(source, destination)
         def observe_fsync(fd):
             info = os.fstat(fd)
-            if stat.S_ISDIR(info.st_mode) and info.st_ino == root.stat().st_ino:
+            if (stat.S_ISDIR(info.st_mode) and info.st_ino == root.stat().st_ino
+                    and module.restore_journal_path(self.home).exists()):
                 events.append("journal-dir-fsync")
             return real_fsync(fd)
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
@@ -478,6 +479,7 @@ class RecoveryDrillTests(unittest.TestCase):
 
     def test_interrupted_after_replace_leaves_pending_journal(self):
         snapshot = self.snapshot()
+        self.config.write_text("changed before interrupted restore\\n", encoding="utf-8")
         module = self.load_module()
         real_replace = os.replace
         class SimulatedProcessInterruption(BaseException):
@@ -495,6 +497,7 @@ class RecoveryDrillTests(unittest.TestCase):
         journal = module.restore_journal_path(self.home)
         self.assertTrue(journal.is_file())
         self.assertEqual(json.loads(journal.read_text())["state"], "prepared")
+        self.assertEqual(self.config.read_text(), "original configuration\\n")
 
     def test_new_restore_refuses_to_overwrite_interrupted_transaction(self):
         snapshot = self.snapshot()
