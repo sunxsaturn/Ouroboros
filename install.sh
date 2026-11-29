@@ -46,7 +46,7 @@ if [[ "${ID:-}" != "arch" ]]; then
     exit 3
 fi
 
-for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py scripts/maintenance/package-inventory.py manifests/applications.toml manifests/storage-mounts.tsv systemd/arch-hyprland-desktop-wol.service; do
+for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py scripts/maintenance/package-inventory.py manifests/applications.toml systemd/arch-hyprland-desktop-wol.service; do
     if [[ ! -f "$ROOT/$required" ]]; then
         echo "Refusing: missing installer component: $required" >&2
         exit 4
@@ -66,7 +66,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
     python "$ROOT/scripts/maintenance/config-deploy-transaction.py"
     bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
     bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
-    sudo bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
+    bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
     echo "Selected application profile: $PROFILE"
     echo "The apply run upgrades Arch, installs the base and selected applications, deploys the Hyprland Lua config, enables Wake-on-LAN and core services, and configures only the explicitly allowlisted data disks."
     echo "Applications use official native Arch packages first; Flathub is used only for declared fallbacks. AUR is never used."
