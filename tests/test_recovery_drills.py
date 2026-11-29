@@ -210,8 +210,12 @@ class RecoveryDrillTests(unittest.TestCase):
 
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
             with mock.patch.object(module, "load_and_verify", side_effect=verify_then_swap):
-                with self.assertRaisesRegex(module.SafetyError, "changed or became unsafe"):
+                with self.assertRaisesRegex(
+                    module.SafetyError, "original configuration preserved"
+                ) as raised:
                     module.restore_snapshot(snapshot, apply=True)
+        self.assertIsInstance(raised.exception.__cause__, module.SafetyError)
+        self.assertRegex(str(raised.exception.__cause__), "changed or became unsafe")
         self.assertTrue(swapped["done"], "payload replacement did not occur")
         self.assertEqual(self.config.read_text(encoding="utf-8"), "original configuration\\n")
 
