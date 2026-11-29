@@ -118,5 +118,5 @@ Alpha.36 extends snapshot-source race hardening to parent directories, but its f
 Alpha.41 hardens configuration deployment transactions: process-launch failures are
 recorded as `not_started` without altering the existing configuration, and the
 transaction-log directory is enforced as owner-only (0700). Regression coverage is
-added; fresh physical validation is pending. M3 remains open and PR #4 remains draft
+added; fresh physical validation passed on the Arch workstation: 33 unique base packages, 91/91 tests, shell syntax checks; exit 0. M3 remains open and PR #4 remains draft
 and unmerged.
