@@ -135,4 +135,4 @@ cover publication ordering and interruption boundaries. Physical validation is
 pending; PR #4 remains draft and unmerged.
 
 
-Alpha.44 corrects two regression-test fault-injection assumptions exposed by physical validation: newline fixtures now match actual file contents, and rollback durability testing fails the initial destination-directory sync to exercise the rollback path before failing its sync as well. The previous alpha.43 run remains recorded as 98/100 tests passed; fresh validation is pending.
+Alpha.44 corrects two regression-test fault-injection assumptions exposed by physical validation: newline fixtures now match actual file contents, and rollback durability testing fails the initial destination-directory sync to exercise the rollback path before failing its sync as well. Fresh physical validation passed: 100/100 unit tests, manifest validation, shell syntax checks, exit code 0. The optional Discord Flathub fallback was unavailable and correctly reported as blocked; this did not fail validation.
