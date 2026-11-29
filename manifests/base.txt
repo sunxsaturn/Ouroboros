@@ -18,6 +18,7 @@ polkit-gnome
 qt6-wayland
 sddm
 sudo
+thunar
 vulkan-radeon
 vulkan-tools
 waybar

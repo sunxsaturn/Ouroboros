@@ -1,0 +1,51 @@
+# Disposable Arch VM — First Graphical Smoke Test
+
+**Date:** 2026-11-28 (local workstation date)  
+**Result:** Initial install and basic graphical smoke test passed. M1 remains in progress.
+
+## Test environment
+
+- QEMU/KVM domain: `arch-desktop-foundation-test`
+- Guest hostname: `arch-desktop-test`
+- Disposable virtual disk: 80 GiB QCOW2 on the dedicated libvirt test pool
+- Guest resources: 6 vCPU, 8 GiB RAM
+- Disk layout: 1 GiB EFI System partition and ext4 root partition on guest device `/dev/vda`
+- Boot: UEFI with systemd-boot
+- Guest GPU: QEMU Virtio 1.0 virtual GPU; this is not the physical RX 6750 XT
+- Installed system: Arch Linux, kernel `7.3.6-arch1-1`
+- Hyprland: `0.57.2-2`
+
+Only the disposable guest disk was partitioned and formatted during this test. Physical workstation disks and protected storage were not part of the VM installation procedure.
+
+## Passed checks
+
+- Arch installation booted from the virtual disk after the installer ISO was detached from the boot path.
+- UEFI and systemd-boot reported the `arch.conf` entry as the active/default boot entry.
+- SDDM login to a native Hyprland Wayland session succeeded.
+- NetworkManager, SDDM, SSH and systemd-timesyncd were active; `systemctl --failed` reported no failed units at the recorded check.
+- Hyprland 0.57.2 was running and exposed its control socket.
+- Runtime monitor change to 1920×1080 at 60 Hz was accepted and reported by `hyprctl monitors`. The VM initially presented 1280×800 at approximately 75 Hz.
+- `Super+Q` launched Kitty.
+- `Super+R` launched Fuzzel after correcting the generated config's launcher target.
+- `Super+E` launched Thunar after installing it and correcting the generated config's file-manager target.
+- US International dead-key input was verified: apostrophe followed by `e` produced `é`.
+- Waybar launched manually, then was configured with the Hyprland `hyprland.start` event. After exiting Hyprland to SDDM and logging into Hyprland again, Waybar appeared automatically.
+- PipeWire and WirePlumber were active. Enabling `pipewire-pulse.socket` made `pactl info` report PulseAudio on PipeWire 1.6.12.
+- `wpctl status` showed a virtual analog stereo output and input.
+
+## Limitations and non-passes
+
+- The VM's Virtio GPU did not expose a usable Vulkan device: `vulkaninfo --summary` failed to initialize RADV and reported no valid physical GPU. This is a VM graphics-backend limitation; physical AMD Vulkan remains untested.
+- `glxinfo -B` was invoked from a non-graphical SSH environment and could not open a display. OpenGL acceleration was therefore not assessed by that command.
+- Bluetooth was inactive in the guest; no virtual Bluetooth adapter was configured.
+- The 1920×1080 mode is a VM display test only. The physical 2560×1440@155 Hz target remains unverified.
+- The actual workstation RX 6750 XT, audio hardware, network devices, storage mounts and physical keyboard behavior remain outside this VM test.
+
+## Remaining M1 work
+
+- Repeat the complete installation from a second clean disposable VM disk.
+- Perform a documented snapshot/restore recovery drill.
+- Verify the project installer and deployed Lua configuration from a clean repository checkout.
+- Capture package inventory and boot/session logs for both runs.
+
+This report records a first smoke test, not a claim that the installer, recovery tooling, physical hardware integration, or stable release is complete.
