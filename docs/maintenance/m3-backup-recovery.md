@@ -224,3 +224,8 @@ Recovery snapshots are private regardless of the source configuration file's ori
 Restore no longer assumes that a payload remains the same file between initial snapshot verification and the later copy. The restore and rollback copy paths open payloads with no-follow semantics, require a regular file from the opened descriptor, and recompute both size and SHA-256 while copying into the temporary destination file. A payload swapped for a symlink or modified after initial verification is rejected before atomic replacement. The regression test swaps a verified payload for a symlink immediately after verification and confirms the live destination remains unchanged.
 
 This narrows the final-component payload race. It is not a claim of protection against every concurrent filesystem attacker or parent-directory replacement race; directory-descriptor-relative traversal remains outside this increment. M3 remains open.
+
+
+## Alpha.27 physical validation failure and alpha.28 correction
+
+The first fresh physical validation of alpha.27 passed manifest validation and 82 of 83 unit tests. The new symlink-swap drill reached the intended no-follow rejection and the restore path preserved the original destination, but the test asserted the inner helper message against the public exception. The restore API correctly wraps that cause in its established `Restore failed; original configuration preserved ...` safety error. Alpha.28 updates the regression to assert the public error contract and independently verify that its chained cause is the expected payload-safety rejection. The alpha.27 run is therefore recorded as failed overall; alpha.28 requires a fresh complete physical validation. No installer or live-desktop recovery apply was run.
