@@ -173,7 +173,7 @@ def main() -> int:
         print("All selected applications are already installed.")
         return 0
     if not args.apply:
-        print("Availability preflight passed. Package-manager dependency resolution occurs during the approved transaction.")
+        print("Availability and dependency preflight passed; package managers will re-check the transaction when approved.")
         return 0
     if not args.yes:
         answer = input("Install the listed applications? [y/N] ").strip().lower()
