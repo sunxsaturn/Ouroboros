@@ -206,7 +206,7 @@ def prepare_flatpak_apps(packages: list[dict[str, str]]) -> int:
         if fields and fields[0] == "flathub":
             flathub_url = fields[1] if len(fields) >= 2 else ""
             break
-    if flathub_url and flathub_url.rstrip("/") != FLATHUB_REPO_URL.rstrip("/"):
+    if flathub_url is not None and flathub_url.rstrip("/") != FLATHUB_REPO_URL.rstrip("/"):
         print("BLOCKED — an existing flathub remote does not point to the official Flathub repository.", file=sys.stderr)
         return 4
     if flathub_url is None:
