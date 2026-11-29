@@ -122,4 +122,7 @@ added; fresh physical validation passed on the Arch workstation: 33 unique base 
 and unmerged.
 
 
-Alpha.42 closes a restore durability gap: staged restore and rollback files are fsynced again after chmod, before atomic publication. Isolated tests cover metadata-flush ordering, pre-replacement failure safety, and rollback-copy durability. Fresh physical validation is pending; M3 remains open and PR #4 remains draft and unmerged.
+Alpha.42 closes a restore durability gap: staged restore and rollback files are fsynced again after chmod, before atomic publication. Isolated tests cover metadata-flush ordering, pre-replacement failure safety, and rollback-copy durability. Fresh physical validation passed on the physical Arch workstation: 33 unique base packages, 93/93 unit tests, shell syntax checks; exit 0. M3 remains open and PR #4 remains draft and unmerged.
+
+
+**Alpha.42 — physically validated:** fresh shallow clone on the physical Arch workstation; manifest validation passed (33 unique base packages), all 93 unit tests passed, shell syntax checks passed, final exit code 0. The new post-chmod restore metadata fsync, failure-preservation, and rollback metadata durability regressions passed. M3 remains open; PR #4 remains draft and unmerged.
