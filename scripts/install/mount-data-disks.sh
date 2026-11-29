@@ -35,7 +35,7 @@ while IFS=$'\t' read -r uuid target fstype options || [[ -n "${uuid:-}" ]]; do
         echo "Invalid storage manifest row for UUID: $uuid" >&2
         exit 4
     fi
-    if [[ "$target" != /mnt/* || "$target" == /mnt/storage || "$target" == /mnt/storage/* ]]; then
+    if [[ ! "$target" =~ ^/mnt/[^/]+$ || "$target" == /mnt/storage ]]; then
         echo "Refusing protected or unsupported mount target: $target" >&2
         exit 4
     fi
@@ -84,7 +84,24 @@ for i in "${!UUIDS[@]}"; do
         echo "Refusing symlink mount target: $target" >&2
         exit 5
     fi
-    install -d -m 0755 -- "$target"
+
+    mounted_source="$(findmnt --noheadings --raw --mountpoint "$target" --output SOURCE 2>/dev/null || true)"
+    if [[ -n "$mounted_source" ]]; then
+        if [[ "$(readlink -f -- "$mounted_source")" != "$(readlink -f -- "$device")" ]]; then
+            echo "Refusing: $target is already mounted from a different device." >&2
+            exit 5
+        fi
+    else
+        if [[ -e "$target" && ! -d "$target" ]]; then
+            echo "Refusing: mount target exists but is not a directory: $target" >&2
+            exit 5
+        fi
+        if [[ -d "$target" ]] && [[ -n "$(find "$target" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+            echo "Refusing: mount target is not empty: $target" >&2
+            exit 5
+        fi
+        install -d -m 0755 -- "$target"
+    fi
 
     mapfile -t by_uuid < <(awk -v src="UUID=$uuid" '$1 == src {print $2 " " $3}' /etc/fstab)
     if (( ${#by_uuid[@]} > 1 )); then
@@ -100,18 +117,26 @@ for i in "${!UUIDS[@]}"; do
             echo "Refusing: target $target is already assigned to another fstab source." >&2
             exit 5
         fi
-        cp -a /etc/fstab "/etc/fstab.backup.$(date +%Y%m%d-%H%M%S)"
-        printf 'UUID=%s %s %s %s 0 2\n' "$uuid" "$escaped_target" "$fstype" "$options" >> /etc/fstab
+        stamp="$(date +%Y%m%d-%H%M%S)"
+        backup="/etc/fstab.backup.$stamp"
+        suffix=0
+        while [[ -e "$backup" ]]; do
+            ((suffix += 1))
+            backup="/etc/fstab.backup.$stamp.$suffix"
+        done
+        temp_fstab="$(mktemp /etc/.fstab.fenrir.XXXXXX)"
+        trap 'rm -f -- "${temp_fstab:-}"' EXIT
+        cp -a /etc/fstab "$backup"
+        cat /etc/fstab > "$temp_fstab"
+        printf 'UUID=%s %s %s %s 0 2\\n' "$uuid" "$escaped_target" "$fstype" "$options" >> "$temp_fstab"
+        findmnt --verify --verbose --tab-file "$temp_fstab"
+        install -m 0644 "$temp_fstab" /etc/fstab
+        rm -f -- "$temp_fstab"
+        trap - EXIT
     fi
 
     findmnt --verify --verbose --tab-file /etc/fstab
-    mounted_source="$(findmnt --noheadings --raw --mountpoint "$target" --output SOURCE 2>/dev/null || true)"
-    if [[ -n "$mounted_source" ]]; then
-        if [[ "$(readlink -f -- "$mounted_source")" != "$(readlink -f -- "$device")" ]]; then
-            echo "Refusing: $target is already mounted from a different device." >&2
-            exit 5
-        fi
-    else
+    if [[ -z "$mounted_source" ]]; then
         systemctl daemon-reload
         mount -- "$target"
     fi
