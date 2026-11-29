@@ -280,6 +280,33 @@ def _unique_json_object(pairs):
     return result
 
 
+def verify_snapshot_payload(path: Path, expected_digest: str, expected_size: int) -> None:
+    """Hash a pinned, no-follow regular payload descriptor during verification."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError as exc:
+        raise SafetyError("Snapshot file is missing or unsafe.") from exc
+    digest = hashlib.sha256()
+    size = 0
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise SafetyError("Snapshot payload must be a regular file.")
+        with os.fdopen(fd, "rb") as stream:
+            fd = -1
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+                size += len(chunk)
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    if size != expected_size:
+        raise SafetyError("Snapshot payload size mismatch.")
+    if digest.hexdigest() != expected_digest:
+        raise SafetyError("Snapshot payload checksum mismatch.")
+
+
 def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, Path]]]:
     snapshot = ensure_inside_home(snapshot, home)
     reject_symlink_components(snapshot, home)
@@ -339,15 +366,9 @@ def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, P
         stored = snapshot / "files" / relative
         reject_symlink_components(stored, snapshot)
         try:
-            payload_stat = stored.lstat()
-        except OSError as exc:
-            raise SafetyError(f"Snapshot file is missing or unsafe: {relative}") from exc
-        if not stat.S_ISREG(payload_stat.st_mode):
-            raise SafetyError(f"Snapshot payload must be a regular file: {relative}")
-        if sha256_file(stored) != digest:
-            raise SafetyError(f"Checksum mismatch: {relative}")
-        if payload_stat.st_size != size:
-            raise SafetyError(f"Size mismatch: {relative}")
+            verify_snapshot_payload(stored, digest, size)
+        except SafetyError as exc:
+            raise SafetyError(f"Snapshot payload is missing, unsafe, or corrupt: {relative}") from exc
         mode = record.get("mode")
         if type(mode) is not int or mode not in (0o600, 0o640, 0o644):
             raise SafetyError(f"Unsafe or invalid file mode: {relative}")
