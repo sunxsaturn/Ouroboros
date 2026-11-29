@@ -158,3 +158,9 @@ handling of uncertain durability after publication.
 ## alpha.19 correction
 
 The alpha.18 physical validation exposed a manifest serialization regression: the writer appended a literal backslash-n sequence, causing JSON parsing to fail for every newly created snapshot. This is corrected to append an actual newline. The snapshot durability test now checks the staged paths passed to fsync, because those paths are renamed when the completed snapshot is atomically published. The end-to-end create/verify tests exercise the serialized manifest. Alpha.18 is considered failed; alpha.19 requires a fresh physical validation before it can be accepted.
+
+
+
+## alpha.20 correction
+
+The alpha.19 physical run confirmed that manifest creation and verification, corruption rejection, and the snapshot durability checks now pass. One recovery-drill test still failed because its injected `os.fsync` fault was triggered during creation of the pre-restore safety snapshot, before the intended restore-commit failure. The test now identifies the destination configuration directory by its open file descriptor's device/inode and injects the failure only at the restore commit; the subsequent rollback sync is allowed to complete. This isolates the fault to the operation the test claims to exercise. A fresh complete physical run is required before acceptance.
