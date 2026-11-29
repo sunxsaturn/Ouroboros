@@ -520,3 +520,21 @@ workflow exit code: **0**. Run:
 https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46322706834.
 The tests used disposable temporary homes and synthetic external sentinels.
 No privileged apply operation was run. M3 remains open.
+
+
+## Alpha.49 — pin current configuration during status hashing
+
+Read-only restore-journal inspection now hashes the current allowlisted
+configuration through a descriptor-relative walk from the pinned home
+directory. Intermediate directories and the final file are opened with
+no-follow semantics; the final open is nonblocking and the descriptor must
+refer to a regular file. The file's device, inode, size, modification time and
+change time are compared before and after hashing so concurrent in-place
+changes fail closed. A missing allowlisted file remains distinguishable from
+an unsafe path.
+
+Two deterministic regressions replace the configuration's parent directory
+and the final configuration file with symlinks immediately before their
+respective opens. Both require controlled refusal and verify that an external
+sentinel is unchanged. Tests use disposable temporary homes and synthetic
+files only. Fresh physical validation is pending.
