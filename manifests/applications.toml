@@ -16,11 +16,11 @@ packages = ["steam-32bit-mesa", "steam-32bit-vulkan-radeon", "steam", "rpcs3", "
 [profiles.communication-extras]
 packages = ["discord", "spotify", "whatsie", "reaper"]
 
-[profiles.flatpak]
+[profiles.all-applications]
 includes = ["communication", "audio", "gaming", "communication-extras"]
 
 [profiles.full]
-includes = ["flatpak"]
+includes = ["all-applications"]
 
 [packages.firefox]
 source = "official"
