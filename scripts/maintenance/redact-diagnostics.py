@@ -11,11 +11,11 @@ import re
 import sys
 
 SECRET_PATTERNS = (
-    (re.compile(r"(?i)(\\b(?:authorization)\\s*:\\s*(?:bearer|basic)\\s+)[A-Za-z0-9._~+/=-]+"), r"\\1<SECRET_REDACTED>"),
-    (re.compile(r"(?i)(\\b(?:password|passwd|passphrase|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret[_-]?key)\\b\\s*[:=]\\s*)(\"[^\"]*\"|'[^']*'|[^\\s,;]+)"), r"\\1<SECRET_REDACTED>"),
-    (re.compile(r"\\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16}|sk-[A-Za-z0-9_-]{20,})\\b"), "<TOKEN_REDACTED>"),
-    (re.compile(r"(?im)^-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\\s\\S]*?^-----END [A-Z0-9 ]*PRIVATE KEY-----"), "<PRIVATE_KEY_REDACTED>"),
-    (re.compile(r"(?i)(https?://)[^/\\s:@]+:[^@\\s/]+@"), r"\\1<URL_CREDENTIALS_REDACTED>@"),
+    (re.compile(r"(?i)(\b(?:authorization)\s*:\s*(?:bearer|basic)\s+)[A-Za-z0-9._~+/=-]+"), r"\1<SECRET_REDACTED>"),
+    (re.compile(r"(?i)(\b(?:password|passwd|passphrase|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret[_-]?key)\b\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)"), r"\1<SECRET_REDACTED>"),
+    (re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16}|sk-[A-Za-z0-9_-]{20,})\b"), "<TOKEN_REDACTED>"),
+    (re.compile(r"(?im)^-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?^-----END [A-Z0-9 ]*PRIVATE KEY-----"), "<PRIVATE_KEY_REDACTED>"),
+    (re.compile(r"(?i)(https?://)[^/\s:@]+:[^@\s/]+@"), r"\1<URL_CREDENTIALS_REDACTED>@"),
 )
 
 PATTERNS = (
