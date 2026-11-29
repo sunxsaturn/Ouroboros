@@ -81,5 +81,6 @@ This report records a first smoke test, not a claim that the installer, recovery
 - `deploy-hyprland-config.sh --apply` completed as the normal VM user, created the timestamped backup `~/.config/hypr/hyprland.lua.backup.20261129-000358`, and installed the repository config at `~/.config/hypr/hyprland.lua`.
 - The active Hyprland session reloaded the deployed config successfully; `hyprctl reload` returned `ok`.
 - `hyprctl configerrors` returned no errors after deployment.
-- File-content equality against the repository source and backup integrity are pending explicit verification.
+- `cmp -s` confirmed the deployed `~/.config/hypr/hyprland.lua` is byte-for-byte identical to the repository's `config/hyprland/hyprland.lua`.
+- A non-empty timestamped pre-deployment backup was confirmed at `~/.config/hypr/hyprland.lua.backup.20261129-000358`.
 
