@@ -12,7 +12,7 @@ For every application, the installer prefers a package in the official Arch repo
 
 Stable Firefox is installed natively as `firefox`. Native packages are pinned to official Arch repositories: Firefox, EasyEffects, qpwgraph, Guitarix, Calf plugins, Steam, Prism Launcher, Spotify (via the official `spotify-launcher`) and REAPER. RPCS3, Discord, Whatsie and Heroic currently use Flathub as fallback applications. The manifest is explicit: `source = "official"` or `source = "flatpak"`; any other source, including `aur`, is rejected.
 
-Native application packages are installed with repository-qualified `pacman` targets from explicitly allowed official repositories (`core`, `extra`, `multilib`); third-party repositories cannot supply these packages. Steam requires the official `multilib` repository. On AMD systems, its 32-bit graphics dependencies must use the matching official Mesa/RADV packages. Flatpak itself is installed from official Arch Extra only when a selected fallback needs it. The installer prepares and verifies all selected Flathub fallbacks before starting native application installation. Flathub is the sole Flatpak remote, added only when required. App IDs and optional branches are fixed in the manifest; arbitrary remotes, IDs, URLs and install scripts are rejected. The project does not silently widen sandbox permissions.
+Native application packages are installed with repository-qualified `pacman` targets from explicitly allowed official repositories (`core`, `extra`, `multilib`); third-party repositories cannot supply these packages. Steam requires the official `multilib` repository. The gaming profile explicitly selects `lib32-mesa` and `lib32-vulkan-radeon` for the AMD GPU; the installer blocks if multilib is not enabled and never edits pacman.conf. The base audio stack includes official `pipewire-jack` for native Guitarix/REAPER integration. Flatpak itself is installed from official Arch Extra only when a selected fallback needs it. The installer prepares and verifies all selected Flathub fallbacks before starting native application installation. Flathub is the sole Flatpak remote, added only when required. App IDs and optional branches are fixed in the manifest; arbitrary remotes, IDs, URLs and install scripts are rejected. The project does not silently widen sandbox permissions.
 
 ## Quick installation
 
@@ -33,7 +33,7 @@ The application manifest records the preferred source for every application. Nat
 | `desktop` | Firefox stable, EasyEffects, qpwgraph, Guitarix, Calf plugins | Official Arch |
 | `communication` | Firefox stable | Official Arch |
 | `audio` | EasyEffects, qpwgraph, Guitarix, Calf plugins | Official Arch |
-| `gaming` | Steam, Prism Launcher | Official Arch; RPCS3 and Heroic via Flathub |
+| `gaming` | Steam with AMD 32-bit Mesa/RADV support, Prism Launcher | Official Arch; RPCS3 and Heroic via Flathub |
 | `communication-extras` | REAPER and Spotify launcher | Official Arch; Discord and Whatsie via Flathub |
 | `all-applications` / `full` | All applications | Native-first mixed profile |
 
