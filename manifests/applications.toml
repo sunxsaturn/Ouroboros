@@ -25,28 +25,28 @@ includes = ["flatpak"]
 [packages.firefox]
 source = "official"
 package = "firefox"
-
 repository = "extra"
+
 [packages.easyeffects]
 source = "official"
 package = "easyeffects"
-
 repository = "extra"
+
 [packages.qpwgraph]
 source = "official"
 package = "qpwgraph"
-
 repository = "extra"
+
 [packages.guitarix]
 source = "official"
 package = "guitarix"
-
 repository = "extra"
+
 [packages.calf-plugins]
 source = "official"
 package = "calf"
-
 repository = "extra"
+
 [packages.steam]
 source = "official"
 package = "steam"
@@ -59,8 +59,8 @@ app_id = "net.rpcs3.RPCS3"
 [packages.prismlauncher]
 source = "official"
 package = "prismlauncher"
-
 repository = "extra"
+
 [packages.heroic-games-launcher]
 source = "flatpak"
 app_id = "com.heroicgameslauncher.hgl"
@@ -72,8 +72,8 @@ app_id = "com.discordapp.Discord"
 [packages.spotify]
 source = "official"
 package = "spotify-launcher"
-
 repository = "extra"
+
 [packages.whatsie]
 source = "flatpak"
 app_id = "com.ktechpit.whatsie"
@@ -81,3 +81,4 @@ app_id = "com.ktechpit.whatsie"
 [packages.reaper]
 source = "official"
 package = "reaper"
+repository = "extra"
