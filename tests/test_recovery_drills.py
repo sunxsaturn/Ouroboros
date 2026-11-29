@@ -576,7 +576,10 @@ class RecoveryDrillTests(unittest.TestCase):
         self.assertFalse(module.backup_root(self.home).exists())
 
     def test_status_classifies_pending_restore_read_only(self):
+        original_bytes = self.config.read_bytes()
+        self.config.write_text("intended snapshot configuration\\n", encoding="utf-8")
         snapshot = self.snapshot()
+        self.config.write_bytes(original_bytes)
         module = self.load_module()
         saved = snapshot / "files/.config/hypr/hyprland.lua"
         record = {
