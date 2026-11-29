@@ -37,6 +37,39 @@ class RecoveryDrillTests(unittest.TestCase):
         path = snapshot / "manifest.json"
         return path, json.loads(path.read_text(encoding="utf-8"))
 
+    def test_snapshot_creation_fsyncs_payload_manifest_and_directories(self):
+        module = self.load_module()
+        file_syncs = []
+        directory_syncs = []
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(
+                module, "fsync_file",
+                side_effect=lambda path: file_syncs.append(Path(path)),
+            ):
+                with mock.patch.object(
+                    module, "fsync_directory",
+                    side_effect=lambda path: directory_syncs.append(Path(path)),
+                ):
+                    snapshot = module.create_snapshot()
+        self.assertTrue(snapshot.is_dir())
+        self.assertIn(snapshot / "files/.config/hypr/hyprland.lua", file_syncs)
+        self.assertIn(snapshot / "manifest.json", file_syncs)
+        self.assertIn(snapshot / "files/.config/hypr", directory_syncs)
+        self.assertIn(snapshot, directory_syncs)
+        self.assertIn(snapshot.parent, directory_syncs)
+
+    def test_snapshot_is_not_published_when_payload_fsync_fails(self):
+        module = self.load_module()
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(
+                module, "fsync_file", side_effect=OSError("simulated storage failure")
+            ):
+                with self.assertRaisesRegex(OSError, "simulated storage failure"):
+                    module.create_snapshot()
+        backup_root = self.home / ".local/share/arch-hyprland-desktop/backups"
+        self.assertFalse(list(backup_root.glob("snapshot-*")))
+        self.assertFalse(list(backup_root.glob(".snapshot-*")))
+
     def test_malformed_manifest_is_rejected(self):
         snapshot = self.snapshot()
         (snapshot / "manifest.json").write_text("{not-json", encoding="utf-8")
