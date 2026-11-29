@@ -23,7 +23,8 @@ inactivity_lock = false
 
 [storage]
 protected_paths = ["/mnt/storage"]
-automatic_mounting = "deferred-until-device-inventory-and-explicit-allowlist"
+automatic_mounting = "explicit-uuid-allowlist"
+manifest = "manifests/storage-mounts.tsv"
 
 [updates]
 project_updates = "validated-and-rollback-capable"
