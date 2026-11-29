@@ -227,5 +227,38 @@ raise SystemExit(module.main())
         self.assertIn("PASS", verified.stdout)
 
 
+    def test_failed_restore_of_previously_absent_config_removes_partial_file(self):
+        snapshot = self.create_snapshot()
+        self.config.unlink()
+        bootstrap = r"""
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("backup_recovery", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+original_sync = module.fsync_directory
+destination_parent = Path.home() / ".config/hypr"
+failed = False
+def fail_first_destination_sync(path):
+    global failed
+    if Path(path) == destination_parent and not failed:
+        failed = True
+        raise OSError("injected destination directory sync failure")
+    return original_sync(path)
+module.fsync_directory = fail_first_destination_sync
+sys.argv = [sys.argv[1], "restore", sys.argv[2], "--apply"]
+raise SystemExit(module.main())
+"""
+        result = self.run_injected_cli(bootstrap, snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("original configuration preserved", result.stderr)
+        self.assertFalse(self.config.exists(), "rollback must restore the original absence")
+        self.assertFalse((self.home / BACKUP_RELATIVE / "restore-pending.json").exists())
+
+        status = self.run_cli("status")
+        self.assertEqual(status.returncode, 0, status.stderr)
+        self.assertIn("No pending restore transaction", status.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
