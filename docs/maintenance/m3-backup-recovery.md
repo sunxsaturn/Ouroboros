@@ -619,3 +619,41 @@ https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46323574850.
 This confirms execution on that registered runner, not that the scenarios
 modified or validated the live desktop. No privileged installer or recovery
 apply operation was run. M3 remains open.
+
+
+## Alpha.52 — rollback uncertainty and missing-original drills
+
+Two additional subprocess integration cases exercise recovery branches that
+were previously covered only indirectly:
+
+- If both the restore replacement's directory sync and the subsequent rollback
+directory sync fail, the command reports that rollback cannot be confirmed,
+retains the pending journal, and refuses another restore. A separate read-only
+status process validates the journal and classifies the current bytes against
+the recorded pre-restore state without changing either file.
+- If the allowlisted configuration was absent before restore, and the
+post-replacement directory sync fails, rollback removes the newly created
+configuration, syncs the parent directory, and clears the journal only after
+that succeeds.
+
+A further snapshot-publication test injects failure syncing the backup-root
+directory after the snapshot rename. The CLI reports that crash durability is
+unconfirmed, leaves the published snapshot visible for explicit verification,
+and the independent verify command confirms its contents. The snapshot is not
+silently represented as durably committed.
+
+All cases use synthetic data and disposable temporary homes. Injected sync
+failures validate application behavior, not actual device-cache, filesystem,
+or power-loss guarantees.
+
+### Alpha.52 CI validation — passed
+
+The exact alpha.52 test commit was executed by the registered self-hosted
+runner arch-desktop-primary. Manifest/safety validation passed; **all 118 tests
+passed**, including the three new subprocess integration cases. Audio-profile
+preflight, shell syntax validation and installer dry-runs passed; workflow exit
+code: **0**. Run:
+https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46324016516.
+
+The scenarios use disposable temporary homes and do not touch the live desktop
+or /mnt/storage. No privileged apply operation was run. M3 remains open.
