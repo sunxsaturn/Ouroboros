@@ -108,3 +108,8 @@ Fresh shallow clone of `m3/recovery-drills-alpha.17` on the user's physical Arch
 ### M3 package inventory metadata — alpha.24
 
 Added read-only Pacman package inventory capture before the unified installer makes its first system change. It records installed package names and versions, explicit/dependency reason, architecture and foreign-to-sync-database status, with atomic mode-0600 output under the user's local data directory. It does not imply AUR provenance or provide package rollback. Tests cover parsing, command failures, permissions, symlink safety and installer ordering. Alpha.24 requires fresh physical validation.
+
+
+### Alpha.24 physical validation — passed
+
+Fresh shallow clone of the exact alpha.24 branch head tested on the user's physical Arch workstation. Manifest validation passed (33 unique base packages); **75 unit tests passed** with zero failures/errors; shell syntax checks passed; final validation exit code: **0**. The seven package-inventory tests passed, including read-only query verification, explicit-package parsing, inconsistent-result rejection, Pacman failure handling, atomic mode-0600 output, symlink refusal and installer ordering. This validates alpha.24's tested behavior, not package rollback or whole-system recovery.
