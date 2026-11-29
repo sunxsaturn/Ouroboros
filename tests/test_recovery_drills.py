@@ -55,7 +55,7 @@ class RecoveryDrillTests(unittest.TestCase):
         self.assertIn(snapshot / "files/.config/hypr/hyprland.lua", file_syncs)
         self.assertIn(snapshot / "manifest.json", file_syncs)
         self.assertIn(snapshot / "files/.config/hypr", directory_syncs)
-        self.assertIn(snapshot, directory_syncs)
+        self.assertTrue(any(path.name.startswith(".snapshot-") for path in directory_syncs))
         self.assertIn(snapshot.parent, directory_syncs)
 
     def test_snapshot_is_not_published_when_payload_fsync_fails(self):
