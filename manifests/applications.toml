@@ -1,5 +1,5 @@
-# Every user-facing application is delivered as a Flatpak from Flathub.
-# Native Arch packages are reserved for the operating system and system integration.
+# Native official Arch packages are preferred; Flathub is the fallback.
+# AUR packages, helpers, PKGBUILDs and third-party native repositories are forbidden.
 
 [profiles.desktop]
 includes = ["communication", "audio"]
@@ -23,37 +23,40 @@ includes = ["communication", "audio", "gaming", "communication-extras"]
 includes = ["flatpak"]
 
 [packages.firefox]
-source = "flatpak"
-app_id = "org.mozilla.firefox"
+source = "official"
+package = "firefox"
 
 [packages.easyeffects]
-source = "flatpak"
-app_id = "com.github.wwmm.easyeffects"
+source = "official"
+package = "easyeffects"
 
 [packages.qpwgraph]
-source = "flatpak"
-app_id = "org.rncbc.qpwgraph"
+source = "official"
+package = "qpwgraph"
 
 [packages.guitarix]
-source = "flatpak"
-app_id = "org.guitarix.Guitarix"
+source = "official"
+package = "guitarix"
 
 [packages.calf-plugins]
-source = "flatpak"
-app_id = "org.freedesktop.LinuxAudio.Plugins.Calf"
-branch = "25.08"
+source = "official"
+package = "calf"
 
 [packages.steam]
-source = "flatpak"
-app_id = "com.valvesoftware.Steam"
+source = "official"
+package = "steam"
 
 [packages.rpcs3]
-source = "flatpak"
-app_id = "net.rpcs3.RPCS3"
+source = "official"
+package = "rpcs3"
 
 [packages.prismlauncher]
+source = "official"
+package = "prismlauncher"
+
+[packages.heroic-games-launcher]
 source = "flatpak"
-app_id = "org.prismlauncher.PrismLauncher"
+app_id = "com.heroicgameslauncher.hgl"
 
 [packages.discord]
 source = "flatpak"
@@ -68,9 +71,5 @@ source = "flatpak"
 app_id = "com.ktechpit.whatsie"
 
 [packages.reaper]
-source = "flatpak"
-app_id = "fm.reaper.Reaper"
-
-[packages.heroic-games-launcher]
-source = "flatpak"
-app_id = "com.heroicgameslauncher.hgl"
+source = "official"
+package = "reaper"
