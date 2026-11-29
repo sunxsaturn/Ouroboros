@@ -1,11 +1,11 @@
-# Application profiles. Package availability is checked against local sync metadata
-# before any package transaction. AUR is opt-in and requires an existing paru install.
+# Application profiles: official Arch packages first; Flathub for desktop apps.
+# Flatpak application IDs are explicit and are installed from the Flathub remote.
 
 [profiles.desktop]
 includes = ["communication", "audio"]
 
 [profiles.communication]
-packages = ["firefox-nightly"]
+packages = ["firefox"]
 
 [profiles.audio]
 packages = ["easyeffects", "qpwgraph", "guitarix", "calf"]
@@ -13,14 +13,14 @@ packages = ["easyeffects", "qpwgraph", "guitarix", "calf"]
 [profiles.gaming]
 packages = ["steam", "rpcs3", "prismlauncher"]
 
-[profiles.external]
+[profiles.flatpak]
 packages = ["discord", "spotify", "whatsie", "reaper", "heroic-games-launcher"]
 
 [profiles.full]
-includes = ["desktop", "gaming", "external"]
+includes = ["desktop", "gaming", "flatpak"]
 
-[packages.firefox-nightly]
-source = "aur"
+[packages.firefox]
+source = "official"
 
 [packages.easyeffects]
 source = "official"
@@ -44,16 +44,21 @@ source = "official"
 source = "official"
 
 [packages.discord]
-source = "aur"
+source = "flatpak"
+app_id = "com.discordapp.Discord"
 
 [packages.spotify]
-source = "aur"
+source = "flatpak"
+app_id = "com.spotify.Client"
 
 [packages.whatsie]
-source = "aur"
+source = "flatpak"
+app_id = "com.ktechpit.whatsie"
 
 [packages.reaper]
-source = "aur"
+source = "flatpak"
+app_id = "fm.reaper.Reaper"
 
 [packages.heroic-games-launcher]
-source = "aur"
+source = "flatpak"
+app_id = "com.heroicgameslauncher.hgl"
