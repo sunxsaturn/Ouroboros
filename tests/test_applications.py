@@ -125,7 +125,27 @@ class ApplicationManifestTests(unittest.TestCase):
              patch.object(install_applications, "run_check", side_effect=[False, False]):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertFalse(native)
-        self.assertTrue(any("official Arch repositories" in item for item in blockers))
+        self.assertTrue(any("official extra repository" in item for item in blockers))
+
+    def test_steam_requires_the_official_multilib_repository(self):
+        selected = [{"name": "steam", "source": "official", "package": "steam", "repository": "multilib"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \\
+             patch.object(install_applications, "run_check", side_effect=[False, False]):
+            native, flatpak, blockers = install_applications.preflight(selected)
+        self.assertFalse(native)
+        self.assertFalse(flatpak)
+        self.assertTrue(any("[multilib]" in item for item in blockers))
+
+    def test_flatpak_fallback_is_verified_before_native_transaction(self):
+        selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \\
+             patch.object(install_applications.subprocess, "run") as run, \\
+             patch.object(install_applications, "run_check", side_effect=[False, False]):
+            run.return_value.returncode = 0
+            run.return_value.stdout = "flathub\\n"
+            result = install_applications.prepare_flatpak_apps(selected)
+        self.assertEqual(result, 4)
+        self.assertIn("remote-info", run.call_args_list[-1].args[0])
 
     def test_flatpak_fallback_can_bootstrap_from_official_arch_repo(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
