@@ -35,12 +35,12 @@ The test opens a second Hyprland session as a window inside the current desktop.
 - The Hyprland config deployer refuses root, symlink destinations and targets under `/mnt/storage`, and backs up an existing regular config before replacing it.
 - The unified installer runs as the normal desktop user and invokes privileged steps only through `sudo`.
 - The foundation uses official Arch repositories; no AUR helper or third-party package source is required.
-- CI runs only for trusted pushes to `main` on a restricted, unprivileged self-hosted runner. It does not run pull-request or fork code. See [runner security](docs/runner-security.md).
+- Static CI runs on ephemeral GitHub-hosted runners for main-branch pushes and pull requests. It never executes pull-request code on the physical workstation. See [CI security](docs/runner-security.md).
 
 ## Repository layout
 
 ```text
-.github/workflows/   Main-branch-only CI
+.github/workflows/   GitHub-hosted static CI
 config/              Desktop defaults and Hyprland configurations
 docs/                Architecture, safety, installation and QA policy
 docs/qa/             Dated acceptance evidence and test procedures
