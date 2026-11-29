@@ -6,15 +6,13 @@ A reliability-first, reproducible Arch Linux + Hyprland desktop for the owner's 
 
 ## Quick installation
 
-On a clean Arch installation with `git` available, paste this as one command:
+On a clean Arch installation, paste this as one command:
 
 ```bash
-git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
+sudo pacman -S --needed git && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
 ```
 
 The installer asks for confirmation, upgrades the system and installs the curated official-repository package manifest, backs up and deploys the Hyprland Lua configuration, and enables SDDM. It does not reboot automatically.
-
-For a fresh Arch environment without Git, install Git first with `sudo pacman -S --needed git`, then run the command above.
 
 To inspect the planned changes without applying them, run `bash install.sh --dry-run`.
 
