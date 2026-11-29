@@ -119,13 +119,39 @@ def reject_symlink_components(path: Path, stop: Path) -> None:
             raise SafetyError(f"Refusing symlink path component: {current}")
 
 
+def open_source_beneath_home(source: Path, home: Path) -> int:
+    """Open an allowlisted source by walking pinned, no-follow directory descriptors."""
+    nofollow = getattr(os, "O_NOFOLLOW", None)
+    directory = getattr(os, "O_DIRECTORY", None)
+    if nofollow is None or directory is None or os.open not in os.supports_dir_fd:
+        raise SafetyError("Safe descriptor-relative source opening is unavailable on this platform.")
+    try:
+        relative = source.relative_to(home)
+    except ValueError as exc:
+        raise SafetyError("Snapshot source is outside the current home directory.") from exc
+    if not relative.parts:
+        raise SafetyError("Snapshot source path is empty.")
+
+    directory_flags = os.O_RDONLY | directory | nofollow | getattr(os, "O_CLOEXEC", 0)
+    file_flags = os.O_RDONLY | nofollow | getattr(os, "O_CLOEXEC", 0)
+    parent_fd = -1
+    try:
+        parent_fd = os.open(home, directory_flags)
+        for component in relative.parts[:-1]:
+            next_fd = os.open(component, directory_flags, dir_fd=parent_fd)
+            os.close(parent_fd)
+            parent_fd = next_fd
+        return os.open(relative.parts[-1], file_flags, dir_fd=parent_fd)
+    except OSError as exc:
+        raise SafetyError("Snapshot source path changed or became unsafe before it could be opened.") from exc
+    finally:
+        if parent_fd >= 0:
+            os.close(parent_fd)
+
+
 def copy_source_snapshot(source: Path, target: Path) -> int:
     """Copy a pinned regular source without following a final-component symlink."""
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
-    try:
-        source_fd = os.open(source, flags)
-    except OSError as exc:
-        raise SafetyError("Snapshot source changed or became unsafe before it could be opened.") from exc
+    source_fd = open_source_beneath_home(source, home_dir())
 
     try:
         before = os.fstat(source_fd)
