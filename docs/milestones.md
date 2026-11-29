@@ -59,3 +59,12 @@ rollback and best-effort diagnostics redaction. Acceptance remains blocked until
 complete suite and physical-workstation validation pass, the final diff and exact PR
 head are reviewed, and all evidence is recorded. M3 remains open; these tests do not
 establish whole-system or power-loss recovery.
+
+
+### M3 snapshot durability — alpha.18
+
+Snapshot creation flushes payload and manifest data, syncs staged directory entries
+before publication, and syncs the backup-root directory after atomic publication.
+Regression tests cover pre-publication fsync failure cleanup and post-publication
+directory-sync failure reporting. This improves snapshot durability semantics but
+does not constitute a power-loss guarantee or complete M3 acceptance.
