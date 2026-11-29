@@ -419,8 +419,8 @@ def clear_restore_journal(home: Path) -> None:
 
 
 
-def open_restore_journal_beneath_home(home: Path) -> int:
-    """Open the pending journal by walking pinned, no-follow home descriptors."""
+def open_restore_journal_beneath_home(home: Path) -> int | None:
+    """Open the pending journal safely, or return None when it is absent."""
     nofollow = getattr(os, "O_NOFOLLOW", None)
     directory = getattr(os, "O_DIRECTORY", None)
     if nofollow is None or directory is None or not _OPEN_SUPPORTS_DIR_FD:
@@ -442,6 +442,8 @@ def open_restore_journal_beneath_home(home: Path) -> int:
             os.close(parent_fd)
             parent_fd = next_fd
         return os.open(relative.parts[-1], file_flags, dir_fd=parent_fd)
+    except FileNotFoundError:
+        return None
     except OSError as exc:
         raise SafetyError("Pending restore journal path changed or became unsafe before it could be opened.") from exc
     finally:
@@ -499,12 +501,10 @@ def sha256_allowlisted_destination(home: Path, relative: str) -> str | None:
 
 def inspect_restore_journal(home: Path) -> int:
     """Validate and classify a pending restore journal without changing files."""
-    journal = restore_journal_path(home)
-    if not journal.exists() and not journal.is_symlink():
+    fd = open_restore_journal_beneath_home(home)
+    if fd is None:
         print("No pending restore transaction.")
         return 0
-    reject_symlink_components(journal, home)
-    fd = open_restore_journal_beneath_home(home)
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600:
