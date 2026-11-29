@@ -55,7 +55,8 @@ class ProjectManifestTests(unittest.TestCase):
     def test_storage_installer_rejects_protected_target(self):
         script = (ROOT / "scripts" / "install" / "mount-data-disks.sh").read_text(encoding="utf-8")
         self.assertIn('"$target" == /mnt/storage', script)
-        self.assertIn('! "$target" =~ ^/mnt/[^/]+        self.assertIn('UUID=$uuid', script)
+        self.assertIn("^/mnt/[^/]+$", script)
+        self.assertIn("mount target is not empty", script)
         self.assertIn("findmnt --verify", script)
 
     def test_hyprland_enables_numlock_by_default(self):
