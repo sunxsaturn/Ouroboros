@@ -32,7 +32,7 @@ Any other source, including `aur`, is rejected. Native packages are installed be
 | qpwgraph | `qpwgraph` | Native PipeWire graph manager |
 | Guitarix | `guitarix` | Use PipeWire JACK compatibility |
 | Calf plugins | `calf` | Native plugin bundle |
-| Steam | `steam` | Requires official `multilib` repository and 32-bit graphics support |
+| Steam | `steam` | Official `multilib` repository must be enabled; AMD systems need the matching 32-bit Mesa/Vulkan driver, including `lib32-vulkan-radeon` |
 | RPCS3 | `net.rpcs3.RPCS3` | Flathub fallback; official Arch package is not available |
 | Prism Launcher | `prismlauncher` | Official repository package |
 | REAPER | `reaper` | Official repository package |
@@ -46,23 +46,23 @@ Any other source, including `aur`, is rejected. Native packages are installed be
 | Spotify | `spotify-launcher` | Official Arch package; launches the upstream Spotify client |
 | Whatsie | `com.ktechpit.whatsie` | Flathub fallback |
 
-Flathub is the only permitted Flatpak remote. Flatpak itself is installed from the official Arch repositories and only when a selected profile requires a fallback. The installer does not silently broaden sandbox permissions.
+Flathub is the only permitted Flatpak remote. Flatpak itself is installed from the official Arch Extra repository and only when a selected profile requires a fallback. The installer does not silently broaden sandbox permissions.
 
 ## Manifest and validation
 
-`manifests/applications.toml` records each application source explicitly. Native records must contain a validated package name and no Flatpak fields. Flatpak records must contain a validated app ID and optional safe branch, and no native package field. Arbitrary remotes, URLs, shell commands, install scripts, unknown sources and AUR declarations are rejected.
+`manifests/applications.toml` records each application source explicitly. Native records must contain a validated package name and an explicit official repository (`core`, `extra` or `multilib`), with no Flatpak fields. Every pacman install target is repository-qualified (for example, `extra/firefox`), so a similarly named package in a third-party repository cannot be selected. Flatpak records must contain a validated app ID and optional safe branch, and no native package field. Arbitrary remotes, URLs, shell commands, install scripts, unknown sources and AUR declarations are rejected.
 
 Profile resolution deduplicates applications and detects unknown references and dependency cycles. Preflight checks whether native packages are already installed, then confirms missing packages exist in the configured official Arch repositories. Flatpak fallback references are checked against Flathub before installation. If an official package is unavailable, the installer blocks rather than silently searching AUR; a Flatpak fallback must be explicitly declared in the manifest.
 
 ## Installation behavior
 
 - The application helper runs as the normal desktop user, never as root.
-- Native packages are installed first using `sudo pacman -S --needed`; no helper is invoked.
+- Native packages are installed first using repository-qualified targets such as `sudo pacman -S --needed extra/firefox`; only `core`, `extra` and `multilib` are accepted. No helper is invoked.
 - Flatpak fallback packages are installed only after native package installation succeeds.
 - Flatpak itself comes from official Arch repositories.
 - Flathub is added only when a selected fallback needs it.
 - Flatpak installs are system-wide and non-interactive only after explicit approval.
-- A failed native package or Flathub lookup blocks the transaction.
+- All declared Flatpak fallbacks are prepared and verified before any native application transaction begins. A failed native package or Flathub lookup blocks the application transaction.
 - No sandbox override is added automatically.
 - No AUR, helper, PKGBUILD or third-party native repository is ever used.
 
