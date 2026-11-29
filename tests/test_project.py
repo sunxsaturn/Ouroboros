@@ -26,6 +26,38 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertEqual(config["keyboard"]["variant"], "intl")
         self.assertIn("hyprland", packages)
         self.assertIn("ethtool", packages)
+        self.assertEqual(config["storage"]["automatic_mounting"], "explicit-uuid-allowlist")
+
+    def test_storage_allowlist_contains_only_reference_data_ssd(self):
+        rows = []
+        for line in (ROOT / "manifests" / "storage-mounts.tsv").read_text(encoding="utf-8").splitlines():
+            if line and not line.startswith("#"):
+                rows.append(line.split("\t"))
+        self.assertEqual(len(rows), 1)
+        uuid, target, fstype, options = rows[0]
+        self.assertEqual(uuid, "17245c0f-83b2-4f51-ae23-fedac9c1c7c0")
+        self.assertEqual(target, "/mnt/SSD SATA")
+        self.assertEqual(fstype, "ext4")
+        self.assertIn("nofail", options)
+
+    def test_storage_installer_dry_run_is_plan_only(self):
+        result = subprocess.run(
+            ["bash", str(ROOT / "scripts" / "install" / "mount-data-disks.sh"), "--dry-run"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("PLAN ONLY", result.stdout)
+        self.assertIn("/mnt/SSD SATA", result.stdout)
+        self.assertNotIn("/mnt/storage", result.stdout)
+
+    def test_storage_installer_rejects_protected_target(self):
+        script = (ROOT / "scripts" / "install" / "mount-data-disks.sh").read_text(encoding="utf-8")
+        self.assertIn('"$target" == /mnt/storage', script)
+        self.assertIn('"$target" == /mnt/storage/*', script)
+        self.assertIn('UUID=$uuid', script)
+        self.assertIn("findmnt --verify", script)
 
     def test_hyprland_enables_numlock_by_default(self):
         config = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
