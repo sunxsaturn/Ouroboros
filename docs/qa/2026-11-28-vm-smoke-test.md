@@ -84,3 +84,4 @@ This report records a first smoke test, not a claim that the installer, recovery
 - `cmp -s` confirmed the deployed `~/.config/hypr/hyprland.lua` is byte-for-byte identical to the repository's `config/hyprland/hyprland.lua`.
 - A non-empty timestamped pre-deployment backup was confirmed at `~/.config/hypr/hyprland.lua.backup.20261129-000358`.
 
+- Base-manifest comparison in the installed VM found only `amd-ucode` absent; all other listed base packages were installed. This is an expected VM-specific exception: CPU microcode is managed by the physical host/hypervisor, while `amd-ucode` remains in the manifest for the target bare-metal AMD workstation. It was intentionally not installed into the guest.
