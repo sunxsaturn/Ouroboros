@@ -78,7 +78,7 @@ class BackupRecoveryTests(unittest.TestCase):
             created = self.run_tool(home, "create")
             self.assertEqual(created.returncode, 0, created.stderr)
             snapshot = next((home / ".local/share/arch-hyprland-desktop/backups").glob("snapshot-*"))
-            deeply_nested = ("[" * 2000 + "0" + "]" * 2000).encode("ascii")
+            deeply_nested = ("[" * 12000 + "0" + "]" * 12000).encode("ascii")
             self.assertLess(len(deeply_nested), 1024 * 1024)
             (snapshot / "manifest.json").write_bytes(deeply_nested)
             checked = self.run_tool(home, "verify", snapshot)
