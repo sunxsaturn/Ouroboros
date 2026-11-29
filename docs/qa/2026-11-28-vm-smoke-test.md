@@ -107,3 +107,17 @@ This report records a first smoke test, not a claim that the installer, recovery
 - Visual note: Waybar autostart is functionally verified, but its current default appearance was judged unattractive by the user. This is not an M1 functional failure; visual styling is explicitly deferred to M6.
 - This is a **successful independent recovery boot and session-start milestone**. Waybar, core application, audio, and post-login configuration checks remain pending. The VM remains intentionally offline because a copied GitHub CLI credential must be revoked before any restored copy is network-connected.
 - The recovery drill is not yet complete: clean shutdown, post-test backing-image integrity/immutability checks, and full graphical-session checks remain outstanding.
+
+## Recovery drill — completed boot and shutdown validation (2026-11-29)
+
+- The registered recovery VM `arch-desktop-recovery-test` successfully booted from the independent recovery overlay with no network adapter and a separate UEFI NVRAM store.
+- The user confirmed that UEFI startup reached SDDM, login launched Hyprland, Waybar appeared automatically, and `Super+Q`, `Super+R`, and `Super+E` opened Kitty, Fuzzel, and Thunar respectively.
+- The user noted that Waybar's current appearance is unattractive. This is recorded as deferred M6 visual refinement, not an M1 functional failure.
+- The recovery VM was shut down through libvirt. The host confirmed both `arch-desktop-recovery-test` and the original `arch-desktop-foundation-test` were `shut off`.
+- Post-shutdown `qemu-img check` reported no errors for both the standalone recovery backing image and the recovery overlay. The backing image reported `corrupt: false`.
+- Post-test `qemu-img compare` confirmed that the original VM disk and standalone recovery backing image remain logically identical. The recovery overlay remains a separate QCOW2 writable layer backed by that image; its reported virtual capacity is 80 GiB and physical allocation was approximately 15.8 MiB after the boot test.
+- The recovery boot, graphical login, core desktop launchers, Waybar autostart, clean shutdown, and post-test disk-integrity checks are therefore **passed**.
+- Not tested in this recovery session: audio playback/capture, clipboard integration, guest-agent functions, and a post-recovery configuration redeployment. These are not claimed as passed.
+- **Credential security hold:** the guest image contains a previously authenticated GitHub CLI credential saved in plain text. The recovery VM remained offline throughout this drill. Do not attach a network interface to the original guest, recovery guest, or any clone until the GitHub CLI OAuth authorization has been revoked in GitHub account settings and stored guest credentials have been removed. Do not publish or share these VM images.
+- M1 remains open because a second independent clean Arch installation on a separate disposable virtual disk has not yet been completed.
+
