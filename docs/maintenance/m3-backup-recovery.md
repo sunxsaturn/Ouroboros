@@ -582,3 +582,40 @@ installer dry-runs passed; workflow exit code: **0**. Run:
 https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46323190953.
 The no-journal path remained read-only and did not create the backup tree.
 No privileged apply operation was run. M3 remains open.
+
+
+## Alpha.51 — subprocess recovery integration drills
+
+A separate integration suite now drives the actual backup/recovery CLI in fresh
+subprocesses with a disposable temporary HOME. It covers the complete create,
+verify, plan-only restore and explicit restore lifecycle, including verification
+of the pre-restore safety snapshot.
+
+Two fault-injected subprocess scenarios exercise filesystem behavior across
+process boundaries:
+
+- A destination-directory sync failure after replacement triggers the real
+  rollback path. The test verifies that the pre-restore bytes are restored and
+  the pending journal is cleared only after the rollback directory sync succeeds.
+- An abrupt process termination immediately after atomic replacement, before
+  destination-directory sync, leaves the durable pending journal. A separate
+  status process validates and classifies the journal without changing it, and
+  another restore process refuses to proceed while the transaction is pending.
+
+All scenarios use synthetic configuration bytes in disposable temporary homes.
+The interruption is a deterministic process-exit simulation, not a physical
+power-cut or storage-device failure test. These drills do not touch the
+interactive user's HOME, the active Hyprland configuration, or /mnt/storage.
+
+### Alpha.51 CI validation — passed
+
+The exact alpha.51 test commit was executed by the registered self-hosted
+runner arch-desktop-primary (labels: self-hosted, linux, x64, arch-desktop).
+Manifest/safety validation passed; **all 115 tests passed**, including the three
+new subprocess integration drills. Audio-profile preflight, shell syntax
+validation and installer dry-runs also passed. Workflow exit code: **0**. Run:
+https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46323574850.
+
+This confirms execution on that registered runner, not that the scenarios
+modified or validated the live desktop. No privileged installer or recovery
+apply operation was run. M3 remains open.
