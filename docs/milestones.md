@@ -3,7 +3,7 @@
 | Milestone | Scope | Exit evidence | Status |
 |---|---|---|---|
 | M0 | Repository scaffold, safe scripts, manifests, static tests and CI | Private repository exists; main-branch CI passed | Complete |
-| M1 | Clean Arch installation in disposable VM | Two clean install runs; reboot/login; session and recovery evidence | In progress: first install, boot, login and graphical smoke test passed once; repeat install and recovery remain |
+| M1 | Clean Arch installation in disposable VM | Two clean install runs; reboot/login; session and recovery evidence | In progress: first install and independent offline recovery boot/shutdown passed; second clean installation remains |
 | M2 | Workstation hardware integration | GPU/Vulkan, 155 Hz mode, audio, network, keyboard and storage checks | Pending; physical-hardware acceptance not yet performed |
 | M3 | Approved applications | Install/launch/update tests for each application | Pending |
 | M4 | Backup, recovery, rollback and diagnostics | Restore drill and failed-update rollback evidence | Pending |
