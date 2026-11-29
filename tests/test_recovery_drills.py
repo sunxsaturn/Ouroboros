@@ -245,6 +245,29 @@ class RecoveryDrillTests(unittest.TestCase):
         self.assertEqual(result.returncode, 4)
         self.assertIn("unknown or duplicate path", result.stderr)
 
+    def test_payload_replaced_by_symlink_during_verification_is_rejected(self):
+        snapshot = self.snapshot()
+        payload = snapshot / "files/.config/hypr/hyprland.lua"
+        outside = self.home / "attacker-controlled-payload"
+        outside.write_text("external payload must not be read\\n", encoding="utf-8")
+        module = self.load_module()
+        real_open = os.open
+        swapped = {"done": False}
+
+        def swap_before_payload_open(path, flags, *args, **kwargs):
+            if Path(path) == payload and not swapped["done"]:
+                payload.unlink()
+                payload.symlink_to(outside)
+                swapped["done"] = True
+            return real_open(path, flags, *args, **kwargs)
+
+        with mock.patch.object(module.os, "open", side_effect=swap_before_payload_open):
+            with self.assertRaisesRegex(module.SafetyError, "payload is missing, unsafe, or corrupt"):
+                module.load_and_verify(snapshot, self.home)
+
+        self.assertTrue(swapped["done"], "payload replacement did not occur")
+        self.assertTrue(payload.is_symlink())
+
     def test_symlink_payload_is_rejected(self):
         snapshot = self.snapshot()
         payload = snapshot / "files/.config/hypr/hyprland.lua"
