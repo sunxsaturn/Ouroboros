@@ -151,7 +151,7 @@ class ApplicationManifestTests(unittest.TestCase):
              patch.object(install_applications.subprocess, "run") as run, \
              patch.object(install_applications, "run_check") as check:
             run.return_value.returncode = 0
-            run.return_value.stdout = "flathub\n"
+            run.return_value.stdout = "flathub https://dl.flathub.org/repo/\n"
             check.side_effect = [False, False]
             result = install_applications.prepare_flatpak_apps(selected)
         self.assertEqual(result, 4)
@@ -160,17 +160,17 @@ class ApplicationManifestTests(unittest.TestCase):
     def test_flathub_remote_url_is_verified(self):
         with patch.object(install_applications.subprocess, "run") as run:
             run.return_value.returncode = 0
-            run.return_value.stdout = "flathub https://dl.flathub.org/repo/\\n"
+            run.return_value.stdout = "flathub https://dl.flathub.org/repo/\n"
             self.assertTrue(install_applications.flatpak_remote_configured())
-            run.return_value.stdout = "flathub https://mirror.example.invalid/repo/\\n"
+            run.return_value.stdout = "flathub https://mirror.example.invalid/repo/\n"
             self.assertFalse(install_applications.flatpak_remote_configured())
 
     def test_existing_non_flathub_remote_named_flathub_is_rejected(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
-        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \\
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
              patch.object(install_applications.subprocess, "run") as run:
             run.return_value.returncode = 0
-            run.return_value.stdout = "flathub https://mirror.example.invalid/repo/\\n"
+            run.return_value.stdout = "flathub https://mirror.example.invalid/repo/\n"
             result = install_applications.prepare_flatpak_apps(selected)
         self.assertEqual(result, 4)
 
