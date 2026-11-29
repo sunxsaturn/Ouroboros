@@ -63,7 +63,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
     echo "PLAN ONLY — no packages, files, disks, or services will be changed."
     sudo bash "$ROOT/scripts/install/install-base.sh" --dry-run
     python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
-    bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --dry-run
+    python "$ROOT/scripts/maintenance/config-deploy-transaction.py"
     bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
     bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
     sudo bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
