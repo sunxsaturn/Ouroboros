@@ -12,7 +12,7 @@ On a clean Arch installation, paste this as one command:
 sudo pacman -S --needed git && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
 ```
 
-The installer asks for confirmation, upgrades the system and installs the curated official-repository package manifest, backs up and deploys the Hyprland Lua configuration, configures persistent magic-packet Wake-on-LAN for the reference wired interface `enp8s0`, and enables SDDM. It does not reboot automatically.
+The installer asks for confirmation, upgrades the system and installs the curated official-repository package manifest, backs up and deploys the Hyprland Lua configuration, configures persistent magic-packet Wake-on-LAN for the reference wired interface `enp8s0`, enables Num Lock by default in Hyprland, and enables SDDM. It does not reboot automatically.
 
 Wake-on-LAN is applied by a systemd oneshot unit tied to the `enp8s0` device. The installer verifies that the interface exists and advertises magic-packet support before enabling the unit. Firmware/UEFI Wake-on-LAN support must also be enabled on the motherboard; the machine must remain connected to wired Ethernet and receive standby power.
 
@@ -24,6 +24,7 @@ To inspect the planned changes without applying them, run `bash install.sh --dry
 - `/mnt/storage` is a protected path and is never modified by project scripts.
 - The package installer runs only on Arch Linux and requires explicit `--apply` plus interactive confirmation.
 - The Hyprland config deployer refuses root, symlink destinations and targets under `/mnt/storage`, and backs up an existing regular config before replacing it.
+- Hyprland enables Num Lock by default at session startup.
 - The unified installer runs as the normal desktop user and invokes privileged steps only through `sudo`.
 - The foundation uses official Arch repositories; no AUR helper or third-party package source is required.
 - CI runs only for trusted pushes to `main` on a restricted, unprivileged self-hosted runner. It does not run pull-request or fork code. See [runner security](docs/runner-security.md).
