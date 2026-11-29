@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.44` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release.
+> **Status:** `0.1.0-alpha.45` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -136,3 +136,6 @@ pending; PR #4 remains draft and unmerged.
 
 
 Alpha.44 corrects two regression-test fault-injection assumptions exposed by physical validation: newline fixtures now match actual file contents, and rollback durability testing fails the initial destination-directory sync to exercise the rollback path before failing its sync as well. Fresh physical validation passed: 100/100 unit tests, manifest validation, shell syntax checks, exit code 0. The optional Discord Flathub fallback was unavailable and correctly reported as blocked; this did not fail validation.
+
+
+Alpha.45 adds a read-only status command for interrupted restore journals. It validates the private journal and referenced snapshot, classifies the current allowlisted configuration against recorded hashes, and never attempts automatic recovery or changes files. Fresh physical validation is pending.
