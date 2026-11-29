@@ -25,6 +25,24 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertFalse(config["session"]["inactivity_lock"])
         self.assertEqual(config["keyboard"]["variant"], "intl")
         self.assertIn("hyprland", packages)
+        self.assertIn("ethtool", packages)
+
+    def test_wol_unit_is_persistent_and_targets_reference_nic(self):
+        unit = (ROOT / "systemd" / "arch-hyprland-desktop-wol.service").read_text(encoding="utf-8")
+        self.assertIn("enp8s0", unit)
+        self.assertIn("ethtool -s enp8s0 wol g", unit)
+        self.assertIn("WantedBy=multi-user.target", unit)
+
+    def test_wol_dry_run_is_plan_only(self):
+        result = subprocess.run(
+            ["bash", str(ROOT / "scripts" / "install" / "enable-wol.sh"), "--dry-run"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("PLAN ONLY", result.stdout)
+        self.assertIn("enp8s0", result.stdout)
 
     def test_monitor_config_uses_discovered_preferred_mode(self):
         text = (ROOT / "config" / "hyprland" / "monitors.conf").read_text(encoding="utf-8")
