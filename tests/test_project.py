@@ -97,7 +97,6 @@ class ProjectManifestTests(unittest.TestCase):
         script = (ROOT / "scripts" / "install" / "enable-core-services.sh").read_text(encoding="utf-8")
         self.assertIn('systemctl cat "$unit"', script)
         self.assertIn('systemctl enable "${UNITS[@]}"', script)
-        self.assertIn("systemctl start", script) if False else None
 
     def test_monitor_config_uses_discovered_preferred_mode(self):
         text = (ROOT / "config" / "hyprland" / "monitors.conf").read_text(encoding="utf-8")
