@@ -507,3 +507,16 @@ journal itself with symlinks immediately before the corresponding descriptor-
 relative open. Both require controlled refusal and verify that an external
 sentinel remains unchanged. Tests use disposable temporary homes and synthetic
 files only. Fresh physical validation is pending.
+
+
+## Alpha.48 physical validation — passed
+
+The exact alpha.48 branch head was validated by the existing
+`arch-desktop-primary` self-hosted runner. Manifest and safety validation
+passed with 33 unique base packages; **all 109 unit tests passed**, including
+both new journal parent-directory and final-component symlink-swap regressions.
+Audio-profile preflight, shell syntax validation and installer dry-runs passed;
+workflow exit code: **0**. Run:
+https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46322706834.
+The tests used disposable temporary homes and synthetic external sentinels.
+No privileged apply operation was run. M3 remains open.
