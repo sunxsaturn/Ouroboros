@@ -107,3 +107,6 @@ Alpha.36 extends snapshot-source race hardening to parent directories, but its f
 
 
 **Alpha.38 physical validation — failed/incomplete:** the fresh Arch run passed manifest validation, but `test_snapshot_checksum_mismatch_is_rejected` failed because the diagnostic capitalization differed from the assertion. The subsequent FIFO payload test blocked in `open()` and the run was manually interrupted. The cleanup trap printed exit 0, but the test suite did not complete; this is not a successful validation. Alpha.39 adds nonblocking no-follow opens before descriptor type checks, aligns the checksum diagnostic, and bounds recovery-drill subprocesses to 10 seconds. Fresh physical validation is pending.
+
+
+**Alpha.39 physical validation — failed:** manifest validation passed (33 unique base packages), but 4 of 89 tests failed. The FIFO no longer hung; instead, payload verification's broad error wrapper obscured the specific causes, causing checksum, missing-payload, FIFO-type, and truncated-payload diagnostic assertions to fail. The complete suite exited 2. Alpha.40 removes that broad wrapper so precise safety errors reach the CLI, treats either size or digest mismatch as a checksum mismatch, updates the symlink-race assertion to the precise refusal, and bounds backup subprocesses to 10 seconds. Fresh physical validation is pending.
