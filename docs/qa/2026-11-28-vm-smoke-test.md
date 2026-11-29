@@ -40,6 +40,14 @@ Only the disposable guest disk was partitioned and formatted during this test. P
 - `Super+V` toggled Kitty between floating and tiled layouts.
 - `Super+C` closed Kitty without ending the Hyprland session.
 
+## Clean repository Lua baseline verification
+
+- Replaced the locally modified generated config with the repository's `config/hyprland/hyprland.lua` baseline, preserving a pre-test backup at `~/.config/hypr/hyprland.lua.before-project-baseline`.
+- `hyprctl reload` returned `ok`.
+- `hyprctl configerrors` returned no errors.
+- `pgrep -cx waybar` reported exactly one process after the reload.
+- Application/workspace key bindings still require interactive confirmation against this clean baseline; the earlier key results above were from the previous working config.
+
 ## Limitations and non-passes
 
 - The VM's Virtio GPU did not expose a usable Vulkan device: `vulkaninfo --summary` failed to initialize RADV and reported no valid physical GPU. This is a VM graphics-backend limitation; physical AMD Vulkan remains untested.
