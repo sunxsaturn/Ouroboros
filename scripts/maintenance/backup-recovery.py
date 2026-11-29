@@ -241,7 +241,7 @@ def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, P
             manifest_bytes.decode("utf-8"),
             object_pairs_hook=_unique_json_object,
         )
-    except (OSError, UnicodeError, json.JSONDecodeError, SafetyError) as exc:
+    except (OSError, UnicodeError, json.JSONDecodeError, RecursionError, SafetyError) as exc:
         raise SafetyError(f"Cannot read snapshot manifest: {exc}") from exc
     if not isinstance(manifest, dict) or set(manifest) != {
         "format_version", "created_at", "scope", "files"
