@@ -564,5 +564,58 @@ class RecoveryDrillTests(unittest.TestCase):
             with mock.patch("os.replace", side_effect=inspect_journal):
                 self.assertEqual(module.restore_snapshot(snapshot, apply=True), 0)
 
+
+    def test_status_reports_no_pending_restore_without_writing(self):
+        module = self.load_module()
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(module.inspect_restore_journal(self.home), 0)
+        self.assertIn("No pending restore transaction", output.getvalue())
+        self.assertFalse(module.backup_root(self.home).exists())
+
+    def test_status_classifies_pending_restore_read_only(self):
+        snapshot = self.snapshot()
+        module = self.load_module()
+        saved = snapshot / "files/.config/hypr/hyprland.lua"
+        record = {
+            "format_version": 1, "state": "prepared",
+            "path": ".config/hypr/hyprland.lua",
+            "snapshot": str(snapshot.relative_to(self.home)),
+            "intended_sha256": module.sha256_file(saved),
+            "original_exists": True,
+            "original_sha256": module.sha256_file(self.config),
+            "original_mode": 0o600,
+        }
+        journal = module.restore_journal_path(self.home)
+        journal.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        journal.write_text(json.dumps(record), encoding="utf-8")
+        journal.chmod(0o600)
+        before = self.config.read_bytes()
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(module.inspect_restore_journal(self.home), 0)
+        self.assertIn("matches the recorded pre-restore configuration", output.getvalue())
+        self.assertEqual(self.config.read_bytes(), before)
+        self.assertTrue(journal.is_file())
+
+    def test_status_rejects_duplicate_journal_keys(self):
+        module = self.load_module()
+        journal = module.restore_journal_path(self.home)
+        journal.parent.mkdir(parents=True, exist_ok=True)
+        journal.write_text('{"state":"prepared","state":"prepared"}', encoding="utf-8")
+        journal.chmod(0o600)
+        with self.assertRaisesRegex(module.SafetyError, "invalid"):
+            module.inspect_restore_journal(self.home)
+
+    def test_status_rejects_journal_symlink(self):
+        module = self.load_module()
+        journal = module.restore_journal_path(self.home)
+        journal.parent.mkdir(parents=True, exist_ok=True)
+        target = self.home / "journal-target"
+        target.write_text("{}")
+        journal.symlink_to(target)
+        with self.assertRaises(module.SafetyError):
+            module.inspect_restore_journal(self.home)
+
 if __name__ == "__main__":
     unittest.main()
