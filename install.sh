@@ -46,7 +46,7 @@ if [[ "${ID:-}" != "arch" ]]; then
     exit 3
 fi
 
-for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py manifests/applications.toml manifests/storage-mounts.tsv systemd/arch-hyprland-desktop-wol.service; do
+for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py scripts/maintenance/package-inventory.py manifests/applications.toml manifests/storage-mounts.tsv systemd/arch-hyprland-desktop-wol.service; do
     if [[ ! -f "$ROOT/$required" ]]; then
         echo "Refusing: missing installer component: $required" >&2
         exit 4
@@ -94,6 +94,7 @@ case "$answer" in
     *) echo "Installation cancelled."; exit 0 ;;
 esac
 
+python "$ROOT/scripts/maintenance/package-inventory.py"
 sudo -v
 sudo bash "$ROOT/scripts/install/install-base.sh" --apply
 python "$ROOT/scripts/install/install_applications.py" --apply --yes "${APP_ARGS[@]}"
