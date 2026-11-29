@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.43` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release.
+> **Status:** `0.1.0-alpha.44` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -133,3 +133,6 @@ configuration replacement. If a restore is interrupted, subsequent restores fail
 closed until the recorded state is inspected. Seven isolated regression tests
 cover publication ordering and interruption boundaries. Physical validation is
 pending; PR #4 remains draft and unmerged.
+
+
+Alpha.44 corrects two regression-test fault-injection assumptions exposed by physical validation: newline fixtures now match actual file contents, and rollback durability testing fails the initial destination-directory sync to exercise the rollback path before failing its sync as well. The previous alpha.43 run remains recorded as 98/100 tests passed; fresh validation is pending.
