@@ -538,3 +538,16 @@ and the final configuration file with symlinks immediately before their
 respective opens. Both require controlled refusal and verify that an external
 sentinel is unchanged. Tests use disposable temporary homes and synthetic
 files only. Fresh physical validation is pending.
+
+
+## Alpha.49 physical validation — passed
+
+The exact alpha.49 branch head was validated by the existing
+`arch-desktop-primary` self-hosted runner. Manifest and safety validation
+passed with 33 unique base packages; **all 111 unit tests passed**, including
+the current-configuration parent-directory and final-component symlink-swap
+regressions. Audio-profile preflight, shell syntax validation and installer
+dry-runs passed; workflow exit code: **0**. Run:
+https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46322926898.
+The tests used disposable temporary homes and synthetic external sentinels.
+No privileged apply operation was run. M3 remains open.
