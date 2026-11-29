@@ -32,6 +32,11 @@ class SafetyError(Exception):
     pass
 
 
+class JournalPublicationUncertain(SafetyError):
+    """The pending journal was renamed into place but its directory sync failed."""
+
+
+
 def home_dir() -> Path:
     home = Path(os.environ.get("HOME", str(Path.home()))).expanduser().absolute()
     if home == PROTECTED or PROTECTED in home.parents:
@@ -398,7 +403,14 @@ def write_restore_journal(home: Path, record: dict) -> Path:
         os.chmod(temp_name, 0o600)
         fsync_file(Path(temp_name))
         os.replace(temp_name, journal)
-        fsync_directory(root)
+        try:
+            fsync_directory(root)
+        except OSError as exc:
+            raise JournalPublicationUncertain(
+                "Pending restore journal was published, but backup-directory fsync failed; "
+                "its crash durability is unconfirmed. The original configuration was not replaced; "
+                "inspect restore status before retrying."
+            ) from exc
         return journal
     except Exception:
         try:
@@ -633,6 +645,8 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
                 os.unlink(temp_name)
             except FileNotFoundError:
                 pass
+            if isinstance(exc, JournalPublicationUncertain):
+                raise SafetyError(str(exc)) from exc
             if replaced:
                 try:
                     if safety_snapshot is not None:
