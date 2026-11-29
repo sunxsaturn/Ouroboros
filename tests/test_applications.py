@@ -47,3 +47,28 @@ class ApplicationManifestTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_official_package_unavailability_blocks_preflight(self):
+        from unittest.mock import patch
+        selected = [{"name": "missing", "source": "official"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/mock"), \
+             patch.object(install_applications, "run_check", return_value=False):
+            pending, blockers = install_applications.preflight(selected, allow_aur=False)
+        self.assertTrue(pending)
+        self.assertTrue(any("not available" in item for item in blockers))
+
+    def test_aur_requires_explicit_opt_in_and_existing_helper(self):
+        from unittest.mock import patch
+        selected = [{"name": "external-app", "source": "aur"}]
+        with patch.object(install_applications.shutil, "which", return_value=None), \
+             patch.object(install_applications, "run_check", return_value=False):
+            _, blocked = install_applications.preflight(selected, allow_aur=False)
+            _, no_helper = install_applications.preflight(selected, allow_aur=True)
+        self.assertTrue(any("--allow-aur" in item for item in blocked))
+        self.assertTrue(any("paru" in item for item in no_helper))
+
+    def test_aur_installation_is_never_elevated(self):
+        script = (ROOT / "scripts" / "install" / "install_applications.py").read_text(encoding="utf-8")
+        self.assertIn('["paru", "-S", "--needed", *aur]', script)
+        self.assertNotIn('["sudo", "paru"', script)
+

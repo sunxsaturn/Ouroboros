@@ -14,7 +14,7 @@ packages = ["easyeffects", "qpwgraph", "guitarix", "calf"]
 packages = ["steam", "rpcs3", "prismlauncher"]
 
 [profiles.external]
-packages = ["discord", "spotify", "whatsie", "reaper", "heroic-games-launcher-bin"]
+packages = ["discord", "spotify", "whatsie", "reaper", "heroic-games-launcher"]
 
 [profiles.full]
 includes = ["desktop", "gaming", "external"]
@@ -55,5 +55,5 @@ source = "aur"
 [packages.reaper]
 source = "aur"
 
-[packages.heroic-games-launcher-bin]
+[packages.heroic-games-launcher]
 source = "aur"

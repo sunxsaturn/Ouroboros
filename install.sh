@@ -50,7 +50,7 @@ if [[ "${ID:-}" != "arch" ]]; then
     exit 3
 fi
 
-for required in scripts/install/install-base.sh scripts/install/install-applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh manifests/applications.toml manifests/storage-mounts.tsv systemd/arch-hyprland-desktop-wol.service; do
+for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh manifests/applications.toml manifests/storage-mounts.tsv systemd/arch-hyprland-desktop-wol.service; do
     if [[ ! -f "$ROOT/$required" ]]; then
         echo "Refusing: missing installer component: $required" >&2
         exit 4
@@ -67,7 +67,7 @@ if (( ALLOW_AUR )); then APP_ARGS+=(--allow-aur); fi
 if [[ "$MODE" == "--dry-run" ]]; then
     echo "PLAN ONLY — no packages, files, disks, or services will be changed."
     sudo bash "$ROOT/scripts/install/install-base.sh" --dry-run
-    python "$ROOT/scripts/install/install-applications.py" --dry-run "${APP_ARGS[@]}"
+    python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
     bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --dry-run
     bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
     bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
@@ -81,7 +81,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
 fi
 
 # Run application availability checks before the first system change.
-python "$ROOT/scripts/install/install-applications.py" --dry-run "${APP_ARGS[@]}"
+python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
 
 printf '%s\n' \
     "This will:" \
@@ -101,7 +101,7 @@ esac
 
 sudo -v
 sudo bash "$ROOT/scripts/install/install-base.sh" --apply
-python "$ROOT/scripts/install/install-applications.py" --apply --yes "${APP_ARGS[@]}"
+python "$ROOT/scripts/install/install_applications.py" --apply --yes "${APP_ARGS[@]}"
 bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --apply
 sudo bash "$ROOT/scripts/install/enable-wol.sh" --apply
 sudo bash "$ROOT/scripts/install/mount-data-disks.sh" --apply

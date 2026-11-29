@@ -9,7 +9,7 @@ A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the
 On a clean Arch installation, paste this as one command:
 
 ```bash
-sudo pacman -S --needed git && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
+sudo pacman -S --needed git python && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
 ```
 
 The default `desktop` profile includes communication and audio applications. Select another profile with `--profile NAME`; available profiles are `desktop`, `communication`, `audio`, `gaming`, `external` and `full`. The `full` profile includes all profiles, including AUR packages, and therefore requires explicit `--allow-aur` plus an already-installed `paru` helper. The installer never bootstraps an AUR helper.

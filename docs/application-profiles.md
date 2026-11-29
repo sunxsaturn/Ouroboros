@@ -6,7 +6,7 @@ The application installer separates package metadata from orchestration:
 
 - `manifests/base.txt` contains the minimum desktop foundation.
 - `manifests/applications.toml` declares optional application profiles and each package source.
-- `scripts/install/install-applications.py` resolves profile inheritance, validates references, checks installed state and preflights availability.
+- `scripts/install/install_applications.py` resolves profile inheritance, validates references, checks installed state and preflights availability.
 - `install.sh` performs the application preflight before the first system change and invokes the selected profile within the one-command workflow.
 
 ## Sources
