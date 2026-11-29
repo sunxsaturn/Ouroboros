@@ -124,6 +124,13 @@ class ProjectManifestTests(unittest.TestCase):
             self.assertIn("PLAN ONLY", result.stdout)
             self.assertFalse(config_home.exists())
 
+    def test_unified_installer_uses_transactional_config_deployment(self):
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        helper = "scripts/maintenance/config-deploy-transaction.py"
+        self.assertIn(helper, installer)
+        self.assertIn('python "$ROOT/scripts/maintenance/config-deploy-transaction.py" --apply', installer)
+        self.assertIn('python "$ROOT/scripts/maintenance/config-deploy-transaction.py"', installer)
+
     def test_hyprland_deploy_contains_protected_storage_guard(self):
         script = (ROOT / "scripts" / "install" / "deploy-hyprland-config.sh").read_text(encoding="utf-8")
         self.assertIn('RESOLVED_DEST_DIR="$(realpath -m -- "$DEST_DIR")"', script)
