@@ -71,6 +71,23 @@ class RecoveryDrillTests(unittest.TestCase):
         self.assertEqual(result.returncode, 4)
         self.assertIn("invalid scope", result.stderr)
 
+    def test_numeric_manifest_metadata_must_use_integer_types(self):
+        snapshot = self.snapshot()
+        path, manifest = self.manifest(snapshot)
+        manifest["format_version"] = 1.0
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        result = self.run_tool("verify", snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("Unsupported snapshot format version", result.stderr)
+
+        snapshot = self.snapshot()
+        path, manifest = self.manifest(snapshot)
+        manifest["files"][0]["mode"] = float(manifest["files"][0]["mode"])
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        result = self.run_tool("verify", snapshot)
+        self.assertEqual(result.returncode, 4)
+        self.assertIn("Unsafe or invalid file mode", result.stderr)
+
     def test_missing_payload_is_rejected(self):
         snapshot = self.snapshot()
         (snapshot / "files/.config/hypr/hyprland.lua").unlink()
