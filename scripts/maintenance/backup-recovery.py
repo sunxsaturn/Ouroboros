@@ -32,11 +32,11 @@ def home_dir() -> Path:
     home = Path(os.environ.get("HOME", str(Path.home()))).expanduser().absolute()
     if home == PROTECTED or PROTECTED in home.parents:
         raise SafetyError("Refusing to use /mnt/storage as the home or backup location.")
-    current = home
-    while current != current.parent:
+    current = Path(home.anchor)
+    for part in home.parts[1:]:
+        current = current / part
         if current.is_symlink():
             raise SafetyError(f"Refusing symlink in home path: {current}")
-        current = current.parent
     return home
 
 
@@ -64,13 +64,15 @@ def backup_root(home: Path) -> Path:
 
 
 def reject_symlink_components(path: Path, stop: Path) -> None:
-    current = path
-    while current != stop and current != current.parent:
+    try:
+        relative = path.relative_to(stop)
+    except ValueError as exc:
+        raise SafetyError("Path is not contained by the expected directory.") from exc
+    current = stop
+    for part in relative.parts:
+        current = current / part
         if current.is_symlink():
             raise SafetyError(f"Refusing symlink path component: {current}")
-        current = current.parent
-    if current != stop and stop not in path.parents:
-        raise SafetyError("Path is not contained by the expected home directory.")
 
 
 def create_snapshot() -> Path:
