@@ -466,3 +466,8 @@ inspection before another restore. Fresh physical validation is pending.
 ## Alpha.44 — regression-test corrections
 
 The alpha.43 physical run executed 100 tests with 98 passing and two failures in newly added tests. Alpha.44 corrects the newline fixture in the interruption test and adjusts the rollback fault injection to fail the initial post-replacement directory sync, thereby entering the rollback path, and fail the rollback sync as intended. Fresh physical validation passed: 100/100 unit tests, manifest validation, shell syntax checks, exit code 0. The optional Discord Flathub fallback was unavailable and correctly reported as blocked; this did not fail validation.
+
+
+## Alpha.45 — read-only interrupted-restore inspection
+
+The new status command validates a pending restore journal using a bounded no-follow regular-file read, requires private journal permissions, rejects duplicate JSON keys and inconsistent metadata, verifies the referenced snapshot and payload, and compares the current allowlisted configuration against the recorded intended and original checksums. It is strictly read-only: it does not clear the journal, roll back, or resume a transaction. Regression tests cover the no-journal path, read-only state classification, duplicate-key rejection, and symlink rejection. Fresh physical validation is pending.
