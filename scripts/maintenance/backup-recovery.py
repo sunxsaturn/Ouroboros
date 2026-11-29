@@ -301,9 +301,7 @@ def verify_snapshot_payload(path: Path, expected_digest: str, expected_size: int
     finally:
         if fd >= 0:
             os.close(fd)
-    if size != expected_size:
-        raise SafetyError("Snapshot payload size mismatch.")
-    if digest.hexdigest() != expected_digest:
+    if size != expected_size or digest.hexdigest() != expected_digest:
         raise SafetyError("Snapshot payload Checksum mismatch.")
 
 
@@ -365,10 +363,7 @@ def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, P
             raise SafetyError(f"Invalid payload size metadata: {relative}")
         stored = snapshot / "files" / relative
         reject_symlink_components(stored, snapshot)
-        try:
-            verify_snapshot_payload(stored, digest, size)
-        except SafetyError as exc:
-            raise SafetyError(f"Snapshot payload is missing, unsafe, or corrupt: {relative}") from exc
+        verify_snapshot_payload(stored, digest, size)
         mode = record.get("mode")
         if type(mode) is not int or mode not in (0o600, 0o640, 0o644):
             raise SafetyError(f"Unsafe or invalid file mode: {relative}")
