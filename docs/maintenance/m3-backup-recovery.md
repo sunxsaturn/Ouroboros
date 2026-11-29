@@ -705,3 +705,22 @@ currently absent journal, and the read-only status result. This is fault
 injection, not a physical power-loss or storage-device test. A status result
 describes the current namespace; it cannot prove that an unsynced unlink will
 survive a crash.
+
+
+## Alpha.56 — real-host, non-destructive acceptance
+
+A dedicated, narrowly triggered self-hosted workflow validates the real Arch user's
+allowlisted `~/.config/hypr/hyprland.lua`. It first requires a clean read-only
+restore-journal status, then creates and verifies one private snapshot under the
+user's backup directory. It checks mode 0700 on the backup directories and mode
+0600 on the manifest and payload, executes restore in plan-only mode, and verifies
+that the active config bytes, inode, permissions and timestamps remain unchanged.
+It checks restore-journal status again after the run.
+
+The workflow never invokes `restore --apply`, sudo, package operations, service
+changes, mount operations, reboot, logout, or any access under `/mnt/storage`.
+The safety snapshot is intentionally retained. Output is limited to pass/fail
+statements and does not print the user's home path, snapshot path, config contents,
+or checksums. A failure stops the workflow without attempting repair or recovery.
+This is a real-host snapshot/verification and plan-only acceptance, not a live
+restore drill or a power-loss test.
