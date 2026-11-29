@@ -263,4 +263,8 @@ A fresh shallow clone of the exact alpha.31 branch head was tested on the user's
 
 ## Alpha.32 — bounded JSON parser failure handling
 
-The 1 MiB manifest bound limits input size, but a small, deeply nested JSON document can still exceed Python's JSON decoder recursion depth. Manifest loading now catches `RecursionError` and converts it into the same controlled manifest-read safety failure used for malformed input. A regression supplies a deeply nested JSON array well below the byte limit and verifies the CLI exits with its documented refusal code without printing a traceback. This does not change the accepted manifest schema or claim a general JSON parser resource limit beyond the manifest byte cap and controlled recursion failure. Physical validation is pending.
+The 1 MiB manifest bound limits input size, but a deeply nested JSON document can still exceed Python's JSON decoder recursion depth. Manifest loading catches `RecursionError` and converts it into the controlled manifest-read safety failure. The initial regression used 2,000 nested arrays; physical validation showed that the platform decoder accepted that depth and the later schema validator rejected the top-level array, so the assertion did not exercise the recursion handler. Alpha.32 is recorded as failed overall; the implementation change is retained for a stronger regression.
+
+## Alpha.33 — deep-nesting regression correction
+
+The regression now uses 12,000 nested arrays, still far below the 1 MiB manifest limit, to exceed the JSON decoder's recursion capacity on the target Python runtime. It verifies the documented refusal code, controlled manifest-read error and absence of an uncaught traceback. Production code is unchanged from alpha.32. Physical validation is pending.
