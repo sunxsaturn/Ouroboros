@@ -32,6 +32,8 @@ Only the disposable guest disk was partitioned and formatted during this test. P
 - Waybar launched manually, then was configured with the Hyprland `hyprland.start` event. After exiting Hyprland to SDDM and logging into Hyprland again, Waybar appeared automatically.
 - PipeWire and WirePlumber were active. Enabling `pipewire-pulse.socket` made `pactl info` report PulseAudio on PipeWire 1.6.12.
 - `wpctl status` showed a virtual analog stereo output and input.
+- After the automatic-startup login test, `pgrep -cx waybar` reported exactly one Waybar process.
+- After re-login, the PipeWire, WirePlumber and `pipewire-pulse` user services all reported `active`.
 - `Super+2` switched to workspace 2, confirmed through `hyprctl activeworkspace`.
 - `Super+Shift+2` moved the Kitty window to workspace 2; the window appeared there.
 - `Super+V` toggled Kitty between floating and tiled layouts.
