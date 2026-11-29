@@ -42,7 +42,7 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_manifest_rejects_aur_and_unknown_sources(self):
         for source in ("aur", "git", "official-untrusted"):
-            content = f'[profiles.demo]\\npackages=["sample"]\\n[packages.sample]\\nsource="{source}"\\npackage="sample"\\n'
+            content = f'[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="{source}"\npackage="sample"\n'
             with self.subTest(source=source), tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / "applications.toml"
                 path.write_text(content, encoding="utf-8")
@@ -51,8 +51,8 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_native_records_require_package_names_and_no_flatpak_fields(self):
         cases = [
-            '[profiles.demo]\\npackages=["sample"]\\n[packages.sample]\\nsource="official"\\npackage="../bad"\\n',
-            '[profiles.demo]\\npackages=["sample"]\\n[packages.sample]\\nsource="official"\\npackage="firefox"\\napp_id="org.example.App"\\n',
+            '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="../bad"\n',
+            '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="firefox"\napp_id="org.example.App"\n',
         ]
         for content in cases:
             with self.subTest(content=content), tempfile.TemporaryDirectory() as directory:
@@ -63,8 +63,8 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_flatpak_records_require_valid_ids_and_branches(self):
         cases = [
-            '[profiles.demo]\\npackages=["sample"]\\n[packages.sample]\\nsource="flatpak"\\napp_id="invalid"\\n',
-            '[profiles.demo]\\npackages=["sample"]\\n[packages.sample]\\nsource="flatpak"\\napp_id="org.example.App"\\nbranch="../unsafe"\\n',
+            '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="flatpak"\napp_id="invalid"\n',
+            '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="flatpak"\napp_id="org.example.App"\nbranch="../unsafe"\n',
         ]
         for content in cases:
             with self.subTest(content=content), tempfile.TemporaryDirectory() as directory:
@@ -87,7 +87,7 @@ class ApplicationManifestTests(unittest.TestCase):
             install_applications.resolve_profile(data, "one")
 
     def test_manifest_rejects_unknown_application_reference(self):
-        content = '[profiles.demo]\\npackages=["missing"]\\n[packages.present]\\nsource="official"\\npackage="present"\\n'
+        content = '[profiles.demo]\npackages=["missing"]\n[packages.present]\nsource="official"\npackage="present"\n'
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "applications.toml"
             path.write_text(content, encoding="utf-8")
@@ -96,7 +96,7 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_native_preflight_uses_only_official_pacman_database(self):
         selected = [{"name": "firefox", "source": "official", "package": "firefox"}]
-        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \\
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
              patch.object(install_applications, "run_check", side_effect=[False, True]):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertEqual(native, selected)
@@ -105,7 +105,7 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_native_package_missing_from_official_repositories_blocks(self):
         selected = [{"name": "firefox", "source": "official", "package": "firefox"}]
-        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \\
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
              patch.object(install_applications, "run_check", side_effect=[False, False]):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertFalse(native)
@@ -113,8 +113,8 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_flatpak_fallback_can_bootstrap_from_official_arch_repo(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
-        with patch.object(install_applications.shutil, "which", side_effect=[None, "/usr/bin/pacman"]), \\
-             patch.object(install_applications, "run_check", side_effect=[True, False]), \\
+        with patch.object(install_applications.shutil, "which", side_effect=[None, "/usr/bin/pacman"]), \
+             patch.object(install_applications, "run_check", side_effect=[True, False]), \
              patch.object(install_applications, "flatpak_remote_configured", return_value=False):
             native, flatpak, blockers = install_applications.preflight(
                 selected, flatpak_will_be_installed=True
@@ -125,8 +125,8 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_flathub_lookup_failure_blocks_fallback(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
-        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \\
-             patch.object(install_applications, "flatpak_remote_configured", return_value=True), \\
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
+             patch.object(install_applications, "flatpak_remote_configured", return_value=True), \
              patch.object(install_applications, "run_check", return_value=False):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertEqual(flatpak, selected)
