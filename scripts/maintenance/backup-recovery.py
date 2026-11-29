@@ -76,7 +76,7 @@ def fsync_directory(path: Path) -> None:
 
 def fsync_file(path: Path) -> None:
     """Flush a completed file's data and metadata to the filesystem."""
-    with path.open("rb") as stream:
+    with path.open("rb+") as stream:
         os.fsync(stream.fileno())
 
 
