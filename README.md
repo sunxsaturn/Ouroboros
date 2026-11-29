@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop for the owner's everyday workstation. **GitHub is the source of truth.** The project is currently in its foundation and VM-validation phase.
 
-> **Status:** `0.1.0-alpha.2` — the first disposable-VM installation, boot, login and basic graphical smoke test has passed once. This is not yet a production installer or a hardware-validated desktop release.
+> **Status:** `0.1.0-alpha.3` — the clean Hyprland Lua baseline has passed interactive validation in one disposable VM login, including a fresh-login Waybar autostart check. A guarded config-deployment helper and dry-run safety tests are now included; the helper's apply path still needs VM validation. This is not yet a production installer or a hardware-validated desktop release.
 
 ## Safety guarantees
 
@@ -11,6 +11,7 @@ A reliability-first, reproducible Arch Linux + Hyprland desktop for the owner's 
 - `/mnt/storage` is a protected path and is never read for file content or modified by project scripts.
 - The host inventory script is read-only and does not require `sudo`.
 - The package installer runs only on Arch Linux, defaults to plan-only mode, and requires explicit `--apply` plus interactive pacman confirmation.
+- The Hyprland config deployer defaults to dry-run, refuses root, symlink destinations and targets under `/mnt/storage`, and backs up an existing regular config before replacing it.
 - The foundation uses official Arch repositories; no AUR helper or third-party package source is required.
 - CI runs only for trusted pushes to `main` on a restricted, unprivileged self-hosted runner. It does not run pull-request or fork code. See [runner security](docs/runner-security.md).
 - The self-hosted runner is a hardened native service on the workstation, **not** an ephemeral VM. Its current limitations are documented; do not run untrusted code on it.
@@ -34,7 +35,7 @@ docs/qa/             Dated acceptance evidence
 manifests/           Curated official-repository package manifests
 scripts/ci/          Static validation
 scripts/host/        Read-only workstation inventory
-scripts/install/     Explicit, non-partitioning Arch package setup
+scripts/install/     Explicit package and user-config setup
 scripts/github/      Safe first-publication helper
 tests/               Standard-library automated tests
 ```
@@ -52,4 +53,4 @@ The validated Hyprland 0.57+ Lua baseline is `config/hyprland/hyprland.lua`. The
 - **M6 — Visual refinement.**
 - **M7 — Wallpaper system.**
 
-The first VM smoke-test evidence is in [docs/qa/2026-11-28-vm-smoke-test.md](docs/qa/2026-11-28-vm-smoke-test.md). M1 remains open until repeat-install and recovery evidence is recorded. See [milestones](docs/milestones.md).
+The VM evidence is in [docs/qa/2026-11-28-vm-smoke-test.md](docs/qa/2026-11-28-vm-smoke-test.md). M1 remains open until a repeat installation and recovery drill are recorded. See [milestones](docs/milestones.md).
