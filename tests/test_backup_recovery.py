@@ -19,6 +19,7 @@ class BackupRecoveryTests(unittest.TestCase):
             text=True,
             env=env,
             check=False,
+            timeout=10,
         )
 
     def test_create_verify_and_restore_are_explicit(self):
