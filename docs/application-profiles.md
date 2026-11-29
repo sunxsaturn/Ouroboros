@@ -19,7 +19,7 @@ Any other source, including `aur`, is rejected. Native packages are installed be
 | `desktop` | Firefox stable; EasyEffects, qpwgraph, Guitarix, Calf | Official Arch |
 | `communication` | Firefox stable | Official Arch |
 | `audio` | EasyEffects, qpwgraph, Guitarix, Calf | Official Arch |
-| `gaming` | Steam, Prism Launcher; RPCS3 and Heroic | Official Arch for first two; Flathub fallback for RPCS3 and Heroic |
+| `gaming` | Steam with native AMD 32-bit Mesa/RADV support, Prism Launcher; RPCS3 and Heroic | Official Arch for first two; Flathub fallback for RPCS3 and Heroic |
 | `communication-extras` | REAPER and Spotify launcher; Discord and Whatsie | Official Arch for REAPER and Spotify launcher; Flathub fallback for Discord and Whatsie |
 | `flatpak` / `full` | All applications | Native-first mixed profile |
 
@@ -32,7 +32,9 @@ Any other source, including `aur`, is rejected. Native packages are installed be
 | qpwgraph | `qpwgraph` | `extra` | Native PipeWire graph manager |
 | Guitarix | `guitarix` | `extra` | Uses the `pipewire-jack` host compatibility package |
 | Calf plugins | `calf` | `extra` | Native LV2 plugin suite |
-| Steam | `steam` | `multilib` | Repository must be enabled; AMD systems need `lib32-vulkan-radeon` |
+| Steam 32-bit OpenGL | `lib32-mesa` | `multilib` | AMD 32-bit OpenGL driver |
+| Steam 32-bit Vulkan | `lib32-vulkan-radeon` | `multilib` | Explicit RADV provider; avoids an incorrect vendor-default choice |
+| Steam | `steam` | `multilib` | Official repository must be enabled |
 | RPCS3 | `net.rpcs3.RPCS3` | Flathub fallback; official Arch package is not available |
 | Prism Launcher | `prismlauncher` | `extra` | Official repository package |
 | REAPER | `reaper` | `extra` | Official repository package |
@@ -46,7 +48,7 @@ Any other source, including `aur`, is rejected. Native packages are installed be
 | Discord | `com.discordapp.Discord` | Game Activity process detection is restricted in the sandbox |
 | Whatsie | `com.ktechpit.whatsie` | Flathub fallback |
 
-Spotify is delivered natively through the official `extra/spotify-launcher` package, which fetches and launches Spotify's upstream Linux client.
+Spotify is delivered natively through the official `extra/spotify-launcher` package, which fetches and launches Spotify's upstream Linux client. The base system includes `pipewire-jack`, the official PipeWire JACK compatibility layer required by native Guitarix and useful for REAPER.
 
 Flathub is the only permitted Flatpak remote. Flatpak itself is installed from the official Arch Extra repository and only when a selected profile requires a fallback. The installer does not silently broaden sandbox permissions.
 
