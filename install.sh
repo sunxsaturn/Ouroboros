@@ -57,7 +57,7 @@ if ! command -v sudo >/dev/null 2>&1; then
     exit 3
 fi
 
-APP_ARGS=(--profile "$PROFILE")
+APP_ARGS=(--profile "$PROFILE" --flatpak-will-be-installed)
 
 if [[ "$MODE" == "--dry-run" ]]; then
     echo "PLAN ONLY — no packages, files, disks, or services will be changed."
