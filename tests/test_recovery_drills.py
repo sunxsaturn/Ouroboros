@@ -57,7 +57,6 @@ class RecoveryDrillTests(unittest.TestCase):
         self.assertTrue(any(path.name == "manifest.json" for path in file_syncs))
         self.assertTrue(any(path.parts[-3:] == ("files", ".config", "hypr") for path in directory_syncs))
         self.assertTrue(any(path.name.startswith(".snapshot-") for path in directory_syncs))
-        self.assertTrue(any(path.name.startswith(".snapshot-") for path in directory_syncs))
         self.assertIn(snapshot.parent, directory_syncs)
 
     def test_parent_fsync_failure_reports_published_snapshot_as_unconfirmed(self):
