@@ -86,6 +86,37 @@ class BackupRecoveryTests(unittest.TestCase):
             self.assertEqual(checked.returncode, 4)
             self.assertIn("symlink", checked.stderr.lower())
 
+    def test_unsafe_manifest_mode_is_rejected_before_restore(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            config = home / ".config" / "hypr" / "hyprland.lua"
+            config.parent.mkdir(parents=True)
+            config.write_text("keep this config\\n", encoding="utf-8")
+            created = self.run_tool(home, "create")
+            self.assertEqual(created.returncode, 0, created.stderr)
+            snapshot = next((home / ".local/share/arch-hyprland-desktop/backups").glob("snapshot-*"))
+            manifest_path = snapshot / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["files"][0]["mode"] = 0o777
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            result = self.run_tool(home, "restore", snapshot, "--apply")
+            self.assertEqual(result.returncode, 4)
+            self.assertIn("Unsafe or invalid file mode", result.stderr)
+            self.assertEqual(config.read_text(encoding="utf-8"), "keep this config\\n")
+
+    def test_unsafe_source_permissions_are_rejected_without_snapshot(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            config = home / ".config" / "hypr" / "hyprland.lua"
+            config.parent.mkdir(parents=True)
+            config.write_text("private config\\n", encoding="utf-8")
+            config.chmod(0o666)
+            result = self.run_tool(home, "create")
+            self.assertEqual(result.returncode, 4)
+            self.assertIn("unsafe source permissions", result.stderr.lower())
+            backup_root = home / ".local/share/arch-hyprland-desktop/backups"
+            self.assertFalse(backup_root.exists())
+
     def test_restore_refuses_snapshot_outside_home(self):
         with tempfile.TemporaryDirectory() as temp:
             home = Path(temp) / "home"
