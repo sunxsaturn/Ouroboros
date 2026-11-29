@@ -108,7 +108,7 @@ def run_check(command: list[str]) -> bool:
 def flatpak_remote_configured() -> bool:
     try:
         result = subprocess.run(
-            ["flatpak", "remotes", "--columns=name,url"], capture_output=True,
+            ["flatpak", "remotes", "--system", "--columns=name,url"], capture_output=True,
             text=True, check=False
         )
         if result.returncode:
