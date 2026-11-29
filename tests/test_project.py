@@ -27,6 +27,10 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertIn("hyprland", packages)
         self.assertIn("ethtool", packages)
 
+    def test_hyprland_enables_numlock_by_default(self):
+        config = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
+        self.assertIn("numlock_by_default = true", config)
+
     def test_wol_unit_is_persistent_and_targets_reference_nic(self):
         unit = (ROOT / "systemd" / "arch-hyprland-desktop-wol.service").read_text(encoding="utf-8")
         self.assertIn("enp8s0", unit)
