@@ -15,6 +15,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "manifests" / "applications.toml"
 FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
+FLATHUB_REPO_URL = "https://dl.flathub.org/repo/"
 PACKAGE_RE = re.compile(r"^[a-z0-9][a-z0-9@._+:-]*$")
 APP_ID_RE = re.compile(r"^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$")
 BRANCH_RE = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -107,10 +108,16 @@ def run_check(command: list[str]) -> bool:
 def flatpak_remote_configured() -> bool:
     try:
         result = subprocess.run(
-            ["flatpak", "remotes", "--columns=name"], capture_output=True,
+            ["flatpak", "remotes", "--columns=name,url"], capture_output=True,
             text=True, check=False
         )
-        return result.returncode == 0 and "flathub" in result.stdout.split()
+        if result.returncode:
+            return False
+        for line in result.stdout.splitlines():
+            fields = line.split()
+            if fields and fields[0] == "flathub":
+                return len(fields) >= 2 and fields[1].rstrip("/") == FLATHUB_REPO_URL.rstrip("/")
+        return False
     except OSError:
         return False
 
@@ -186,14 +193,23 @@ def prepare_flatpak_apps(packages: list[dict[str, str]]) -> int:
             return result.returncode
     try:
         result = subprocess.run(
-            ["flatpak", "remotes", "--columns=name"], capture_output=True,
+            ["flatpak", "remotes", "--columns=name,url"], capture_output=True,
             text=True, check=False
         )
     except OSError:
         return 4
     if result.returncode:
         return result.returncode
-    if "flathub" not in result.stdout.split():
+    flathub_url = None
+    for line in result.stdout.splitlines():
+        fields = line.split()
+        if fields and fields[0] == "flathub":
+            flathub_url = fields[1] if len(fields) >= 2 else ""
+            break
+    if flathub_url and flathub_url.rstrip("/") != FLATHUB_REPO_URL.rstrip("/"):
+        print("BLOCKED — an existing flathub remote does not point to the official Flathub repository.", file=sys.stderr)
+        return 4
+    if flathub_url is None:
         result = subprocess.run(
             ["sudo", "flatpak", "remote-add", "--system", "--if-not-exists",
              "flathub", FLATHUB_URL], check=False
