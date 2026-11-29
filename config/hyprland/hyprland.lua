@@ -1,12 +1,12 @@
 -- Arch Hyprland Desktop
--- Minimal baseline tested in the disposable Arch VM with Hyprland 0.57.2.
--- Keep monitor discovery automatic; physical modes must be verified on the target host.
+-- Physical workstation baseline: AOC Q27G2, 2560x1440 at 155 Hz.
+-- This profile targets the primary display used by the reference workstation.
 
 hl.monitor({
-    output   = "",
-    mode     = "preferred",
+    output   = "DP-2",
+    mode     = "2560x1440@155",
     position = "auto",
-    scale    = "auto",
+    scale    = 1,
 })
 
 hl.env("XCURSOR_SIZE", "24")
@@ -44,7 +44,7 @@ local terminal = "kitty"
 local fileManager = "thunar"
 local menu = "fuzzel"
 
--- Core applications: these shortcuts were exercised in the VM.
+-- Core application shortcuts.
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
