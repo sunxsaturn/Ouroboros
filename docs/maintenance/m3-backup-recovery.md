@@ -164,3 +164,10 @@ The alpha.18 physical validation exposed a manifest serialization regression: th
 ## alpha.20 correction
 
 The alpha.19 physical run confirmed that manifest creation and verification, corruption rejection, and the snapshot durability checks now pass. One recovery-drill test still failed because its injected `os.fsync` fault was triggered during creation of the pre-restore safety snapshot, before the intended restore-commit failure. The test now identifies the destination configuration directory by its open file descriptor's device/inode and injects the failure only at the restore commit; the subsequent rollback sync is allowed to complete. This isolates the fault to the operation the test claims to exercise. A fresh complete physical run is required before acceptance.
+
+
+## Diagnostics redaction expansion — alpha.21
+
+The best-effort text filter now additionally recognizes common credential-bearing fields (Authorization: Bearer/Basic, password/passphrase, API keys, access and refresh tokens, client and secret keys), common GitHub/OpenAI-style and AWS access token prefixes, HTTP(S) URL user/password credentials, and PEM/OpenSSH private-key blocks. Regression tests verify these patterns are removed while the existing non-sensitive diagnostic preservation test remains in place.
+
+This is still not a secret-scanning guarantee. Unknown token formats, secrets split across lines, binary artifacts, shell-escaped values, environment dumps, hostnames, usernames and arbitrary application-specific fields may escape detection. Collectors must still use an explicit allowlist, avoid environment dumps and avoid collecting private key files. Review sanitized output before sharing; never treat redaction as permission to publish raw diagnostic bundles.
