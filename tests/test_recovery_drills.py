@@ -26,7 +26,7 @@ class RecoveryDrillTests(unittest.TestCase):
         env = {**os.environ, "HOME": str(self.home)}
         return subprocess.run(
             [sys.executable, str(TOOL), *map(str, args)],
-            capture_output=True, text=True, env=env, check=False,
+            capture_output=True, text=True, env=env, check=False, timeout=10,
         )
 
     def snapshot(self):
