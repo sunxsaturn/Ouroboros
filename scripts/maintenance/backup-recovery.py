@@ -373,8 +373,60 @@ def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, P
     return manifest, verified
 
 
+
+def restore_journal_path(home: Path) -> Path:
+    return backup_root(home) / "restore-pending.json"
+
+
+def write_restore_journal(home: Path, record: dict) -> Path:
+    """Durably publish a private intent record before replacing live config."""
+    root = backup_root(home)
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if root.is_symlink() or not root.is_dir():
+        raise SafetyError("Restore journal directory must be a real directory.")
+    os.chmod(root, 0o700)
+    journal = restore_journal_path(home)
+    if journal.exists() or journal.is_symlink():
+        raise SafetyError("An unfinished restore transaction exists; inspect restore-pending.json before retrying.")
+    fd, temp_name = tempfile.mkstemp(prefix=".restore-journal-", dir=root)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(record, stream, sort_keys=True)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temp_name, 0o600)
+        fsync_file(Path(temp_name))
+        os.replace(temp_name, journal)
+        fsync_directory(root)
+        return journal
+    except Exception:
+        try:
+            os.unlink(temp_name)
+        except FileNotFoundError:
+            pass
+        raise
+
+
+def clear_restore_journal(home: Path) -> None:
+    """Remove the intent record only after the destination directory is synced."""
+    journal = restore_journal_path(home)
+    try:
+        journal.unlink()
+    except FileNotFoundError:
+        return
+    fsync_directory(journal.parent)
+
+
 def restore_snapshot(snapshot: Path, apply: bool) -> int:
     home = home_dir()
+    journal = restore_journal_path(home)
+    if journal.exists() or journal.is_symlink():
+        raise SafetyError(
+            "An unfinished restore transaction is recorded in "
+            f"{journal}. Inspect the current allowlisted configuration and the "
+            "journal before retrying; automatic recovery is intentionally not guessed."
+        )
     manifest, files = load_and_verify(snapshot, home)
     print(f"Snapshot verified: {snapshot}")
     print(f"Created: {manifest.get('created_at', 'unknown')}")
@@ -383,38 +435,42 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
     if not apply:
         print("No files changed. Re-run with --apply to restore the allowlisted files.")
         return 0
-
     safety_snapshot = None
     if any((home / relative).exists() for relative, _ in files):
         safety_snapshot = create_snapshot()
         print(f"Pre-restore safety snapshot: {safety_snapshot}")
-
     for relative, stored in files:
         destination = ensure_inside_home(home / relative, home)
         reject_symlink_components(destination, home)
         destination.parent.mkdir(parents=True, exist_ok=True)
         if destination.is_symlink():
             raise SafetyError(f"Refusing symlink destination: {relative}")
+        record = next(r for r in manifest["files"] if r["path"] == relative)
+        original_exists = destination.exists()
+        original_digest = sha256_file(destination) if original_exists else None
+        original_mode = stat.S_IMODE(destination.stat().st_mode) if original_exists else None
         fd, temp_name = tempfile.mkstemp(prefix=".restore-", dir=destination.parent)
         replaced = False
+        journal_published = False
         try:
-            record = next(r for r in manifest["files"] if r["path"] == relative)
             with os.fdopen(fd, "wb") as output:
                 fd = -1
                 copy_verified_payload(stored, output, record["sha256"], record["size"])
                 output.flush()
                 os.fsync(output.fileno())
-            mode = record["mode"]
-            os.chmod(temp_name, mode)
-            # Persist chmod metadata before publishing the replacement entry.
+            os.chmod(temp_name, record["mode"])
             fsync_file(Path(temp_name))
+            write_restore_journal(home, {
+                "format_version": 1, "state": "prepared", "path": relative,
+                "snapshot": str(snapshot.relative_to(home)),
+                "intended_sha256": record["sha256"],
+                "original_exists": original_exists, "original_sha256": original_digest,
+                "original_mode": original_mode,
+            })
+            journal_published = True
             os.replace(temp_name, destination)
             replaced = True
-            directory_fd = os.open(destination.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
+            fsync_directory(destination.parent)
         except Exception as exc:
             try:
                 os.unlink(temp_name)
@@ -424,31 +480,16 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
                 try:
                     if safety_snapshot is not None:
                         safety_payload = safety_snapshot / "files" / relative
-                        safety_manifest = json.loads(
-                            (safety_snapshot / "manifest.json").read_text(encoding="utf-8")
-                        )
-                        original_mode = next(
-                            record["mode"] for record in safety_manifest["files"]
-                            if record["path"] == relative
-                        )
-                        rollback_fd, rollback_name = tempfile.mkstemp(
-                            prefix=".rollback-", dir=destination.parent
-                        )
+                        safety_manifest = json.loads((safety_snapshot / "manifest.json").read_text(encoding="utf-8"))
+                        saved = next(item for item in safety_manifest["files"] if item["path"] == relative)
+                        rollback_fd, rollback_name = tempfile.mkstemp(prefix=".rollback-", dir=destination.parent)
                         try:
-                            safety_record = next(
-                                record for record in safety_manifest["files"]
-                                if record["path"] == relative
-                            )
                             with os.fdopen(rollback_fd, "wb") as output:
                                 rollback_fd = -1
-                                copy_verified_payload(
-                                    safety_payload, output,
-                                    safety_record["sha256"], safety_record["size"],
-                                )
+                                copy_verified_payload(safety_payload, output, saved["sha256"], saved["size"])
                                 output.flush()
                                 os.fsync(output.fileno())
-                            os.chmod(rollback_name, original_mode)
-                            # Persist rollback permissions before publication too.
+                            os.chmod(rollback_name, saved["mode"])
                             fsync_file(Path(rollback_name))
                             os.replace(rollback_name, destination)
                         finally:
@@ -458,17 +499,30 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
                                 pass
                     else:
                         destination.unlink(missing_ok=True)
-                    directory_fd = os.open(destination.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-                    try:
-                        os.fsync(directory_fd)
-                    finally:
-                        os.close(directory_fd)
+                    fsync_directory(destination.parent)
+                    clear_restore_journal(home)
+                    journal_published = False
                 except Exception as rollback_error:
                     raise SafetyError(
-                        f"Restore failed and rollback could not be confirmed for {relative}."
+                        f"Restore failed and rollback could not be confirmed for {relative}; "
+                        "the pending journal was retained when possible."
                     ) from rollback_error
+            elif journal_published:
+                try:
+                    clear_restore_journal(home)
+                    journal_published = False
+                except Exception as journal_error:
+                    raise SafetyError(
+                        "Restore did not publish the replacement, but pending-journal cleanup "
+                        "could not be confirmed; inspect restore-pending.json before retrying."
+                    ) from journal_error
+            raise SafetyError(f"Restore failed; original configuration preserved for {relative}.") from exc
+        try:
+            clear_restore_journal(home)
+        except Exception as exc:
             raise SafetyError(
-                f"Restore failed; original configuration preserved for {relative}."
+                "Restore replacement and destination-directory sync completed, but pending "
+                "journal cleanup is unconfirmed; inspect restore-pending.json before retrying."
             ) from exc
         print(f"Restored: {destination}")
     return 0
