@@ -188,3 +188,10 @@ The alpha.22 physical run failed during import of `test_diagnostics_redaction`: 
 ## Alpha.23 physical validation — passed
 
 A fresh shallow clone of the exact branch head was tested on the user's physical Arch workstation after correcting the alpha.22 syntax error. Manifest validation passed (33 unique base packages), all **67 unit tests passed** with zero failures/errors, shell syntax checks passed, and the final validation exit code was **0**. The earlier alpha.22 failed run remains recorded above and is not counted as successful evidence. This validates the alpha.23 test suite and scripts; it is not a whole-system rollback or power-loss guarantee.
+
+
+## Read-only package inventory capture — alpha.24
+
+Before the unified installer performs its first package/system change, it now runs `scripts/maintenance/package-inventory.py` as the normal desktop user. The tool uses only local read-only Pacman queries (`-Q`, `-Qqe`, `-Qm`) and records installed package names/versions, explicit-versus-dependency install reason, architecture, timestamp and whether each package is foreign to the currently configured sync databases. That last field is deliberately not described as an AUR classification. The JSON inventory is written atomically with mode 0600 under `~/.local/share/arch-hyprland-desktop/inventories/`. If any query fails or returns inconsistent data, capture stops and the installer does not proceed to upgrades.
+
+This is recovery metadata, not a package rollback mechanism. It does not save package archives, repository snapshots, pacman configuration, keys, or dependency state, and it never installs, removes, downgrades or restores packages. The dry-run path does not create an inventory. Tests mock Pacman and verify read-only arguments, parsing, failure behavior, restrictive permissions, symlink refusal and installer ordering.
