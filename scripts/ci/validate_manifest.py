@@ -29,10 +29,16 @@ def read_packages(path: Path) -> list[str]:
 
 
 def validate() -> list[str]:
+    from pathlib import Path
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts" / "install"))
+    import install_applications
+
     manifest = ROOT / "manifests/base.txt"
     config_path = ROOT / "config/desktop.toml"
     packages = read_packages(manifest)
     config = tomllib.loads(config_path.read_text(encoding="utf-8"))
+    install_applications.load_manifest(ROOT / "manifests/applications.toml")
 
     protected = config.get("storage", {}).get("protected_paths", [])
     if "/mnt/storage" not in protected:
@@ -56,4 +62,4 @@ if __name__ == "__main__":
     except (OSError, ValueError, tomllib.TOMLDecodeError) as exc:
         print(f"VALIDATION FAILED: {exc}", file=sys.stderr)
         raise SystemExit(1)
-    print(f"VALIDATION PASSED: {len(packages)} unique base packages; TOML and safety defaults are valid.")
+    print(f"VALIDATION PASSED: {len(packages)} unique base packages; application profiles, TOML and safety defaults are valid.")

@@ -1,0 +1,59 @@
+# Application profiles. Package availability is checked against local sync metadata
+# before any package transaction. AUR is opt-in and requires an existing paru install.
+
+[profiles.desktop]
+includes = ["communication", "audio"]
+
+[profiles.communication]
+packages = ["firefox"]
+
+[profiles.audio]
+packages = ["easyeffects", "qpwgraph", "guitarix", "calf"]
+
+[profiles.gaming]
+packages = ["steam", "rpcs3", "prismlauncher"]
+
+[profiles.external]
+packages = ["discord", "spotify", "whatsie", "reaper", "heroic-games-launcher-bin"]
+
+[profiles.full]
+includes = ["desktop", "gaming", "external"]
+
+[packages.firefox]
+source = "official"
+
+[packages.easyeffects]
+source = "official"
+
+[packages.qpwgraph]
+source = "official"
+
+[packages.guitarix]
+source = "official"
+
+[packages.calf]
+source = "official"
+
+[packages.steam]
+source = "official"
+
+[packages.rpcs3]
+source = "official"
+
+[packages.prismlauncher]
+source = "official"
+
+[packages.discord]
+source = "aur"
+
+[packages.spotify]
+source = "aur"
+
+[packages.whatsie]
+source = "aur"
+
+[packages.reaper]
+source = "aur"
+
+[packages.heroic-games-launcher-bin]
+source = "aur"

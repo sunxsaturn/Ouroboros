@@ -1,8 +1,8 @@
 # Arch Hyprland Desktop
 
-A reliability-first, reproducible Arch Linux + Hyprland desktop for the owner's everyday workstation. **GitHub is the source of truth.**
+A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.8` — the base package manifest and Hyprland Lua configuration have been deployed on bare-metal Arch. The first SDDM-to-Hyprland login succeeded, with Waybar and Kitty visible. The physical workstation has validated AMD graphics/Vulkan, 2560×1440 at 155 Hz, audio services, networking, US-International keyboard with Num Lock, and persistent Wake-on-LAN. The Kingston SATA data SSD is mounted and verified through `/etc/fstab`. The unified installer now includes an explicit UUID allowlist for persistent data-disk mounting. Main-only Physical CI has been added for non-privileged tests on the physical self-hosted runner; its first successful run and clean-install validation remain outstanding. Storage mounting now refuses non-empty targets and validates a temporary fstab before replacing the live file. This alpha is not a production release.
+> **Status:** `0.1.0-alpha.9` — M0 foundation is validated on the physical workstation. M1 introduces application profiles and source-aware package preflight. This alpha is not a production release; clean-install validation remains outstanding.
 
 ## Quick installation
 
@@ -12,56 +12,69 @@ On a clean Arch installation, paste this as one command:
 sudo pacman -S --needed git && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
 ```
 
-The installer asks for confirmation, upgrades the system and installs the curated official-repository package manifest, backs up and deploys the Hyprland Lua configuration, configures persistent magic-packet Wake-on-LAN for the reference wired interface `enp8s0`, enables Num Lock by default in Hyprland, configures the explicitly allowlisted Kingston SATA data SSD for automatic mounting at boot, and enables NetworkManager, Bluetooth and SDDM for the next boot. Service enablement does not start or stop services in the current session. It does not reboot automatically.
+The default `desktop` profile includes communication and audio applications. Select another profile with `--profile NAME`; available profiles are `desktop`, `communication`, `audio`, `gaming`, `external` and `full`. The `full` profile includes all profiles, including AUR packages, and therefore requires explicit `--allow-aur` plus an already-installed `paru` helper. The installer never bootstraps an AUR helper.
 
-The storage allowlist is `manifests/storage-mounts.tsv`. It identifies the reference data SSD by filesystem UUID and mounts it at `/mnt/SSD SATA` using ext4 with `noatime,nofail` and a bounded device timeout. Root and boot filesystems remain managed by the operating-system installation. Additional data disks must be explicitly inventoried and allowlisted; the installer never guesses mount targets for unknown devices.
+For a plan without changes:
 
-Wake-on-LAN is applied by a systemd oneshot unit tied to the `enp8s0` device. The installer verifies that the interface exists and advertises magic-packet support before enabling the unit. Firmware/UEFI Wake-on-LAN support must also be enabled on the motherboard; the machine must remain connected to wired Ethernet and receive standby power.
+```bash
+bash install.sh --dry-run
+bash install.sh --dry-run --profile gaming
+bash install.sh --dry-run --profile external --allow-aur
+```
 
-To inspect the planned changes without applying them, run `bash install.sh --dry-run`.
+## Application profiles
+
+Profiles are declared in `manifests/applications.toml`. The installer resolves included profiles, deduplicates packages, checks installed state and verifies package availability before any system changes.
+
+| Profile | Applications | Source |
+|---|---|---|
+| `desktop` | Communication + audio | Official Arch repositories |
+| `communication` | Firefox | Official Arch repositories |
+| `audio` | EasyEffects, qpwgraph, Guitarix, Calf | Official Arch repositories |
+| `gaming` | Steam, RPCS3, Prism Launcher | Official Arch repositories |
+| `external` | Discord, Spotify, Whatsie, REAPER, Heroic Games Launcher | AUR; opt-in only |
+| `full` | All profiles | Mixed; AUR opt-in required |
+
+AUR packages execute third-party build scripts. They are excluded by default, require `--allow-aur`, and require `paru` to be installed already. The installer runs `paru` as the normal user, never as root, and does not automatically install helpers or add third-party repositories. Review PKGBUILDs and their dependencies before approving an AUR transaction.
+
+The preflight checks the configured package metadata and installed package database. If metadata is stale or a package is unavailable, it stops before changing the system. Official package dependencies are resolved by pacman during the explicitly approved transaction; AUR dependencies are handled by paru.
 
 ## Safety guarantees
 
-- No project installation script partitions, formats, repartitions, repairs, or performs filesystem checks that modify disks.
+- The unified installer defaults to dry-run; application installation requires explicit `--apply` and interactive confirmation.
+- All selected package sources and package availability are checked before the first system change.
+- AUR packages are opt-in and never run through sudo.
+- Existing Hyprland configuration is backed up before replacement; symlink destinations and protected paths are rejected.
 - Data-disk mounting is restricted to explicit UUID-to-target mappings in `manifests/storage-mounts.tsv`; unknown devices are never auto-mounted.
-- `/mnt/storage` is an absolute protected boundary: project scripts never access, mount over, unmount, or modify it. The storage installer rejects that path and descendants.
-- The storage installer backs up `/etc/fstab`, validates the complete table with `findmnt --verify`, uses UUIDs rather than unstable device names, and uses `nofail` with a bounded device timeout.
-- The package installer runs only on Arch Linux and requires explicit `--apply` plus interactive confirmation.
-- The Hyprland config deployer refuses root, symlink destinations and targets under `/mnt/storage`, and backs up an existing regular config before replacing it.
-- Hyprland enables Num Lock by default at session startup.
-- The unified installer runs as the normal desktop user and invokes privileged steps only through `sudo`.
-- The foundation uses official Arch repositories; no AUR helper or third-party package source is required.
-- CI runs only for trusted pushes to `main` on a restricted, unprivileged self-hosted runner. It does not run pull-request or fork code. See [runner security](docs/runner-security.md).
+- `/mnt/storage` is an absolute protected boundary: project scripts never access, mount over, unmount, or modify it.
+- No project script partitions or formats disks.
+- The installer does not reboot or log out automatically.
 
 ## Continuous integration
 
-The `Physical CI` workflow runs only on trusted pushes to `main` on the restricted physical self-hosted runner. It validates manifests, runs automated tests, checks shell syntax and exercises installer dry-runs without root privileges. It never applies the installer or modifies disks and services. Pull requests and fork code are not executed on the self-hosted runner.
+Static validation and Physical CI run on trusted pushes to `main` using the configured self-hosted physical runner. They validate manifests, run automated tests, check shell syntax and exercise non-privileged dry-runs. They do not run `install.sh --apply`.
 
 ## Repository layout
 
 ```text
 .github/workflows/   Main-branch-only CI
-config/              Desktop defaults and Hyprland configurations
-docs/                Architecture, safety, installation and QA policy
-docs/qa/             Dated acceptance evidence
-manifests/           Curated package and storage allowlists
+config/              Desktop defaults and Hyprland configuration
+docs/                Architecture, safety, installation and QA
+manifests/           Base, application-profile and storage allowlists
 scripts/ci/          Static validation
 scripts/host/        Read-only workstation inventory
-scripts/install/     Package, user-config, Wake-on-LAN and storage setup
-systemd/             System services installed by the project
+scripts/install/     Package, application, user-config, service and storage setup
+systemd/             Project system services
 tests/               Standard-library automated tests
-install.sh           Unified installation entry point
+install.sh           Unified one-command installation entry point
 ```
-
-The Hyprland 0.57+ Lua baseline is `config/hyprland/hyprland.lua`. Older `.conf` examples are retained as reference material and are not the deployed session configuration.
 
 ## Milestones
 
-- **M0 — Infrastructure scaffold:** repository, safety policies, manifests, tests and main-branch CI.
-- **M1 — Bare-metal foundation:** base packages, SDDM login, Hyprland session and core desktop launch.
-- **M2 — Physical hardware validation:** AMD graphics/Vulkan, display mode, Wake-on-LAN, networking, audio, keyboard and storage validation.
-- **M3 — Application integration:** approved communication, production and gaming applications.
-- **M4 — Reliability tools:** backup, rollback, diagnostics and guided recovery.
-- **M5 — Control Center and System Manager.**
-- **M6 — Visual refinement.**
-- **M7 — Wallpaper system.**
+- **M0 — Installer foundation:** validated.
+- **M1 — Application integration:** implementation in alpha; awaiting CI acceptance.
+- **M2 — Physical hardware integration:** baseline verified; remaining acceptance evidence documented in `docs/milestones.md`.
+- **M3 — Recovery and diagnostics.**
+- **M4 — Control Center and System Manager.**
+- **M5 — Visual refinement.**
+- **M6 — Wallpaper system.**
