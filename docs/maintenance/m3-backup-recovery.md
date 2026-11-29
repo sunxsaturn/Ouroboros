@@ -249,3 +249,8 @@ Snapshot manifest loading now opens the manifest with `O_NOFOLLOW` where support
 ## Alpha.30 physical validation — passed
 
 A fresh shallow clone of the alpha.30 branch head was tested on the user's physical Arch workstation. Manifest validation passed (33 unique base packages); **all 84 unit tests passed** with zero failures/errors; shell syntax checks passed; final validation exit code was **0**. The new `test_manifest_replaced_by_symlink_during_open_is_rejected` regression passed, along with the existing payload symlink-swap, rollback, checksum, corruption, permissions, and fsync drills. Tests used disposable temporary homes and synthetic files; no installer or recovery apply ran against the working desktop. No reboot, logout, service change, mount operation or protected-storage access was performed. This validates the alpha.30 test suite and scripts, not whole-system rollback, package rollback, or power-loss recovery. M3 remains open pending further recovery-edge-case coverage and independent acceptance review.
+
+
+## Alpha.31 — bounded manifest parsing
+
+Snapshot manifest reads are now capped at 1 MiB. The reader requests at most one byte beyond the configured limit and rejects oversized content before UTF-8 decoding or JSON parsing, bounding memory consumed by untrusted manifest input. A regression test writes a manifest one byte over the limit and verifies a safe rejection. This complements alpha.30's descriptor-pinned no-follow open; it does not impose a general limit on payload size. Alpha.31 physical validation is pending.
