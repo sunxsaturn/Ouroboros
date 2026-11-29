@@ -93,6 +93,17 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertEqual(pending, selected)
         self.assertFalse(blockers)
 
+    def test_clean_install_can_preflight_flatpak_from_base_manifest(self):
+        selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/mock"), \\
+             patch.object(install_applications, "run_check", side_effect=[True, False]), \\
+             patch.object(install_applications, "flatpak_remote_configured", return_value=False):
+            pending, blockers = install_applications.preflight(
+                selected, flatpak_will_be_installed=True
+            )
+        self.assertEqual(pending, selected)
+        self.assertFalse(blockers)
+
     def test_dependency_resolution_failure_blocks_before_apply(self):
         selected = [{"name": "sample", "source": "official"}]
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/mock"), \
