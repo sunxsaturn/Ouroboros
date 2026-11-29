@@ -69,7 +69,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
     sudo bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
     echo "Selected application profile: $PROFILE"
     echo "The apply run upgrades Arch, installs the base and selected applications, deploys the Hyprland Lua config, enables Wake-on-LAN and core services, and configures only the explicitly allowlisted data disks."
-    echo "Every user-facing application is installed as a Flatpak from Flathub. Native Arch packages are reserved for the operating system and host integration."
+    echo "Applications use official native Arch packages first; Flathub is used only for declared fallbacks. AUR is never used."
     echo "The installer never partitions or formats disks and never accesses or modifies /mnt/storage."
     echo "Review the plan, then run: ./install.sh --apply --profile $PROFILE"
     exit 0
@@ -80,8 +80,8 @@ python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}
 
 printf '%s\n' \
     "This will:" \
-    "  1. Upgrade Arch and install the base package manifest, including Flatpak." \
-    "  2. Install application profile: $PROFILE (Flathub Flatpak applications only)." \
+    "  1. Upgrade Arch and install the native base package manifest." \
+    "  2. Install application profile: $PROFILE (official native packages first; Flathub fallback only)." \
     "  3. Back up and deploy ~/.config/hypr/hyprland.lua." \
     "  4. Enable persistent magic-packet Wake-on-LAN on enp8s0." \
     "  5. Configure only explicitly allowlisted data disks for persistent mounting." \
