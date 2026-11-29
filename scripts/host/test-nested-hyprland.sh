@@ -68,7 +68,14 @@ if ! parent_check; then
     exit 4
 fi
 
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/arch-hyprland-nested.XXXXXX")"
+TMP_BASE="$(realpath -e -- /tmp)"
+case "$TMP_BASE" in
+    /mnt/storage|/mnt/storage/*)
+        echo "Refusing: /tmp resolves inside protected /mnt/storage." >&2
+        exit 4
+        ;;
+esac
+WORK="$(mktemp -d "$TMP_BASE/arch-hyprland-nested.XXXXXX")"
 chmod 700 "$WORK"
 mkdir -p "$WORK/runtime" "$WORK/config" "$WORK/cache" "$WORK/state"
 chmod 700 "$WORK/runtime"
