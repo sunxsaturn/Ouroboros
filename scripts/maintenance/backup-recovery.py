@@ -20,6 +20,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 FORMAT_VERSION = 1
+# Capture the platform capability before tests or callers wrap os.open for fault injection.
+_OPEN_SUPPORTS_DIR_FD = os.open in os.supports_dir_fd
 MAX_MANIFEST_BYTES = 1024 * 1024
 ALLOWED_RELATIVE_PATHS = (".config/hypr/hyprland.lua",)
 BACKUP_RELATIVE = Path(".local/share/arch-hyprland-desktop/backups")
@@ -123,7 +125,7 @@ def open_source_beneath_home(source: Path, home: Path) -> int:
     """Open an allowlisted source by walking pinned, no-follow directory descriptors."""
     nofollow = getattr(os, "O_NOFOLLOW", None)
     directory = getattr(os, "O_DIRECTORY", None)
-    if nofollow is None or directory is None or os.open not in os.supports_dir_fd:
+    if nofollow is None or directory is None or not _OPEN_SUPPORTS_DIR_FD:
         raise SafetyError("Safe descriptor-relative source opening is unavailable on this platform.")
     try:
         relative = source.relative_to(home)
