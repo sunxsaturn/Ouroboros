@@ -229,3 +229,8 @@ This narrows the final-component payload race. It is not a claim of protection a
 ## Alpha.27 physical validation failure and alpha.28 correction
 
 The first fresh physical validation of alpha.27 passed manifest validation and 82 of 83 unit tests. The new symlink-swap drill reached the intended no-follow rejection and the restore path preserved the original destination, but the test asserted the inner helper message against the public exception. The restore API correctly wraps that cause in its established `Restore failed; original configuration preserved ...` safety error. Alpha.28 updates the regression to assert the public error contract and independently verify that its chained cause is the expected payload-safety rejection. The alpha.27 run is therefore recorded as failed overall; alpha.28 requires a fresh complete physical validation. No installer or live-desktop recovery apply was run.
+
+
+## Alpha.28 physical validation and alpha.29 correction
+
+The alpha.28 fresh physical run passed manifest validation and 82 of 83 tests. The payload-swap test confirmed the public restore error and its chained safety cause, but its final unchanged-content assertion accidentally expected a literal backslash followed by `n`, rather than a newline. The observed destination content was correct; the test expectation was wrong. Alpha.29 corrects the expected newline. Alpha.28 is recorded as failed overall; alpha.29 requires a fresh complete physical validation. No installer or live-desktop recovery apply was run.
