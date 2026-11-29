@@ -641,6 +641,76 @@ class RecoveryDrillTests(unittest.TestCase):
             with self.assertRaisesRegex(module.SafetyError, "mode 0600"):
                 module.inspect_restore_journal(self.home)
 
+    def prepare_status_journal(self, module):
+        original_bytes = self.config.read_bytes()
+        self.config.write_text("intended snapshot configuration\\n", encoding="utf-8")
+        snapshot = self.snapshot()
+        self.config.write_bytes(original_bytes)
+        saved = snapshot / "files/.config/hypr/hyprland.lua"
+        record = {
+            "format_version": 1, "state": "prepared",
+            "path": ".config/hypr/hyprland.lua",
+            "snapshot": str(snapshot.relative_to(self.home)),
+            "intended_sha256": module.sha256_file(saved),
+            "original_exists": True,
+            "original_sha256": module.sha256_file(self.config),
+            "original_mode": stat.S_IMODE(self.config.stat().st_mode),
+        }
+        journal = module.restore_journal_path(self.home)
+        journal.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        journal.write_text(json.dumps(record), encoding="utf-8")
+        journal.chmod(0o600)
+        return journal
+
+    def test_status_rejects_config_parent_replaced_by_symlink_during_hash(self):
+        module = self.load_module()
+        self.prepare_status_journal(module)
+        config_dir = self.config.parent
+        outside = self.home / "external-config-directory"
+        outside.mkdir()
+        sentinel = outside / "hyprland.lua"
+        sentinel.write_text("external config sentinel must not be read", encoding="utf-8")
+        real_open = os.open
+        swapped = {"done": False}
+
+        def swap_config_parent(path, flags, *args, **kwargs):
+            if path == "hypr" and kwargs.get("dir_fd") is not None and not swapped["done"]:
+                config_dir.rename(self.home / "hypr-original")
+                config_dir.symlink_to(outside, target_is_directory=True)
+                swapped["done"] = True
+            return real_open(path, flags, *args, **kwargs)
+
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(module.os, "open", side_effect=swap_config_parent):
+                with self.assertRaisesRegex(module.SafetyError, "changed or became unsafe"):
+                    module.inspect_restore_journal(self.home)
+        self.assertTrue(swapped["done"], "configuration parent replacement did not occur")
+        self.assertTrue(config_dir.is_symlink())
+        self.assertEqual(sentinel.read_text(encoding="utf-8"), "external config sentinel must not be read")
+
+    def test_status_rejects_config_replaced_by_symlink_during_hash(self):
+        module = self.load_module()
+        self.prepare_status_journal(module)
+        outside = self.home / "external-config-sentinel"
+        outside.write_text("external config sentinel must not be read", encoding="utf-8")
+        real_open = os.open
+        swapped = {"done": False}
+
+        def swap_config_before_open(path, flags, *args, **kwargs):
+            if path == self.config.name and kwargs.get("dir_fd") is not None and not swapped["done"]:
+                self.config.unlink()
+                self.config.symlink_to(outside)
+                swapped["done"] = True
+            return real_open(path, flags, *args, **kwargs)
+
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(module.os, "open", side_effect=swap_config_before_open):
+                with self.assertRaisesRegex(module.SafetyError, "changed or became unsafe"):
+                    module.inspect_restore_journal(self.home)
+        self.assertTrue(swapped["done"], "configuration replacement did not occur")
+        self.assertTrue(self.config.is_symlink())
+        self.assertEqual(outside.read_text(encoding="utf-8"), "external config sentinel must not be read")
+
     def test_status_rejects_journal_parent_replaced_by_symlink_during_open(self):
         module = self.load_module()
         backup_root = module.backup_root(self.home)
