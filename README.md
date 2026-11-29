@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop for the owner's everyday workstation. **GitHub is the source of truth.** The project is currently in its foundation and VM-validation phase.
 
-> **Status:** `0.1.0-alpha.3` — the clean Hyprland Lua baseline has passed interactive validation in one disposable VM login, including a fresh-login Waybar autostart check. A guarded config-deployment helper and dry-run safety tests are now included; the helper's apply path still needs VM validation. This is not yet a production installer or a hardware-validated desktop release.
+> **Status:** `0.1.0-alpha.3` — the clean Hyprland Lua baseline and guarded config-deployment helper have been applied and interactively validated in a disposable Arch VM. An independent offline recovery copy has also booted through UEFI, SDDM and Hyprland; Waybar autostart and the Kitty/Fuzzel/Thunar shortcuts were visually confirmed, followed by clean shutdown and post-test disk-integrity checks. M1 remains open pending a second independent clean installation. This is not yet a production installer or a hardware-validated desktop release.
 
 ## Safety guarantees
 
@@ -53,4 +53,4 @@ The validated Hyprland 0.57+ Lua baseline is `config/hyprland/hyprland.lua`. The
 - **M6 — Visual refinement.**
 - **M7 — Wallpaper system.**
 
-The VM evidence is in [docs/qa/2026-11-28-vm-smoke-test.md](docs/qa/2026-11-28-vm-smoke-test.md). M1 remains open until a repeat installation and recovery drill are recorded. See [milestones](docs/milestones.md).
+The VM evidence is in [docs/qa/2026-11-28-vm-smoke-test.md](docs/qa/2026-11-28-vm-smoke-test.md). The first installation and independent offline recovery drill have passed; M1 remains open until a second clean installation is recorded. The recovered guest images remain offline until their copied GitHub CLI credentials are revoked and removed. See [milestones](docs/milestones.md).
