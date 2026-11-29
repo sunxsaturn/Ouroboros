@@ -20,9 +20,18 @@ class ApplicationManifestTests(unittest.TestCase):
         fallback = {name for name, item in packages.items() if item["source"] == "flatpak"}
         self.assertEqual(native, {
             "firefox", "easyeffects", "qpwgraph", "guitarix", "calf-plugins",
-            "steam", "prismlauncher", "reaper", "spotify",
+            "steam", "steam-32bit-mesa", "steam-32bit-vulkan-radeon", "prismlauncher", "reaper", "spotify",
         })
         self.assertEqual(fallback, {"heroic-games-launcher", "discord", "whatsie", "rpcs3"})
+
+    def test_gaming_profile_includes_native_amd_32bit_graphics_support(self):
+        gaming = install_applications.resolve_profile(self.manifest, "gaming")
+        names = [item["name"] for item in gaming]
+        self.assertLess(names.index("steam-32bit-mesa"), names.index("steam"))
+        self.assertLess(names.index("steam-32bit-vulkan-radeon"), names.index("steam"))
+        self.assertEqual(self.manifest["packages"]["steam-32bit-mesa"]["package"], "lib32-mesa")
+        self.assertEqual(self.manifest["packages"]["steam-32bit-vulkan-radeon"]["package"], "lib32-vulkan-radeon")
+        self.assertTrue(all(item["repository"] == "multilib" for item in gaming if item["source"] == "official" and item["name"].startswith("steam")))
 
     def test_desktop_profile_uses_native_packages(self):
         desktop = install_applications.resolve_profile(self.manifest, "desktop")
