@@ -183,3 +183,8 @@ This is deliberately a configuration-deployment transaction, not a whole-install
 ## Alpha.22 validation failure and alpha.23 correction
 
 The alpha.22 physical run failed during import of `test_diagnostics_redaction`: the credential-field regex used conflicting quote delimiters and caused a Python `SyntaxError` (unterminated string literal). The transaction tests shown in that run passed, but the overall `make test` failed with exit code 2. Alpha.23 changes that expression to a triple-quoted raw regex. The fix is committed, but remains unvalidated until the full test suite and shell syntax checks pass on the exact alpha.23 head.
+
+
+## Alpha.23 physical validation — passed
+
+A fresh shallow clone of the exact branch head was tested on the user's physical Arch workstation after correcting the alpha.22 syntax error. Manifest validation passed (33 unique base packages), all **67 unit tests passed** with zero failures/errors, shell syntax checks passed, and the final validation exit code was **0**. The earlier alpha.22 failed run remains recorded above and is not counted as successful evidence. This validates the alpha.23 test suite and scripts; it is not a whole-system rollback or power-loss guarantee.
