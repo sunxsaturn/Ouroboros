@@ -1,29 +1,32 @@
 # Arch Hyprland Desktop
 
-A reliability-first, reproducible Arch Linux + Hyprland desktop for the owner's everyday workstation. **GitHub is the source of truth.** The project is currently in its foundation and VM-validation phase.
+A reliability-first, reproducible Arch Linux + Hyprland desktop for the owner's everyday workstation. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.3` — the clean Hyprland Lua baseline and guarded config-deployment helper have been applied and interactively validated in a disposable Arch VM. An independent offline recovery copy has also booted through UEFI, SDDM and Hyprland; Waybar autostart and the Kitty/Fuzzel/Thunar shortcuts were visually confirmed, followed by clean shutdown and post-test disk-integrity checks. M1 remains open pending a second independent clean installation. This is not yet a production installer or a hardware-validated desktop release.
+> **Status:** `0.1.0-alpha.4` — the base package manifest and Hyprland Lua configuration have now been deployed on bare-metal Arch. The first SDDM-to-Hyprland login succeeded, with Waybar and Kitty visible. The unified installer has been added but still requires an end-to-end clean-install test; this alpha is not a production release.
+
+## Quick installation
+
+On a clean Arch installation with `git` available, paste this as one command:
+
+```bash
+git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
+```
+
+The installer asks for confirmation, upgrades the system and installs the curated official-repository package manifest, backs up and deploys the Hyprland Lua configuration, and enables SDDM. It does not reboot automatically.
+
+For a fresh Arch environment without Git, install Git first with `sudo pacman -S --needed git`, then run the command above.
+
+To inspect the planned changes without applying them, run `bash install.sh --dry-run`.
 
 ## Safety guarantees
 
-- Existing repositories and branches are not modified by this project.
 - No project installation script partitions, formats, repartitions, or mounts disks.
-- `/mnt/storage` is a protected path and is never read for file content or modified by project scripts.
-- The host inventory script is read-only and does not require `sudo`.
-- The package installer runs only on Arch Linux, defaults to plan-only mode, and requires explicit `--apply` plus interactive pacman confirmation.
-- The Hyprland config deployer defaults to dry-run, refuses root, symlink destinations and targets under `/mnt/storage`, and backs up an existing regular config before replacing it.
+- `/mnt/storage` is a protected path and is never modified by project scripts.
+- The package installer runs only on Arch Linux and requires explicit `--apply` plus interactive confirmation.
+- The Hyprland config deployer refuses root, symlink destinations and targets under `/mnt/storage`, and backs up an existing regular config before replacing it.
+- The unified installer runs as the normal desktop user and invokes privileged steps only through `sudo`.
 - The foundation uses official Arch repositories; no AUR helper or third-party package source is required.
 - CI runs only for trusted pushes to `main` on a restricted, unprivileged self-hosted runner. It does not run pull-request or fork code. See [runner security](docs/runner-security.md).
-- The self-hosted runner is a hardened native service on the workstation, **not** an ephemeral VM. Its current limitations are documented; do not run untrusted code on it.
-
-## Getting started
-
-This repository already exists as a private repository: [sunxsaturn/arch-hyprland-desktop](https://github.com/sunxsaturn/arch-hyprland-desktop).
-
-1. Read [the architecture](docs/architecture.md), [storage safety](docs/storage-safety.md), and [runner security](docs/runner-security.md).
-2. Clone this repository on the intended Arch system.
-3. Run the read-only inventory script: `bash scripts/host/collect-baseline.sh`. Review its output before sharing it.
-4. Test installation and recovery only inside a disposable QEMU/KVM guest. Do not run the Arch installer against a physical disk as part of this milestone.
 
 ## Repository layout
 
@@ -35,22 +38,22 @@ docs/qa/             Dated acceptance evidence
 manifests/           Curated official-repository package manifests
 scripts/ci/          Static validation
 scripts/host/        Read-only workstation inventory
-scripts/install/     Explicit package and user-config setup
-scripts/github/      Safe first-publication helper
+scripts/install/     Package and user-config setup components
 tests/               Standard-library automated tests
+install.sh           Unified installation entry point
 ```
 
-The validated Hyprland 0.57+ Lua baseline is `config/hyprland/hyprland.lua`. The older `.conf` examples are retained as reference material and are not the tested Lua session configuration.
+The Hyprland 0.57+ Lua baseline is `config/hyprland/hyprland.lua`. Older `.conf` examples are retained as reference material and are not the deployed session configuration.
 
 ## Milestones
 
 - **M0 — Infrastructure scaffold:** repository, safety policies, manifests, tests and main-branch CI.
-- **M1 — Arch VM baseline:** repeatable install, reboot/login, session validation and recovery checks.
-- **M2 — Physical hardware:** AMD graphics/Vulkan, 2560×1440@155 Hz, networking, audio, keyboard and storage validation.
+- **M1 — Bare-metal foundation:** base packages, SDDM login, Hyprland session and core desktop launch.
+- **M2 — Nested compositor and hardware validation:** safe nested Hyprland test, AMD graphics/Vulkan, display mode, networking, audio, keyboard and storage validation.
 - **M3 — Application integration:** approved communication, production and gaming applications.
 - **M4 — Reliability tools:** backup, rollback, diagnostics and guided recovery.
 - **M5 — Control Center and System Manager.**
 - **M6 — Visual refinement.**
 - **M7 — Wallpaper system.**
 
-The VM evidence is in [docs/qa/2026-11-28-vm-smoke-test.md](docs/qa/2026-11-28-vm-smoke-test.md). The first installation and independent offline recovery drill have passed; M1 remains open until a second clean installation is recorded. The recovered guest images remain offline until their copied GitHub CLI credentials are revoked and removed. See [milestones](docs/milestones.md).
+Historical VM and independent recovery evidence is retained under [docs/qa](docs/qa/); it is not a substitute for current bare-metal or nested-compositor validation.
