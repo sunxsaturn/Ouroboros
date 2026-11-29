@@ -222,14 +222,20 @@ def load_and_verify(snapshot: Path, home: Path) -> tuple[dict, list[tuple[str, P
         raise SafetyError("Snapshot must be an existing, non-symlink directory.")
     manifest_path = snapshot / "manifest.json"
     try:
-        manifest_stat = manifest_path.lstat()
-    except OSError as exc:
-        raise SafetyError("Snapshot manifest is missing or unsafe.") from exc
-    if not stat.S_ISREG(manifest_stat.st_mode):
-        raise SafetyError("Snapshot manifest must be a regular file.")
-    try:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        manifest_fd = os.open(manifest_path, flags)
+        try:
+            manifest_stat = os.fstat(manifest_fd)
+            if not stat.S_ISREG(manifest_stat.st_mode):
+                raise SafetyError("Snapshot manifest must be a regular file.")
+            with os.fdopen(manifest_fd, "rb") as stream:
+                manifest_fd = -1
+                manifest_bytes = stream.read()
+        finally:
+            if manifest_fd >= 0:
+                os.close(manifest_fd)
         manifest = json.loads(
-            manifest_path.read_text(encoding="utf-8"),
+            manifest_bytes.decode("utf-8"),
             object_pairs_hook=_unique_json_object,
         )
     except (OSError, UnicodeError, json.JSONDecodeError, SafetyError) as exc:
