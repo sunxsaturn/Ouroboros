@@ -1,5 +1,5 @@
-# Application profiles: official Arch packages first; Flathub for desktop apps.
-# Flatpak application IDs are explicit and are installed from the Flathub remote.
+# Every user-facing application is delivered as a Flatpak from Flathub.
+# Native Arch packages are reserved for the operating system and system integration.
 
 [profiles.desktop]
 includes = ["communication", "audio"]
@@ -8,40 +8,52 @@ includes = ["communication", "audio"]
 packages = ["firefox"]
 
 [profiles.audio]
-packages = ["easyeffects", "qpwgraph", "guitarix", "calf"]
+packages = ["easyeffects", "qpwgraph", "guitarix", "calf-plugins"]
 
 [profiles.gaming]
-packages = ["steam", "rpcs3", "prismlauncher"]
+packages = ["steam", "rpcs3", "prismlauncher", "heroic-games-launcher"]
+
+[profiles.communication-extras]
+packages = ["discord", "spotify", "whatsie", "reaper"]
 
 [profiles.flatpak]
-packages = ["discord", "spotify", "whatsie", "reaper", "heroic-games-launcher"]
+includes = ["communication", "audio", "gaming", "communication-extras"]
 
 [profiles.full]
-includes = ["desktop", "gaming", "flatpak"]
+includes = ["flatpak"]
 
 [packages.firefox]
-source = "official"
+source = "flatpak"
+app_id = "org.mozilla.firefox"
 
 [packages.easyeffects]
-source = "official"
+source = "flatpak"
+app_id = "com.github.wwmm.easyeffects"
 
 [packages.qpwgraph]
-source = "official"
+source = "flatpak"
+app_id = "org.rncbc.qpwgraph"
 
 [packages.guitarix]
-source = "official"
+source = "flatpak"
+app_id = "org.guitarix.Guitarix"
 
-[packages.calf]
-source = "official"
+[packages.calf-plugins]
+source = "flatpak"
+app_id = "org.freedesktop.LinuxAudio.Plugins.Calf"
+branch = "25.08"
 
 [packages.steam]
-source = "official"
+source = "flatpak"
+app_id = "com.valvesoftware.Steam"
 
 [packages.rpcs3]
-source = "official"
+source = "flatpak"
+app_id = "net.rpcs3.RPCS3"
 
 [packages.prismlauncher]
-source = "official"
+source = "flatpak"
+app_id = "org.prismlauncher.PrismLauncher"
 
 [packages.discord]
 source = "flatpak"
