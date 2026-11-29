@@ -28,7 +28,7 @@ class DiagnosticsRedactionTests(unittest.TestCase):
         self.assertIn("<MAC_REDACTED>", result)
         self.assertIn("<IP_REDACTED>", result)
         self.assertIn("<UUID_REDACTED>", result)
-        self.assertIn("<SERIAL_REDACTED>", result)
+        self.assertIn("<IDENTIFIER_REDACTED>", result)
         self.assertIn("<PRIVATE_PATH>", result)
         self.assertIn("<MOUNT_PATH>", result)
 
@@ -42,6 +42,17 @@ class DiagnosticsRedactionTests(unittest.TestCase):
         self.assertNotIn("fe80::abcd", result)
         self.assertNotIn("%enp8s0", result)
         self.assertIn("<IPV6_REDACTED>", result)
+
+    def test_redacts_alternate_identifier_labels_and_runtime_mounts(self):
+        sample = (
+            "serial_number=ABC123 asset-tag: ASSET-42 machine-id=deadbeef "
+            "mount=/run/media/alice/USB_DISK/private\n"
+        )
+        result = redact(sample)
+        for secret in ("ABC123", "ASSET-42", "deadbeef", "/run/media/alice"):
+            self.assertNotIn(secret, result)
+        self.assertEqual(result.count("<IDENTIFIER_REDACTED>"), 3)
+        self.assertIn("<MOUNT_PATH>", result)
 
     def test_preserves_non_sensitive_diagnostic_content(self):
         sample = "Kernel: Linux 6.12\nPipeWire: active\nHyprland: running\n"
