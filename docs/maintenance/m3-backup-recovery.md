@@ -480,3 +480,30 @@ Alpha.45 physical validation ran 104 tests: 103 passed and one new read-only sta
 ## Alpha.47 — pending restore journal boundary tests
 
 Alpha.47 adds isolated regression tests for read-only journal inspection rejecting a FIFO without blocking, a journal larger than the 1 MiB limit before JSON parsing, and a journal whose permissions are not owner-private mode 0600. These tests use only synthetic objects inside disposable test homes; they do not perform recovery, change the live desktop, or access external storage. Fresh physical validation is pending.
+
+
+## Alpha.47 physical validation — passed
+
+The existing `arch-desktop-primary` self-hosted runner validated the exact
+alpha.47 commit. Manifest and safety validation passed with 33 unique base
+packages; **all 107 unit tests passed**, including the FIFO, 1 MiB size-bound
+and private-permission journal regressions. Audio-profile preflight, shell
+syntax validation and installer dry-runs also passed. Workflow exit code: **0**.
+Run: https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46322077026.
+No privileged apply operation was run.
+
+## Alpha.48 — pin restore-journal directory traversal
+
+Read-only status inspection now opens the pending journal by walking from a
+pinned home-directory descriptor. Each intermediate directory is opened with
+directory and no-follow flags; the final journal is opened relative to the
+pinned parent with no-follow and nonblocking flags. The operation fails closed
+when descriptor-relative opening is unavailable. This prevents a concurrent
+replacement of the backup directory or final journal with a symlink from
+redirecting the inspection outside the intended path.
+
+Two deterministic regressions replace (1) the backup directory and (2) the
+journal itself with symlinks immediately before the corresponding descriptor-
+relative open. Both require controlled refusal and verify that an external
+sentinel remains unchanged. Tests use disposable temporary homes and synthetic
+files only. Fresh physical validation is pending.
