@@ -4,24 +4,28 @@
 |---|---|---|---|
 | M0 | Installer foundation, safety policies, tests and physical-runner CI | Main-branch CI passes; physical desktop boots into Hyprland | Complete |
 | M1 | Initial application-profile integration | Profile/schema tests and physical-runner checks | Complete: initial implementation validated |
-| M1.1 | Flatpak-only user application layer | All app IDs/branches validated; no native app packages; permissions, updates and physical compatibility tested | In progress — major priority |
+| M1.1 | Native-first application layer | Official Arch packages preferred; Flathub fallback only; AUR forbidden; source validation, permissions, updates and physical compatibility tested | In progress — major priority |
 | M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio, network, keyboard, storage and persistent WOL checks | Baseline verified; end-to-end audio playback and magic-packet wake test remain |
 | M3 | Backup, recovery, rollback and diagnostics | Backup restore drill and failed-update rollback evidence | Pending |
 | M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Pending |
 | M5 | Dark-fantasy visual refinement | Performance and accessibility checks | Pending |
 | M6 | Wallpaper system | Independent, non-AI source and palette tests | Deferred |
 
-## M1.1 — Flatpak-only application layer
+## M1.1 — Native-first application layer
 
 This is a major project priority and a strict project rule:
 
-1. Every user-facing application, including stable Firefox, must be a Flatpak from Flathub.
-2. Native Arch packages are permitted only for the OS, drivers, firmware, compositor, audio/network/system services, portals and Flatpak itself.
-3. No AUR, helper, PKGBUILD or third-party native application repository may be used.
-4. The installer uses one fixed Flathub remote and explicit app IDs/branches.
-5. No sandbox permissions are broadened automatically. Every required permission must be justified and tested.
+1. Prefer native application packages from the official Arch Linux repositories.
+2. Use Flatpak from Flathub only when no suitable official native package is available.
+3. Never use the AUR: no AUR helpers, PKGBUILDs, makepkg-based AUR builds or third-party native repositories.
+4. Native application packages are installed directly with pacman; no package helper is permitted.
+5. Flatpak itself is installed from the official Arch repositories only when a selected fallback requires it.
+6. Use one fixed Flathub remote and explicit app IDs/branches.
+7. No sandbox permissions are broadened automatically. Every required permission must be justified and tested.
 
-Acceptance requires deterministic manifest validation, clean-install bootstrap, app/branch verification, update behavior, explicit user approval, reproducible CI coverage and physical testing of audio, GPU, gamepad, external library and desktop integration. A green unit-test run alone does not establish application compatibility.
+The application manifest permits only `official` and `flatpak` sources. Unknown sources, including `aur`, are rejected. If an official package is unavailable and no Flatpak fallback is explicitly declared, preflight blocks rather than searching for an AUR package.
+
+Acceptance requires deterministic manifest validation, clean-install bootstrap, official package availability checks, app/branch verification, update behavior, explicit user approval, reproducible CI coverage and physical testing of audio, GPU, gamepad, external library and desktop integration. A green unit-test run alone does not establish application compatibility.
 
 ## Project boundary
 
