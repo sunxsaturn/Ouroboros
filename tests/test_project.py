@@ -44,7 +44,7 @@ class ProjectManifestTests(unittest.TestCase):
             private_uuid = "11111111-2222-4333-8444-555555555555"
             private_target = "/mnt/private-data"
             manifest.write_text(
-                f"{private_uuid}\\t{private_target}\\text4\\tdefaults,nofail\\n",
+                f"{private_uuid}\t{private_target}\text4\tdefaults,nofail\n",
                 encoding="utf-8",
             )
             env = {**os.environ, "FENRIR_STORAGE_MANIFEST": str(manifest)}
