@@ -12,7 +12,7 @@ On a clean Arch installation, paste this as one command:
 sudo pacman -S --needed git && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
 ```
 
-The installer asks for confirmation, upgrades the system and installs the curated official-repository package manifest, backs up and deploys the Hyprland Lua configuration, configures persistent magic-packet Wake-on-LAN for the reference wired interface `enp8s0`, enables Num Lock by default in Hyprland, configures the explicitly allowlisted Kingston SATA data SSD for automatic mounting at boot, and enables SDDM. It does not reboot automatically.
+The installer asks for confirmation, upgrades the system and installs the curated official-repository package manifest, backs up and deploys the Hyprland Lua configuration, configures persistent magic-packet Wake-on-LAN for the reference wired interface `enp8s0`, enables Num Lock by default in Hyprland, configures the explicitly allowlisted Kingston SATA data SSD for automatic mounting at boot, and enables NetworkManager, Bluetooth and SDDM for the next boot. Service enablement does not start or stop services in the current session. It does not reboot automatically.
 
 The storage allowlist is `manifests/storage-mounts.tsv`. It identifies the reference data SSD by filesystem UUID and mounts it at `/mnt/SSD SATA` using ext4 with `noatime,nofail` and a bounded device timeout. Root and boot filesystems remain managed by the operating-system installation. Additional data disks must be explicitly inventoried and allowlisted; the installer never guesses mount targets for unknown devices.
 
