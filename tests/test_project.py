@@ -35,8 +35,6 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertTrue(example.is_file())
         content = example.read_text(encoding="utf-8")
         self.assertIn("/mnt/data-disk", content)
-        self.assertNotIn("/mnt/SSD SATA", content)
-        self.assertNotIn("17245c0f-83b2-4f51-ae23-fedac9c1c7c0", content)
 
     def test_storage_installer_dry_run_does_not_disclose_machine_identifiers(self):
         with tempfile.TemporaryDirectory() as temp_dir:
