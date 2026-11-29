@@ -20,9 +20,9 @@ class ApplicationManifestTests(unittest.TestCase):
         fallback = {name for name, item in packages.items() if item["source"] == "flatpak"}
         self.assertEqual(native, {
             "firefox", "easyeffects", "qpwgraph", "guitarix", "calf-plugins",
-            "steam", "rpcs3", "prismlauncher", "reaper",
+            "steam", "prismlauncher", "reaper", "spotify",
         })
-        self.assertEqual(fallback, {"heroic-games-launcher", "discord", "spotify", "whatsie"})
+        self.assertEqual(fallback, {"heroic-games-launcher", "discord", "whatsie", "rpcs3"})
 
     def test_desktop_profile_uses_native_packages(self):
         desktop = install_applications.resolve_profile(self.manifest, "desktop")
