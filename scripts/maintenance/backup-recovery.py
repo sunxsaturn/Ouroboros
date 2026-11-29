@@ -406,6 +406,8 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
                 os.fsync(output.fileno())
             mode = record["mode"]
             os.chmod(temp_name, mode)
+            # Persist chmod metadata before publishing the replacement entry.
+            fsync_file(Path(temp_name))
             os.replace(temp_name, destination)
             replaced = True
             directory_fd = os.open(destination.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
@@ -446,6 +448,8 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
                                 output.flush()
                                 os.fsync(output.fileno())
                             os.chmod(rollback_name, original_mode)
+                            # Persist rollback permissions before publication too.
+                            fsync_file(Path(rollback_name))
                             os.replace(rollback_name, destination)
                         finally:
                             try:

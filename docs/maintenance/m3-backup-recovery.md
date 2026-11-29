@@ -435,3 +435,8 @@ These tests use disposable homes and mocked subprocess execution. They do not ru
 the installer or modify the interactive desktop. Fresh physical validation of the
 alpha.41 commit is required; this increment does not establish full installer,
 package, service, boot or system rollback.
+
+
+## Alpha.42 — persist final restore permissions before publication
+
+Restore and rollback now fsync each staged file again after applying its manifest-prescribed mode and before atomic replacement. The initial data flush alone did not persist a later chmod metadata change. Regression coverage verifies post-chmod restore fsync, preservation of the original destination when that fsync fails, and post-chmod fsync of rollback copies. Tests use disposable temporary homes and synthetic files. Fresh physical validation is pending; restore scope remains the single allowlisted Hyprland Lua configuration.

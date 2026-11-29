@@ -357,11 +357,46 @@ class RecoveryDrillTests(unittest.TestCase):
                     module.restore_snapshot(snapshot, apply=True)
         self.assertEqual(self.config.read_text(encoding="utf-8"), "must remain intact\n")
 
+    def test_restore_metadata_is_fsynced_after_chmod_before_replace(self):
+        snapshot = self.snapshot()
+        module = self.load_module()
+        real_sync = module.fsync_file
+        synced = []
+
+        def record_sync(path):
+            synced.append(Path(path).name)
+            return real_sync(path)
+
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(module, "fsync_file", side_effect=record_sync):
+                self.assertEqual(module.restore_snapshot(snapshot, apply=True), 0)
+        self.assertTrue(any(name.startswith(".restore-") for name in synced))
+        self.assertEqual(self.config.read_text(encoding="utf-8"), "original configuration\n")
+
+    def test_restore_metadata_fsync_failure_preserves_original_configuration(self):
+        snapshot = self.snapshot()
+        original = b"must survive metadata durability failure\n"
+        self.config.write_bytes(original)
+        module = self.load_module()
+
+        def fail_staged_sync(path):
+            if Path(path).name.startswith(".restore-"):
+                raise OSError("simulated post-chmod metadata fsync failure")
+            return module.fsync_file(path)
+
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(module, "fsync_file", side_effect=fail_staged_sync):
+                with self.assertRaisesRegex(module.SafetyError, "original configuration preserved"):
+                    module.restore_snapshot(snapshot, apply=True)
+        self.assertEqual(self.config.read_bytes(), original)
+
     def test_directory_sync_failure_rolls_back_replaced_configuration(self):
         snapshot = self.snapshot()
         self.config.write_text("must be restored after failed commit\\n", encoding="utf-8")
         module = self.load_module()
         real_fsync = os.fsync
+        real_fsync_file = module.fsync_file
+        synced_files = []
         destination_dir = self.config.parent.stat()
         failed = {"value": False}
 
@@ -377,11 +412,17 @@ class RecoveryDrillTests(unittest.TestCase):
                 raise OSError("simulated restore directory sync interruption")
             return real_fsync(fd)
 
+        def record_fsync_file(path):
+            synced_files.append(Path(path).name)
+            return real_fsync_file(path)
+
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
             with mock.patch("os.fsync", side_effect=fail_restore_directory_sync):
-                with self.assertRaisesRegex(module.SafetyError, "original configuration preserved"):
-                    module.restore_snapshot(snapshot, apply=True)
+                with mock.patch.object(module, "fsync_file", side_effect=record_fsync_file):
+                    with self.assertRaisesRegex(module.SafetyError, "original configuration preserved"):
+                        module.restore_snapshot(snapshot, apply=True)
         self.assertTrue(failed["value"], "fault injection did not reach restore commit")
+        self.assertTrue(any(name.startswith(".rollback-") for name in synced_files))
         self.assertEqual(
             self.config.read_text(encoding="utf-8"),
             "must be restored after failed commit\\n",
