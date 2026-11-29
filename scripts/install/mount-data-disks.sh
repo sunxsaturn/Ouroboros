@@ -30,7 +30,7 @@ declare -A SEEN_UUID=()
 declare -A SEEN_TARGET=()
 declare -a UUIDS=() TARGETS=() FSTYPES=() OPTIONS=()
 while IFS=$'\t' read -r uuid target fstype options || [[ -n "${uuid:-}" ]]; do
-    [[ -z "${uuid:-}" || "$uuid" == \\#* ]] && continue
+    [[ -z "${uuid:-}" || "$uuid" == \#* ]] && continue
     if [[ -z "${target:-}" || -z "${fstype:-}" || -z "${options:-}" ]]; then
         echo "Invalid storage manifest row for UUID: $uuid" >&2
         exit 4
