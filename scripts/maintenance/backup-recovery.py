@@ -36,6 +36,10 @@ class JournalPublicationUncertain(SafetyError):
     """The pending journal was renamed into place but its directory sync failed."""
 
 
+class JournalCleanupUncertain(SafetyError):
+    """The journal was unlinked, but persistence of that removal is unconfirmed."""
+
+
 
 def home_dir() -> Path:
     home = Path(os.environ.get("HOME", str(Path.home()))).expanduser().absolute()
@@ -427,7 +431,15 @@ def clear_restore_journal(home: Path) -> None:
         journal.unlink()
     except FileNotFoundError:
         return
-    fsync_directory(journal.parent)
+    try:
+        fsync_directory(journal.parent)
+    except OSError as exc:
+        raise JournalCleanupUncertain(
+            "Pending restore journal was removed from the current filesystem namespace, "
+            "but backup-directory fsync failed; crash durability of the removal is unconfirmed "
+            "and the journal may reappear after a crash. Inspect restore status and the "
+            "allowlisted configuration before relying on this cleanup."
+        ) from exc
 
 
 
@@ -674,6 +686,13 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
                     clear_restore_journal(home)
                     journal_published = False
                 except Exception as rollback_error:
+                    if isinstance(rollback_error, JournalCleanupUncertain):
+                        raise SafetyError(
+                            f"Rollback for {relative} and its destination-directory sync completed, "
+                            "but pending-journal cleanup durability is unconfirmed; the journal "
+                            "may reappear after a crash. Inspect restore status and the current "
+                            "configuration before retrying."
+                        ) from rollback_error
                     raise SafetyError(
                         f"Restore failed and rollback could not be confirmed for {relative}; "
                         "the pending journal was retained when possible."
@@ -683,6 +702,8 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
                     clear_restore_journal(home)
                     journal_published = False
                 except Exception as journal_error:
+                    if isinstance(journal_error, JournalCleanupUncertain):
+                        raise SafetyError(str(journal_error)) from journal_error
                     raise SafetyError(
                         "Restore did not publish the replacement, but pending-journal cleanup "
                         "could not be confirmed; inspect restore-pending.json before retrying."
@@ -691,6 +712,10 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
         try:
             clear_restore_journal(home)
         except Exception as exc:
+            if isinstance(exc, JournalCleanupUncertain):
+                raise SafetyError(
+                    "Restore replacement and destination-directory sync completed, but " + str(exc)
+                ) from exc
             raise SafetyError(
                 "Restore replacement and destination-directory sync completed, but pending "
                 "journal cleanup is unconfirmed; inspect restore-pending.json before retrying."
