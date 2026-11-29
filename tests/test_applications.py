@@ -104,7 +104,7 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertFalse(blockers)
 
     def test_native_manifest_requires_an_official_repository(self):
-        content = '[profiles.demo]\\npackages=["sample"]\\n[packages.sample]\\nsource="official"\\npackage="sample"\\nrepository="chaotic-aur"\\n'
+        content = '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="sample"\nrepository="chaotic-aur"\n'
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "applications.toml"
             path.write_text(content, encoding="utf-8")
