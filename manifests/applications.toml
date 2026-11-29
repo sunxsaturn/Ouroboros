@@ -5,7 +5,7 @@
 includes = ["communication", "audio"]
 
 [profiles.communication]
-packages = ["firefox"]
+packages = ["firefox-nightly"]
 
 [profiles.audio]
 packages = ["easyeffects", "qpwgraph", "guitarix", "calf"]
@@ -19,8 +19,8 @@ packages = ["discord", "spotify", "whatsie", "reaper", "heroic-games-launcher"]
 [profiles.full]
 includes = ["desktop", "gaming", "external"]
 
-[packages.firefox]
-source = "official"
+[packages.firefox-nightly]
+source = "aur"
 
 [packages.easyeffects]
 source = "official"
