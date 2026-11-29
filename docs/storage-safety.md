@@ -10,7 +10,7 @@
 
 ## Persistent data-disk mounting
 
-The installer reads only `manifests/storage-mounts.tsv`. Each row must explicitly specify a filesystem UUID, an absolute mount target beneath `/mnt` (never `/mnt/storage` or a descendant), filesystem type and mount options.
+The installer reads only `manifests/storage-mounts.local.tsv`. Each row must explicitly specify a filesystem UUID, an absolute mount target beneath `/mnt` (never `/mnt/storage` or a descendant), filesystem type and mount options.
 
 - Root and boot filesystems are left to the operating-system installation.
 - Unknown or unlisted devices are never discovered and mounted automatically.
@@ -24,6 +24,11 @@ The installer reads only `manifests/storage-mounts.tsv`. Each row must explicitl
 - `nofail` and a bounded device timeout keep a missing secondary data disk from blocking boot.
 - No partitioning, formatting, filesystem repair, ownership change or permission change is performed.
 
-The reference workstation allowlist contains the Kingston SA400S37960G data partition at `/mnt/SSD SATA`. Its UUID is a machine-specific identifier; another machine must inventory and explicitly authorize its own data disks before adding them to the manifest.
+Machine-specific UUIDs and mount targets must remain local and must never be committed to this public repository. Copy `manifests/storage-mounts.tsv.example` to the ignored `manifests/storage-mounts.local.tsv`, then replace the example UUID and target with values verified locally. The public example contains only a deliberately non-existent placeholder. CI uses a separate synthetic allowlist in a disposable temporary directory. Dry-run output withholds UUIDs and mount paths.
 
 The installer has a plan-only mode. A physical reboot is not part of installation and is never initiated automatically.
+
+
+## Public repository privacy correction (alpha.55)
+
+The former tracked storage allowlist contained a machine-specific filesystem UUID and mount path. It has been removed from the current branch tree. Machine-local values now belong only in the ignored `manifests/storage-mounts.local.tsv`. The installer treats a missing local allowlist as a safe no-op. CI exercises the parser using synthetic values in a disposable directory, and dry-run output never prints UUIDs, mount paths or mount options. Removing the file from the current tree does not erase prior Git history; the old identifier should be considered publicly disclosed.
