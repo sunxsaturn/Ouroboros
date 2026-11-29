@@ -387,3 +387,12 @@ A fresh shallow clone of `m3/recovery-drills-alpha.17` was validated on the phys
 ## Alpha.38 — pinned payload verification
 
 Snapshot verification now opens each payload with no-follow semantics, checks regular-file type using `fstat`, and computes size and SHA-256 from the same pinned descriptor. This closes the verification-time gap between a path-based `lstat`/hash sequence. A regression swaps the payload for a symlink immediately before open and requires controlled rejection. Fresh physical validation is pending.
+
+
+## Alpha.38 physical validation — failed/incomplete
+
+A fresh physical Arch run passed manifest validation (33 unique base packages), but the test suite did not complete successfully. `test_snapshot_checksum_mismatch_is_rejected` failed because the implementation's checksum diagnostic used different capitalization from the established assertion. The subsequent `test_fifo_payload_is_rejected_without_opening_it` blocked: `O_NOFOLLOW` prevents symlink traversal but does not make opening a FIFO nonblocking. The user interrupted the run. Although the shell cleanup trap printed exit code 0, that status does not represent a completed test suite; alpha.38 is not accepted as passed.
+
+## Alpha.39 — nonblocking payload opens and bounded drills
+
+Payload verification and restore-copy opens now include `O_NONBLOCK` alongside `O_NOFOLLOW`, allowing the opened descriptor to be checked with `fstat` and a FIFO to be rejected without waiting for a writer. The checksum diagnostic now matches the established public test contract. Recovery-drill subprocesses have a 10-second timeout so an unexpected hang becomes a bounded test failure instead of stalling the suite. Fresh physical validation is pending. These changes do not broaden the backup scope or permit access to protected storage.
