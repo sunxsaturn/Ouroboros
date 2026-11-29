@@ -92,7 +92,7 @@ class ApplicationManifestTests(unittest.TestCase):
             path = Path(directory) / "applications.toml"
             path.write_text(content, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "unknown application"):
-                install_applications.load_manifest()
+                install_applications.load_manifest(path)
 
     def test_native_preflight_uses_only_official_pacman_database(self):
         selected = [{"name": "firefox", "source": "official", "package": "firefox"}]
