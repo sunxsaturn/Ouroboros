@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.42` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release.
+> **Status:** `0.1.0-alpha.43` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -126,3 +126,10 @@ Alpha.42 closes a restore durability gap: staged restore and rollback files are 
 
 
 **Alpha.42 — physically validated:** fresh shallow clone on the physical Arch workstation; manifest validation passed (33 unique base packages), all 93 unit tests passed, shell syntax checks passed, final exit code 0. The new post-chmod restore metadata fsync, failure-preservation, and rollback metadata durability regressions passed. M3 remains open; PR #4 remains draft and unmerged.
+
+
+Alpha.43 adds a private, durable pending-restore journal around the allowlisted
+configuration replacement. If a restore is interrupted, subsequent restores fail
+closed until the recorded state is inspected. Seven isolated regression tests
+cover publication ordering and interruption boundaries. Physical validation is
+pending; PR #4 remains draft and unmerged.
