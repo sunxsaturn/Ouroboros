@@ -569,3 +569,16 @@ before the descriptor-relative parent open and requires a controlled safety
 error. Existing no-journal coverage continues to verify that a genuinely
 absent backup tree is not created or modified. Fresh physical validation is
 pending.
+
+
+## Alpha.50 physical validation — passed
+
+The exact alpha.50 branch head was validated by the existing
+`arch-desktop-primary` self-hosted runner. Manifest and safety validation
+passed with 33 unique base packages; **all 112 unit tests passed**, including
+the regression that inserts a symlink at the previously absent backup parent
+during status inspection. Audio-profile preflight, shell syntax validation and
+installer dry-runs passed; workflow exit code: **0**. Run:
+https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46323190953.
+The no-journal path remained read-only and did not create the backup tree.
+No privileged apply operation was run. M3 remains open.
