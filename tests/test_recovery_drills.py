@@ -191,6 +191,30 @@ class RecoveryDrillTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.config.read_text(encoding="utf-8"), "original configuration\n")
 
+    def test_restore_rejects_payload_replaced_by_symlink_after_verification(self):
+        snapshot = self.snapshot()
+        payload = snapshot / "files/.config/hypr/hyprland.lua"
+        outside = self.home / "attacker-controlled-payload"
+        outside.write_text("unverified replacement\\n", encoding="utf-8")
+        module = self.load_module()
+        original_load = module.load_and_verify
+        swapped = {"done": False}
+
+        def verify_then_swap(path, home):
+            result = original_load(path, home)
+            if Path(path) == snapshot and not swapped["done"]:
+                payload.unlink()
+                payload.symlink_to(outside)
+                swapped["done"] = True
+            return result
+
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(module, "load_and_verify", side_effect=verify_then_swap):
+                with self.assertRaisesRegex(module.SafetyError, "changed or became unsafe"):
+                    module.restore_snapshot(snapshot, apply=True)
+        self.assertTrue(swapped["done"], "payload replacement did not occur")
+        self.assertEqual(self.config.read_text(encoding="utf-8"), "original configuration\\n")
+
     def test_snapshot_artifacts_are_private_even_for_readable_source(self):
         self.config.chmod(0o644)
         snapshot = self.snapshot()

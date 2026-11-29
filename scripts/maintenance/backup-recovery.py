@@ -60,6 +60,32 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def copy_verified_payload(path: Path, output, expected_digest: str, expected_size: int) -> None:
+    """Copy a pinned, no-follow regular payload and recheck it while reading."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError as exc:
+        raise SafetyError("Snapshot payload changed or became unsafe before restore.") from exc
+    digest = hashlib.sha256()
+    size = 0
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise SafetyError("Snapshot payload is no longer a regular file.")
+        with os.fdopen(fd, "rb") as source:
+            fd = -1
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                output.write(chunk)
+                digest.update(chunk)
+                size += len(chunk)
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    if size != expected_size or digest.hexdigest() != expected_digest:
+        raise SafetyError("Snapshot payload changed after verification; refusing restore.")
+
+
 def backup_root(home: Path) -> Path:
     return ensure_inside_home(home / BACKUP_RELATIVE, home)
 
@@ -283,11 +309,13 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
         fd, temp_name = tempfile.mkstemp(prefix=".restore-", dir=destination.parent)
         replaced = False
         try:
-            with os.fdopen(fd, "wb") as output, stored.open("rb") as source:
-                shutil.copyfileobj(source, output)
+            record = next(r for r in manifest["files"] if r["path"] == relative)
+            with os.fdopen(fd, "wb") as output:
+                fd = -1
+                copy_verified_payload(stored, output, record["sha256"], record["size"])
                 output.flush()
                 os.fsync(output.fileno())
-            mode = next(r["mode"] for r in manifest["files"] if r["path"] == relative)
+            mode = record["mode"]
             os.chmod(temp_name, mode)
             os.replace(temp_name, destination)
             replaced = True
@@ -316,8 +344,16 @@ def restore_snapshot(snapshot: Path, apply: bool) -> int:
                             prefix=".rollback-", dir=destination.parent
                         )
                         try:
-                            with os.fdopen(rollback_fd, "wb") as output, safety_payload.open("rb") as source:
-                                shutil.copyfileobj(source, output)
+                            safety_record = next(
+                                record for record in safety_manifest["files"]
+                                if record["path"] == relative
+                            )
+                            with os.fdopen(rollback_fd, "wb") as output:
+                                rollback_fd = -1
+                                copy_verified_payload(
+                                    safety_payload, output,
+                                    safety_record["sha256"], safety_record["size"],
+                                )
                                 output.flush()
                                 os.fsync(output.fileno())
                             os.chmod(rollback_name, original_mode)
