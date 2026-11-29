@@ -46,7 +46,17 @@ def main() -> int:
 
     source = home / RELATIVE
     if source.is_symlink() or not source.is_file():
-        raise RuntimeError("The allowlisted Hyprland Lua config is missing or unsafe.")
+        account_home_matches = pwd.getpwuid(os.geteuid()).pw_dir == str(home)
+        config_dir = home / ".config" / "hypr"
+        lua_present = (config_dir / "hyprland.lua").is_file()
+        conf_present = (config_dir / "hyprland.conf").is_file()
+        raise RuntimeError(
+            "Allowlisted Lua config unavailable; "
+            f"HOME matches account={account_home_matches}, "
+            f"Hyprland config directory exists={config_dir.is_dir()}, "
+            f"Lua config exists={lua_present}, legacy conf exists={conf_present}. "
+            "No snapshot was created."
+        )
     before_stat = source.stat()
     before_bytes = source.read_bytes()
     before_mode = stat.S_IMODE(before_stat.st_mode)
