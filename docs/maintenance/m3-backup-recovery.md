@@ -382,3 +382,8 @@ The platform's `os.open` descriptor-relative capability is now captured when the
 ## Alpha.37 physical validation — passed
 
 A fresh shallow clone of `m3/recovery-drills-alpha.17` was validated on the physical Arch workstation. Manifest validation passed with 33 unique base packages; all 88 unit tests passed, including `test_source_parent_replaced_by_symlink_during_walk_is_rejected` and `test_source_replaced_by_symlink_before_snapshot_open_is_rejected`; shell syntax checks passed; final exit code was 0. The earlier alpha.36 run remains recorded as failed and is not counted as a pass. No installer or recovery apply ran against the working desktop.
+
+
+## Alpha.38 — pinned payload verification
+
+Snapshot verification now opens each payload with no-follow semantics, checks regular-file type using `fstat`, and computes size and SHA-256 from the same pinned descriptor. This closes the verification-time gap between a path-based `lstat`/hash sequence. A regression swaps the payload for a symlink immediately before open and requires controlled rejection. Fresh physical validation is pending.
