@@ -58,6 +58,25 @@ class RecoveryDrillTests(unittest.TestCase):
         self.assertTrue(any(path.name.startswith(".snapshot-") for path in directory_syncs))
         self.assertIn(snapshot.parent, directory_syncs)
 
+    def test_parent_fsync_failure_reports_published_snapshot_as_unconfirmed(self):
+        module = self.load_module()
+        backup_root = self.home / ".local/share/arch-hyprland-desktop/backups"
+        real_sync = module.fsync_directory
+
+        def fail_backup_root_sync(path):
+            if Path(path) == backup_root:
+                raise OSError("simulated backup-root sync failure")
+            return real_sync(path)
+
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with mock.patch.object(module, "fsync_directory", side_effect=fail_backup_root_sync):
+                with self.assertRaisesRegex(module.SafetyError, "durability is unconfirmed"):
+                    module.create_snapshot()
+        snapshots = list(backup_root.glob("snapshot-*"))
+        self.assertEqual(len(snapshots), 1)
+        manifest, files = module.load_and_verify(snapshots[0], self.home)
+        self.assertEqual(len(files), 1)
+
     def test_snapshot_is_not_published_when_payload_fsync_fails(self):
         module = self.load_module()
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
