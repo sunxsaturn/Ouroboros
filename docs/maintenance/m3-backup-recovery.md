@@ -234,3 +234,8 @@ The first fresh physical validation of alpha.27 passed manifest validation and 8
 ## Alpha.28 physical validation and alpha.29 correction
 
 The alpha.28 fresh physical run passed manifest validation and 82 of 83 tests. The payload-swap test confirmed the public restore error and its chained safety cause, but its final unchanged-content assertion accidentally expected a literal backslash followed by `n`, rather than a newline. The observed destination content was correct; the test expectation was wrong. Alpha.29 corrects the expected newline. Alpha.28 is recorded as failed overall; alpha.29 requires a fresh complete physical validation. No installer or live-desktop recovery apply was run.
+
+
+## Alpha.29 physical validation — passed
+
+A fresh shallow clone of the exact alpha.29 branch head was tested on the user's physical Arch workstation. Manifest validation passed (33 unique base packages); **all 83 unit tests passed** with zero failures/errors; shell syntax checks passed; final validation exit code was **0**. The symlink-swap recovery drill now verifies the public wrapped restore error, chained safety cause and unchanged destination content with the correct newline expectation. The alpha.28 failed run remains recorded above and is not counted as successful evidence. Tests used disposable temporary homes and synthetic files; no installer or recovery apply ran against the working desktop. No reboot, logout, service change, mount operation or protected-storage access was performed. This validates the alpha.29 test suite and scripts, not whole-system rollback, package rollback, or power-loss recovery. M3 remains open pending further recovery-edge-case coverage and independent acceptance review.
