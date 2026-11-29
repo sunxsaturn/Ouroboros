@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - host-acceptance/alpha56
+    paths:
+      - docs/maintenance/host-acceptance-alpha56.trigger
 
 permissions:
   contents: read
