@@ -113,3 +113,8 @@ Added read-only Pacman package inventory capture before the unified installer ma
 ### Alpha.24 physical validation — passed
 
 Fresh shallow clone of the exact alpha.24 branch head tested on the user's physical Arch workstation. Manifest validation passed (33 unique base packages); **75 unit tests passed** with zero failures/errors; shell syntax checks passed; final validation exit code: **0**. The seven package-inventory tests passed, including read-only query verification, explicit-package parsing, inconsistent-result rejection, Pacman failure handling, atomic mode-0600 output, symlink refusal and installer ordering. This validates alpha.24's tested behavior, not package rollback or whole-system recovery.
+
+
+### M3 allowlisted diagnostics collector — alpha.25
+
+Added `make diagnostics` backed by a fixed allowlist: selected OS-release fields, kernel version, installed package list and failed system-service summary. Commands run without a shell, with a fixed minimal environment, bounded timeout and output, and best-effort redaction. The collector refuses root, does not inspect user files, environment variables, disks, mounts, `/mnt/storage`, browser data or private keys, and does not save or transmit the report. Output requires user review before sharing. Legacy host inventory scripts remain separate and are not the safe-to-share diagnostics interface. Unit tests cover command allowlisting and privacy boundaries. Alpha.25 requires fresh physical validation.
