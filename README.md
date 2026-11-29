@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.14` — M0 foundation and M1 application-profile integration passed static and physical-runner CI. M1.1 is being expanded to a Flatpak-only user application layer. M2 read-only hardware diagnostics and acceptance procedure are in place; physical acceptance remains pending. This alpha is not a production release; clean-install validation remains outstanding.
+> **Status:** `0.1.0-alpha.14` — M0 foundation and M1 application-profile integration passed static and physical-runner CI. M1.1 is being expanded to a native-first application layer. M2 read-only hardware diagnostics and acceptance procedure are in place; physical acceptance remains pending. This alpha is not a production release; clean-install validation remains outstanding.
 
 ## Package delivery policy
 
@@ -22,7 +22,9 @@ On a clean Arch installation, paste this as one command:
 sudo pacman -S --needed git python && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
 ```
 
-The default `desktop` profile installs native Firefox and native audio applications. Other profiles are `communication`, `audio`, `gaming`, `communication-extras`, `flatpak` and `full`.## Application profiles
+The default `desktop` profile installs native Firefox and native audio applications. Other profiles are `communication`, `audio`, `gaming`, `communication-extras`, `flatpak` and `full`.
+
+## Application profiles
 
 The application manifest records the preferred source for every application. Native official Arch packages are installed first; Flathub is reserved for fallback applications.
 
