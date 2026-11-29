@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop for the owner's everyday workstation. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.5` — the base package manifest and Hyprland Lua configuration have been deployed on bare-metal Arch. The first SDDM-to-Hyprland login succeeded, with Waybar and Kitty visible. The physical workstation has validated AMD graphics/Vulkan, 2560×1440 at 155 Hz, audio services, networking, US-International keyboard with Num Lock, and persistent Wake-on-LAN. The Kingston SATA data SSD is mounted and verified through `/etc/fstab`. The unified installer now includes an explicit UUID allowlist for persistent data-disk mounting; clean-install validation remains outstanding. This alpha is not a production release.
+> **Status:** `0.1.0-alpha.6` — the base package manifest and Hyprland Lua configuration have been deployed on bare-metal Arch. The first SDDM-to-Hyprland login succeeded, with Waybar and Kitty visible. The physical workstation has validated AMD graphics/Vulkan, 2560×1440 at 155 Hz, audio services, networking, US-International keyboard with Num Lock, and persistent Wake-on-LAN. The Kingston SATA data SSD is mounted and verified through `/etc/fstab`. The unified installer now includes an explicit UUID allowlist for persistent data-disk mounting. Main-only Physical CI has been added for non-privileged tests on the physical self-hosted runner; its first successful run and clean-install validation remain outstanding. This alpha is not a production release.
 
 ## Quick installation
 
@@ -32,6 +32,10 @@ To inspect the planned changes without applying them, run `bash install.sh --dry
 - The unified installer runs as the normal desktop user and invokes privileged steps only through `sudo`.
 - The foundation uses official Arch repositories; no AUR helper or third-party package source is required.
 - CI runs only for trusted pushes to `main` on a restricted, unprivileged self-hosted runner. It does not run pull-request or fork code. See [runner security](docs/runner-security.md).
+
+## Continuous integration
+
+The `Physical CI` workflow runs only on trusted pushes to `main` on the restricted physical self-hosted runner. It validates manifests, runs automated tests, checks shell syntax and exercises installer dry-runs without root privileges. It never applies the installer or modifies disks and services. Pull requests and fork code are not executed on the self-hosted runner.
 
 ## Repository layout
 
