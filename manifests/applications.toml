@@ -47,8 +47,8 @@ source = "official"
 package = "steam"
 
 [packages.rpcs3]
-source = "official"
-package = "rpcs3"
+source = "flatpak"
+app_id = "net.rpcs3.RPCS3"
 
 [packages.prismlauncher]
 source = "official"
@@ -63,8 +63,8 @@ source = "flatpak"
 app_id = "com.discordapp.Discord"
 
 [packages.spotify]
-source = "flatpak"
-app_id = "com.spotify.Client"
+source = "official"
+package = "spotify-launcher"
 
 [packages.whatsie]
 source = "flatpak"
