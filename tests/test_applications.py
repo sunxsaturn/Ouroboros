@@ -50,7 +50,7 @@ class ApplicationManifestTests(unittest.TestCase):
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/mock"), \
              patch.object(install_applications, "run_check", return_value=False):
             pending, blockers = install_applications.preflight(selected, allow_aur=False)
-        self.assertTrue(pending)
+        self.assertFalse(pending)
         self.assertTrue(any("not available" in item for item in blockers))
 
     def test_aur_requires_explicit_opt_in_and_existing_helper(self):
