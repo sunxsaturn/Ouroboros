@@ -268,3 +268,19 @@ The 1 MiB manifest bound limits input size, but a deeply nested JSON document ca
 ## Alpha.33 — deep-nesting regression correction
 
 The regression now uses 12,000 nested arrays, still far below the 1 MiB manifest limit, to exceed the JSON decoder's recursion capacity on the target Python runtime. It verifies the documented refusal code, controlled manifest-read error and absence of an uncaught traceback. Production code is unchanged from alpha.32. Physical validation is pending.
+
+
+## Alpha.33 physical validation failure and alpha.34 correction
+
+The alpha.33 physical run passed manifest validation and 85 of 86 unit tests. The
+12,000-level nested-array fixture was accepted by the target runtime's JSON
+decoder, then rejected by the manifest schema validator. It therefore did not
+exercise the `RecursionError` handler, and alpha.33 is recorded as failed overall.
+
+Alpha.34 makes this regression deterministic: it creates a valid disposable
+snapshot, launches the CLI in a child process, and injects `RecursionError`
+directly at the JSON decoder boundary. The test verifies the public CLI refusal
+(exit code 4), the controlled "Cannot read snapshot manifest" diagnostic, and
+the absence of an uncaught traceback. This avoids relying on implementation-
+dependent nesting limits across Python builds. Production code is unchanged;
+alpha.34 physical validation is pending.
