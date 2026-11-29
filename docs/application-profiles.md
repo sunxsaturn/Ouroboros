@@ -21,7 +21,7 @@ Any other source, including `aur`, is rejected. Native packages are installed be
 | `audio` | EasyEffects, qpwgraph, Guitarix, Calf | Official Arch |
 | `gaming` | Steam with native AMD 32-bit Mesa/RADV support, Prism Launcher; RPCS3 and Heroic | Official Arch for first two; Flathub fallback for RPCS3 and Heroic |
 | `communication-extras` | REAPER and Spotify launcher; Discord and Whatsie | Official Arch for REAPER and Spotify launcher; Flathub fallback for Discord and Whatsie |
-| `flatpak` / `full` | All applications | Native-first mixed profile |
+| `all-applications` / `full` | All applications | Native-first mixed profile |
 
 ## Native official Arch packages
 
@@ -75,7 +75,7 @@ Profile resolution deduplicates applications and detects unknown references and 
 ```bash
 bash install.sh --dry-run
 bash install.sh --dry-run --profile gaming
-bash install.sh --dry-run --profile flatpak
+bash install.sh --dry-run --profile all-applications
 bash install.sh --dry-run --profile full
 ```
 
