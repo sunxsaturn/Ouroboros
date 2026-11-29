@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-command orchestrator for the Arch Hyprland desktop foundation.
-# Run as the intended desktop user, never as root.
+# Run as normal user, never as root.
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,7 +27,7 @@ if [[ "${ID:-}" != "arch" ]]; then
     exit 3
 fi
 
-for required in scripts/install/install-base.sh scripts/install/deploy-hyprland-config.sh; do
+for required in scripts/install/install-base.sh scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh systemd/arch-hyprland-desktop-wol.service; do
     if [[ ! -f "$ROOT/$required" ]]; then
         echo "Refusing: missing installer component: $required" >&2
         exit 4
@@ -35,7 +35,7 @@ for required in scripts/install/install-base.sh scripts/install/deploy-hyprland-
 done
 
 if ! command -v sudo >/dev/null 2>&1; then
-    echo "Refusing: sudo is required for package installation and SDDM setup." >&2
+    echo "Refusing: sudo is required for package installation and system service setup." >&2
     exit 3
 fi
 
@@ -43,7 +43,8 @@ if [[ "$MODE" == "--dry-run" ]]; then
     echo "PLAN ONLY — no packages, files, or services will be changed."
     sudo bash "$ROOT/scripts/install/install-base.sh" --dry-run
     bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --dry-run
-    echo "The apply run will install the base packages, deploy the Hyprland Lua config, and enable SDDM."
+    bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
+    echo "The apply run installs the base packages, deploys the Hyprland Lua config, enables magic-packet Wake-on-LAN on enp8s0, and enables SDDM."
     echo "It will not partition, format, mount disks, edit fstab, or modify /mnt/storage."
     echo "Review the plan, then run: ./install.sh --apply"
     exit 0
@@ -51,9 +52,10 @@ fi
 
 printf '%s\n' \
     "This will:" \
-    "  1. Upgrade Arch packages and install the curated base manifest." \
+    "  1. Upgrade Arch packages and install the curated official-repository package manifest." \
     "  2. Back up and deploy ~/.config/hypr/hyprland.lua." \
-    "  3. Enable SDDM for graphical login." \
+    "  3. Enable persistent magic-packet Wake-on-LAN on enp8s0." \
+    "  4. Enable SDDM for graphical login." \
     "" \
     "It will NOT partition, format, mount disks, edit fstab, or modify /mnt/storage."
 read -r -p "Continue? [y/N] " answer
@@ -65,6 +67,7 @@ esac
 sudo -v
 sudo bash "$ROOT/scripts/install/install-base.sh" --apply
 bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --apply
+sudo bash "$ROOT/scripts/install/enable-wol.sh" --apply
 sudo systemctl enable sddm
 
 echo
