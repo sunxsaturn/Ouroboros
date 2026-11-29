@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.30` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release.
+> **Status:** `0.1.0-alpha.31` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -83,3 +83,6 @@ Alpha.29 fixes the regression's expected newline literal; alpha.28 physical vali
 
 
 Alpha.30 hardens snapshot-manifest loading: the manifest is opened with no-follow semantics, validated as a regular file through the opened descriptor, and parsed from that pinned descriptor. A regression swaps the manifest for a symlink between the initial verification phase and open; the open must reject it. This narrows a manifest final-component race and does not claim protection against every concurrent parent-directory mutation. Physical validation is pending.
+
+
+Alpha.31 bounds snapshot-manifest reads to 1 MiB. The reader requests at most one byte beyond the limit and rejects oversized manifests before JSON parsing, preventing unbounded manifest allocation. A regression test verifies oversized input is rejected. Physical validation is pending.
