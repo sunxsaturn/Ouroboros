@@ -6,6 +6,7 @@ filter, not a guarantee that arbitrary user-provided secrets are removed.
 """
 from __future__ import annotations
 
+import ipaddress
 import re
 import sys
 
@@ -21,10 +22,30 @@ PATTERNS = (
 )
 
 
+def redact_ipv6(text: str) -> str:
+    # Match IPv6-looking tokens, then validate them to avoid redacting arbitrary
+    # colon-delimited diagnostic fields. A zone suffix (for example %enp3s0)
+    # is removed together with the address because it identifies an interface.
+    candidate = re.compile(r"(?<![\\w])(?=[0-9A-Fa-f:.%]*:)[0-9A-Fa-f:.%]+(?![\\w])")
+
+    def replace(match: re.Match[str]) -> str:
+        token = match.group(0)
+        address = token.rstrip(".,;)]}")
+        suffix = token[len(address):]
+        address_only = address.split("%", 1)[0]
+        try:
+            ipaddress.IPv6Address(address_only)
+        except ipaddress.AddressValueError:
+            return token
+        return "<IPV6_REDACTED>" + suffix
+
+    return candidate.sub(replace, text)
+
+
 def redact(text: str) -> str:
     for pattern, replacement in PATTERNS:
         text = pattern.sub(replacement, text)
-    return text
+    return redact_ipv6(text)
 
 
 def main() -> int:
