@@ -3,30 +3,27 @@ name: Static validation
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: static-ci-${{ github.workflow }}-${{ github.ref }}
+  group: static-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   validate:
     name: Validate manifests, tests and shell syntax
-    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64, arch-desktop]
     timeout-minutes: 10
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: '3.13'
+      - name: Show runner environment
+        run: python --version && bash --version | head -n 1
       - name: Validate project manifests
         run: python scripts/ci/validate_manifest.py
       - name: Run unit tests
