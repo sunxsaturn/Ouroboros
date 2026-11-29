@@ -153,3 +153,8 @@ These checks improve ordering and error reporting; they do not guarantee surviva
 of every power-loss, controller-cache, filesystem or hardware failure. The new
 tests assert the fsync sequence, cleanup before publication, and explicit
 handling of uncertain durability after publication.
+
+
+## alpha.19 correction
+
+The alpha.18 physical validation exposed a manifest serialization regression: the writer appended a literal backslash-n sequence, causing JSON parsing to fail for every newly created snapshot. This is corrected to append an actual newline. The snapshot durability test now checks the staged paths passed to fsync, because those paths are renamed when the completed snapshot is atomically published. The end-to-end create/verify tests exercise the serialized manifest. Alpha.18 is considered failed; alpha.19 requires a fresh physical validation before it can be accepted.
