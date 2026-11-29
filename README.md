@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.35` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release.
+> **Status:** `0.1.0-alpha.36` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -95,3 +95,6 @@ Alpha.33's physical run showed that even 12,000 nested arrays were accepted by t
 
 
 Alpha.35 hardens snapshot creation against a final-component source-file replacement between initial path checks and copying. Source content is opened with no-follow semantics, checked as a regular file through the pinned descriptor, copied from that descriptor, and checked for metadata/size changes during the read. A regression swaps the allowlisted source for a symlink immediately before open and verifies that no snapshot is published. Fresh physical validation passed: manifest validation (33 unique base packages), all 87 unit tests, and shell syntax checks; exit code 0.
+
+
+Alpha.36 extends snapshot-source race hardening to parent directories: each allowlisted source path component is opened relative to a pinned directory descriptor with no-follow directory semantics, and the final file is opened relative to the pinned parent. A regression swaps the source parent directory for a symlink immediately before traversal and verifies that external content is not copied and no snapshot is published. Physical validation is pending.
