@@ -461,3 +461,8 @@ permissions. The journal records only the allowlisted relative path, snapshot
 location relative to the user's home, hashes and original mode metadata. It is not
 an automatic power-loss recovery engine: an interrupted transaction requires
 inspection before another restore. Fresh physical validation is pending.
+
+
+## Alpha.44 — regression-test corrections
+
+The alpha.43 physical run executed 100 tests with 98 passing and two failures in newly added tests. Alpha.44 corrects the newline fixture in the interruption test and adjusts the rollback fault injection to fail the initial post-replacement directory sync, thereby entering the rollback path, and fail the rollback sync as intended. No physical pass is claimed until a fresh run completes.
