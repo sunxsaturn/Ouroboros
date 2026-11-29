@@ -612,6 +612,35 @@ class RecoveryDrillTests(unittest.TestCase):
         with self.assertRaisesRegex(module.SafetyError, "invalid"):
             module.inspect_restore_journal(self.home)
 
+    def test_status_rejects_non_regular_fifo_journal_without_blocking(self):
+        module = self.load_module()
+        journal = module.restore_journal_path(self.home)
+        journal.parent.mkdir(parents=True, exist_ok=True)
+        os.mkfifo(journal, 0o600)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with self.assertRaisesRegex(module.SafetyError, "regular file"):
+                module.inspect_restore_journal(self.home)
+
+    def test_status_rejects_oversized_journal_before_parsing(self):
+        module = self.load_module()
+        journal = module.restore_journal_path(self.home)
+        journal.parent.mkdir(parents=True, exist_ok=True)
+        journal.write_bytes(b" " * (module.MAX_MANIFEST_BYTES + 1))
+        journal.chmod(0o600)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with self.assertRaisesRegex(module.SafetyError, "1 MiB safety limit"):
+                module.inspect_restore_journal(self.home)
+
+    def test_status_rejects_journal_with_non_private_permissions(self):
+        module = self.load_module()
+        journal = module.restore_journal_path(self.home)
+        journal.parent.mkdir(parents=True, exist_ok=True)
+        journal.write_text("{}", encoding="utf-8")
+        journal.chmod(0o640)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with self.assertRaisesRegex(module.SafetyError, "mode 0600"):
+                module.inspect_restore_journal(self.home)
+
     def test_status_rejects_journal_symlink(self):
         module = self.load_module()
         journal = module.restore_journal_path(self.home)
