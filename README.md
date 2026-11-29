@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.29` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests). This alpha is not a production release.
+> **Status:** `0.1.0-alpha.30` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 adds descriptor-pinned no-follow manifest reads and a symlink-swap regression, awaiting physical validation. This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -80,3 +80,6 @@ Alpha.27 additionally rechecks snapshot payload identity and integrity at the mo
 Alpha.28 corrects the race-hardening regression test to assert the public restore failure contract and separately inspect the chained safety cause. The first alpha.27 physical run exposed an assertion mismatch: restore correctly wrapped the lower-level payload rejection in its documented `original configuration preserved` error, while the test expected the inner message at the top level.
 
 Alpha.29 fixes the regression's expected newline literal; alpha.28 physical validation exposed this test-only assertion typo after the restore safety behavior and chained error checks passed.
+
+
+Alpha.30 hardens snapshot-manifest loading: the manifest is opened with no-follow semantics, validated as a regular file through the opened descriptor, and parsed from that pinned descriptor. A regression swaps the manifest for a symlink between the initial verification phase and open; the open must reject it. This narrows a manifest final-component race and does not claim protection against every concurrent parent-directory mutation. Physical validation is pending.
