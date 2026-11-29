@@ -26,11 +26,11 @@ def redact_ipv6(text: str) -> str:
     # Match IPv6-looking tokens, then validate them to avoid redacting arbitrary
     # colon-delimited diagnostic fields. A zone suffix (for example %enp3s0)
     # is removed together with the address because it identifies an interface.
-    candidate = re.compile(r"(?<![\\w])(?=[0-9A-Fa-f:.%]*:)[0-9A-Fa-f:.%]+(?![\\w])")
+    candidate = re.compile(r"(?<![\\w])(?=[0-9A-Fa-f:.]*:)[0-9A-Fa-f:.]+(?:%[A-Za-z0-9_.-]+)?(?![\\w])")
 
     def replace(match: re.Match[str]) -> str:
         token = match.group(0)
-        address = token.rstrip(".,;)]}")
+        address = token.rstrip(".,;)]}:")
         suffix = token[len(address):]
         address_only = address.split("%", 1)[0]
         try:
