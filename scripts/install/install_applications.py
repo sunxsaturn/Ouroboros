@@ -118,7 +118,8 @@ def preflight(selected: list[dict[str, str]]) -> tuple[list[dict[str, str]], lis
         blockers.append("pacman is required for official Arch packages")
     if official and not shutil.which("sudo"):
         blockers.append("sudo is required for official Arch packages")
-    if flatpak and not shutil.which("flatpak"):
+    flatpak_available = bool(shutil.which("flatpak")) if flatpak else True
+    if flatpak and not flatpak_available:
         blockers.append("flatpak is required; install it from the official Arch repositories")
 
     for package in selected:
@@ -131,6 +132,8 @@ def preflight(selected: list[dict[str, str]]) -> tuple[list[dict[str, str]], lis
             else:
                 pending.append(package)
         else:
+            if not flatpak_available:
+                continue
             app_id = package["app_id"]
             if run_check(["flatpak", "info", "--system", app_id]):
                 continue
