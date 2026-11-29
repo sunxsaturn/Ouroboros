@@ -55,7 +55,80 @@ class ProjectManifestTests(unittest.TestCase):
     def test_storage_installer_rejects_protected_target(self):
         script = (ROOT / "scripts" / "install" / "mount-data-disks.sh").read_text(encoding="utf-8")
         self.assertIn('"$target" == /mnt/storage', script)
-        self.assertIn('"$target" == /mnt/storage/*', script)
+        self.assertIn('! "$target" =~ ^/mnt/[^/]+        self.assertIn('UUID=$uuid', script)
+        self.assertIn("findmnt --verify", script)
+
+    def test_hyprland_enables_numlock_by_default(self):
+        config = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
+        self.assertIn("numlock_by_default = true", config)
+
+    def test_wol_unit_is_persistent_and_targets_reference_nic(self):
+        unit = (ROOT / "systemd" / "arch-hyprland-desktop-wol.service").read_text(encoding="utf-8")
+        self.assertIn("enp8s0", unit)
+        self.assertIn("ethtool -s enp8s0 wol g", unit)
+        self.assertIn("WantedBy=multi-user.target", unit)
+
+    def test_wol_dry_run_is_plan_only(self):
+        result = subprocess.run(
+            ["bash", str(ROOT / "scripts" / "install" / "enable-wol.sh"), "--dry-run"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("PLAN ONLY", result.stdout)
+        self.assertIn("enp8s0", result.stdout)
+
+    def test_monitor_config_uses_discovered_preferred_mode(self):
+        text = (ROOT / "config" / "hyprland" / "monitors.conf").read_text(encoding="utf-8")
+        self.assertIn("monitor = ,preferred,auto,1", text)
+        active_lines = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
+        self.assertNotIn("monitor = DP-1,2560x1440@155,0x0,1", active_lines)
+
+    def test_hyprland_deploy_dry_run_does_not_create_config(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            home = Path(temp_dir) / "home"
+            config_home = home / ".config"
+            env = {
+                **os.environ,
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(config_home),
+            }
+            result = subprocess.run(
+                ["bash", str(ROOT / "scripts" / "install" / "deploy-hyprland-config.sh"), "--dry-run"],
+                check=False,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("PLAN ONLY", result.stdout)
+            self.assertFalse(config_home.exists())
+
+    def test_hyprland_deploy_refuses_protected_storage_target(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_home = Path(temp_dir) / "protected-link"
+            config_home.symlink_to("/mnt/storage", target_is_directory=True)
+            env = {
+                **os.environ,
+                "HOME": temp_dir,
+                "XDG_CONFIG_HOME": str(config_home),
+            }
+            result = subprocess.run(
+                ["bash", str(ROOT / "scripts" / "install" / "deploy-hyprland-config.sh"), "--dry-run"],
+                check=False,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(result.returncode, 4)
+            self.assertIn("protected /mnt/storage", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
+, script)
+        self.assertIn("mount target is not empty", script)
         self.assertIn('UUID=$uuid', script)
         self.assertIn("findmnt --verify", script)
 
