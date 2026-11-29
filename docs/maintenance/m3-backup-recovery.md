@@ -551,3 +551,21 @@ dry-runs passed; workflow exit code: **0**. Run:
 https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46322926898.
 The tests used disposable temporary homes and synthetic external sentinels.
 No privileged apply operation was run. M3 remains open.
+
+
+## Alpha.50 — make the no-pending-journal decision race-safe
+
+The read-only status command no longer checks journal absence through
+path-based `exists()` and `is_symlink()` calls before opening it. It now
+walks the home-relative backup path using pinned directory descriptors and
+no-follow flags, then opens the final journal relative to the pinned parent.
+A missing component or journal means no pending transaction; symlink swaps,
+permission failures and other unsafe path changes fail closed. This avoids
+silently reporting “no pending restore” based on a path check that became
+stale before inspection.
+
+A deterministic regression inserts a symlink at the backup path immediately
+before the descriptor-relative parent open and requires a controlled safety
+error. Existing no-journal coverage continues to verify that a genuinely
+absent backup tree is not created or modified. Fresh physical validation is
+pending.
