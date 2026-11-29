@@ -97,6 +97,28 @@ class RecoveryDrillTests(unittest.TestCase):
         self.assertEqual(result.returncode, 4)
         self.assertIn("Cannot read snapshot manifest", result.stderr)
 
+    def test_manifest_replaced_by_symlink_during_open_is_rejected(self):
+        snapshot = self.snapshot()
+        manifest_path = snapshot / "manifest.json"
+        outside = self.home / "attacker-controlled-manifest"
+        outside.write_text(manifest_path.read_text(encoding="utf-8"), encoding="utf-8")
+        module = self.load_module()
+        real_open = os.open
+        swapped = {"done": False}
+
+        def swap_before_open(path, flags, *args, **kwargs):
+            if Path(path) == manifest_path and not swapped["done"]:
+                manifest_path.unlink()
+                manifest_path.symlink_to(outside)
+                swapped["done"] = True
+            return real_open(path, flags, *args, **kwargs)
+
+        with mock.patch.object(module.os, "open", side_effect=swap_before_open):
+            with self.assertRaisesRegex(module.SafetyError, "Cannot read snapshot manifest"):
+                module.load_and_verify(snapshot, self.home)
+        self.assertTrue(swapped["done"], "manifest replacement did not occur")
+        self.assertTrue(manifest_path.is_symlink())
+
     def test_duplicate_json_manifest_keys_are_rejected(self):
         snapshot = self.snapshot()
         path = snapshot / "manifest.json"
