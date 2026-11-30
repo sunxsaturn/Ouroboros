@@ -78,3 +78,18 @@ All checks passed:
 To make the new official `multilib` sync database available, the user enabled that repository in `/etc/pacman.conf` and ran a normal full `pacman -Syu`. Pacman upgraded only `sdl3-3.4.20-2`; the upgrade completed successfully. This environment preparation is separate from the read-only acceptance script.
 
 The installer now contains one fixed complete-workstation application set: all 15 manifest entries are selected automatically, with no profile-selection option. The live acceptance established source availability and safe planning, not actual application installation or runtime compatibility. Only Firefox is currently installed from the application manifest; Flatpak is absent. A clean-install rehearsal and app-by-app runtime checks remain open.
+
+
+## Alpha.61 — fixed complete workstation set
+
+The manifest now declares exactly one application set. It contains all 15
+application records, including all 11 native targets (Steam with AMD 32-bit
+Mesa/RADV dependencies) and all four Flathub fallbacks. The unified installer,
+application helper, project-update transaction, live-host acceptance and
+physical CI workflow no longer accept a profile selector. Every invocation
+previews or installs the same complete set.
+
+Alpha.60's live source-validation result remains valid for host provenance and
+dry-run safety. Alpha.61's changed manifest, command-line contracts, regression
+suite and full-set preflight still require a fresh test run on the updated
+branch before this implementation increment can be accepted.
