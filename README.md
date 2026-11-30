@@ -73,7 +73,7 @@ The maintenance tool snapshots only the project-managed Hyprland Lua configurati
 
 ## Current physical workstation evidence (2026-11-30)
 
-The latest user-reported host verification is recorded separately in [Physical Workstation Acceptance — 2026-11-30](docs/qa/physical-workstation-acceptance-2026-11-30.md). It documents the active Hyprland/display/GPU baseline, Vulkan and VA-API capabilities, PipeWire and headset capture evidence, desktop components installed during setup, the fixed application set, SATA wallpaper volume, network/WOL and clock status. It distinguishes installed host packages from packages already included in the reproducible installer manifest; additions still require manifest, preflight, automated test and clean-install work. The protected `/mnt/storage` location remains strictly out of scope.
+The latest user-reported host verification is recorded separately in [Physical Workstation Acceptance — 2026-11-30](docs/qa/physical-workstation-acceptance-2026-11-30.md). It documents the active Hyprland/display/GPU baseline, Vulkan and VA-API capabilities, PipeWire and headset capture evidence, desktop components installed during setup, the fixed application set, SATA wallpaper volume, network/WOL and clock status. The five additional host-verified packages (Hyprlock, SwayNC, Awww, ALSA utilities and VA-API utilities) have now been added to the fixed base package manifest with regression coverage; clean-install validation and current-host acceptance remain outstanding. The protected `/mnt/storage` location remains strictly out of scope.
 
 ## Recovery validation (alpha.17)
 
