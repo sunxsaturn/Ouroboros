@@ -78,6 +78,10 @@ for package in "${PACKAGES[@]}"; do
         echo "Refusing: base package target is installed as a foreign package: $package" >&2
         exit 4
     fi
+    if ! pacman -Si "$package" >/dev/null 2>&1; then
+        echo "Refusing: base package is unavailable from the approved official repositories: $package" >&2
+        exit 4
+    fi
 done
 
 printf 'This will run an interactive system upgrade and install %d official-repository packages.\n' "${#PACKAGES[@]}"
