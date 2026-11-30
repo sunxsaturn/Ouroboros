@@ -2,60 +2,51 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.16` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; recovery drills and update rollback remain outstanding. This alpha is not a production release.
+> **Supported installer:** the canonical bootstrap fetches version `0.1.0-alpha.61` from `m1/native-first-acceptance-alpha.60-stack`. The default `main` branch contains an earlier development snapshot; do not use its older direct-clone instructions or invoke its legacy `install.sh` for a new workstation. The Alpha.61 complete application set still requires fresh clean-install/runtime compatibility validation and this alpha is not a production release.
 
 ## Package delivery policy
 
-**Priority 1 — native official Arch packages. Priority 2 — Flatpak from Flathub. AUR is never permitted.**
+**Priority 1 — native official Arch packages. Priority 2 — Flatpak from the official Flathub remote. AUR is never permitted.**
 
-For every application, the installer prefers a package in the official Arch repositories. Flathub is used only when no suitable official native package is available. It never falls back to the AUR. No AUR helper, PKGBUILD, build-from-AUR workflow or third-party native repository is allowed.
+The supported installer selects one fixed complete workstation application set. Suitable native packages are installed from official Arch repositories; Flathub is used only for explicitly declared fallback applications. No AUR helper, PKGBUILD, AUR build, or third-party native repository is permitted. The fixed set includes Flatpak as a required base package, validates the approved Flathub remote and fallback app IDs, and does not silently widen sandbox permissions.
 
-Stable Firefox is installed natively as `firefox`. Native packages are pinned to official Arch repositories: Firefox, EasyEffects, qpwgraph, Guitarix, Calf plugins, Steam, Prism Launcher, Spotify (via the official `spotify-launcher`) and REAPER. RPCS3, Discord, Whatsie and Heroic currently use Flathub as fallback applications. The manifest is explicit: `source = "official"` or `source = "flatpak"`; any other source, including `aur`, is rejected.
+## Supported installation
 
-Native application packages are installed with repository-qualified `pacman` targets from explicitly allowed official repositories (`core`, `extra`, `multilib`); third-party repositories cannot supply these packages. Steam requires the official `multilib` repository. The gaming profile explicitly selects `lib32-mesa` and `lib32-vulkan-radeon` for the AMD GPU; the installer blocks if multilib is not enabled and never edits pacman.conf. The base audio stack includes official `pipewire-jack` for native Guitarix/REAPER integration. Flatpak itself is installed from official Arch Extra only when a selected fallback needs it. The installer prepares and verifies all selected Flathub fallbacks before starting native application installation. Flathub is the sole Flatpak remote, added only when required. App IDs and optional branches are fixed in the manifest; arbitrary remotes, IDs, URLs and install scripts are rejected. The project does not silently widen sandbox permissions.
-
-## Quick installation
-
-On a clean Arch installation, paste this as one command:
+On the target Arch Linux installation, open a root TTY and run this exact command:
 
 ```bash
-sudo pacman -S --needed git python && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
+curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/install/bootstrap.sh | bash
 ```
 
-The default `desktop` profile installs native Firefox and native audio applications. Other profiles are `communication`, `audio`, `gaming`, `communication-extras`, `all-applications` and `full`.
+This is the **only supported default installation command**. The bootstrap installs its Git/Python prerequisites, creates a unique fresh checkout, fetches the pinned installer source branch, validates it, and starts the complete apply workflow as the normal desktop user. It preserves all existing project folders and connects the installer's confirmation prompt to the real TTY.
 
-## Application profiles
+The expected desktop account is `sunxsaturn`, already created under `/home` with working `sudo` access. Run the command as root from an interactive TTY. The installer first prints an application preflight report; that list is not the completed installation. At the later `Continue? [y/N]` prompt, enter `y` to begin the complete transaction.
 
-The application manifest records the preferred source for every application. Native official Arch packages are installed first; Flathub is reserved for fallback applications.
+See [the installation and troubleshooting guide](docs/installation.md) for the exact stages, prerequisites, recovery guidance, and safety boundaries.
 
-| Profile | Applications | Delivery |
-|---|---|---|
-| `desktop` | Firefox stable, EasyEffects, qpwgraph, Guitarix, Calf plugins | Official Arch |
-| `communication` | Firefox stable | Official Arch |
-| `audio` | EasyEffects, qpwgraph, Guitarix, Calf plugins | Official Arch |
-| `gaming` | Steam with AMD 32-bit Mesa/RADV support, Prism Launcher | Official Arch; RPCS3 and Heroic via Flathub |
-| `communication-extras` | REAPER and Spotify launcher | Official Arch; Discord and Whatsie via Flathub |
-| `all-applications` / `full` | All applications | Native-first mixed profile |
+## Complete fixed workstation application set
 
-### Source mapping
+Every normal installation selects all 15 declared applications automatically. There are no profiles, optional groups, or application-selection choices.
 
-| Application | Preferred package/source |
+| Application | Delivery |
 |---|---|
-| Firefox stable | Official Arch: `firefox` |
-| EasyEffects | Official Arch: `easyeffects` |
-| qpwgraph | Official Arch: `qpwgraph` |
-| Guitarix | Official Arch: `guitarix` |
-| Calf plugins | Official Arch: `calf` |
-| Steam | Official Arch: `steam` (requires multilib) |
-| RPCS3 | Flathub fallback: `net.rpcs3.RPCS3` |
-| Prism Launcher | Official Arch: `prismlauncher` |
-| REAPER | Official Arch: `reaper` |
-| Heroic Games Launcher | Flathub fallback: `com.heroicgameslauncher.hgl` |
-| Discord | Flathub fallback: `com.discordapp.Discord` |
-| Spotify | Official Arch: `spotify-launcher` |
-| Whatsie | Flathub fallback: `com.ktechpit.whatsie` |
+| Firefox stable | Official Arch `extra/firefox` |
+| EasyEffects | Official Arch `extra/easyeffects` |
+| qpwgraph | Official Arch `extra/qpwgraph` |
+| Guitarix | Official Arch `extra/guitarix` |
+| Calf plugins | Official Arch `extra/calf` |
+| Steam 32-bit Mesa support | Official Arch `multilib/lib32-mesa` |
+| Steam 32-bit Vulkan/RADV support | Official Arch `multilib/lib32-vulkan-radeon` |
+| Steam | Official Arch `multilib/steam` |
+| Prism Launcher | Official Arch `extra/prismlauncher` |
+| Spotify launcher | Official Arch `extra/spotify-launcher` |
+| REAPER | Official Arch `extra/reaper` |
+| RPCS3 | Flathub fallback |
+| Heroic Games Launcher | Flathub fallback |
+| Discord | Flathub fallback |
+| Whatsie | Flathub fallback |
 
-
+The install transaction also configures the declared base audio/system components, Wake-on-LAN and core services, and only explicitly allowlisted data disks. It never partitions or formats disks, never accesses or modifies `/mnt/storage`, and never reboots automatically.
 
 ## Backup and recovery (initial M3 foundation)
 
