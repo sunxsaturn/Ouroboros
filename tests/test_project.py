@@ -142,11 +142,13 @@ class ProjectManifestTests(unittest.TestCase):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         helper = "scripts/maintenance/project-update-transaction.py"
         self.assertIn(helper, installer)
-        self.assertIn('python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply --profile "$PROFILE"', installer)
+        self.assertIn('python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply', installer)
+        self.assertNotIn("--profile", installer)
         transaction = (ROOT / "scripts" / "maintenance" / "project-update-transaction.py").read_text(encoding="utf-8")
         self.assertIn('"hyprland_config_deployment"', transaction)
         self.assertIn('str(project_root / "scripts/maintenance/config-deploy-transaction.py"), "--apply"', transaction)
-        self.assertIn('python "$ROOT/scripts/maintenance/project-update-transaction.py" --profile "$PROFILE"', installer)
+        self.assertIn('python "$ROOT/scripts/maintenance/project-update-transaction.py"', installer)
+        self.assertNotIn('parser.add_argument("--profile"', transaction)
 
     def test_unified_installer_captures_package_inventory_before_upgrades(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
