@@ -141,11 +141,23 @@ def deploy(project_root: Path, home: Path) -> Path:
 
 
 def main() -> int:
-    if len(sys.argv) != 1:
-        print("Usage: deploy-control-center.py", file=sys.stderr)
+    if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] != "--dry-run"):
+        print("Usage: deploy-control-center.py [--dry-run]", file=sys.stderr)
         return 2
     try:
         root = Path(__file__).resolve().parents[2]
+        if os.geteuid() == 0:
+            raise DeploymentError("Run the Control Center deployment as the normal desktop user.")
+        if len(sys.argv) == 2:
+            for relative in SOURCE_FILES:
+                _regular_source(root / relative)
+            home = Path.home().resolve(strict=True)
+            print("PLAN ONLY — the Control Center would be deployed under:")
+            print(home / INSTALL_RELATIVE)
+            print("Application menu entry:")
+            print(home / DESKTOP_RELATIVE)
+            print("No files, directories, symlinks or desktop entries were created.")
+            return 0
         deploy(root, Path.home())
     except (OSError, DeploymentError) as exc:
         print(f"Control Center deployment failed: {exc}", file=sys.stderr)
