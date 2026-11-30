@@ -237,7 +237,7 @@ class ApplicationManifestTests(unittest.TestCase):
             stdout="flathub https://dl.flathub.org/repo/\nthird-party https://example.invalid/\n",
             stderr="",
         )
-        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \\
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
              patch.object(install_applications, "run_output", return_value=result) as run:
             remotes, error = install_applications.flatpak_system_remotes()
         self.assertIn("third-party", remotes)
