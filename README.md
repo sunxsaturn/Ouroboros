@@ -16,15 +16,19 @@ Native application packages are installed with repository-qualified `pacman` tar
 
 ## Quick installation
 
-On a clean Arch installation, log in as root and paste this single command:
+On the target Arch Linux installation, open a root TTY and run this exact command:
 
 ```bash
-pacman -S --needed curl && bash <(curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/m1/native-first-acceptance-alpha.60-stack/bootstrap.sh)
+curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/install/bootstrap.sh | bash
 ```
 
-The bootstrap installs Git and Python, clones this branch into the normal desktop user's home directory, fixes ownership, and starts the installer as that user (never as root). It expects the account `sunxsaturn` to have been created during Arch installation and its `sudo` access to be configured. It does not overwrite an existing project directory. The installer still asks for confirmation before applying system changes.
+This is the canonical installation command. It installs the small Git/Python bootstrap prerequisites, creates a unique fresh checkout under the normal desktop user's home directory, clones the pinned `m1/native-first-acceptance-alpha.60-stack` source (version `0.1.0-alpha.61`), validates the required files, fixes ownership, and starts `install.sh --apply` as `sunxsaturn` rather than root. The installer receives `/dev/tty` as standard input so the confirmation prompt works when the bootstrap is piped from curl.
 
-The installer has exactly one fixed application set. It installs every application in the manifest on every normal installation; there are no smaller profiles, optional application groups or `--profile` selector.
+The expected desktop account `sunxsaturn` must already exist with a home directory under `/home` and working `sudo` access. Run the command from an interactive root TTY. The bootstrap never reuses, overwrites, or removes a previous checkout; each run uses a unique directory. It avoids standalone `pacman -Sy` and does not initiate a partial upgrade.
+
+The application list displayed during the first installer phase is a preflight/readiness report, not the completed installation. At the later `Continue? [y/N]` prompt, enter `y` to start the complete fixed workstation transaction. There is exactly one application set; every declared application is selected automatically.
+
+See [the installation and troubleshooting guide](docs/installation.md) for the full sequence, the issues this bootstrap was designed to prevent, and the recovery rules.
 
 ## Complete workstation application set
 
