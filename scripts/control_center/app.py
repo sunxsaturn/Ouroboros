@@ -111,6 +111,32 @@ class ControlCenterApplication:
         self.pages = {}
         self.window = None
         self.application.connect("activate", self._activate)
+        self._install_keyboard_actions()
+
+    def _install_keyboard_actions(self):
+        """Register fixed app actions and their documented desktop accelerators."""
+        refresh = self.Gio.SimpleAction.new("refresh-status", None)
+        refresh.connect("activate", self._refresh_action)
+        self.application.add_action(refresh)
+        self.application.set_accels_for_action("app.refresh-status", ["<Primary>r"])
+
+        for index, (page_id, _title, _description, _group) in enumerate(PAGES, start=1):
+            action_name = f"show-{page_id}"
+            action = self.Gio.SimpleAction.new(action_name, None)
+            action.connect("activate", self._page_action(page_id))
+            self.application.add_action(action)
+            self.application.set_accels_for_action(
+                f"app.{action_name}", [f"<Primary>{index}"]
+            )
+
+    def _refresh_action(self, _action, _parameter):
+        self._refresh(None)
+
+    def _page_action(self, page_id: str):
+        def activate(_action, _parameter):
+            if self.stack is not None and page_id in self.pages:
+                self.stack.set_visible_child_name(page_id)
+        return activate
 
     def _activate(self, application):
         Gtk = self.Gtk
@@ -131,10 +157,15 @@ class ControlCenterApplication:
         header = Gtk.HeaderBar()
         title = Gtk.Label(label="Arch Hyprland Control Center")
         title.add_css_class("app-title")
-        header.set_title_widget(title)
+        shortcut_hint = Gtk.Label(label="Ctrl+1–5: switch pages  ·  Ctrl+R: refresh")
+        shortcut_hint.add_css_class("app-subtitle")
+        title_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        title_area.append(title)
+        title_area.append(shortcut_hint)
+        header.set_title_widget(title_area)
         refresh = Gtk.Button(label="Refresh status")
         refresh.add_css_class("refresh-button")
-        refresh.set_tooltip_text("Refresh all read-only workstation status checks")
+        refresh.set_tooltip_text("Refresh all read-only workstation status checks (Ctrl+R)")
         refresh.connect("clicked", self._refresh)
         header.pack_end(refresh)
         shell.append(header)
