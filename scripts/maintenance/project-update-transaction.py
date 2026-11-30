@@ -90,6 +90,7 @@ def open_transaction_directory(home: Path, create: bool) -> int | None:
             except FileNotFoundError:
                 if not create:
                     os.close(current_fd)
+                    current_fd = -1
                     return None
                 os.mkdir(component, mode=0o700, dir_fd=current_fd)
                 os.fsync(current_fd)

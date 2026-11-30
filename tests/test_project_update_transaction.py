@@ -186,6 +186,15 @@ class ProjectUpdateTransactionTests(unittest.TestCase):
         self.assertIn("read-only", output.getvalue())
         self.assertEqual(record_path.read_bytes(), before)
 
+    def test_status_with_no_journal_is_read_only(self):
+        output = StringIO()
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            with contextlib.redirect_stdout(output):
+                result = MODULE.show_status()
+        self.assertEqual(result, 0)
+        self.assertIn("No project-update transaction records", output.getvalue())
+        self.assertFalse((self.home / MODULE.TRANSACTION_RELATIVE).exists())
+
     def test_status_rejects_symlinked_transaction_record(self):
         directory = self.home / MODULE.TRANSACTION_RELATIVE
         directory.mkdir(parents=True)
