@@ -4,7 +4,7 @@
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
-MANIFEST="${FENRIR_STORAGE_MANIFEST:-$ROOT/manifests/storage-mounts.local.tsv}"
+MANIFEST="${ARCH_HYPRLAND_DESKTOP_STORAGE_MANIFEST:-$ROOT/manifests/storage-mounts.local.tsv}"
 MODE="${1:---dry-run}"
 
 if [[ "$MODE" != "--dry-run" && "$MODE" != "--apply" ]] || (( $# > 1 )); then
@@ -126,7 +126,7 @@ for i in "${!UUIDS[@]}"; do
             ((suffix += 1))
             backup="/etc/fstab.backup.$stamp.$suffix"
         done
-        temp_fstab="$(mktemp /etc/.fstab.fenrir.XXXXXX)"
+        temp_fstab="$(mktemp /etc/.fstab.arch-hyprland-desktop.XXXXXX)"
         trap 'rm -f -- "${temp_fstab:-}"' EXIT
         cp -a /etc/fstab "$backup"
         cat /etc/fstab > "$temp_fstab"
