@@ -72,3 +72,8 @@ The no-automatic-screen-off/no-inactivity-lock requirement remains unchanged: `h
 **M1/M1.1 clean-install package/source gate: PASS (one physical run, 2026-11-30).**  
 **M1/M1.1 application runtime gate: IN PROGRESS.**  
 This is alpha evidence, not a production-release declaration.
+
+
+## GUI smoke-test update — 2026-11-30
+
+The operator confirmed that the deployed Hyprland configuration reloaded and the Arch Hyprland Control Center opened correctly from the fresh installation. This verifies the Control Center launch path on the new system. It does not substitute for the 15 individual application launch/integration checks, which remain in progress.
