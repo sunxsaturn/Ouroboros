@@ -273,18 +273,18 @@ workstation. The existing dark-mode visual acceptance remains unchanged.
 
 ## Alpha.67 physical validation
 
-Physical CI run #271 passed on the self-hosted Arch workstation. All 210
+Physical CI run #282 passed on the self-hosted Arch workstation. All 218
 automated tests passed, including the GTK-version gate, relative typography,
-light palette, high-contrast styles and installed GTK CSS-provider parsing test. Manifest validation, the
+light palette, high-contrast styles, installed GTK CSS-provider parsing and
+preference-bridge tests. Manifest validation, the
 complete 15-application preflight, shell syntax, update-journal checks,
 Control Center deployment dry-run and all installer dry-runs passed. No system
 changes were applied.
 
 
 The installed GTK runtime accepted the version-gated stylesheet without CSS
-parsing errors. PyGObject emitted only its upstream deprecation notice for
-`Gtk.CssProvider.load_from_data`; this is non-fatal and is tracked for a
-future API cleanup.
+parsing errors. The app uses `load_from_string` on GTK versions that provide
+it, with a compatibility fallback to `load_from_data` for older GTK 4 builds.
 
 
 ## System preference bridge — Alpha.67 correction
@@ -318,3 +318,14 @@ fails closed on older GTK versions.
 The system-preference bridge itself remains separate: normal launch reads
 GTK's system color-scheme/contrast settings and tracks subsequent changes.
 The preview flag is a visual QA aid, not a replacement for that integration.
+
+
+## System-preference bridge and preview validation
+
+The CSS provider is initialized to dark mode and normal contrast, then updated
+from GTK's system-wide `gtk-interface-color-scheme` and
+`gtk-interface-contrast` settings on GTK 4.20+. The app tracks setting-change
+notifications. Unspecified or unsupported system preferences preserve the
+dark palette. The optional `--preview-light` switch overrides only this
+application's CSS provider, disables preference-following for that preview
+process and does not write GTK or desktop settings.
