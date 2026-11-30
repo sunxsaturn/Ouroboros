@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Supported installer:** the canonical bootstrap fetches version `0.1.0-alpha.61` from `m1/native-first-acceptance-alpha.60-stack`. The default `main` branch contains an earlier development snapshot; do not use its older direct-clone instructions or invoke its legacy `install.sh` for a new workstation. The Alpha.61 complete application set still requires fresh clean-install/runtime compatibility validation and this alpha is not a production release.
+> **Supported installer:** the canonical `install.sh` launcher fetches version `0.1.0-alpha.61` from `m1/native-first-acceptance-alpha.60-stack`. The default `main` branch contains an earlier development snapshot; do not use its older direct-clone instructions or invoke its legacy `install.sh` for a new workstation. The Alpha.61 complete application set still requires fresh clean-install/runtime compatibility validation and this alpha is not a production release.
 
 ## Package delivery policy
 
@@ -15,10 +15,10 @@ The supported installer selects one fixed complete workstation application set. 
 On the target Arch Linux installation, open a terminal as your normal desktop user (not root) and run this exact command:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/install/bootstrap.sh | bash
+curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/install/install.sh | bash
 ```
 
-This is the **only supported default installation command**. The bootstrap installs its Git/Python prerequisites, creates a unique fresh checkout, fetches the pinned installer source branch, validates it, and starts the complete apply workflow as the normal desktop user. It preserves all existing project folders and connects the installer's confirmation prompt to the real TTY.
+This is the **only supported default installation command**. The launcher installs its Git/Python prerequisites, creates a unique fresh checkout, fetches the pinned installer source branch, validates it, and starts the complete apply workflow as the normal desktop user. It preserves all existing project folders and connects the installer's confirmation prompt to the real TTY.
 
 Run the command as your normal desktop user from an interactive terminal. The current user must have a writable home directory under `/home` and working `sudo` access. Do not prefix the command with `sudo` or open a root shell. The installer first prints an application preflight report; that list is not the completed installation. At the later `Continue? [y/N]` prompt, enter `y` to begin the complete transaction.
 
