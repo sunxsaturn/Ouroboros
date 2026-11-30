@@ -248,9 +248,15 @@ contrast preferences:
   light surfaces.
 
 The preference media queries are only loaded when the running GTK version is
-4.20 or newer. Older GTK 4 releases retain the default dark palette and the
-relative typography; the app does not feed unsupported media-query syntax to
-those older parsers.
+4.20 or newer. On supported versions, the app explicitly reads GTK's
+system-wide `gtk-interface-color-scheme` and `gtk-interface-contrast` settings
+and forwards them to its CSS provider. It listens for both settings to change,
+so the app updates while open. When the desktop reports an unsupported or
+unspecified color scheme, the provider is explicitly kept in dark mode; a
+light palette is never selected merely because the system preference is
+unavailable. Older GTK 4 releases retain the default dark palette and relative
+typography; unsupported media-query syntax and settings properties are not
+used on those older parsers.
 
 Automated tests cover the GTK version gate, scalable font declarations,
 default dark appearance, light palette and both high-contrast variants. The
@@ -279,3 +285,18 @@ The installed GTK runtime accepted the version-gated stylesheet without CSS
 parsing errors. PyGObject emitted only its upstream deprecation notice for
 `Gtk.CssProvider.load_from_data`; this is non-fatal and is tracked for a
 future API cleanup.
+
+
+## System preference bridge — Alpha.67 correction
+
+The first Alpha.67 integration loaded the CSS media-query rules but did not
+forward the desktop's GTK settings to the per-application CSS provider. This
+was corrected before live theme acceptance. The Control Center now initializes
+the provider to the established dark palette and normal contrast, reads the
+system color-scheme/contrast values on GTK 4.20+, then updates those provider
+properties whenever GTK settings emit their corresponding change notifications.
+Unsupported or unspecified settings preserve dark mode and normal contrast.
+
+Regression tests cover dark fallback, light preference, increased contrast,
+live preference changes and the GTK version boundary. The live GTK CI test is
+also extended to exercise the actual typed CSS-provider properties.
