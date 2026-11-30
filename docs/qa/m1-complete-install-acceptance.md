@@ -40,7 +40,7 @@ Complete these checks in the graphical session after the read-only package accep
 | RPCS3 | **PASS — operator confirmed the application opens correctly from the desktop launcher on 2026-11-30** |
 | Prism Launcher | **PASS — operator confirmed the main window opens normally on 2026-11-30** |
 | Heroic Games Launcher | **PASS — operator confirmed it opens and works normally on 2026-11-30** |
-| Discord | Opens to its main interface; voice testing is separate |
+| Discord | **PASS — operator confirmed it opens normally on 2026-11-30**; voice testing is separate |
 | Spotify | Opens; audio playback can be checked separately |
 | Whatsie | Opens to its main interface or initial pairing screen |
 | REAPER | **PARTIAL PASS — operator confirmed REAPER launches on 2026-11-30; audio-backend and local record/playback checks remain open** |
