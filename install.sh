@@ -40,7 +40,7 @@ if [[ "${ID:-}" != "arch" ]]; then
     exit 3
 fi
 
-for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py scripts/maintenance/project-update-transaction.py scripts/maintenance/package-inventory.py manifests/applications.toml systemd/arch-hyprland-desktop-wol.service; do
+for required in scripts/install/install-base.sh scripts/install/disable-testing-repositories.py scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py scripts/maintenance/project-update-transaction.py scripts/maintenance/package-inventory.py manifests/applications.toml systemd/arch-hyprland-desktop-wol.service; do
     if [[ ! -f "$ROOT/$required" ]]; then
         echo "Refusing: missing installer component: $required" >&2
         exit 4
@@ -70,9 +70,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
     exit 0
 fi
 
-# Run application availability checks before the first system change.
-python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
-
+# Present the approved apply plan before making the repository-policy change.
 printf '%s\n' \
     "This will:" \
     "  1. Capture a private pre-change package inventory." \
@@ -89,6 +87,9 @@ case "$answer" in
     y|Y|yes|YES) ;;
     *) echo "Installation cancelled."; exit 0 ;;
 esac
+
+sudo python "$ROOT/scripts/install/disable-testing-repositories.py" --apply
+python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
 
 python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
 

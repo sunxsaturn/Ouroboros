@@ -19,7 +19,7 @@ FLATHUB_REPO_URL = "https://dl.flathub.org/repo/"
 PACKAGE_RE = re.compile(r"^[a-z0-9][a-z0-9@._+:-]*$")
 APP_ID_RE = re.compile(r"^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$")
 BRANCH_RE = re.compile(r"^[A-Za-z0-9._-]+$")
-OFFICIAL_REPOSITORIES = {"core", "extra", "multilib", "core-testing", "extra-testing", "multilib-testing"}
+OFFICIAL_REPOSITORIES = {"core", "extra", "multilib"}
 
 
 def load_manifest(path: Path = MANIFEST) -> dict[str, Any]:
@@ -113,7 +113,14 @@ def run_output(command: list[str], timeout: int = 10) -> subprocess.CompletedPro
     )
 
 
+def pacman_command(arguments: list[str]) -> list[str]:
+    config = os.environ.get("ARCH_HYPRLAND_DESKTOP_PACMAN_CONFIG")
+    return (["pacman", "--config", config, *arguments] if config else ["pacman", *arguments])
+
+
 def run_check(command: list[str]) -> bool:
+    if command and command[0] == "pacman":
+        command = pacman_command(command[1:])
     try:
         return run_output(command).returncode == 0
     except (OSError, subprocess.SubprocessError):
@@ -124,7 +131,9 @@ def configured_pacman_repositories() -> tuple[set[str], str | None]:
     if not shutil.which("pacman-conf", path="/usr/bin:/bin"):
         return set(), "pacman-conf is required to verify configured package repositories"
     try:
-        result = run_output(["pacman-conf", "--repo-list"])
+        config = os.environ.get("ARCH_HYPRLAND_DESKTOP_PACMAN_CONFIG")
+        command = ["pacman-conf", "--config", config, "--repo-list"] if config else ["pacman-conf", "--repo-list"]
+        result = run_output(command)
     except (OSError, subprocess.SubprocessError):
         return set(), "configured Pacman repositories could not be inspected"
     if result.returncode != 0:
@@ -145,7 +154,7 @@ def foreign_package_names() -> tuple[set[str], str | None]:
     supported host; any other nonzero result is treated as an inspection error.
     """
     try:
-        result = run_output(["pacman", "-Qm"], timeout=15)
+        result = run_output(pacman_command(["-Qm"]), timeout=15)
     except (OSError, subprocess.SubprocessError):
         return set(), "foreign package provenance could not be inspected"
     if result.returncode == 1 and not result.stdout.strip() and not result.stderr.strip():

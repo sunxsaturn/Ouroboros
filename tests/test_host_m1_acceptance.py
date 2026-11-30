@@ -10,6 +10,9 @@ class M1HostAcceptanceTests(unittest.TestCase):
         self.assertEqual(host.OFFICIAL_REPOSITORIES, {"core", "extra", "multilib"})
         self.assertTrue(host.REQUIRED_REPOSITORIES <= host.OFFICIAL_REPOSITORIES)
 
+    def test_testing_repositories_are_not_approved(self):
+        self.assertFalse({"core-testing", "extra-testing", "multilib-testing"} & host.OFFICIAL_REPOSITORIES)
+
     def test_package_inventory_parser_accepts_unique_rows(self):
         self.assertEqual(host.parse_package_names("bash 5.2\nlinux 6.1\n"), {"bash", "linux"})
 

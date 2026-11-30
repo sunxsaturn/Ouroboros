@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 
 readonly DESKTOP_USER="sunxsaturn"
-readonly BRANCH="m1/native-first-acceptance-alpha.60-stack"
+readonly BRANCH="m1/stable-pacman-repositories-alpha63"
 readonly REPOSITORY="https://github.com/sunxsaturn/arch-hyprland-desktop.git"
 
 fail() {
@@ -27,7 +27,25 @@ IFS=: read -r _ _ uid gid _ user_home user_shell <<< "$passwd_entry"
 readonly PROJECT_DIR="$user_home/arch-hyprland-desktop"
 WORK_DIR="$PROJECT_DIR"
 
-pacman -S --needed git python
+# Bootstrap prerequisites must also use stable repositories. Keep the temporary
+# config beside /etc/pacman.conf so relative Include paths retain their meaning.
+bootstrap_config="$(mktemp /etc/pacman.conf.arch-hyprland-desktop.XXXXXX)"
+trap 'rm -f -- "$bootstrap_config"' EXIT
+awk '
+    /^[[:space:]]*\[[^]]+\][[:space:]]*([#].*)?$/ {
+        section=$0
+        gsub(/^[[:space:]]*\[/, "", section)
+        gsub(/\].*$/, "", section)
+    }
+    section ~ /^(core|extra|multilib)-testing$/ && $0 !~ /^[[:space:]]*#/ {
+        print "# " $0
+        next
+    }
+    { print }
+' /etc/pacman.conf > "$bootstrap_config"
+pacman --config "$bootstrap_config" -S --needed git python
+rm -f -- "$bootstrap_config"
+trap - EXIT
 
 if [[ -e "$PROJECT_DIR" ]]; then
     if [[ -d "$PROJECT_DIR/.git" ]] &&
@@ -52,6 +70,7 @@ if [[ -e "$PROJECT_DIR" ]]; then
 else
     git clone --depth=1 --single-branch --branch "$BRANCH" "$REPOSITORY" "$WORK_DIR"
 fi
+
 
 chown -R "$uid:$gid" "$WORK_DIR"
 
