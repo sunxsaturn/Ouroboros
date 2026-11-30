@@ -48,10 +48,13 @@ jobs:
           python - "$temp_config/pacman.conf" <<'PY'
           import sys
           from pathlib import Path
-          sys.path.insert(0, str(Path("scripts/install").resolve()))
-          from disable_testing_repositories import sanitized_config
+          import importlib.util
+          helper = Path("scripts/install/disable-testing-repositories.py").resolve()
+          spec = importlib.util.spec_from_file_location("disable_testing_repositories", helper)
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
           source = Path("/etc/pacman.conf").read_text(encoding="utf-8")
-          Path(sys.argv[1]).write_text(sanitized_config(source), encoding="utf-8")
+          Path(sys.argv[1]).write_text(module.sanitized_config(source), encoding="utf-8")
           PY
           ARCH_HYPRLAND_DESKTOP_PACMAN_CONFIG="$temp_config/pacman.conf" \\
             python scripts/install/install_applications.py --dry-run --flatpak-will-be-installed
