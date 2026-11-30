@@ -18,8 +18,9 @@ headerbar { background: #101625; color: #edf1fb; border-bottom: 1px solid #29334
 .app-title { color: #f5f7ff; font-size: 18px; font-weight: 700; }
 .app-subtitle { color: #a8b4ce; font-size: 12px; }
 .sidebar { background: #101625; padding: 8px; }
-.sidebar row { border-radius: 8px; padding: 10px 8px; }
+.sidebar row { border: 2px solid transparent; border-radius: 8px; padding: 10px 8px; }
 .sidebar row:selected { background: #272b50; color: #ffffff; }
+.sidebar row:focus { border-color: #aebaff; }
 .page { padding: 24px; }
 .page-title { color: #f4f6ff; font-size: 24px; font-weight: 700; }
 .page-description { color: #a8b4ce; font-size: 13px; }
@@ -31,8 +32,9 @@ headerbar { background: #101625; color: #edf1fb; border-bottom: 1px solid #29334
 .state-warning { color: #ff7188; }
 .state-unknown { color: #a8b4ce; }
 .notice { background: #171d35; border: 1px solid #343b70; border-radius: 10px; padding: 14px; color: #c7d0f4; }
-.refresh-button { background: #30386f; color: #ffffff; border-radius: 8px; }
+.refresh-button { background: #30386f; color: #ffffff; border: 2px solid transparent; border-radius: 8px; }
 .refresh-button:hover { background: #414c91; }
+.refresh-button:focus { border-color: #aebaff; }
 """
 
 
@@ -164,6 +166,7 @@ class ControlCenterApplication:
         title_area.append(shortcut_hint)
         header.set_title_widget(title_area)
         refresh = Gtk.Button(label="Refresh status")
+        refresh.set_focusable(True)
         refresh.add_css_class("refresh-button")
         refresh.set_tooltip_text("Refresh all read-only workstation status checks (Ctrl+R)")
         refresh.connect("clicked", self._refresh)
