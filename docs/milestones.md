@@ -1,8 +1,8 @@
 | Milestone | Scope | Exit evidence | Status |
 |---|---|---|---|
 | M0 | Installer foundation, safety policies, tests and physical-runner CI | Main-branch CI passes; physical desktop boots into Hyprland | Complete |
-| M1 | Initial application-profile integration | Profile/schema tests, installer dry-run and physical-runner checks | Implementation and initial CI validated; Alpha.60 physical CI #199 passed, live-host acceptance pending |
-| M1.1 | Native-first application layer | Only official `core`/`extra`/`multilib` Pacman repositories; installed native targets not foreign; Flathub only from the official remote with verified installed origin; AUR forbidden; clean-install and application compatibility evidence | In progress — Alpha.60 Physical CI #199 passed (175 tests); live-machine acceptance, clean-install and compatibility remain pending |
+| M1 | Complete workstation applications | One fixed application set; all manifest entries included; no app-selection/profile options; package provenance and installer preflight | Single-set implementation and live source-validation passed; runtime installation/compatibility remains open |
+| M1.1 | Native-first application layer | Only official `core`/`extra`/`multilib` Pacman repositories; installed native targets not foreign; Flathub only from the official remote with verified installed origin; AUR forbidden; clean-install and application compatibility evidence | In progress — Physical CI #202 passed (175 tests); live host acceptance passed 2026-11-29; clean-install and runtime compatibility remain pending |
 | M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — physical hardware evidence and functional audio confirmed; external magic-packet wake test remains |
 | M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-config-update rollback, project-update journal, and redacted diagnostics | Defined Alpha.59 scope passed: Physical CI #190 (156 tests) and consolidated read-only live-desktop acceptance; whole-system rollback and privileged apply paths remain unclaimed |
 | M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Pending |
@@ -21,7 +21,7 @@ This is a major project priority and a strict project rule:
 6. Use one fixed Flathub remote and explicit app IDs/branches.
 7. No sandbox permissions are broadened automatically. Every required permission must be justified and tested.
 
-The application manifest permits only `official` and `flatpak` sources. Unknown sources, including `aur`, are rejected. If an official package is unavailable and no Flatpak fallback is explicitly declared, preflight blocks rather than searching for an AUR package.
+The application manifest contains one fixed complete-workstation set that references every declared application. There are no alternate profiles, optional application groups or profile-selection arguments. All 15 applications are always selected. The manifest permits only `official` and `flatpak` sources. Unknown sources, including `aur`, are rejected. If an official package is unavailable and no Flathub fallback is declared, preflight blocks rather than searching for an AUR package.
 
 Acceptance requires deterministic manifest validation, clean-install bootstrap, official package availability checks, app/branch verification, update behavior, explicit user approval, reproducible CI coverage and physical testing of audio, GPU, gamepad, external library and desktop integration. Green unit-test and preflight runs validate automation, not complete application compatibility.
 
@@ -204,3 +204,14 @@ checks do not establish successful clean installation or full application
 compatibility. Live-machine acceptance must separately confirm the current
 Pacman repository list, installed base targets, selected application sources,
 Flatpak remotes and origins, and the complete plan-only installer workflow.
+
+
+### M1/M1.1 — one fixed workstation application set
+
+The application manifest and all installer entry points now expose one complete set.
+The fixed set includes every native and Flathub-fallback application in the
+manifest; callers cannot select a subset. The M1.1 read-only live-host acceptance
+passed on 2026-11-29: all 33 base packages were installed and non-foreign, all 11
+native targets were available from their declared official repositories, and the
+base, complete-application and unified-installer dry-runs remained plan-only.
+Runtime compatibility and a clean-install rehearsal remain separate gates.
