@@ -219,3 +219,13 @@ automated tests passed, including the four visible-focus regression tests.
 Manifest validation, the full application preflight, shell syntax,
 project-update journal checks, deployment dry-run and installer dry-runs all
 passed. No system changes were applied.
+
+
+## Alpha.66 live focus-indicator acceptance — 2026-11-30
+
+The user deployed Alpha.66 on the Arch workstation and confirmed that the
+light-blue focus border is visible when moving through the Control Center with
+Tab and Shift+Tab. The user also confirmed the visual result is satisfactory.
+This confirms the tested navigation and Refresh focus indicator only; it does
+not establish screen-reader, high-contrast/system-theme or text-scaling
+conformance.
