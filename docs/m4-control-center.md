@@ -1,4 +1,4 @@
-# M4 Control Center and System Manager — Alpha.65
+# M4 Control Center and System Manager — Alpha.66
 
 ## Scope
 
@@ -135,7 +135,7 @@ refusal, monitor parsing, private journal-path suppression, GTK-free dry-run,
 and the absence of privileged actions. CI tests the backend without requiring
 a graphical session.
 
-M4 remains in progress at Alpha.65. The live application-menu deployment and
+M4 remains in progress at Alpha.66. The live application-menu deployment and
 launch are confirmed on the user's Arch workstation. The responsive layout,
 selected-page retention after refresh and five-page navigation have also
 passed live review. Keyboard-only navigation, high-contrast/system-theme,
@@ -195,3 +195,18 @@ and confirmed that all six shortcuts work: Ctrl+1 through Ctrl+5 navigate to
 the five corresponding pages, and Ctrl+R refreshes status. This completes the
 Alpha.65 live interaction acceptance. It does not constitute a screen-reader,
 high-contrast, or text-scaling review.
+
+
+## Visible keyboard focus — Alpha.66
+
+Keyboard focus now has a persistent visual indicator on the two interactive
+navigation surfaces: the page-navigation rows and the Refresh status button.
+The indicator uses a two-pixel border with a high-contrast light-blue accent;
+a transparent border is reserved in the unfocused state to avoid a layout
+shift when focus moves. The refresh button is explicitly marked focusable.
+Automated tests check both focus selectors, the visible border treatment and
+the button focusability.
+
+This is a focused keyboard-visibility improvement, not a full accessibility
+claim. Screen-reader semantics, text scaling, system-theme/high-contrast
+behavior and live keyboard focus appearance still require separate review.
