@@ -15,7 +15,7 @@
 | Dependency resolution preflight | Passed | Same physical CI run |
 | Installer component dry-runs | Passed | Same physical CI run |
 
-The default `desktop` profile preflight reported Firefox as already installed and EasyEffects, qpwgraph, Guitarix and Calf as planned. Package availability and print-only dependency resolution passed.
+At Alpha.9, the original `desktop` profile contained Firefox and the audio applications. The current Alpha.60 installer has since been changed to one fixed complete-workstation set containing every manifest entry; there are no user-selectable profiles.
 
 ## Safety boundary
 
@@ -62,8 +62,19 @@ dry-runs. It emits counts and pass/fail statements only. It does not install or
 upgrade packages, add a remote, modify services, mounts, boot or desktop
 configuration, or write files.
 
-**Live-host acceptance is pending.** No application installation, package
-transaction, system upgrade, service change, mount operation or reboot has been
-run as part of Alpha.60. These source-policy checks do not prove a package's
-historical provenance or application runtime compatibility. Clean-install
-repeatability and app-by-app compatibility remain separate gates.
+## Alpha.60 — live-host acceptance passed (2026-11-29)
+
+The user ran `python scripts/ci/host_m1_acceptance.py` on the active Arch desktop.
+All checks passed:
+
+- Normal non-root Arch desktop context.
+- Pacman repositories restricted to official `core`, `extra` and `multilib`.
+- All 33 base-manifest packages installed and none classified as foreign.
+- All 11 native application targets available from their declared official repositories; one currently installed.
+- System Flatpak policy inspection passed. Flatpak itself is not installed, so 0 of the 4 declared fallback applications were installed or origin-tested.
+- Base, complete-workstation application and unified-installer dry-runs all remained plan-only.
+- The acceptance script changed no package, repository, service, mount, boot or desktop configuration; wrote no files; and did not access `/mnt/storage`.
+
+To make the new official `multilib` sync database available, the user enabled that repository in `/etc/pacman.conf` and ran a normal full `pacman -Syu`. Pacman upgraded only `sdl3-3.4.20-2`; the upgrade completed successfully. This environment preparation is separate from the read-only acceptance script.
+
+The installer now contains one fixed complete-workstation application set: all 15 manifest entries are selected automatically, with no profile-selection option. The live acceptance established source availability and safe planning, not actual application installation or runtime compatibility. Only Firefox is currently installed from the application manifest; Flatpak is absent. A clean-install rehearsal and app-by-app runtime checks remain open.
