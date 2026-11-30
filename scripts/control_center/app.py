@@ -168,9 +168,14 @@ def _apply_system_preferences(Gtk, provider, settings=None, listen_for_changes=T
     return settings
 
 
-def _apply_preview_theme(Gtk, provider, preview_light: bool = False):
-    """Apply a temporary per-window preview without mutating desktop settings."""
-    if not preview_light:
+def _apply_preview_theme(
+    Gtk,
+    provider,
+    preview_light: bool = False,
+    preview_high_contrast: bool = False,
+):
+    """Apply isolated theme previews without changing desktop settings."""
+    if not (preview_light or preview_high_contrast):
         return
     try:
         supported = Gtk.get_major_version() > 4 or (
@@ -179,10 +184,15 @@ def _apply_preview_theme(Gtk, provider, preview_light: bool = False):
     except AttributeError:
         supported = False
     if not supported:
-        raise RuntimeError("--preview-light requires GTK 4.20 or newer.")
-    provider.set_property(
-        "prefers-color-scheme", Gtk.InterfaceColorScheme.LIGHT
-    )
+        raise RuntimeError("Theme previews require GTK 4.20 or newer.")
+    if preview_light:
+        provider.set_property(
+            "prefers-color-scheme", Gtk.InterfaceColorScheme.LIGHT
+        )
+    if preview_high_contrast:
+        provider.set_property(
+            "prefers-contrast", Gtk.InterfaceContrast.MORE
+        )
 
 
 def _card(Gtk, item: StatusItem):
@@ -230,8 +240,13 @@ def _page(Gtk, title: str, description: str, items: tuple[StatusItem, ...]):
 class ControlCenterApplication:
     """Create the GTK application lazily so CLI checks do not need a display."""
 
-    def __init__(self, preview_light: bool = False):
+    def __init__(
+        self,
+        preview_light: bool = False,
+        preview_high_contrast: bool = False,
+    ):
         self.preview_light = preview_light
+        self.preview_high_contrast = preview_high_contrast
         self.Gdk, self.Gio, self.Gtk = _gtk_modules()
         self.application = self.Gtk.Application(
             application_id="org.archhyprland.ControlCenter",
@@ -283,9 +298,18 @@ class ControlCenterApplication:
             _load_stylesheet(provider, _stylesheet_for_gtk(Gtk))
             self._css_provider = provider
             self._css_preferences_settings = _apply_system_preferences(
-                Gtk, provider, listen_for_changes=not self.preview_light
+                Gtk,
+                provider,
+                listen_for_changes=not (
+                    self.preview_light or self.preview_high_contrast
+                ),
             )
-            _apply_preview_theme(Gtk, provider, self.preview_light)
+            _apply_preview_theme(
+                Gtk,
+                provider,
+                preview_light=self.preview_light,
+                preview_high_contrast=self.preview_high_contrast,
+            )
             Gtk.StyleContext.add_provider_for_display(
                 display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
             )
@@ -382,6 +406,8 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--dry-run", action="store_true", help="show the read-only launch plan")
     mode.add_argument("--check", action="store_true", help="collect status without opening a window")
     mode.add_argument("--preview-light", action="store_true", help="temporarily preview the light palette without changing system settings")
+    mode.add_argument("--preview-high-contrast", action="store_true", help="temporarily preview high contrast in the default dark palette")
+    mode.add_argument("--preview-light-high-contrast", action="store_true", help="temporarily preview the light palette with increased contrast")
     args = parser.parse_args(argv)
 
     try:
@@ -394,8 +420,20 @@ def main(argv: list[str] | None = None) -> int:
             print(f"PASS: collected {len(snapshot.items)} read-only status items.")
             print("No state-changing operation is available in this alpha.")
             return 0
-        if args.preview_light:
-            application = ControlCenterApplication(preview_light=True)
+        if (
+            args.preview_light
+            or args.preview_high_contrast
+            or args.preview_light_high_contrast
+        ):
+            application = ControlCenterApplication(
+                preview_light=(
+                    args.preview_light or args.preview_light_high_contrast
+                ),
+                preview_high_contrast=(
+                    args.preview_high_contrast
+                    or args.preview_light_high_contrast
+                ),
+            )
             return application.run([sys.argv[0]])
         application = ControlCenterApplication()
         return application.run(sys.argv if argv is None else [sys.argv[0], *argv])
