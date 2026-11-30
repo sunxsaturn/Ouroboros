@@ -1,0 +1,45 @@
+/* Arch Hyprland Desktop — dark palette. No yellow, orange or brown. */
+* {
+  border: none;
+  border-radius: 0;
+  font-family: "Noto Sans", sans-serif;
+  font-size: 13px;
+  min-height: 0;
+}
+window#waybar {
+  background: rgba(10, 14, 27, 0.96);
+  color: #edf1ff;
+  border-bottom: 1px solid #273454;
+}
+#workspaces button {
+  color: #aab7d7;
+  background: transparent;
+  padding: 0 10px;
+  border-bottom: 2px solid transparent;
+}
+#workspaces button.focused {
+  color: #ffffff;
+  background: #273454;
+  border-bottom-color: #8d82e8;
+}
+#workspaces button:hover {
+  color: #ffffff;
+  background: #34436b;
+}
+#clock, #cpu, #memory, #custom-audio, #tray {
+  padding: 0 11px;
+  margin: 5px 2px;
+  border-radius: 8px;
+}
+#clock { color: #dce5ff; }
+#cpu, #memory { color: #a9c4ff; }
+#custom-audio { color: #c2b7ff; background: #1a2240; }
+#custom-audio.audio-warning { color: #ff8fa5; }
+#custom-audio.audio-error { color: #ff7188; background: #351b31; }
+#tray { background: #151d33; }
+tooltip {
+  background: #111a2d;
+  color: #edf1ff;
+  border: 1px solid #52618d;
+  border-radius: 8px;
+}
