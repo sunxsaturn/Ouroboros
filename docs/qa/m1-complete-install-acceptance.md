@@ -35,7 +35,7 @@ Complete these checks in the graphical session after the read-only package accep
 | EasyEffects | **PASS — operator confirmed it opens and works with the active audio setup on 2026-11-30** |
 | qpwgraph | **PASS — operator confirmed it opens and displays the audio graph on 2026-11-30** |
 | Guitarix | **PASS — operator confirmed it opens and works using `guitarix-pwjack` on 2026-11-30** |
-| Calf plugins | The installed plug-ins are discoverable in a supported plug-in host |
+| Calf plugins | **PASS — operator confirmed Calf plugins appear in REAPER's FX browser on 2026-11-30** |
 | Steam | Opens; confirm the AMD Vulkan and 32-bit runtime path, then launch a game only when one is already available |
 | RPCS3 | Opens to its main interface; optionally test with legally owned game data |
 | Prism Launcher | Opens to its main interface; instance launch can be checked separately |
@@ -43,7 +43,7 @@ Complete these checks in the graphical session after the read-only package accep
 | Discord | Opens to its main interface; voice testing is separate |
 | Spotify | Opens; audio playback can be checked separately |
 | Whatsie | Opens to its main interface or initial pairing screen |
-| REAPER | Opens, sees the intended audio backend, and completes a short local record/playback test |
+| REAPER | **PARTIAL PASS — operator confirmed REAPER launches on 2026-11-30; audio-backend and local record/playback checks remain open** |
 
 Also verify that normal desktop launchers are present, the intended output and microphone work, and PipeWire/JACK applications do not conflict. Game/account authentication is not required merely to prove that an application launches.
 
