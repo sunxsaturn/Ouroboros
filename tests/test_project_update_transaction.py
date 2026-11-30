@@ -165,7 +165,7 @@ class ProjectUpdateTransactionTests(unittest.TestCase):
 
     def test_interrupted_phase_remains_inspectable_and_status_is_read_only(self):
         def runner(command, **kwargs):
-            if "install-base.sh" in command:
+            if "install-base.sh" in " ".join(command):
                 raise KeyboardInterrupt()
             return SimpleNamespace(returncode=0)
 
