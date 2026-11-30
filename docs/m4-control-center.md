@@ -300,3 +300,21 @@ Unsupported or unspecified settings preserve dark mode and normal contrast.
 Regression tests cover dark fallback, light preference, increased contrast,
 live preference changes and the GTK version boundary. The live GTK CI test is
 also extended to exercise the actual typed CSS-provider properties.
+
+
+## Temporary light-theme preview — Alpha.67
+
+The Control Center can be launched with `--preview-light` to inspect its light
+palette without changing system settings:
+
+    python scripts/control_center/app.py --preview-light
+
+This override is scoped to the Control Center's CSS provider for that process.
+It does not write GTK settings, desktop portals, configuration files or
+persistent environment variables. Close the preview window to return to the
+normal system-preference behavior. The option requires GTK 4.20 or newer and
+fails closed on older GTK versions.
+
+The system-preference bridge itself remains separate: normal launch reads
+GTK's system color-scheme/contrast settings and tracks subsequent changes.
+The preview flag is a visual QA aid, not a replacement for that integration.
