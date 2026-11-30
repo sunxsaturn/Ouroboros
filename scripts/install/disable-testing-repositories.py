@@ -44,7 +44,9 @@ def disable_testing_repositories(path: Path = Path("/etc/pacman.conf")) -> bool:
     if updated == original:
         return False
 
-    backup = Path(str(path) + BACKUP_SUFFIX)\n    if not backup.parent.is_dir():\n        raise RuntimeError("Pacman configuration directory is unavailable")
+    backup = Path(str(path) + BACKUP_SUFFIX)
+    if not backup.parent.is_dir():
+        raise RuntimeError("Pacman configuration directory is unavailable")
     if backup.exists() or backup.is_symlink():
         if not backup.is_file() or backup.is_symlink() or backup.read_bytes() != original.encode("utf-8"):
             raise RuntimeError(f"existing backup is not an exact original: {backup}")
