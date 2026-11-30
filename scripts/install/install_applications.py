@@ -97,29 +97,111 @@ def resolve_profile(data: dict[str, Any], selected: str) -> list[dict[str, str]]
     return [{"name": name, **packages[name]} for name in ordered]
 
 
+def run_output(command: list[str], timeout: int = 10) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+        check=False,
+        shell=False,
+    )
+
+
 def run_check(command: list[str]) -> bool:
     try:
-        return subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                              check=False).returncode == 0
-    except OSError:
+        return run_output(command).returncode == 0
+    except (OSError, subprocess.SubprocessError):
         return False
+
+
+def configured_pacman_repositories() -> tuple[set[str], str | None]:
+    if not shutil.which("pacman-conf"):
+        return set(), "pacman-conf is required to verify configured package repositories"
+    try:
+        result = run_output(["pacman-conf", "--repo-list"])
+    except (OSError, subprocess.SubprocessError):
+        return set(), "configured Pacman repositories could not be inspected"
+    if result.returncode != 0:
+        return set(), "configured Pacman repositories could not be inspected"
+    repositories = {line.strip() for line in result.stdout.splitlines() if line.strip()}
+    if not repositories:
+        return set(), "no Pacman repositories are configured"
+    unapproved = sorted(repositories - OFFICIAL_REPOSITORIES)
+    if unapproved:
+        return repositories, "unapproved Pacman repositories are enabled: " + ", ".join(unapproved)
+    return repositories, None
+
+
+def foreign_package_names() -> tuple[set[str], str | None]:
+    """Return packages absent from every configured sync database.
+
+    Pacman returns status 1 with empty output for a valid empty result on the
+    supported host; any other nonzero result is treated as an inspection error.
+    """
+    try:
+        result = run_output(["pacman", "-Qm"], timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return set(), "foreign package provenance could not be inspected"
+    if result.returncode == 1 and not result.stdout.strip() and not result.stderr.strip():
+        return set(), None
+    if result.returncode != 0:
+        return set(), "foreign package provenance could not be inspected"
+    names: set[str] = set()
+    for line in result.stdout.splitlines():
+        fields = line.split()
+        if not fields or not PACKAGE_RE.fullmatch(fields[0]):
+            return set(), "foreign package query returned an invalid result"
+        names.add(fields[0])
+    return names, None
+
+
+def flatpak_system_remotes() -> tuple[dict[str, str], str | None]:
+    """Inspect system-wide remotes and reject anything except official Flathub."""
+    if not shutil.which("flatpak"):
+        return {}, None
+    try:
+        result = run_output(["flatpak", "remotes", "--system", "--columns=name,url"])
+    except (OSError, subprocess.SubprocessError):
+        return {}, "system Flatpak remotes could not be inspected"
+    if result.returncode != 0:
+        return {}, "system Flatpak remotes could not be inspected"
+    remotes: dict[str, str] = {}
+    for line in result.stdout.splitlines():
+        fields = line.split()
+        if not fields:
+            continue
+        if len(fields) < 2 or fields[0] in remotes:
+            return {}, "system Flatpak remote listing was malformed"
+        remotes[fields[0]] = fields[1].rstrip("/")
+    unapproved = sorted(set(remotes) - {"flathub"})
+    if unapproved:
+        return remotes, "unapproved system Flatpak remotes are enabled: " + ", ".join(unapproved)
+    if "flathub" in remotes and remotes["flathub"] != FLATHUB_REPO_URL.rstrip("/"):
+        return remotes, "the system flathub remote does not point to the official Flathub repository"
+    return remotes, None
+
+
+def flatpak_app_origin(ref: str) -> tuple[str | None, str | None]:
+    try:
+        result = run_output(["flatpak", "info", "--system", "--show-origin", ref])
+    except (OSError, subprocess.SubprocessError):
+        return None, "installed Flatpak application origin could not be inspected"
+    if result.returncode != 0:
+        return None, None
+    origin = result.stdout.strip()
+    if not origin or "\\n" in origin:
+        return None, "installed Flatpak application origin was invalid"
+    return origin, None
 
 
 def flatpak_remote_configured() -> bool:
-    try:
-        result = subprocess.run(
-            ["flatpak", "remotes", "--system", "--columns=name,url"], capture_output=True,
-            text=True, check=False
-        )
-        if result.returncode:
-            return False
-        for line in result.stdout.splitlines():
-            fields = line.split()
-            if fields and fields[0] == "flathub":
-                return len(fields) >= 2 and fields[1].rstrip("/") == FLATHUB_REPO_URL.rstrip("/")
-        return False
-    except OSError:
-        return False
+    remotes, error = flatpak_system_remotes()
+    return error is None and remotes.get("flathub") == FLATHUB_REPO_URL.rstrip("/")
 
 
 def flatpak_ref(package: dict[str, str]) -> str:
@@ -133,37 +215,74 @@ def preflight(selected: list[dict[str, str]], flatpak_will_be_installed: bool = 
     blockers: list[str] = []
     native = [p for p in selected if p["source"] == "official"]
     flatpak = [p for p in selected if p["source"] == "flatpak"]
+    pacman_available = bool(shutil.which("pacman"))
+    repositories: set[str] = set()
+    foreign: set[str] = set()
+    source_inspection_error: str | None = None
 
-    if native:
-        if not shutil.which("pacman"):
-            blockers.append("pacman is required for official Arch application packages")
+    if native or flatpak:
+        if not pacman_available:
+            blockers.append("pacman is required to verify official Arch package sources")
         else:
-            for package in native:
-                name = package["package"]
-                qualified = f"{package['repository']}/{name}"
-                if run_check(["pacman", "-Q", name]):
-                    continue
-                if not run_check(["pacman", "-Si", qualified]):
-                    if package["repository"] == "multilib":
-                        blockers.append(f"{qualified} is unavailable; enable the official [multilib] repository in /etc/pacman.conf")
-                    else:
-                        blockers.append(f"not available in the official {package['repository']} repository: {name}")
+            repositories, repo_error = configured_pacman_repositories()
+            if repo_error:
+                blockers.append(repo_error)
+            foreign, foreign_error = foreign_package_names()
+            if foreign_error:
+                blockers.append(foreign_error)
+            source_inspection_error = repo_error or foreign_error
+
+    if native and pacman_available and source_inspection_error is None:
+        for package in native:
+            name = package["package"]
+            repository = package["repository"]
+            qualified = f"{repository}/{name}"
+            if repository not in repositories:
+                if repository == "multilib":
+                    blockers.append(f"{qualified} is unavailable; enable the official [multilib] repository in /etc/pacman.conf")
                 else:
-                    native_pending.append(package)
+                    blockers.append(f"required official repository is not enabled: {repository}")
+                continue
+            if not run_check(["pacman", "-Si", qualified]):
+                blockers.append(f"not available in the official {repository} repository: {name}")
+                continue
+            if run_check(["pacman", "-Q", name]):
+                if name in foreign:
+                    blockers.append(f"{name} is installed as a foreign package, not from an approved synchronized repository")
+                continue
+            native_pending.append(package)
 
     if flatpak:
-        flatpak_available = bool(shutil.which("flatpak"))
-        if not flatpak_available and flatpak_will_be_installed:
-            flatpak_available = bool(shutil.which("pacman")) and run_check(["pacman", "-Si", "extra/flatpak"])
-            if flatpak_available:
+        flatpak_installed = bool(shutil.which("flatpak"))
+        flatpak_available = flatpak_installed
+        if pacman_available and source_inspection_error is None:
+            if "extra" not in repositories:
+                blockers.append("the official [extra] repository must be enabled for Flatpak")
+            elif not run_check(["pacman", "-Si", "extra/flatpak"]):
+                blockers.append("extra/flatpak is unavailable in the official [extra] repository")
+            elif not flatpak_installed and flatpak_will_be_installed:
+                flatpak_available = True
                 print("Flatpak will be installed from the official Arch repositories before fallback applications.")
+            if flatpak_installed:
+                if not run_check(["pacman", "-Q", "flatpak"]):
+                    blockers.append("the flatpak executable is not backed by the installed official Arch flatpak package")
+                elif "flatpak" in foreign:
+                    blockers.append("Flatpak is installed as a foreign package, not from an approved synchronized repository")
         if not flatpak_available:
             blockers.append("Flatpak is required for fallback applications; it must come from official Arch repositories")
         else:
-            remote_ready = flatpak_remote_configured()
+            remotes, remote_error = flatpak_system_remotes()
+            if remote_error:
+                blockers.append(remote_error)
+            remote_ready = remote_error is None and remotes.get("flathub") == FLATHUB_REPO_URL.rstrip("/")
             for package in flatpak:
                 ref = flatpak_ref(package)
                 if run_check(["flatpak", "info", "--system", ref]):
+                    origin, origin_error = flatpak_app_origin(ref)
+                    if origin_error:
+                        blockers.append(origin_error)
+                    elif origin != "flathub":
+                        blockers.append(f"{ref} is installed from an unapproved Flatpak origin")
                     continue
                 if remote_ready and not run_check(["flatpak", "remote-info", "--system", "flathub", ref]):
                     blockers.append(f"Flathub application or branch is unavailable: {ref}")
@@ -191,25 +310,11 @@ def prepare_flatpak_apps(packages: list[dict[str, str]]) -> int:
         )
         if result.returncode:
             return result.returncode
-    try:
-        result = subprocess.run(
-            ["flatpak", "remotes", "--columns=name,url"], capture_output=True,
-            text=True, check=False
-        )
-    except OSError:
+    remotes, remote_error = flatpak_system_remotes()
+    if remote_error:
+        print(f"BLOCKED — {remote_error}.", file=sys.stderr)
         return 4
-    if result.returncode:
-        return result.returncode
-    flathub_url = None
-    for line in result.stdout.splitlines():
-        fields = line.split()
-        if fields and fields[0] == "flathub":
-            flathub_url = fields[1] if len(fields) >= 2 else ""
-            break
-    if flathub_url is not None and flathub_url.rstrip("/") != FLATHUB_REPO_URL.rstrip("/"):
-        print("BLOCKED — an existing flathub remote does not point to the official Flathub repository.", file=sys.stderr)
-        return 4
-    if flathub_url is None:
+    if "flathub" not in remotes:
         result = subprocess.run(
             ["sudo", "flatpak", "remote-add", "--system", "--if-not-exists",
              "flathub", FLATHUB_URL], check=False
@@ -218,9 +323,13 @@ def prepare_flatpak_apps(packages: list[dict[str, str]]) -> int:
             return result.returncode
     for package in packages:
         ref = flatpak_ref(package)
-        if not run_check(["flatpak", "info", "--system", ref]) and not run_check(
-            ["flatpak", "remote-info", "--system", "flathub", ref]
-        ):
+        if run_check(["flatpak", "info", "--system", ref]):
+            origin, origin_error = flatpak_app_origin(ref)
+            if origin_error or origin != "flathub":
+                print(f"BLOCKED — installed application has an unapproved Flathub origin: {ref}", file=sys.stderr)
+                return 4
+            continue
+        if not run_check(["flatpak", "remote-info", "--system", "flathub", ref]):
             print(f"BLOCKED — Flathub application or branch unavailable: {ref}", file=sys.stderr)
             return 4
     return 0
@@ -279,11 +388,12 @@ def main() -> int:
         for blocker in blockers:
             print(f"  - {blocker}")
         return 4
-    if not native_pending and not flatpak_pending:
+    flatpak_selected = [package for package in selected if package["source"] == "flatpak"]
+    if not native_pending and not flatpak_pending and not flatpak_selected:
         print("All selected applications are already installed.")
         return 0
     if not args.apply:
-        if flatpak_pending and not flatpak_remote_configured():
+        if flatpak_selected and not flatpak_remote_configured():
             print("Flathub will be configured and fallback refs verified during the approved apply run, before native app installation.")
         print("Preflight passed; official native packages will be installed before Flatpak fallbacks.")
         return 0
@@ -293,7 +403,7 @@ def main() -> int:
             print("Application installation cancelled.")
             return 0
     # Resolve and validate all Flatpak fallbacks before installing native applications.
-    result = prepare_flatpak_apps(flatpak_pending)
+    result = prepare_flatpak_apps(flatpak_selected)
     if result:
         return result
     result = install_official_apps(native_pending)
