@@ -20,7 +20,8 @@
 | NIC WOL capability/configuration | `Supports Wake-on: pumbg`; `Wake-on: g` | PASS |
 | Allowlisted data volume | Explicitly allowlisted ext4 volume mounted; fstab verification reported no errors or warnings | PASS |
 
-| VA-API | `vainfo` reported Mesa Gallium on the RX 6750 XT with H.264/HEVC decode and encode, VP9 decode and AV1 decode profiles; AV1 encode was not reported | PASS (2026-11-30) |\n\n## Outstanding acceptance gate
+
+## Outstanding acceptance gate
 
 - **External magic-packet wake test:** Not yet performed. The NIC supports magic-packet wake and is configured for it, but successful wake from a second device has not been demonstrated. This test may require a deliberate sleep or shutdown transition; no such transition is authorized by this record.
 - **Clean-install validation:** Tracked under M1.1, not waived by this hardware record.
@@ -34,6 +35,14 @@
 - Audio playback and microphone capture are user-confirmed functional tests, not inferred from device enumeration.
 - Device identifiers, network addresses and storage UUIDs are intentionally omitted from this public record.
 
-## Alpha.70 package baseline update — 2026-11-30\n\nThe fixed official-Arch base manifest now includes the five physical-host-confirmed packages `hyprlock`, `swaync`, `awww`, `alsa-utils` and `libva-utils`. They provide manual locking, notifications, wallpaper control, ALSA diagnostics and VA-API diagnostics. `hypridle` remains deliberately excluded to preserve the no-automatic-screen-off/no-inactivity-lock requirement. This source integration does not prove a separate clean installation; M1/M1.1 remain open.\n\nThe protected `/mnt/storage` path remains out of scope. The existing SATA wallpaper volume is not automatically rediscovered or modified by this package change.\n\n## Exit decision
+## Alpha.70 package baseline update — 2026-11-30
+
+A separate `vainfo` run reported Mesa Gallium on the RX 6750 XT with H.264/HEVC decode and encode, VP9 decode and AV1 decode profiles; AV1 encode was not reported. This supplies VA-API evidence that was missing from the earlier record. A dedicated `glxinfo` renderer report remains outstanding.
+
+The fixed official-Arch base manifest now includes the five physical-host-confirmed packages `hyprlock`, `swaync`, `awww`, `alsa-utils` and `libva-utils`. They provide manual locking, notifications, wallpaper control, ALSA diagnostics and VA-API diagnostics. `hypridle` remains deliberately excluded to preserve the no-automatic-screen-off/no-inactivity-lock requirement. This source integration does not prove a separate clean installation; M1/M1.1 remain open.
+
+The protected `/mnt/storage` path remains out of scope. The existing SATA wallpaper volume is not automatically rediscovered or modified by this package change.
+
+## Exit decision
 
 M2 remains **in progress** until an external magic-packet wake test is completed and recorded. The remaining evidence is narrowly scoped; GPU/Vulkan, display, keyboard, functional audio playback/capture, network link, allowlisted volume mount and WOL configuration/persistence have been confirmed.
