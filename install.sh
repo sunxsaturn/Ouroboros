@@ -19,14 +19,14 @@ while (( $# )); do
             shift
             ;;
         *)
-            echo "Usage: ./install.sh [--dry-run|--apply]" >&2
+            echo "Usage: bash install.sh [--dry-run|--apply]" >&2
             exit 2
             ;;
     esac
 done
 
 if (( EUID == 0 )); then
-    echo "Refusing: run ./install.sh as your normal desktop user, without sudo." >&2
+    echo "Refusing: run bash install.sh as your normal desktop user, without sudo." >&2
     exit 3
 fi
 if [[ ! -r /etc/os-release ]]; then
@@ -67,7 +67,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
     echo "Applications use official native Arch packages first; Flathub is used only for declared fallbacks. AUR is never used."
     echo "A private pre-change package inventory and phase journal are retained. The journal tracks completed stages; it does not automatically roll back packages, services or mounts."
     echo "The installer never partitions or formats disks and never accesses or modifies /mnt/storage."
-    echo "Review the plan, then run: ./install.sh --apply"
+    echo "Review the plan, then run: bash install.sh --apply"
     exit 0
 fi
 
