@@ -206,20 +206,20 @@ def capture_prechange_inventory() -> dict:
     return {"record": path.name, "package_count": int(inventory["package_count"])}
 
 
-def command_plan(project_root: Path, profile: str) -> list[tuple[str, list[str]]]:
+def command_plan(project_root: Path) -> list[tuple[str, list[str]]]:
     py = sys.executable
     return [
         (
             "application_preflight",
             [py, str(project_root / "scripts/install/install_applications.py"),
-             "--dry-run", "--profile", profile, "--flatpak-will-be-installed"],
+             "--dry-run", "--flatpak-will-be-installed"],
         ),
         ("sudo_authorization", ["sudo", "-v"]),
         ("base_system_upgrade", ["sudo", "bash", str(project_root / "scripts/install/install-base.sh"), "--apply"]),
         (
             "application_installation",
             [py, str(project_root / "scripts/install/install_applications.py"),
-             "--apply", "--yes", "--profile", profile, "--flatpak-will-be-installed"],
+             "--apply", "--yes", "--flatpak-will-be-installed"],
         ),
         ("wake_on_lan_configuration", ["sudo", "bash", str(project_root / "scripts/install/enable-wol.sh"), "--apply"]),
         ("allowlisted_mount_configuration", ["sudo", "bash", str(project_root / "scripts/install/mount-data-disks.sh"), "--apply"]),
@@ -231,9 +231,7 @@ def command_plan(project_root: Path, profile: str) -> list[tuple[str, list[str]]
     ]
 
 
-def validate_inputs(project_root: Path, profile: str) -> None:
-    if PROFILE_PATTERN.fullmatch(profile) is None:
-        raise BACKUP.SafetyError("Application profile name is invalid.")
+def validate_inputs(project_root: Path) -> None:
     required = (
         "scripts/install/install_applications.py",
         "scripts/install/install-base.sh",
@@ -248,14 +246,14 @@ def validate_inputs(project_root: Path, profile: str) -> None:
             raise BACKUP.SafetyError("A required project-update component is missing or unsafe.")
 
 
-def new_record(profile: str) -> dict:
+def new_record() -> dict:
     identifier = transaction_id()
     return {
         "format_version": 1,
         "transaction_id": identifier,
         "created_at": now_utc(),
         "updated_at": now_utc(),
-        "profile": profile,
+        "profile": "desktop",
         "status": "prepared",
         "package_inventory": None,
         "partial_changes_possible": False,
@@ -278,13 +276,13 @@ def new_record(profile: str) -> dict:
     }
 
 
-def print_plan(profile: str) -> None:
+def print_plan() -> None:
     print("PLAN ONLY — no package, service, mount or configuration changes will be made.")
-    print(f"Application profile: {profile}")
+    print("Application set: complete workstation (fixed; no profile selection)")
     print("A private pre-change Pacman inventory and a durable phase journal will be retained.")
     print("Hyprland config deployment is the final stage and uses its dedicated rollback transaction.")
     print("Package, Flatpak, service and mount changes are not automatically rolled back.")
-    plan = command_plan(Path("."), profile)
+    plan = command_plan(Path("."))
     print(f"  1. {plan[0][0]}")
     print("  2. pre_change_package_inventory")
     for index, (name, _command) in enumerate(plan[1:], start=3):
@@ -293,14 +291,13 @@ def print_plan(profile: str) -> None:
 
 def execute_transaction(
     project_root: Path,
-    profile: str,
     apply: bool = False,
     runner: Callable | None = None,
     inventory_capture: Callable | None = None,
 ) -> int:
-    validate_inputs(project_root, profile)
+    validate_inputs(project_root)
     if not apply:
-        print_plan(profile)
+        print_plan()
         return 0
 
     home = BACKUP.home_dir()
@@ -310,11 +307,11 @@ def execute_transaction(
     lock_fd = None
     try:
         lock_fd = acquire_transaction_lock(directory_fd)
-        record = new_record(profile)
+        record = new_record()
         write_record(directory_fd, record)
         print(f"Project transaction {record['transaction_id']} started.")
 
-        plan = command_plan(project_root, profile)
+        plan = command_plan(project_root)
         capture = inventory_capture or capture_prechange_inventory
 
         steps = record["steps"]
@@ -531,7 +528,6 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true", help="execute and journal the project installation/update")
     mode.add_argument("--status", action="store_true", help="inspect private project-update journals without changing files")
-    parser.add_argument("--profile", default="desktop", help="application profile to install")
     args = parser.parse_args()
 
     if os.geteuid() == 0:
@@ -541,7 +537,7 @@ def main() -> int:
         if args.status:
             return show_status()
         project_root = Path(__file__).resolve().parents[2]
-        return execute_transaction(project_root, args.profile, apply=args.apply)
+        return execute_transaction(project_root, apply=args.apply)
     except (OSError, ValueError, BACKUP.SafetyError) as exc:
         print(f"Refusing: {type(exc).__name__}; inspect the local project state before retrying.", file=sys.stderr)
         return 4
