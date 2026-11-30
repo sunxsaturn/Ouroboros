@@ -25,8 +25,8 @@ headerbar { background: #101625; color: #edf1fb; border-bottom: 1px solid #29334
 .page-title { color: #f4f6ff; font-size: 1.8em; font-weight: 700; }
 .page-description { color: #a8b4ce; font-size: 0.975em; }
 .status-card { background: #151c2b; border: 1px solid #28344e; border-radius: 12px; padding: 16px; }
-.status-name { color: #aebbd5; font-size: 12px; }
-.status-value { color: #edf1fb; font-size: 18px; font-weight: 650; }
+.status-name { color: #aebbd5; font-size: 0.9em; }
+.status-value { color: #edf1fb; font-size: 1.35em; font-weight: 650; }
 .status-detail { color: #94a4c2; font-size: 0.825em; }
 .state-good { color: #66d9a6; }
 .state-warning { color: #ff7188; }
