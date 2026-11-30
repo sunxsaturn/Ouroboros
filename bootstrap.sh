@@ -15,6 +15,7 @@ if (( EUID != 0 )); then
     fail "run this bootstrap as root from the Arch console."
 fi
 
+[[ -r /dev/tty && -w /dev/tty ]] || fail "an interactive TTY is required for installation confirmation."
 command -v pacman >/dev/null 2>&1 || fail "pacman was not found; this is not an Arch installation."
 command -v getent >/dev/null 2>&1 || fail "getent is required."
 command -v runuser >/dev/null 2>&1 || fail "runuser is required."
@@ -56,4 +57,5 @@ fi
 chown -R "$uid:$gid" "$WORK_DIR"
 
 printf '\nStarting the installer as %s (not root).\n' "$DESKTOP_USER"
-runuser -u "$DESKTOP_USER" -- env HOME="$user_home" bash "$WORK_DIR/install.sh" --apply
+# curl | bash uses the pipe as stdin; explicitly reconnect the installer to the real TTY.
+runuser -u "$DESKTOP_USER" -- env HOME="$user_home" bash "$WORK_DIR/install.sh" --apply </dev/tty
