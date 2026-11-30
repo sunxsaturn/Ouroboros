@@ -234,10 +234,10 @@ class ApplicationManifestTests(unittest.TestCase):
         result = subprocess.CompletedProcess(
             args=["flatpak", "remotes"],
             returncode=0,
-            stdout="flathub https://dl.flathub.org/repo/\\nthird-party https://example.invalid/\\n",
+            stdout="flathub https://dl.flathub.org/repo/\nthird-party https://example.invalid/\n",
             stderr="",
         )
-        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \\
              patch.object(install_applications, "run_output", return_value=result) as run:
             remotes, error = install_applications.flatpak_system_remotes()
         self.assertIn("third-party", remotes)
@@ -246,7 +246,7 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_provenance_probe_uses_fixed_system_path(self):
         completed = subprocess.CompletedProcess(
-            args=["pacman", "-Q"], returncode=0, stdout="sample 1.0\\n", stderr=""
+            args=["pacman", "-Q"], returncode=0, stdout="sample 1.0\n", stderr=""
         )
         with patch.object(install_applications.subprocess, "run", return_value=completed) as run:
             install_applications.run_output(["pacman", "-Q"])
