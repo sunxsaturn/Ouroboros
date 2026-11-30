@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.58` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 includes verified configuration backup, explicit restore, recovery/rollback drills, best-effort diagnostics redaction, and config-deployment transactions. Alpha.57 passed 132/132 automated tests and non-destructive real-host diagnostics/inventory acceptance (535 local package records, private permissions verified). Alpha.58 adds a private phase journal for project installs/updates, read-only status inspection and final-stage Hyprland config deployment; automated and real-host acceptance are pending. This alpha is not a production release.
+> **Status:** `0.1.0-alpha.58` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 includes verified configuration backup, explicit restore, recovery/rollback drills, best-effort diagnostics redaction, and config-deployment transactions. Alpha.57 passed 132/132 automated tests and non-destructive real-host diagnostics/inventory acceptance (535 local package records, private permissions verified). Alpha.58 automated validation passed (144/144 tests, manifest validation, and shell syntax checks). Its private phase journal, read-only status inspection and final-stage Hyprland config deployment now require read-only real-host acceptance; no live installer apply was run. This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -193,4 +193,4 @@ python scripts/maintenance/project-update-transaction.py --status
 The journal is an execution record, not a whole-system rollback engine. Package,
 Flatpak, service and mount changes are not automatically reversed. The
 Hyprland Lua config is deployed last through its dedicated snapshot/rollback
-transaction. Alpha.58 automated and real-host acceptance are pending.
+transaction. Alpha.58 automated validation passed (144/144 tests); read-only real-host acceptance is pending.

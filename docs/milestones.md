@@ -140,8 +140,7 @@ uploaded or saved. The inventory is retained locally with a mode-0700 directory
 and mode-0600 file; schema, package rows and counts are verified without
 printing package metadata. Only read-only Pacman queries are invoked. No package,
 service, mount or configuration changes are performed, and the protected
-storage location is not accessed. Automated tests and real-host validation are
-pending; M3 remains open.
+storage location is not accessed. Automated validation passed (132/132 tests); real-host read-only acceptance passed on the Arch workstation. M3 remains open.
 
 
 ### M3 project-update transaction journal — Alpha.58
@@ -153,5 +152,4 @@ final Hyprland config deployment. Each phase is durably marked before and after
 execution; interrupted and failed runs remain inspectable through a read-only status
 command. The config deployment is moved to the final stage and continues to use its
 dedicated snapshot/rollback transaction. Package, Flatpak, service and mount changes
-are explicitly not represented as automatically reversible. Automated and real-host
-acceptance are pending; M3 remains open.
+are explicitly not represented as automatically reversible. Automated validation passed (144/144 tests), manifest validation passed (33 unique base packages), and shell syntax checks passed. Read-only real-host acceptance remains pending; M3 remains open.
