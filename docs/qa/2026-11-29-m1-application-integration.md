@@ -29,3 +29,27 @@ The default `desktop` profile preflight reported Firefox as already installed an
 ## Remaining acceptance work
 
 The clean-install path has not been validated. Actual application installation and launch checks must be performed only on a separate clean Arch installation or after explicit user approval; they are not inferred from this CI evidence.
+
+## Alpha.60 — native-first source-integrity revalidation (pending)
+
+The Alpha.9 evidence above records the original application-profile implementation,
+not a clean-install or end-to-end compatibility acceptance. Alpha.60 strengthens
+source validation before the installer can proceed:
+
+- The base installer rejects Pacman repositories outside `core`, `extra` and
+  `multilib`, checks every base-manifest package against the enabled official sync
+  databases, and refuses a base package target listed as foreign.
+- Application preflight checks each declared native package against its exact
+  official repository even when already installed and rejects foreign native targets.
+- Flatpak fallbacks require the official Arch Flatpak package, the canonical
+  system-wide Flathub remote only, and Flathub origin for already-installed fallback
+  applications. The no-Flatpak-yet clean-install path is treated as planned only
+  when official `extra/flatpak` is available.
+- `install.sh --dry-run` no longer invokes the base package dry-run through sudo.
+
+**Validation status:** automated runner validation and physical live-machine M1
+acceptance are pending. No application installation, package transaction, system
+upgrade, service change, mount operation or reboot has been run as part of Alpha.60.
+These source-policy checks do not prove a package's historical provenance or
+application runtime compatibility. A successful clean-install and app-by-app
+compatibility assessment remain separate gates.
