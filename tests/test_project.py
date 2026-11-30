@@ -156,6 +156,33 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertIn("PACKAGES.write_inventory(inventory)", transaction)
         self.assertIn('"pre_change_package_inventory"', transaction)
 
+    def test_base_installer_dry_run_is_unprivileged_and_plan_only(self):
+        result = subprocess.run(
+            ["bash", str(ROOT / "scripts" / "install" / "install-base.sh"), "--dry-run"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("PLAN ONLY", result.stdout)
+        self.assertIn("Target packages", result.stdout)
+
+    def test_base_installer_rejects_unapproved_repositories_before_pacman_apply(self):
+        script = (ROOT / "scripts" / "install" / "install-base.sh").read_text(encoding="utf-8")
+        self.assertIn('pacman-conf --repo-list', script)
+        self.assertIn('non-approved Pacman repository is enabled', script)
+        self.assertIn('pacman -Qm', script)
+        self.assertLess(script.index('non-approved Pacman repository is enabled'),
+                        script.index('pacman -Syu --needed'))
+
+    def test_unified_installer_dry_run_does_not_invoke_sudo(self):
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        dry_run = installer.split('if [[ "$MODE" == "--dry-run" ]]', 1)[1].split("\nfi", 1)[0]
+        self.assertIn('bash "$ROOT/scripts/install/install-base.sh" --dry-run', dry_run)
+        self.assertNotIn("sudo ", dry_run)
+        self.assertIn('if [[ "$MODE" == "--apply" ]] && ! command -v sudo', installer)
+
+
     def test_hyprland_deploy_contains_protected_storage_guard(self):
         script = (ROOT / "scripts" / "install" / "deploy-hyprland-config.sh").read_text(encoding="utf-8")
         self.assertIn('RESOLVED_DEST_DIR="$(realpath -m -- "$DEST_DIR")"', script)
