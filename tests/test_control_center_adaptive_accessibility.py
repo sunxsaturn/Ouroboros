@@ -82,5 +82,119 @@ class AdaptiveAccessibilityTests(unittest.TestCase):
         self.assertEqual(errors, [], "; ".join(errors))
 
 
+class FakeSettings:
+    def __init__(self, scheme, contrast):
+        self.values = {
+            "gtk-interface-color-scheme": scheme,
+            "gtk-interface-contrast": contrast,
+        }
+        self.handlers = {}
+
+    def get_property(self, name):
+        return self.values[name]
+
+    def connect(self, signal, callback):
+        self.handlers.setdefault(signal, []).append(callback)
+
+    def change(self, name, value):
+        self.values[name] = value
+        signal = f"notify::{name}"
+        for callback in self.handlers.get(signal, ()):
+            callback(self, None)
+
+
+class FakeProvider:
+    def __init__(self):
+        self.values = {}
+
+    def set_property(self, name, value):
+        self.values[name] = value
+
+
+class PreferenceGtk(VersionedGtk):
+    InterfaceColorScheme = type(
+        "InterfaceColorScheme",
+        (),
+        {"DARK": "dark", "LIGHT": "light"},
+    )
+    InterfaceContrast = type(
+        "InterfaceContrast",
+        (),
+        {"NO_PREFERENCE": "normal", "MORE": "more"},
+    )
+
+    def __init__(self, major, minor, settings):
+        super().__init__(major, minor)
+        self.Settings = type("Settings", (), {"get_default": staticmethod(lambda: settings)})
+
+
+class SystemPreferenceBridgeTests(unittest.TestCase):
+    def test_unspecified_system_preferences_keep_the_default_dark_appearance(self):
+        settings = FakeSettings("unsupported", "unsupported")
+        provider = FakeProvider()
+        gtk = PreferenceGtk(4, 20, settings)
+
+        retained = control_center_app._apply_system_preferences(gtk, provider)
+
+        self.assertIs(retained, settings)
+        self.assertEqual(provider.values["prefers-color-scheme"], "dark")
+        self.assertEqual(provider.values["prefers-contrast"], "normal")
+        self.assertIn("notify::gtk-interface-color-scheme", settings.handlers)
+        self.assertIn("notify::gtk-interface-contrast", settings.handlers)
+
+    def test_explicit_light_preference_is_forwarded_to_css_provider(self):
+        gtk_type = PreferenceGtk.InterfaceColorScheme
+        settings = FakeSettings(gtk_type.LIGHT, "unsupported")
+        provider = FakeProvider()
+
+        control_center_app._apply_system_preferences(
+            PreferenceGtk(4, 20, settings), provider
+        )
+
+        self.assertEqual(provider.values["prefers-color-scheme"], gtk_type.LIGHT)
+        self.assertEqual(provider.values["prefers-contrast"], "normal")
+
+    def test_explicit_high_contrast_preference_is_forwarded_to_css_provider(self):
+        contrast_type = PreferenceGtk.InterfaceContrast
+        settings = FakeSettings("unsupported", contrast_type.MORE)
+        provider = FakeProvider()
+
+        control_center_app._apply_system_preferences(
+            PreferenceGtk(4, 20, settings), provider
+        )
+
+        self.assertEqual(provider.values["prefers-color-scheme"], "dark")
+        self.assertEqual(provider.values["prefers-contrast"], contrast_type.MORE)
+
+    def test_preference_changes_update_the_stylesheet_provider_live(self):
+        scheme_type = PreferenceGtk.InterfaceColorScheme
+        contrast_type = PreferenceGtk.InterfaceContrast
+        settings = FakeSettings("unsupported", "unsupported")
+        provider = FakeProvider()
+
+        control_center_app._apply_system_preferences(
+            PreferenceGtk(4, 20, settings), provider
+        )
+        settings.change("gtk-interface-color-scheme", scheme_type.LIGHT)
+        settings.change("gtk-interface-contrast", contrast_type.MORE)
+
+        self.assertEqual(provider.values["prefers-color-scheme"], scheme_type.LIGHT)
+        self.assertEqual(provider.values["prefers-contrast"], contrast_type.MORE)
+
+        settings.change("gtk-interface-color-scheme", scheme_type.DARK)
+        settings.change("gtk-interface-contrast", "unsupported")
+        self.assertEqual(provider.values["prefers-color-scheme"], scheme_type.DARK)
+        self.assertEqual(provider.values["prefers-contrast"], contrast_type.NO_PREFERENCE)
+
+    def test_older_gtk_does_not_attempt_to_read_new_system_properties(self):
+        settings = FakeSettings("unsupported", "unsupported")
+        provider = FakeProvider()
+        retained = control_center_app._apply_system_preferences(
+            PreferenceGtk(4, 19, settings), provider
+        )
+        self.assertIsNone(retained)
+        self.assertEqual(provider.values, {})
+
+
 if __name__ == "__main__":
     unittest.main()
