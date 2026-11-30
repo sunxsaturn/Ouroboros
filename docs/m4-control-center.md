@@ -267,9 +267,15 @@ workstation. The existing dark-mode visual acceptance remains unchanged.
 
 ## Alpha.67 physical validation
 
-Physical CI run #268 passed on the self-hosted Arch workstation. All 209
+Physical CI run #271 passed on the self-hosted Arch workstation. All 210
 automated tests passed, including the GTK-version gate, relative typography,
-light palette and high-contrast stylesheet tests. Manifest validation, the
+light palette, high-contrast styles and installed GTK CSS-provider parsing test. Manifest validation, the
 complete 15-application preflight, shell syntax, update-journal checks,
 Control Center deployment dry-run and all installer dry-runs passed. No system
 changes were applied.
+
+
+The installed GTK runtime accepted the version-gated stylesheet without CSS
+parsing errors. PyGObject emitted only its upstream deprecation notice for
+`Gtk.CssProvider.load_from_data`; this is non-fatal and is tracked for a
+future API cleanup.
