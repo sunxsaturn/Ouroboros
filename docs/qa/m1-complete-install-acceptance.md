@@ -1,10 +1,10 @@
-# M1/M1.1 Complete-Install Acceptance — Alpha.69
+# M1/M1.1 Complete-Install Acceptance — Alpha.71
 
 ## Purpose
 
 Alpha.69 adds a strict, read-only post-install acceptance check for the one fixed workstation application set. It closes an evidence gap in the earlier source preflight: finding packages in official repositories is not the same as proving that all declared applications were installed.
 
-Run the check only after the complete installer has finished on a separate clean/minimal Arch installation:
+Run the check only after the complete installer has finished on a freshly installed physical Arch system (the reference workstation may be reused after the owner performs the OS reinstall):
 
     python scripts/ci/host_m1_complete_acceptance.py
 
@@ -23,7 +23,7 @@ The check does not install or remove packages, upgrade Arch, add a Flatpak remot
 
 This checker proves installed-package completeness and declared source provenance. It does not prove that every application starts, authenticates, plays media, connects to audio devices, or runs a game successfully. Those are separate runtime checks below.
 
-Do not run install.sh --apply on the active workstation to imitate a clean install. A clean-install rehearsal requires a separate, disposable or dedicated Arch installation target. The existing self-hosted runner remains the working desktop and must not be overwritten for this test.
+Do not run install.sh --apply on the active workstation to imitate a clean install. The reference physical workstation may serve as the clean-install target after required personal data is backed up, the NVMe OS target is positively identified, and the separate SATA data disk is preserved. This is an owner-performed destructive OS reinstall; project scripts do not partition, format or perform it. `/mnt/storage` remains completely out of scope. The current self-hosted runner will be removed during reinstallation and must be registered again afterwards. Follow [the clean-reinstall rehearsal](clean-reinstall-rehearsal.md) before beginning.
 
 ## Application launch and integration checklist
 
@@ -51,4 +51,4 @@ Record each result and date in the physical acceptance evidence. A failed launch
 
 ## Acceptance status
 
-The Alpha.69 checker and its unit tests are repository artifacts; they do not constitute a clean-install rehearsal. M1/M1.1 remain open until a separate clean Arch installation passes this checker and the application-by-application runtime checklist.
+The Alpha.69 checker and its unit tests are repository artifacts; they do not constitute a clean-install rehearsal. M1/M1.1 remain open until the fresh physical Arch installation passes this checker and the application-by-application runtime checklist.

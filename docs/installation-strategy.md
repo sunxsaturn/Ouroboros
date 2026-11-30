@@ -14,6 +14,8 @@ The base operating system, package baseline and user desktop configuration have 
 
 This is a physical-workstation project. VM smoke-test reports are retained only as historical context; they are not an acceptance gate or a substitute for physical validation.
 
+The reference workstation may itself be used for the clean-install rehearsal after an owner-performed OS reinstall. Follow [Clean Reinstall Rehearsal](qa/clean-reinstall-rehearsal.md) before making any partition changes. Back up required data, identify the NVMe OS target by model and capacity, preserve the separate SATA data disk, and keep `/mnt/storage` out of scope. Reinstalling the OS retires the current self-hosted runner until it is safely re-registered.
+
 ## Stage B — project package baseline
 
 From the repository root on the newly installed Arch system:
