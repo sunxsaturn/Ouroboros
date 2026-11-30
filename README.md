@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.59` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 contains verified configuration backup/restore, adversarial recovery drills, failed-config-update rollback, best-effort diagnostics redaction, read-only package inventory and a journalled project-update flow. Alpha.57/58 real-host checks passed. Alpha.59 adds concurrent-update exclusion, abrupt-process-interruption recovery coverage and a consolidated read-only M3 desktop acceptance script. Physical CI passed 156/156 tests, manifest validation, shell syntax, native-audio preflight, journal CLI smoke checks and installer dry-runs. The final consolidated live-desktop acceptance is ready; no installer `--apply` workflow has been run. This alpha is not a production release.
+> **Status:** `0.1.0-alpha.60` — M0/M1 initial application-profile implementation is established. M1.1 source integrity is being hardened: the base installer now rejects non-official Pacman repositories and foreign base-package targets; application preflight verifies declared official repository availability, blocks foreign native targets, checks the official Flatpak package, restricts system remotes to Flathub, and validates installed Flatpak origins. The installer dry-run no longer invokes sudo. These Alpha.60 changes still require physical CI and live-machine acceptance; clean-install and application compatibility remain open. M2 physical evidence confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3's defined backup, recovery, diagnostics, private inventory and project-journal scope passed Physical CI #190 and consolidated read-only live-desktop acceptance on the Alpha.59 development line. Whole-system rollback and privileged apply paths are not claimed. This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -19,7 +19,7 @@ Native application packages are installed with repository-qualified `pacman` tar
 On a clean Arch installation, paste this as one command:
 
 ```bash
-sudo pacman -S --needed git python && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
+sudo pacman -S --needed extra/git extra/python && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
 ```
 
 The default `desktop` profile installs native Firefox and native audio applications. Other profiles are `communication`, `audio`, `gaming`, `communication-extras`, `all-applications` and `full`.
