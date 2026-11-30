@@ -2,19 +2,19 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Current version:** `0.1.0-alpha.70`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. M1/M1.1 clean-install repeatability and real application compatibility remain open. M2 physical hardware integration is substantially validated; an external-device Wake-on-LAN test remains. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
+> **Current version:** `0.1.0-alpha.71`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. M1/M1.1 clean-install repeatability and real application compatibility remain open. M2 physical hardware integration is substantially validated; an external-device Wake-on-LAN test remains. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
 
 ## Installation
 
 On a clean Arch installation, run this as one command:
 
 ```bash
-sudo pacman -S --needed extra/git core/python && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
+sudo pacman -S --needed extra/git core/python && git clone --depth=1 --branch m4/control-center-alpha.62 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && python scripts/ci/validate_manifest.py && bash install.sh --dry-run && bash install.sh --apply
 ```
 
 The installer has one fixed complete-workstation application set. It does not offer profiles, subsets or optional application groups. Run `bash install.sh --dry-run` first to inspect the plan. The apply path requires explicit confirmation.
 
-After completing a clean install on a separate target, run `python scripts/ci/host_m1_complete_acceptance.py` to verify that all 15 applications are installed from their approved sources. This is a read-only post-install package/source check, not an application launch test; see [M1/M1.1 acceptance](docs/qa/m1-complete-install-acceptance.md). Do not use `--apply` on the active desktop to imitate a clean install.
+After the owner performs a clean Arch OS installation on the reference physical workstation, run `python scripts/ci/host_m1_complete_acceptance.py` to verify that all 15 applications are installed from their approved sources. This is a read-only post-install package/source check, not an application launch test; see [M1/M1.1 acceptance](docs/qa/m1-complete-install-acceptance.md) and the [clean-reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md). The project installer does not partition or format disks. Protect personal data and the SATA data drive before reinstalling; `/mnt/storage` remains out of scope.
 
 ## Application delivery policy
 
@@ -57,7 +57,7 @@ See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md
 
 The milestones document is the source of truth for acceptance state and remaining gates: [project milestones](docs/milestones.md).
 
-The latest physical workstation evidence is recorded in [Physical Workstation Acceptance — 2026-11-30](docs/qa/physical-workstation-acceptance-2026-11-30.md). Alpha.70 adds five desktop/media utilities to the fixed official-Arch base manifest. After the operator installed them, Physical CI #310 confirmed all 40 base packages and all 15 applications on the live workstation from approved sources. Separate clean-install, application-runtime and external Wake-on-LAN gates remain open.
+The latest physical workstation evidence is recorded in [Physical Workstation Acceptance — 2026-11-30](docs/qa/physical-workstation-acceptance-2026-11-30.md). Alpha.70 adds five desktop/media utilities to the fixed official-Arch base manifest. After the operator installed them, Physical CI #310 confirmed all 40 base packages and all 15 applications on the live workstation from approved sources. The owner has made the reference workstation available for a controlled OS reinstall; the safe sequence is documented in the [clean-reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md). Application-runtime and external Wake-on-LAN gates remain open.
 
 The restricted self-hosted Arch runner validates manifests, all unit tests, application preflight, shell syntax, the update journal, Control Center deployment dry-run and installer dry-runs. A green CI result validates these checks; it does not prove that a clean install or every application works on fresh hardware.
 
@@ -65,6 +65,7 @@ The restricted self-hosted Arch runner validates manifests, all unit tests, appl
 - [Quality-assurance strategy](docs/quality-assurance.md)
 - [Runner security boundary](docs/runner-security.md)
 - [Physical hardware baseline](docs/hardware-baseline.md)
+- [Clean reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md)
 - [Installation strategy](docs/installation-strategy.md)
 
 ## Contributing
