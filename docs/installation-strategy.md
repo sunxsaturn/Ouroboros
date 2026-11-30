@@ -1,6 +1,6 @@
 # Arch Installation Strategy
 
-> **Supported user workflow:** use the one-command bootstrap in [installation.md](installation.md). The staged commands below describe lower-level component work and are not the normal complete-workstation installation path.
+> **Supported user workflow:** use the canonical one-command [`install.sh` launcher](installation.md). The staged commands below describe lower-level component work and are not the normal complete-workstation installation path.
 
 
 ## Why a staged installer
