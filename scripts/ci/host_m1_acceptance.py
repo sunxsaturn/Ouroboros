@@ -201,10 +201,10 @@ def verify_plan_only() -> None:
     base = run_read_only(["bash", str(ROOT / "scripts" / "install" / "install-base.sh"), "--dry-run"])
     require(base.returncode == 0 and "PLAN ONLY" in base.stdout,
             "The base installer dry-run did not remain plan-only.")
-    desktop = run_read_only(["python", str(ROOT / "scripts" / "install" / "install_applications.py"),
-                             "--dry-run", "--profile", "desktop", "--flatpak-will-be-installed"])
-    require(desktop.returncode == 0 and "PLAN ONLY" in desktop.stdout,
-            "The native desktop application dry-run did not pass.")
+    applications = run_read_only(["python", str(ROOT / "scripts" / "install" / "install_applications.py"),
+                                   "--dry-run", "--flatpak-will-be-installed"])
+    require(applications.returncode == 0 and "PLAN ONLY" in applications.stdout,
+            "The complete workstation application dry-run did not pass.")
     unified = run_read_only(["bash", str(ROOT / "install.sh"), "--dry-run"], timeout=45)
     require(unified.returncode == 0 and "PLAN ONLY" in unified.stdout,
             "The unified installer dry-run did not pass.")
@@ -225,7 +225,7 @@ def main() -> int:
     print(f"PASS: all {base_count} base packages are installed and none is classified as foreign.")
     print(f"PASS: all {native_total} native application targets exist in their declared official repositories; {native_installed} are installed.")
     print(f"PASS: system Flatpak policy inspected; {flatpak_installed} of {flatpak_total} fallbacks are installed from official Flathub.")
-    print("PASS: base, desktop application and unified installer dry-runs remained plan-only.")
+    print("PASS: base, complete workstation application and unified installer dry-runs remained plan-only.")
     print("No package, repository, service, mount, boot, or desktop configuration changes were performed.")
     print("No files were written and /mnt/storage was not accessed.")
     return 0
