@@ -103,14 +103,52 @@ class ApplicationManifestTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unknown application"):
                 install_applications.load_manifest(path)
 
-    def test_native_preflight_uses_only_official_pacman_database(self):
+    def test_native_preflight_uses_only_approved_repositories(self):
         selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
-             patch.object(install_applications, "run_check", side_effect=[False, True]):
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra", "multilib"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
+             patch.object(install_applications, "run_check", side_effect=[True, False]):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertEqual(native, selected)
         self.assertFalse(flatpak)
         self.assertFalse(blockers)
+
+    def test_native_preflight_rejects_non_official_repositories(self):
+        selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra", "chaotic-aur"}, "unapproved Pacman repositories are enabled: chaotic-aur")), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
+             patch.object(install_applications, "run_check") as run:
+            native, flatpak, blockers = install_applications.preflight(selected)
+        self.assertFalse(native)
+        self.assertFalse(flatpak)
+        self.assertTrue(any("unapproved Pacman repositories" in item for item in blockers))
+        run.assert_not_called()
+
+    def test_installed_native_package_from_foreign_source_is_rejected(self):
+        selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=({"firefox"}, None)), \
+             patch.object(install_applications, "run_check", side_effect=[True, True]):
+            native, flatpak, blockers = install_applications.preflight(selected)
+        self.assertFalse(native)
+        self.assertTrue(any("foreign package" in item for item in blockers))
+
+    def test_official_package_source_is_verified_even_when_installed(self):
+        selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
+             patch.object(install_applications, "run_check", return_value=False):
+            native, flatpak, blockers = install_applications.preflight(selected)
+        self.assertFalse(native)
+        self.assertTrue(any("not available in the official extra repository" in item for item in blockers))
 
     def test_native_manifest_requires_an_official_repository(self):
         content = '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="sample"\nrepository="chaotic-aur"\n'
@@ -131,19 +169,44 @@ class ApplicationManifestTests(unittest.TestCase):
     def test_native_package_missing_from_official_repositories_blocks(self):
         selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
-             patch.object(install_applications, "run_check", side_effect=[False, False]):
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
+             patch.object(install_applications, "run_check", return_value=False):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertFalse(native)
         self.assertTrue(any("official extra repository" in item for item in blockers))
 
+    def test_empty_foreign_package_query_accepts_pacman_empty_result(self):
+        result = subprocess.CompletedProcess(
+            args=["pacman", "-Qm"], returncode=1, stdout="", stderr=""
+        )
+        with patch.object(install_applications, "run_output", return_value=result):
+            names, error = install_applications.foreign_package_names()
+        self.assertEqual(names, set())
+        self.assertIsNone(error)
+
+    def test_foreign_package_query_rejects_unexpected_failure(self):
+        result = subprocess.CompletedProcess(
+            args=["pacman", "-Qm"], returncode=1, stdout="", stderr="database error"
+        )
+        with patch.object(install_applications, "run_output", return_value=result):
+            names, error = install_applications.foreign_package_names()
+        self.assertEqual(names, set())
+        self.assertIsNotNone(error)
+
     def test_steam_requires_the_official_multilib_repository(self):
         selected = [{"name": "steam", "source": "official", "package": "steam", "repository": "multilib"}]
         with (patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"),
-              patch.object(install_applications, "run_check", side_effect=[False, False])):
+              patch.object(install_applications, "configured_pacman_repositories",
+                           return_value=({"core", "extra"}, None)),
+              patch.object(install_applications, "foreign_package_names", return_value=(set(), None)),
+              patch.object(install_applications, "run_check") as run):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertFalse(native)
         self.assertFalse(flatpak)
         self.assertTrue(any("[multilib]" in item for item in blockers))
+        run.assert_not_called()
 
     def test_flatpak_fallback_is_verified_before_native_transaction(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
@@ -158,12 +221,26 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertIn("remote-info", check.call_args_list[-1].args[0])
 
     def test_flathub_remote_url_is_verified(self):
-        with patch.object(install_applications.subprocess, "run") as run:
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
+             patch.object(install_applications.subprocess, "run") as run:
             run.return_value.returncode = 0
-            run.return_value.stdout = "flathub https://dl.flathub.org/repo/\n"
+            run.return_value.stdout = "flathub https://dl.flathub.org/repo/\\n"
             self.assertTrue(install_applications.flatpak_remote_configured())
-            run.return_value.stdout = "flathub https://mirror.example.invalid/repo/\n"
+            run.return_value.stdout = "flathub https://mirror.example.invalid/repo/\\n"
             self.assertFalse(install_applications.flatpak_remote_configured())
+
+    def test_flatpak_remote_parser_rejects_additional_system_remote(self):
+        result = subprocess.CompletedProcess(
+            args=["flatpak", "remotes"],
+            returncode=0,
+            stdout="flathub https://dl.flathub.org/repo/\\nthird-party https://example.invalid/\\n",
+            stderr="",
+        )
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
+             patch.object(install_applications, "run_output", return_value=result):
+            remotes, error = install_applications.flatpak_system_remotes()
+        self.assertIn("third-party", remotes)
+        self.assertIn("unapproved system Flatpak remotes", error)
 
     def test_existing_non_flathub_remote_named_flathub_is_rejected(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
@@ -176,9 +253,13 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_flatpak_fallback_can_bootstrap_from_official_arch_repo(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
-        with patch.object(install_applications.shutil, "which", side_effect=[None, "/usr/bin/pacman"]), \
+        with patch.object(install_applications.shutil, "which",
+                          side_effect=lambda name: "/usr/bin/pacman" if name == "pacman" else None), \
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
              patch.object(install_applications, "run_check", side_effect=[True, False]), \
-             patch.object(install_applications, "flatpak_remote_configured", return_value=False):
+             patch.object(install_applications, "flatpak_system_remotes", return_value=({}, None)):
             native, flatpak, blockers = install_applications.preflight(
                 selected, flatpak_will_be_installed=True
             )
@@ -189,12 +270,43 @@ class ApplicationManifestTests(unittest.TestCase):
     def test_flathub_lookup_failure_blocks_fallback(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
-             patch.object(install_applications, "flatpak_remote_configured", return_value=True), \
-             patch.object(install_applications, "run_check", return_value=False):
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
+             patch.object(install_applications, "flatpak_system_remotes",
+                          return_value=({"flathub": install_applications.FLATHUB_REPO_URL.rstrip("/")}, None)), \
+             patch.object(install_applications, "run_check", side_effect=[True, True, False, False]):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertEqual(flatpak, selected)
         self.assertFalse(native)
         self.assertTrue(any("unavailable" in item for item in blockers))
+
+    def test_flatpak_preflight_rejects_other_system_remotes(self):
+        selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
+             patch.object(install_applications, "flatpak_system_remotes",
+                          return_value=({"flathub": install_applications.FLATHUB_REPO_URL.rstrip("/"), "third-party": "https://example.invalid/"}, "unapproved system Flatpak remotes are enabled: third-party")), \
+             patch.object(install_applications, "run_check", side_effect=[True, True, False]):
+            native, flatpak, blockers = install_applications.preflight(selected)
+        self.assertFalse(native)
+        self.assertTrue(any("unapproved system Flatpak remotes" in item for item in blockers))
+
+    def test_installed_flatpak_from_non_flathub_origin_is_rejected(self):
+        selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
+             patch.object(install_applications, "flatpak_system_remotes",
+                          return_value=({"flathub": install_applications.FLATHUB_REPO_URL.rstrip("/")}, None)), \
+             patch.object(install_applications, "run_check", side_effect=[True, True, True]), \
+             patch.object(install_applications, "flatpak_app_origin", return_value=("third-party", None)):
+            native, flatpak, blockers = install_applications.preflight(selected)
+        self.assertFalse(native)
+        self.assertTrue(any("unapproved Flatpak origin" in item for item in blockers))
 
 
 if __name__ == "__main__":
