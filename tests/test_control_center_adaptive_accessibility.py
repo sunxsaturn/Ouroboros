@@ -235,7 +235,9 @@ class PreviewThemeTests(unittest.TestCase):
         provider = FakeProvider()
         gtk = PreferenceGtk(4, 20, settings)
 
-        control_center_app._apply_system_preferences(gtk, provider, settings)
+        control_center_app._apply_system_preferences(
+            gtk, provider, settings, listen_for_changes=False
+        )
         control_center_app._apply_preview_theme(gtk, provider, preview_light=True)
 
         self.assertEqual(
