@@ -114,3 +114,10 @@ The five additional packages verified on the physical host are now included in t
 Regression tests assert that all five remain in the fixed base set, that `hypridle` is not included, and that the plan-only base installer lists the additions without changing the host. The existing Physical CI workflow already targets the M4 integration branch.
 
 This is source integration, not yet clean-install proof. Official repository availability, full automated tests and the next live-host acceptance must pass before claiming that a fresh installation reproduces the additions. No idle daemon is enabled by this change. The existing no-screen-off/no-inactivity-lock policy remains mandatory.
+
+
+## Follow-up inventory reconciliation — 2026-11-30
+
+This report preserves the operator-supplied host observations above. A subsequent read-only Pacman inventory on the active self-hosted runner (Physical CI #309) found the following five proposed Alpha.70 base packages missing: `alsa-utils`, `awww`, `hyprlock`, `libva-utils` and `swaync`. The earlier host notes described these tools as installed, but the live inventory is the current machine-level evidence and takes precedence for acceptance. They are therefore treated as desired Alpha.70 base packages, not certified as currently installed. No package changes were applied by CI.
+
+The user-facing desktop policy remains unchanged: `hyprlock` is manual-only, `hypridle` remains excluded, and no automatic screen blanking or inactivity lock is introduced. Wallpaper integration remains separate; the protected `/mnt/storage` path was not accessed.
