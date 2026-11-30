@@ -27,7 +27,7 @@ class PackageInventoryTests(unittest.TestCase):
         results = [
             SimpleNamespace(stdout="bash 5.2-1\nlinux 6.12-1\nvim 9.1-1\n"),
             SimpleNamespace(stdout="bash\nvim\n"),
-            SimpleNamespace(stdout="vim 9.1-1\n"),
+            SimpleNamespace(stdout="vim 9.1-1\n", stderr="", returncode=0),
         ]
         with mock.patch.object(MODULE.subprocess, "run", side_effect=results) as run:
             inventory = MODULE.collect_inventory()
@@ -47,6 +47,30 @@ class PackageInventoryTests(unittest.TestCase):
         self.assertTrue(packages["vim"]["foreign_to_sync_databases"])
         self.assertEqual(inventory["source"], "local-pacman-read-only-queries")
 
+    def test_empty_foreign_query_is_a_valid_empty_set(self):
+        results = [
+            SimpleNamespace(stdout="bash 5.2-1\n"),
+            SimpleNamespace(stdout="bash\n"),
+            SimpleNamespace(stdout="", stderr="", returncode=1),
+        ]
+        with mock.patch.object(MODULE.subprocess, "run", side_effect=results) as run:
+            inventory = MODULE.collect_inventory()
+        self.assertEqual(inventory["package_count"], 1)
+        self.assertEqual(inventory["foreign_package_count"], 0)
+        self.assertFalse(inventory["packages"][0]["foreign_to_sync_databases"])
+        self.assertEqual(run.call_args_list[2].args[0], ["pacman", "-Qm"])
+        self.assertFalse(run.call_args_list[2].kwargs["check"])
+
+    def test_foreign_query_failure_with_diagnostic_is_rejected(self):
+        results = [
+            SimpleNamespace(stdout="bash 5.2-1\n"),
+            SimpleNamespace(stdout="bash\n"),
+            SimpleNamespace(stdout="", stderr="pacman database error", returncode=1),
+        ]
+        with mock.patch.object(MODULE.subprocess, "run", side_effect=results):
+            with self.assertRaises(subprocess.CalledProcessError):
+                MODULE.collect_inventory()
+
     def test_explicit_package_query_accepts_names_only(self):
         self.assertEqual(MODULE.package_names("bash\nvim\n", "explicit"), {"bash", "vim"})
 
@@ -54,7 +78,7 @@ class PackageInventoryTests(unittest.TestCase):
         results = [
             SimpleNamespace(stdout="bash 5.2-1\n"),
             SimpleNamespace(stdout="missing-package\n"),
-            SimpleNamespace(stdout=""),
+            SimpleNamespace(stdout="", stderr="", returncode=0),
         ]
         with mock.patch.object(MODULE.subprocess, "run", side_effect=results):
             with self.assertRaisesRegex(ValueError, "inconsistent"):

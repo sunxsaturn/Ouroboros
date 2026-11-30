@@ -61,12 +61,26 @@ def collect_inventory() -> dict:
     explicit_result = subprocess.run(
         ["pacman", "-Qqe"], check=True, capture_output=True, text=True
     )
+    # Pacman returns status 1 with no output when -Qm finds no foreign
+    # packages. Treat only that exact empty result as an empty set; retain
+    # fail-closed behavior for every other nonzero result.
     foreign_result = subprocess.run(
-        ["pacman", "-Qm"], check=True, capture_output=True, text=True
+        ["pacman", "-Qm"], check=False, capture_output=True, text=True
     )
+    if foreign_result.returncode == 1 and not foreign_result.stdout and not foreign_result.stderr:
+        foreign_output = ""
+    elif foreign_result.returncode == 0:
+        foreign_output = foreign_result.stdout
+    else:
+        raise subprocess.CalledProcessError(
+            foreign_result.returncode,
+            ["pacman", "-Qm"],
+            output=foreign_result.stdout,
+            stderr=foreign_result.stderr,
+        )
     installed = package_rows(all_result.stdout, "installed")
     explicit = package_names(explicit_result.stdout, "explicit")
-    foreign = set(package_rows(foreign_result.stdout, "foreign"))
+    foreign = set(package_rows(foreign_output, "foreign"))
     if not explicit.issubset(installed) or not foreign.issubset(installed):
         raise ValueError("Pacman returned inconsistent package inventory data.")
 
