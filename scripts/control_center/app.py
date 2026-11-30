@@ -108,6 +108,15 @@ def _stylesheet_for_gtk(Gtk) -> bytes:
     return CSS + CSS_PREFERENCES if supports_preferences else CSS
 
 
+def _load_stylesheet(provider, stylesheet: bytes):
+    """Use the non-deprecated GTK API where available, with a GTK 4.0 fallback."""
+    load_from_string = getattr(provider, "load_from_string", None)
+    if load_from_string is not None:
+        load_from_string(stylesheet.decode("utf-8"))
+    else:
+        provider.load_from_data(stylesheet)
+
+
 def _apply_system_preferences(Gtk, provider, settings=None, listen_for_changes=True):
     """Bridge GTK's desktop preferences into this app's CSS media-query provider."""
     try:
@@ -271,7 +280,7 @@ class ControlCenterApplication:
         display = self.Gdk.Display.get_default()
         if display is not None:
             provider = Gtk.CssProvider()
-            provider.load_from_data(_stylesheet_for_gtk(Gtk))
+            _load_stylesheet(provider, _stylesheet_for_gtk(Gtk))
             self._css_provider = provider
             self._css_preferences_settings = _apply_system_preferences(
                 Gtk, provider, listen_for_changes=not self.preview_light
