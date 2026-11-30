@@ -138,7 +138,7 @@ def verify_base_manifest(installed: set[str], foreign: set[str]) -> int:
     foreign_targets = set(packages) & foreign
     require(
         not missing,
-        "Required base packages are not installed: " + ", ".join(sorted(missing)),
+        "required base packages are not installed: " + ", ".join(sorted(missing)),
     )
     require(
         not foreign_targets,
