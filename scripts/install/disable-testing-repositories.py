@@ -39,7 +39,7 @@ def disable_testing_repositories(path: Path = Path("/etc/pacman.conf")) -> bool:
         raise ValueError("Pacman configuration must be a regular, non-symlink file")
     if not os.access(path, os.R_OK | os.W_OK):
         raise PermissionError("Pacman configuration is not readable and writable")
-    original = path.read_text(encoding="utf-8")
+    original = path.read_bytes().decode("utf-8")
     updated = sanitized_config(original)
     if updated == original:
         return False
