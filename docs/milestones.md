@@ -1,10 +1,10 @@
 | Milestone | Scope | Exit evidence | Status |
 |---|---|---|---|
 | M0 | Installer foundation, safety policies, tests and physical-runner CI | Main-branch CI passes; physical desktop boots into Hyprland | Complete |
-| M1 | Initial application-profile integration | Profile/schema tests and physical-runner checks | Complete: initial implementation validated |
-| M1.1 | Native-first application layer | Repository-qualified `core`/`extra`/`multilib` packages; Flathub fallback prevalidated before native install; AUR forbidden; permissions, updates and physical compatibility tested | In progress — implementation and CI validated; clean-install and compatibility acceptance remain |
+| M1 | Initial application-profile integration | Profile/schema tests, installer dry-run and physical-runner checks | Implemented; M1.1 source-integrity and live compatibility checks being revalidated |
+| M1.1 | Native-first application layer | Only official `core`/`extra`/`multilib` Pacman repositories; installed native targets not foreign; Flathub only from the official remote with verified installed origin; AUR forbidden; clean-install and application compatibility evidence | In progress — Alpha.60 source-provenance hardening implemented; physical CI and live-machine acceptance pending |
 | M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — physical hardware evidence and functional audio confirmed; external magic-packet wake test remains |
-| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-config-update rollback, project-update journal, and redacted diagnostics | In progress — Alpha.57/58 real-host checks passed; Alpha.59 Physical CI passed (156 tests plus manifest, shell, preflight, journal CLI and installer dry-runs); consolidated one-pass read-only desktop acceptance is ready |
+| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-config-update rollback, project-update journal, and redacted diagnostics | Defined Alpha.59 scope passed: Physical CI #190 (156 tests) and consolidated read-only live-desktop acceptance; whole-system rollback and privileged apply paths remain unclaimed |
 | M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Pending |
 | M5 | Dark-fantasy visual refinement | Performance and accessibility checks | Pending |
 | M6 | Wallpaper system | Independent, non-AI source and palette tests | Deferred |
@@ -176,3 +176,31 @@ Physical CI run 186 passed: **156/156 tests**, manifest validation (33 unique ba
 packages), native-audio preflight, shell syntax, project-update CLI smoke tests,
 and installer component dry-runs. The final consolidated live-desktop acceptance
 is prepared for the owner-operated final gate.
+
+## M1 / M1.1 — Alpha.60 provenance and dry-run hardening
+
+The base installer now validates the configured Pacman repository set before
+its first system-upgrade transaction, rejecting repositories outside
+`core`, `extra` and `multilib`. Every base manifest package is checked
+against the enabled official sync databases, and a manifest target that is
+listed as foreign by Pacman blocks the operation. These are source-policy
+checks, not cryptographic proof of a package's original installation history.
+
+Application preflight validates each declared native package against its
+specified official repository even when the package is already installed. It
+rejects foreign native targets and non-approved Pacman repositories. When
+Flatpak fallbacks are selected, it verifies the official Arch Flatpak package,
+restricts the system-wide remote set to canonical Flathub, and checks that an
+installed fallback reports Flathub as its origin. A clean-install path where
+Flatpak is not installed yet is treated as a planned official package only
+when `extra/flatpak` is available.
+
+The unified installer dry-run no longer invokes the base package dry-run
+through sudo. It runs as the normal desktop user and performs no package,
+service, disk, mount, boot, or configuration change.
+
+Alpha.60 automated and physical-runner validation is still pending. These
+checks do not establish successful clean installation or full application
+compatibility. Live-machine acceptance must separately confirm the current
+Pacman repository list, installed base targets, selected application sources,
+Flatpak remotes and origins, and the complete plan-only installer workflow.
