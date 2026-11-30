@@ -195,6 +195,7 @@ class SystemManagerBoundaryTests(unittest.TestCase):
         self.assertTrue(flow.homogeneous)
         self.assertEqual(flow.selection_mode, FakeGtk.SelectionMode.NONE)
         self.assertEqual(len(flow.children), 1)
+        self.assertTrue(flow.children[0].children[1].selectable)
 
     def test_refresh_preserves_selected_navigation_page(self):
         class Page:
