@@ -1,0 +1,38 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 36,
+  "spacing": 8,
+  "modules-left": ["hyprland/workspaces"],
+  "modules-center": ["clock"],
+  "modules-right": ["cpu", "memory", "custom/audio", "tray"],
+  "hyprland/workspaces": {
+    "disable-scroll": true,
+    "all-outputs": true,
+    "format": "{name}",
+    "on-click": "activate"
+  },
+  "clock": {
+    "format": "{:%a %d %b  %H:%M}",
+    "tooltip-format": "{:%A, %d %B %Y  %H:%M:%S}"
+  },
+  "cpu": {
+    "interval": 3,
+    "format": "CPU {usage}%"
+  },
+  "memory": {
+    "interval": 5,
+    "format": "RAM {}%"
+  },
+  "custom/audio": {
+    "exec": "@PYTHON@ @CUSTOMIZATION_ROOT@/scripts/customization/audio.py --status",
+    "return-type": "json",
+    "interval": 3,
+    "on-click": "@PYTHON@ @CUSTOMIZATION_ROOT@/scripts/customization/audio.py --menu",
+    "tooltip": true,
+    "escape": true
+  },
+  "tray": {
+    "spacing": 8
+  }
+}
