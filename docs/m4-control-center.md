@@ -186,3 +186,12 @@ All 199 automated tests passed, including the four keyboard-action tests.
 Manifest validation, the complete 15-application preflight, shell syntax,
 project-update journal checks, Control Center deployment dry-run and all
 installer dry-runs completed successfully. No system changes were applied.
+
+
+## Alpha.65 live keyboard acceptance — 2026-11-30
+
+The user deployed the Alpha.65 application-menu update on the Arch workstation
+and confirmed that all six shortcuts work: Ctrl+1 through Ctrl+5 navigate to
+the five corresponding pages, and Ctrl+R refreshes status. This completes the
+Alpha.65 live interaction acceptance. It does not constitute a screen-reader,
+high-contrast, or text-scaling review.
