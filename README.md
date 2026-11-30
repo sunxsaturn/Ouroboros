@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Current version:** `0.1.0-alpha.72`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. One fresh physical clean-install and package/source acceptance run passed on 2026-11-30 (40/40 base packages and 15/15 applications); individual GUI/runtime compatibility remains open. M2 physical hardware integration is substantially validated; an external-device Wake-on-LAN test remains. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
+> **Current version:** `0.1.0-alpha.73`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. One fresh physical clean-install and package/source acceptance run passed on 2026-11-30 (40/40 base packages and 15/15 applications); application runtime checks are progressing. M5 now includes global light/dark appearance and unified application customization. M2 physical hardware integration is substantially validated; an external-device Wake-on-LAN test remains. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
 
 ## Installation
 
@@ -66,6 +66,7 @@ The restricted self-hosted Arch runner validates manifests, all unit tests, appl
 - [Runner security boundary](docs/runner-security.md)
 - [Physical hardware baseline](docs/hardware-baseline.md)
 - [Clean reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md)
+- [M5 visual customization and unified application appearance](docs/m5-visual-customization.md)
 - [Fresh clean-install package acceptance](docs/qa/clean-install-package-acceptance-2026-11-30.md)
 - [Installation strategy](docs/installation-strategy.md)
 
