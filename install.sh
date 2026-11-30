@@ -52,8 +52,8 @@ for required in scripts/install/install-base.sh scripts/install/install_applicat
         exit 4
     fi
 done
-if ! command -v sudo >/dev/null 2>&1; then
-    echo "Refusing: sudo is required for package installation and system service setup." >&2
+if [[ "$MODE" == "--apply" ]] && ! command -v sudo >/dev/null 2>&1; then
+    echo "Refusing: sudo is required for the approved package and system-service operations." >&2
     exit 3
 fi
 
@@ -61,7 +61,7 @@ APP_ARGS=(--profile "$PROFILE" --flatpak-will-be-installed)
 
 if [[ "$MODE" == "--dry-run" ]]; then
     echo "PLAN ONLY — no packages, files, disks, or services will be changed."
-    sudo bash "$ROOT/scripts/install/install-base.sh" --dry-run
+    bash "$ROOT/scripts/install/install-base.sh" --dry-run
     python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
     python "$ROOT/scripts/maintenance/project-update-transaction.py" --profile "$PROFILE"
     bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
