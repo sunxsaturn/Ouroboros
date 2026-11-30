@@ -36,7 +36,8 @@ class PackageInventoryTests(unittest.TestCase):
             [call.args[0] for call in run.call_args_list],
             [["pacman", "-Q"], ["pacman", "-Qqe"], ["pacman", "-Qm"]],
         )
-        self.assertTrue(all(call.kwargs["check"] for call in run.call_args_list))
+        self.assertTrue(all(call.kwargs["check"] for call in run.call_args_list[:2]))
+        self.assertFalse(run.call_args_list[2].kwargs["check"])
         self.assertTrue(all(call.kwargs["capture_output"] for call in run.call_args_list))
         self.assertEqual(inventory["package_count"], 3)
         self.assertEqual(inventory["explicit_package_count"], 2)
