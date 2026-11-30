@@ -441,14 +441,14 @@ class ControlCenterApplication:
             if visible_page in self.pages:
                 self.stack.set_visible_child_name(visible_page)
             _announce_accessible(
-                self.window,
+                getattr(self, "window", None),
                 self.Gtk,
                 f"Status refresh complete. {len(self.snapshot.items)} status items updated.",
             )
         except ReadOnlyError as exc:
             print(str(exc), file=sys.stderr)
             _announce_accessible(
-                self.window,
+                getattr(self, "window", None),
                 self.Gtk,
                 "Status refresh failed. Existing status information may be out of date.",
             )
