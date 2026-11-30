@@ -186,6 +186,67 @@ class ProjectUpdateTransactionTests(unittest.TestCase):
         self.assertIn("read-only", output.getvalue())
         self.assertEqual(record_path.read_bytes(), before)
 
+
+    def test_active_update_lock_blocks_second_writer_and_releases_on_close(self):
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            directory_fd = MODULE.open_transaction_directory(self.home, create=True)
+            first_lock = MODULE.acquire_transaction_lock(directory_fd)
+            try:
+                with self.assertRaises(MODULE.BACKUP.SafetyError):
+                    MODULE.acquire_transaction_lock(directory_fd)
+            finally:
+                os.close(first_lock)
+            second_lock = MODULE.acquire_transaction_lock(directory_fd)
+            os.close(second_lock)
+            os.close(directory_fd)
+
+        lock_path = self.home / MODULE.TRANSACTION_RELATIVE / MODULE.LOCK_FILENAME
+        self.assertTrue(lock_path.is_file())
+        self.assertEqual(stat.S_IMODE(lock_path.stat().st_mode), 0o600)
+
+    def test_update_lock_refuses_symlink_without_touching_target(self):
+        directory = self.home / MODULE.TRANSACTION_RELATIVE
+        directory.mkdir(parents=True)
+        directory.chmod(0o700)
+        target = self.home / "lock-target"
+        target.write_text("untouched", encoding="utf-8")
+        (directory / MODULE.LOCK_FILENAME).symlink_to(target)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            directory_fd = MODULE.open_transaction_directory(self.home, create=True)
+            try:
+                with self.assertRaises(MODULE.BACKUP.SafetyError):
+                    MODULE.acquire_transaction_lock(directory_fd)
+            finally:
+                os.close(directory_fd)
+        self.assertEqual(target.read_text(encoding="utf-8"), "untouched")
+
+    def test_failed_final_config_deployment_is_recorded_as_partial_failure(self):
+        commands = []
+
+        def runner(command, **kwargs):
+            commands.append(" ".join(command))
+            if "config-deploy-transaction.py" in " ".join(command):
+                return SimpleNamespace(returncode=4)
+            return SimpleNamespace(returncode=0)
+
+        result = self.run_transaction(
+            runner=runner,
+            inventory_capture=lambda: {"record": "pacman-before.json", "package_count": 535},
+        )
+        self.assertEqual(result, 4)
+        self.assertTrue("config-deploy-transaction.py" in commands[-1])
+        record = json.loads(self.records()[0].read_text(encoding="utf-8"))
+        self.assertEqual(record["status"], "partial_failure")
+        self.assertTrue(record["partial_changes_possible"])
+        config_step = record["steps"][-1]
+        self.assertEqual(config_step["name"], "hyprland_config_deployment")
+        self.assertEqual(config_step["status"], "failed")
+        self.assertTrue(all(step["status"] == "completed" for step in record["steps"][:-1]))
+        self.assertIn(
+            "The Hyprland Lua config is deployed last",
+            record["rollback_policy"]["config_scope"],
+        )
+
     def test_status_with_no_journal_is_read_only(self):
         output = StringIO()
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):

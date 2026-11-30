@@ -9,6 +9,7 @@ and rollback transaction.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import importlib.util
 import json
 import os
@@ -37,6 +38,7 @@ BACKUP = load_module("project_update_backup", HERE / "backup-recovery.py")
 PACKAGES = load_module("project_update_packages", HERE / "package-inventory.py")
 
 TRANSACTION_RELATIVE = Path(".local/share/arch-hyprland-desktop/project-transactions")
+LOCK_FILENAME = ".project-update.lock"
 PROFILE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 STEP_NAMES = (
     "application_preflight",
@@ -137,6 +139,36 @@ def _existing_record_is_safe(directory_fd: int, filename: str) -> None:
             raise BACKUP.SafetyError("Existing transaction record is not a private regular file.")
     finally:
         os.close(fd)
+
+
+
+def acquire_transaction_lock(directory_fd: int) -> int:
+    """Hold an advisory exclusive lock so two installers cannot overlap."""
+    flags = (
+        os.O_RDWR
+        | os.O_CREAT
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    try:
+        fd = os.open(LOCK_FILENAME, flags, 0o600, dir_fd=directory_fd)
+    except OSError as exc:
+        raise BACKUP.SafetyError("Project-update lock file is unsafe or unavailable.") from exc
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+            raise BACKUP.SafetyError("Project-update lock must be an owner-owned regular file.")
+        os.fchmod(fd, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise BACKUP.SafetyError(
+                "Another project update is already running; inspect status and retry after it exits."
+            ) from exc
+        return fd
+    except Exception:
+        os.close(fd)
+        raise
 
 
 def write_record(directory_fd: int, record: dict) -> None:
@@ -275,8 +307,10 @@ def execute_transaction(
     directory_fd = open_transaction_directory(home, create=True)
     if directory_fd is None:
         raise BACKUP.SafetyError("Could not open private transaction storage.")
-    record = new_record(profile)
+    lock_fd = None
     try:
+        lock_fd = acquire_transaction_lock(directory_fd)
+        record = new_record(profile)
         write_record(directory_fd, record)
         print(f"Project transaction {record['transaction_id']} started.")
 
@@ -402,6 +436,8 @@ def execute_transaction(
         print("No reboot was initiated.")
         return 0
     finally:
+        if lock_fd is not None:
+            os.close(lock_fd)
         os.close(directory_fd)
 
 
