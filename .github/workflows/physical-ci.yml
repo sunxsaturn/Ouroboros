@@ -14,6 +14,7 @@ on:
       - m4/control-center-keyboard-alpha.65
       - m4/control-center-focus-alpha.66
       - m4/control-center-adaptive-accessibility-alpha.67
+      - m4/control-center-contrast-preview-alpha.68-rebased
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
