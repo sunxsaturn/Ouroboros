@@ -1,4 +1,4 @@
-# M4 Control Center and System Manager — Alpha.63
+# M4 Control Center and System Manager — Alpha.64
 
 ## Scope
 
@@ -26,6 +26,24 @@ Safe command-line checks are also available without opening a window:
 
 The dry-run prints the launch plan without importing GTK or executing probes.
 The check mode collects the read-only status model but does not open a window.
+
+## Responsive layout and accessibility foundation — Alpha.64
+
+The status cards now use a GTK4 FlowBox with one or two columns according to
+the available content width. The navigation sidebar has its own bounded
+scrolling area so longer page lists remain reachable without consuming the
+status page's scroll position. The refresh control has a visible text label,
+and status values can be selected for copying.
+
+Refreshing rebuilds the read-only status cards while preserving the currently
+selected page. The System Manager's read-only boundary notice is built through
+one shared page-construction path so initial display and refreshed display stay
+consistent.
+
+These are accessibility and usability foundations, not a claim of complete
+accessibility conformance. Screen-reader behavior, keyboard-only navigation,
+high-contrast/system-theme behavior, text scaling and narrow-window rendering
+still require review in a real desktop session.
 
 ## User-local application-menu deployment — Alpha.63
 
@@ -60,7 +78,7 @@ are modified by this deployment step.
 
 The installer dry-run only reports this planned deployment. It does not create
 directories, files, symlinks or application-menu entries. The deployment is
-performed only after the user confirms `./install.sh --apply` and the
+performed only after the user confirms `bash install.sh --apply` and the
 journaled system transaction has completed successfully.
 ## Security boundary
 
@@ -94,10 +112,11 @@ refusal, monitor parsing, private journal-path suppression, GTK-free dry-run,
 and the absence of privileged actions. CI tests the backend without requiring
 a graphical session.
 
-M4 is not complete at Alpha.62. A real-session GUI smoke test, accessibility
-review, privilege-boundary review and recovery integration remain separate
-acceptance gates. Alpha.63 adds a user-local application-menu deployment path;
-its installer integration still requires CI and live-host acceptance.
+M4 remains in progress at Alpha.64. The live application-menu deployment and
+launch are confirmed on the user's Arch workstation. Responsive layout and
+basic accessibility affordances have been added, but screen-reader, keyboard-only,
+high-contrast, text-scaling and narrow-window review remain open. Privilege-boundary
+review and recovery integration remain separate acceptance gates.
 
 
 ## Live-host CLI acceptance — 2026-11-30
@@ -108,9 +127,10 @@ On the active Arch workstation, both CLI modes passed:
 - `--check` collected **12 read-only status items** successfully and reported
   that no state-changing operation is available.
 
-This verifies the status backend against the live host. It does not yet verify
-the graphical window, theme rendering, keyboard navigation, screen-reader
-accessibility or GUI refresh behavior.
+This verifies the status backend against the live host. Subsequent Alpha.62/63
+physical session checks confirmed the GUI opens and exposes all five pages; Alpha.63
+confirmed application-menu launch. Alpha.64 layout and refresh changes still need
+live-session review, including keyboard navigation and screen-reader accessibility.
 
 
 ## Physical CI — passed
@@ -119,3 +139,11 @@ Physical CI run #216 passed on the stacked M4 branch. The workflow completed
 manifest validation, all unit tests, the complete application-set preflight,
 shell syntax checks, project-update journal CLI checks in a disposable home,
 and installer dry-runs without privileges.
+
+
+## Alpha.64 automated coverage
+
+Regression tests exercise responsive one-to-two-column FlowBox constraints,
+non-selectable cards, and preservation of the selected navigation page during
+refresh. The UI remains read-only; no package, service, disk, mount or privileged
+operation was added.
