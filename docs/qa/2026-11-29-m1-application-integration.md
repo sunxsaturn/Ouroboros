@@ -30,7 +30,7 @@ The default `desktop` profile preflight reported Firefox as already installed an
 
 The clean-install path has not been validated. Actual application installation and launch checks must be performed only on a separate clean Arch installation or after explicit user approval; they are not inferred from this CI evidence.
 
-## Alpha.60 — native-first source-integrity revalidation (pending)
+## Alpha.60 — native-first source-integrity revalidation
 
 The Alpha.9 evidence above records the original application-profile implementation,
 not a clean-install or end-to-end compatibility acceptance. Alpha.60 strengthens
@@ -47,9 +47,23 @@ source validation before the installer can proceed:
   when official `extra/flatpak` is available.
 - `install.sh --dry-run` no longer invokes the base package dry-run through sudo.
 
-**Validation status:** automated runner validation and physical live-machine M1
-acceptance are pending. No application installation, package transaction, system
-upgrade, service change, mount operation or reboot has been run as part of Alpha.60.
-These source-policy checks do not prove a package's historical provenance or
-application runtime compatibility. A successful clean-install and app-by-app
-compatibility assessment remain separate gates.
+**Physical CI #199 passed** on commit `8563035ad527d2225ab6e057ccf6b9831cb02ea3`:
+175/175 automated tests, manifest validation (33 unique base packages), native-audio
+preflight, shell syntax, project-update CLI smoke tests in a disposable home, and
+installer component dry-runs. See [Physical CI #199](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46335033180).
+
+The consolidated read-only live-host acceptance is:
+`python scripts/ci/host_m1_acceptance.py`.
+
+It checks the active Arch user context, enabled official Pacman repositories, base
+package presence/classification, declared native package availability, system
+Flatpak remote/origin policy, and the base, desktop-app and unified installer
+dry-runs. It emits counts and pass/fail statements only. It does not install or
+upgrade packages, add a remote, modify services, mounts, boot or desktop
+configuration, or write files.
+
+**Live-host acceptance is pending.** No application installation, package
+transaction, system upgrade, service change, mount operation or reboot has been
+run as part of Alpha.60. These source-policy checks do not prove a package's
+historical provenance or application runtime compatibility. Clean-install
+repeatability and app-by-app compatibility remain separate gates.
