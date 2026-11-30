@@ -26,15 +26,15 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertEqual(fallback, {"heroic-games-launcher", "discord", "whatsie", "rpcs3"})
 
     def test_single_fixed_workstation_set_contains_every_application(self):
-        self.assertEqual(set(self.manifest["profiles"]), {"desktop"})
-        selected = install_applications.resolve_profile(self.manifest, "desktop")
+        self.assertEqual(set(self.manifest), {"workstation", "packages"})
+        selected = install_applications.resolve_applications(self.manifest)
         names = {item["name"] for item in selected}
         self.assertEqual(names, set(self.manifest["packages"]))
         self.assertEqual(len(selected), len(self.manifest["packages"]))
         self.assertEqual(len(names), 15)
 
     def test_complete_set_includes_native_amd_gaming_support_and_all_fallbacks(self):
-        selected = install_applications.resolve_profile(self.manifest, "desktop")
+        selected = install_applications.resolve_applications(self.manifest)
         by_name = {item["name"]: item for item in selected}
         self.assertEqual(by_name["steam-32bit-mesa"]["package"], "lib32-mesa")
         self.assertEqual(by_name["steam-32bit-vulkan-radeon"]["package"], "lib32-vulkan-radeon")
@@ -54,7 +54,7 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_manifest_rejects_aur_and_unknown_sources(self):
         for source in ("aur", "git", "official-untrusted"):
-            content = f'[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="{source}"\npackage="sample"\n'
+            content = f'[workstation]\npackages=["sample"]\n[packages.sample]\nsource="{source}"\npackage="sample"\n'
             with self.subTest(source=source), tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / "applications.toml"
                 path.write_text(content, encoding="utf-8")
@@ -63,8 +63,8 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_native_records_require_package_names_and_no_flatpak_fields(self):
         cases = [
-            '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="../bad"\n',
-            '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="firefox"\napp_id="org.example.App"\n',
+            '[workstation]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="../bad"\n',
+            '[workstation]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="firefox"\napp_id="org.example.App"\n',
         ]
         for content in cases:
             with self.subTest(content=content), tempfile.TemporaryDirectory() as directory:
@@ -75,8 +75,8 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_flatpak_records_require_valid_ids_and_branches(self):
         cases = [
-            '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="flatpak"\napp_id="invalid"\n',
-            '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="flatpak"\napp_id="org.example.App"\nbranch="../unsafe"\n',
+            '[workstation]\npackages=["sample"]\n[packages.sample]\nsource="flatpak"\napp_id="invalid"\n',
+            '[workstation]\npackages=["sample"]\n[packages.sample]\nsource="flatpak"\napp_id="org.example.App"\nbranch="../unsafe"\n',
         ]
         for content in cases:
             with self.subTest(content=content), tempfile.TemporaryDirectory() as directory:
@@ -86,7 +86,7 @@ class ApplicationManifestTests(unittest.TestCase):
                     install_applications.load_manifest(path)
 
     def test_fixed_workstation_set_has_no_duplicate_applications(self):
-        selected = install_applications.resolve_profile(self.manifest, "desktop")
+        selected = install_applications.resolve_applications(self.manifest)
         names = [item["name"] for item in selected]
         self.assertEqual(len(names), len(set(names)))
 
@@ -99,16 +99,36 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("unrecognized arguments: --profile", result.stderr)
 
-    def test_unknown_profile_and_cycles_are_rejected(self):
-        with self.assertRaisesRegex(ValueError, "unknown profile"):
-            install_applications.resolve_profile(self.manifest, "does-not-exist")
-        data = {"profiles": {"one": {"includes": ["two"]}, "two": {"includes": ["one"]}},
-                "packages": {"sample": {"source": "official", "package": "sample"}}}
-        with self.assertRaisesRegex(ValueError, "cycle"):
-            install_applications.resolve_profile(data, "one")
+    def test_legacy_profile_schema_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "applications.toml"
+            path.write_text(
+                '[profiles.desktop]\\npackages=["sample"]\\n'
+                '[packages.sample]\\nsource="official"\\npackage="sample"\\nrepository="extra"\\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "one fixed workstation set"):
+                install_applications.load_manifest(path)
+
+    def test_fixed_workstation_schema_rejects_duplicates_and_unselected_records(self):
+        duplicate = (
+            '[workstation]\\npackages=["sample","sample"]\\n'
+            '[packages.sample]\\nsource="official"\\npackage="sample"\\nrepository="extra"\\n'
+        )
+        unselected = (
+            '[workstation]\\npackages=["sample"]\\n'
+            '[packages.sample]\\nsource="official"\\npackage="sample"\\nrepository="extra"\\n'
+            '[packages.other]\\nsource="official"\\npackage="other"\\nrepository="extra"\\n'
+        )
+        for payload, expected in ((duplicate, "duplicate"), (unselected, "every declared application")):
+            with self.subTest(expected=expected), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "applications.toml"
+                path.write_text(payload, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, expected):
+                    install_applications.load_manifest(path)
 
     def test_manifest_rejects_unknown_application_reference(self):
-        content = '[profiles.demo]\npackages=["missing"]\n[packages.present]\nsource="official"\npackage="present"\nrepository="extra"\n'
+        content = '[workstation]\npackages=["missing"]\n[packages.present]\nsource="official"\npackage="present"\nrepository="extra"\n'
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "applications.toml"
             path.write_text(content, encoding="utf-8")
@@ -163,7 +183,7 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertTrue(any("not available in the official extra repository" in item for item in blockers))
 
     def test_native_manifest_requires_an_official_repository(self):
-        content = '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="sample"\nrepository="chaotic-aur"\n'
+        content = '[workstation]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="sample"\nrepository="chaotic-aur"\n'
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "applications.toml"
             path.write_text(content, encoding="utf-8")
