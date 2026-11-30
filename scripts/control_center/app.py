@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""GTK4 read-only Control Center for Arch Hyprland Desktop."""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from control_center.system_manager import ReadOnlyError, StatusItem, collect_snapshot  # noqa: E402
+
+
+CSS = b"""
+window, .app-shell { background: #0b0e16; color: #edf1fb; }
+headerbar { background: #101625; color: #edf1fb; border-bottom: 1px solid #29334c; }
+.app-title { color: #f5f7ff; font-size: 18px; font-weight: 700; }
+.app-subtitle { color: #a8b4ce; font-size: 12px; }
+.sidebar { background: #101625; padding: 12px; min-width: 190px; }
+.sidebar row { border-radius: 8px; padding: 8px; }
+.sidebar row:selected { background: #272b50; color: #ffffff; }
+.page { padding: 24px; }
+.page-title { color: #f4f6ff; font-size: 24px; font-weight: 700; }
+.page-description { color: #a8b4ce; font-size: 13px; }
+.status-card { background: #151c2b; border: 1px solid #28344e; border-radius: 12px; padding: 16px; }
+.status-name { color: #aebbd5; font-size: 12px; }
+.status-value { color: #edf1fb; font-size: 18px; font-weight: 650; }
+.status-detail { color: #94a4c2; font-size: 11px; }
+.state-good { color: #66d9a6; }
+.state-warning { color: #ff7188; }
+.state-unknown { color: #a8b4ce; }
+.notice { background: #171d35; border: 1px solid #343b70; border-radius: 10px; padding: 14px; color: #c7d0f4; }
+.refresh-button { background: #30386f; color: #ffffff; border-radius: 8px; }
+.refresh-button:hover { background: #414c91; }
+"""
+
+
+PAGES = (
+    ("overview", "Overview", "The current workstation at a glance.", "Overview"),
+    ("desktop", "Desktop", "Hyprland and connected display information.", "Desktop"),
+    ("hardware", "Hardware", "Read-only audio subsystem status.", "Hardware"),
+    ("manager", "System Manager", "Service and package status without privileged actions.", "System Manager"),
+    ("recovery", "Recovery", "Read-only restore-journal visibility.", "Recovery"),
+)
+
+
+def _gtk_modules():
+    try:
+        import gi
+        gi.require_version("Gtk", "4.0")
+        from gi.repository import Gdk, Gio, Gtk
+    except (ImportError, ValueError) as exc:
+        raise RuntimeError("GTK4 and python-gobject are required to open the graphical Control Center.") from exc
+    return Gdk, Gio, Gtk
+
+
+def _card(Gtk, item: StatusItem):
+    card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    card.add_css_class("status-card")
+    name = Gtk.Label(label=item.name, xalign=0)
+    name.add_css_class("status-name")
+    value = Gtk.Label(label=item.value, xalign=0, wrap=True)
+    value.add_css_class("status-value")
+    state_class = f"state-{item.state}" if item.state in {"good", "warning", "unknown"} else "state-unknown"
+    value.add_css_class(state_class)
+    detail = Gtk.Label(label=item.detail, xalign=0, wrap=True)
+    detail.add_css_class("status-detail")
+    card.append(name)
+    card.append(value)
+    card.append(detail)
+    return card
+
+
+def _page(Gtk, title: str, description: str, items: tuple[StatusItem, ...]):
+    page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+    page.add_css_class("page")
+    heading = Gtk.Label(label=title, xalign=0)
+    heading.add_css_class("page-title")
+    page.append(heading)
+    subtitle = Gtk.Label(label=description, xalign=0, wrap=True)
+    subtitle.add_css_class("page-description")
+    page.append(subtitle)
+
+    grid = Gtk.Grid(column_spacing=12, row_spacing=12)
+    grid.set_column_homogeneous(True)
+    for index, item in enumerate(items):
+        grid.attach(_card(Gtk, item), index % 2, index // 2, 1, 1)
+    page.append(grid)
+    return page
+
+
+class ControlCenterApplication:
+    """Create the GTK application lazily so CLI checks do not need a display."""
+
+    def __init__(self):
+        self.Gdk, self.Gio, self.Gtk = _gtk_modules()
+        self.application = self.Gtk.Application(
+            application_id="org.archhyprland.ControlCenter",
+            flags=self.Gio.ApplicationFlags.DEFAULT_FLAGS,
+        )
+        self.snapshot = collect_snapshot()
+        self.stack = None
+        self.pages = {}
+        self.window = None
+        self.application.connect("activate", self._activate)
+
+    def _activate(self, application):
+        Gtk = self.Gtk
+        self.window = Gtk.ApplicationWindow(application=application)
+        self.window.set_title("Arch Hyprland Control Center")
+        self.window.set_default_size(1040, 720)
+
+        display = self.Gdk.Display.get_default()
+        if display is not None:
+            provider = Gtk.CssProvider()
+            provider.load_from_data(CSS)
+            Gtk.StyleContext.add_provider_for_display(
+                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+
+        shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        shell.add_css_class("app-shell")
+        header = Gtk.HeaderBar()
+        title = Gtk.Label(label="Arch Hyprland Control Center")
+        title.add_css_class("app-title")
+        header.set_title_widget(title)
+        refresh = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
+        refresh.add_css_class("refresh-button")
+        refresh.set_tooltip_text("Refresh read-only workstation status")
+        refresh.connect("clicked", self._refresh)
+        header.pack_end(refresh)
+        shell.append(header)
+
+        body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.stack.set_hexpand(True)
+        self.stack.set_vexpand(True)
+        self._populate_pages()
+        sidebar = Gtk.StackSidebar()
+        sidebar.add_css_class("sidebar")
+        sidebar.set_stack(self.stack)
+        body.append(sidebar)
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_child(self.stack)
+        scroller.set_hexpand(True)
+        scroller.set_vexpand(True)
+        body.append(scroller)
+        shell.append(body)
+        self.window.set_child(shell)
+        self.window.present()
+
+    def _populate_pages(self):
+        Gtk = self.Gtk
+        for page_id, title, description, group in PAGES:
+            page_items = self.snapshot.for_group(group)
+            page = _page(Gtk, title, description, page_items)
+            if page_id == "manager":
+                notice = Gtk.Label(
+                    label=(
+                        "Read-only mode: package installation, upgrades, service changes, "
+                        "mount operations and privileged actions are intentionally unavailable "
+                        "until their approval and recovery boundaries are implemented."
+                    ),
+                    xalign=0,
+                    wrap=True,
+                )
+                notice.add_css_class("notice")
+                page.append(notice)
+            self.stack.add_titled(page, page_id, title)
+            self.pages[page_id] = page
+
+    def _refresh(self, _button):
+        try:
+            self.snapshot = collect_snapshot()
+            for page_id, title, description, group in PAGES:
+                old_page = self.pages[page_id]
+                new_page = _page(self.Gtk, title, description, self.snapshot.for_group(group))
+                if page_id == "manager":
+                    notice = self.Gtk.Label(
+                        label=(
+                            "Read-only mode: package installation, upgrades, service changes, "
+                            "mount operations and privileged actions are intentionally unavailable "
+                            "until their approval and recovery boundaries are implemented."
+                        ),
+                        xalign=0,
+                        wrap=True,
+                    )
+                    notice.add_css_class("notice")
+                    new_page.append(notice)
+                self.stack.remove(old_page)
+                self.stack.add_titled(new_page, page_id, title)
+                self.pages[page_id] = new_page
+        except ReadOnlyError as exc:
+            print(str(exc), file=sys.stderr)
+
+    def run(self, argv: list[str]) -> int:
+        return self.application.run(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="show the read-only launch plan")
+    mode.add_argument("--check", action="store_true", help="collect status without opening a window")
+    args = parser.parse_args(argv)
+
+    try:
+        if args.dry_run:
+            print("PLAN ONLY — the Control Center will display local status using fixed read-only probes.")
+            print("No package, service, mount, boot, wallpaper, configuration or privileged action is performed.")
+            return 0
+        if args.check:
+            snapshot = collect_snapshot()
+            print(f"PASS: collected {len(snapshot.items)} read-only status items.")
+            print("No state-changing operation is available in this alpha.")
+            return 0
+        application = ControlCenterApplication()
+        return application.run(sys.argv if argv is None else [sys.argv[0], *argv])
+    except (ReadOnlyError, RuntimeError) as exc:
+        print(f"CONTROL CENTER UNAVAILABLE: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
