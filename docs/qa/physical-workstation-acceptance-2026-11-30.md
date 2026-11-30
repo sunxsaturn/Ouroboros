@@ -99,3 +99,18 @@ These additional packages are documented as observed host state; this record doe
 ## Evidence and privacy
 
 This record is based on command output supplied by the workstation operator on 2026-11-30. It deliberately omits filesystem UUIDs, serial numbers, MAC/IP addresses, usernames and private paths beyond the explicitly relevant mount paths. It is not a substitute for automated clean-install acceptance or a complete M2 exit review.
+
+
+## Installer integration follow-up — 2026-11-30
+
+The five additional packages verified on the physical host have now been promoted into `manifests/base.txt` on the follow-up implementation branch:
+
+- `hyprlock` — manual screen locking only.
+- `swaync` — notification center.
+- `awww` — wallpaper daemon/client package selected by the host's Arch repositories.
+- `alsa-utils` — ALSA capture and mixer diagnostics.
+- `libva-utils` — VA-API capability inspection.
+
+Regression tests assert that all five remain in the fixed base set and that `hypridle` is not included. The base package dry-run must list the new packages without changing the host. The physical CI workflow now also targets the M4 integration branch used by this pull request.
+
+This is source integration, not yet clean-install proof. Official repository availability, full automated tests and the next live-host acceptance must pass before claiming that a fresh installation reproduces the additions. No idle daemon is enabled by this change. The existing no-screen-off/no-inactivity-lock policy remains mandatory.
