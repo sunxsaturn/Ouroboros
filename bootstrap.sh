@@ -32,10 +32,10 @@ WORK_DIR="$PROJECT_DIR"
 bootstrap_config="$(mktemp /etc/pacman.conf.arch-hyprland-desktop.XXXXXX)"
 trap 'rm -f -- "$bootstrap_config"' EXIT
 awk '
-    /^[[:space:]]*\\[[^]]+\\][[:space:]]*([#].*)?$/ {
+    /^[[:space:]]*\[[^]]+\][[:space:]]*([#].*)?$/ {
         section=$0
-        gsub(/^[[:space:]]*\\[/, "", section)
-        gsub(/\\].*$/, "", section)
+        gsub(/^[[:space:]]*\[/, "", section)
+        gsub(/\].*$/, "", section)
     }
     section ~ /^(core|extra|multilib)-testing$/ && $0 !~ /^[[:space:]]*#/ {
         print "# " $0
