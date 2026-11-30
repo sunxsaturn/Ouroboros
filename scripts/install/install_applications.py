@@ -220,7 +220,7 @@ def preflight(selected: list[dict[str, str]], flatpak_will_be_installed: bool = 
     foreign: set[str] = set()
     source_inspection_error: str | None = None
 
-    if native or (flatpak and (not shutil.which("flatpak") or flatpak_will_be_installed)):
+    if native or flatpak:
         if not pacman_available:
             blockers.append("pacman is required to verify official Arch package sources")
         else:
@@ -388,11 +388,12 @@ def main() -> int:
         for blocker in blockers:
             print(f"  - {blocker}")
         return 4
-    if not native_pending and not flatpak_pending:
+    flatpak_selected = [package for package in selected if package["source"] == "flatpak"]
+    if not native_pending and not flatpak_pending and not flatpak_selected:
         print("All selected applications are already installed.")
         return 0
     if not args.apply:
-        if flatpak_pending and not flatpak_remote_configured():
+        if flatpak_selected and not flatpak_remote_configured():
             print("Flathub will be configured and fallback refs verified during the approved apply run, before native app installation.")
         print("Preflight passed; official native packages will be installed before Flatpak fallbacks.")
         return 0
@@ -402,7 +403,7 @@ def main() -> int:
             print("Application installation cancelled.")
             return 0
     # Resolve and validate all Flatpak fallbacks before installing native applications.
-    result = prepare_flatpak_apps(flatpak_pending)
+    result = prepare_flatpak_apps(flatpak_selected)
     if result:
         return result
     result = install_official_apps(native_pending)
