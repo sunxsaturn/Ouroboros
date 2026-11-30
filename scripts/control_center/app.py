@@ -108,7 +108,7 @@ def _stylesheet_for_gtk(Gtk) -> bytes:
     return CSS + CSS_PREFERENCES if supports_preferences else CSS
 
 
-def _apply_system_preferences(Gtk, provider, settings=None):
+def _apply_system_preferences(Gtk, provider, settings=None, listen_for_changes=True):
     """Bridge GTK's desktop preferences into this app's CSS media-query provider."""
     try:
         supported = Gtk.get_major_version() > 4 or (
@@ -149,12 +149,13 @@ def _apply_system_preferences(Gtk, provider, settings=None):
         provider.set_property("prefers-contrast", contrast)
 
     update_preferences()
-    settings.connect(
-        "notify::gtk-interface-color-scheme", update_preferences
-    )
-    settings.connect(
-        "notify::gtk-interface-contrast", update_preferences
-    )
+    if listen_for_changes:
+        settings.connect(
+            "notify::gtk-interface-color-scheme", update_preferences
+        )
+        settings.connect(
+            "notify::gtk-interface-contrast", update_preferences
+        )
     return settings
 
 
@@ -203,7 +204,8 @@ def _page(Gtk, title: str, description: str, items: tuple[StatusItem, ...]):
 class ControlCenterApplication:
     """Create the GTK application lazily so CLI checks do not need a display."""
 
-    def __init__(self):
+    def __init__(self, preview_light: bool = False):
+        self.preview_light = preview_light
         self.Gdk, self.Gio, self.Gtk = _gtk_modules()
         self.application = self.Gtk.Application(
             application_id="org.archhyprland.ControlCenter",
@@ -254,7 +256,17 @@ class ControlCenterApplication:
             provider = Gtk.CssProvider()
             provider.load_from_data(_stylesheet_for_gtk(Gtk))
             self._css_provider = provider
-            self._css_preferences_settings = _apply_system_preferences(Gtk, provider)
+            self._css_preferences_settings = _apply_system_preferences(
+                Gtk, provider, listen_for_changes=not self.preview_light
+            )
+            if self.preview_light:
+                if Gtk.get_major_version() < 4 or (
+                    Gtk.get_major_version() == 4 and Gtk.get_minor_version() < 20
+                ):
+                    raise RuntimeError("--preview-light requires GTK 4.20 or newer.")
+                provider.set_property(
+                    "prefers-color-scheme", Gtk.InterfaceColorScheme.LIGHT
+                )
             Gtk.StyleContext.add_provider_for_display(
                 display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
             )
@@ -350,6 +362,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="show the read-only launch plan")
     mode.add_argument("--check", action="store_true", help="collect status without opening a window")
+    mode.add_argument("--preview-light", action="store_true", help="temporarily preview the light palette without changing system settings")
     args = parser.parse_args(argv)
 
     try:
@@ -362,6 +375,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"PASS: collected {len(snapshot.items)} read-only status items.")
             print("No state-changing operation is available in this alpha.")
             return 0
+        if args.preview_light:
+            application = ControlCenterApplication(preview_light=True)
+            return application.run([sys.argv[0]])
         application = ControlCenterApplication()
         return application.run(sys.argv if argv is None else [sys.argv[0], *argv])
     except (ReadOnlyError, RuntimeError) as exc:
