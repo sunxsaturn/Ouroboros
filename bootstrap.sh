@@ -6,15 +6,28 @@ readonly DESKTOP_USER="sunxsaturn"
 readonly BRANCH="m1/native-first-acceptance-alpha.60-stack"
 readonly REPOSITORY="https://github.com/sunxsaturn/arch-hyprland-desktop.git"
 
-fail() {
-    printf 'Bootstrap refused: %s\n' "$*" >&2
-    exit 1
+fail() { printf 'Bootstrap refused: %s\n' "$*" >&2; exit 1; }
+canonical_remote() {
+    local value="$1"
+    value="${value#https://github.com/}"
+    value="${value#http://github.com/}"
+    value="${value#git@github.com:}"
+    value="${value#ssh://git@github.com/}"
+    value="${value%.git}"
+    value="${value%/}"
+    printf '%s' "$value"
+}
+expected_remote="$(canonical_remote "$REPOSITORY")"
+valid_checkout() {
+    local directory="$1" remote
+    [[ -d "$directory/.git" ]] || return 1
+    remote="$(git -C "$directory" remote get-url origin 2>/dev/null || true)"
+    [[ -n "$remote" ]] || return 1
+    [[ "$(canonical_remote "$remote")" == "$expected_remote" ]] || return 1
+    [[ -z "$(git -C "$directory" status --porcelain 2>/dev/null || true)" ]]
 }
 
-if (( EUID != 0 )); then
-    fail "run this bootstrap as root from the Arch console."
-fi
-
+(( EUID == 0 )) || fail "run this bootstrap as root from the Arch console."
 [[ -r /dev/tty && -w /dev/tty ]] || fail "an interactive TTY is required for installation confirmation."
 command -v pacman >/dev/null 2>&1 || fail "pacman was not found; this is not an Arch installation."
 command -v getent >/dev/null 2>&1 || fail "getent is required."
@@ -27,35 +40,26 @@ IFS=: read -r _ _ uid gid _ user_home user_shell <<< "$passwd_entry"
 
 readonly PROJECT_DIR="$user_home/arch-hyprland-desktop"
 WORK_DIR="$PROJECT_DIR"
-
 pacman -S --needed git python
 
 if [[ -e "$PROJECT_DIR" ]]; then
-    if [[ -d "$PROJECT_DIR/.git" ]] &&
-       [[ "$(git -C "$PROJECT_DIR" remote get-url origin 2>/dev/null || true)" == "$REPOSITORY" ]] &&
-       [[ -z "$(git -C "$PROJECT_DIR" status --porcelain 2>/dev/null || true)" ]]; then
+    if valid_checkout "$PROJECT_DIR"; then
         printf 'Reusing the verified checkout at %s.\n' "$PROJECT_DIR"
-        git -C "$PROJECT_DIR" fetch --depth=1 origin "$BRANCH"
-        git -C "$PROJECT_DIR" checkout -B "$BRANCH" FETCH_HEAD
     else
         WORK_DIR="$PROJECT_DIR-bootstrap"
         printf 'Preserving the existing folder. Using a separate installer checkout at %s.\n' "$WORK_DIR"
-        if [[ -e "$WORK_DIR" ]]; then
-            [[ -d "$WORK_DIR/.git" ]] || fail "$WORK_DIR already exists and is not a Git checkout. Both existing folders were left untouched."
-            [[ "$(git -C "$WORK_DIR" remote get-url origin 2>/dev/null || true)" == "$REPOSITORY" ]] || fail "$WORK_DIR is not linked to the expected repository. Both existing folders were left untouched."
-            [[ -z "$(git -C "$WORK_DIR" status --porcelain 2>/dev/null || true)" ]] || fail "$WORK_DIR has local changes. Both existing folders were left untouched."
-            git -C "$WORK_DIR" fetch --depth=1 origin "$BRANCH"
-            git -C "$WORK_DIR" checkout -B "$BRANCH" FETCH_HEAD
-        else
-            git clone --depth=1 --single-branch --branch "$BRANCH" "$REPOSITORY" "$WORK_DIR"
-        fi
     fi
+fi
+
+if [[ -e "$WORK_DIR" ]]; then
+    valid_checkout "$WORK_DIR" || fail "$WORK_DIR exists but is not a clean checkout of this GitHub repository. It and the original project folder were left untouched."
+    git -C "$WORK_DIR" fetch --depth=1 origin "$BRANCH"
+    git -C "$WORK_DIR" checkout -B "$BRANCH" FETCH_HEAD
 else
     git clone --depth=1 --single-branch --branch "$BRANCH" "$REPOSITORY" "$WORK_DIR"
 fi
 
 chown -R "$uid:$gid" "$WORK_DIR"
-
 printf '\nStarting the installer as %s (not root).\n' "$DESKTOP_USER"
 # curl | bash uses the pipe as stdin; explicitly reconnect the installer to the real TTY.
 runuser -u "$DESKTOP_USER" -- env HOME="$user_home" bash "$WORK_DIR/install.sh" --apply </dev/tty
