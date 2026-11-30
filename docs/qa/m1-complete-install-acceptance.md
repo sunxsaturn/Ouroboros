@@ -1,0 +1,54 @@
+# M1/M1.1 Complete-Install Acceptance — Alpha.69
+
+## Purpose
+
+Alpha.69 adds a strict, read-only post-install acceptance check for the one fixed workstation application set. It closes an evidence gap in the earlier source preflight: finding packages in official repositories is not the same as proving that all declared applications were installed.
+
+Run the check only after the complete installer has finished on a separate clean/minimal Arch installation:
+
+    python scripts/ci/host_m1_complete_acceptance.py
+
+The check requires a normal, non-root Arch desktop user and verifies:
+
+1. Every package in the declared base manifest is installed and is not classified as foreign.
+2. Only official Pacman repositories (core, extra and multilib) are enabled.
+3. The application manifest still contains exactly 15 entries: 11 native official-repository packages and 4 Flathub fallbacks.
+4. All 11 native application packages are installed, available from their declared official repositories, and not classified as foreign.
+5. All 4 fallback applications are installed system-wide from the canonical Flathub remote, with Flathub reported as each application's origin.
+6. The base, application and unified-installer dry-runs still succeed without applying changes.
+
+The check does not install or remove packages, upgrade Arch, add a Flatpak remote, change services, modify configuration, write files, launch applications, or inspect storage. It does not traverse or access /mnt/storage.
+
+## Important distinction
+
+This checker proves installed-package completeness and declared source provenance. It does not prove that every application starts, authenticates, plays media, connects to audio devices, or runs a game successfully. Those are separate runtime checks below.
+
+Do not run install.sh --apply on the active workstation to imitate a clean install. A clean-install rehearsal requires a separate, disposable or dedicated Arch installation target. The existing self-hosted runner remains the working desktop and must not be overwritten for this test.
+
+## Application launch and integration checklist
+
+Complete these checks in the graphical session after the read-only package acceptance passes. Do not record passwords, QR codes, tokens, private library paths or account details.
+
+| Application | Runtime check |
+|---|---|
+| Firefox | Opens and loads a normal web page |
+| EasyEffects | Opens and can see the active PipeWire audio graph |
+| qpwgraph | Opens and displays the PipeWire nodes and links |
+| Guitarix | Opens and connects to the selected PipeWire/JACK audio backend |
+| Calf plugins | The installed plug-ins are discoverable in a supported plug-in host |
+| Steam | Opens; confirm the AMD Vulkan and 32-bit runtime path, then launch a game only when one is already available |
+| RPCS3 | Opens to its main interface; optionally test with legally owned game data |
+| Prism Launcher | Opens to its main interface; instance launch can be checked separately |
+| Heroic Games Launcher | Opens to its main interface; game launch can be checked separately |
+| Discord | Opens to its main interface; voice testing is separate |
+| Spotify | Opens; audio playback can be checked separately |
+| Whatsie | Opens to its main interface or initial pairing screen |
+| REAPER | Opens, sees the intended audio backend, and completes a short local record/playback test |
+
+Also verify that normal desktop launchers are present, the intended output and microphone work, and PipeWire/JACK applications do not conflict. Game/account authentication is not required merely to prove that an application launches.
+
+Record each result and date in the physical acceptance evidence. A failed launch or integration check blocks M1/M1.1 completion for that application until the issue is corrected and the check is repeated.
+
+## Acceptance status
+
+The Alpha.69 checker and its unit tests are repository artifacts; they do not constitute a clean-install rehearsal. M1/M1.1 remain open until a separate clean Arch installation passes this checker and the application-by-application runtime checklist.
