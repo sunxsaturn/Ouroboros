@@ -15,6 +15,7 @@ import pwd
 import re
 import stat
 import subprocess
+from datetime import datetime
 import sys
 from pathlib import Path
 
@@ -82,6 +83,12 @@ def validate_inventory(inventory: dict) -> None:
     require(type(inventory["format_version"]) is int and inventory["format_version"] == 1, "The package inventory format was unsupported.")
     require(inventory["source"] == "local-pacman-read-only-queries", "The package inventory source was unexpected.")
     require(isinstance(inventory["architecture"], str) and 0 < len(inventory["architecture"]) <= 64, "The package inventory architecture was invalid.")
+    require(isinstance(inventory["captured_at"], str), "The package inventory timestamp was invalid.")
+    try:
+        captured = datetime.fromisoformat(inventory["captured_at"])
+    except ValueError:
+        raise RuntimeError("The package inventory timestamp was invalid.") from None
+    require(captured.tzinfo is not None and captured.utcoffset() is not None, "The package inventory timestamp lacks a timezone.")
     require(type(inventory["package_count"]) is int and inventory["package_count"] > 0, "The installed-package count was invalid.")
     require(type(inventory["explicit_package_count"]) is int and inventory["explicit_package_count"] >= 0, "The explicit-package count was invalid.")
     require(type(inventory["foreign_package_count"]) is int and inventory["foreign_package_count"] >= 0, "The foreign-package count was invalid.")
@@ -242,6 +249,7 @@ def validate_host_identity() -> Path:
     home = Path(os.environ.get("HOME", ""))
     require(home.is_absolute() and Path.home() == home, "HOME did not match the executing user's home.")
     require(pwd.getpwuid(os.geteuid()).pw_dir == str(home), "HOME did not match the account database.")
+    require(home != Path("/mnt/storage") and Path("/mnt/storage") not in home.parents, "Refusing a protected home location.")
     current = Path(home.anchor)
     for part in home.parts[1:]:
         current = current / part
@@ -345,6 +353,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as exc:
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
         print(f"M3 HOST ACCEPTANCE REFUSED: {exc}", file=sys.stderr)
         raise SystemExit(1)
