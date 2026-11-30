@@ -339,3 +339,33 @@ and modern stylesheet-loading helper. All 218 tests passed; manifest
 validation, the fixed 15-application preflight, shell syntax, update-journal
 CLI, Control Center deployment dry-run and installer dry-runs also passed.
 No system configuration or package state was changed.
+
+
+## System-adaptive light/dark mode on Hyprland — Alpha.67
+
+The Control Center follows GTK's system color-scheme preference; it does not
+keep a separate theme toggle or write desktop appearance settings.
+
+On Wayland, GTK obtains desktop-wide settings through the XDG Settings portal.
+The fixed Arch base manifest therefore includes all three required packages:
+`xdg-desktop-portal`, `xdg-desktop-portal-gtk` and
+`xdg-desktop-portal-hyprland`. Hyprland's shipped portal preference routes
+requests through its compositor backend and falls back to GTK; GTK provides
+the Settings interface used for system appearance.
+
+On GTK 4.20 and newer, the Control Center reads
+`gtk-interface-color-scheme`, maps the light/dark preference to its local CSS
+provider, and follows subsequent setting-change notifications while open.
+When the system reports no supported preference, the established dark palette
+is retained. The application does not call `gsettings set`, change portal
+configuration, or write any desktop setting.
+
+A user-level portal override or a missing/unavailable Settings backend can
+prevent the preference from reaching GTK; in that case the app deliberately
+keeps its dark fallback rather than guessing the system theme.
+
+References:
+- GTK Settings on Wayland: https://docs.gtk.org/gtk4/class.Settings.html
+- GTK system color-scheme property: https://docs.gtk.org/gtk4/property.Settings.gtk-interface-color-scheme.html
+- XDG Settings portal appearance key: https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Settings.html
+- Hyprland's default portal routing: https://github.com/hyprwm/Hyprland/blob/main/assets/hyprland-portals.conf
