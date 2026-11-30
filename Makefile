@@ -1,4 +1,4 @@
-.PHONY: test validate shellcheck diagnostics
+.PHONY: test validate diagnostics
 
 test: validate
 	python -m unittest discover -s tests -v
