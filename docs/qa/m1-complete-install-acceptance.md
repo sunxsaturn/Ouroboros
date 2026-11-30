@@ -39,7 +39,7 @@ Complete these checks in the graphical session after the read-only package accep
 | Steam | **PARTIAL PASS — operator confirmed the client opens and detects the SSD library on 2026-11-30; AMD Vulkan/32-bit runtime and game-launch checks remain open** |
 | RPCS3 | **PASS — operator confirmed the application opens correctly from the desktop launcher on 2026-11-30** |
 | Prism Launcher | **PASS — operator confirmed the main window opens normally on 2026-11-30** |
-| Heroic Games Launcher | Opens to its main interface; game launch can be checked separately |
+| Heroic Games Launcher | **PASS — operator confirmed it opens and works normally on 2026-11-30** |
 | Discord | Opens to its main interface; voice testing is separate |
 | Spotify | Opens; audio playback can be checked separately |
 | Whatsie | Opens to its main interface or initial pairing screen |
