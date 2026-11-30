@@ -210,3 +210,12 @@ the button focusability.
 This is a focused keyboard-visibility improvement, not a full accessibility
 claim. Screen-reader semantics, text scaling, system-theme/high-contrast
 behavior and live keyboard focus appearance still require separate review.
+
+
+## Alpha.66 physical validation
+
+Physical CI run #264 passed on the self-hosted Arch workstation. All 203
+automated tests passed, including the four visible-focus regression tests.
+Manifest validation, the full application preflight, shell syntax,
+project-update journal checks, deployment dry-run and installer dry-runs all
+passed. No system changes were applied.
