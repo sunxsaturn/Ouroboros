@@ -155,7 +155,7 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_flatpak_origin_rejects_embedded_newline(self):
         result = subprocess.CompletedProcess(
-            args=["flatpak", "info"], returncode=0, stdout="flathub\\nother\\n", stderr=""
+            args=["flatpak", "info"], returncode=0, stdout="flathub\nother\n", stderr=""
         )
         with patch.object(install_applications, "run_output", return_value=result):
             origin, error = install_applications.flatpak_app_origin("org.example.App")
