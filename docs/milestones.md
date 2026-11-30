@@ -236,9 +236,10 @@ environment, and normal-user-only execution. It does not expose privileged
 actions or mutate packages, services, mounts, boot, wallpapers, or configuration.
 
 The fixed base manifest now includes the official `gtk4` and
-`python-gobject` packages. Alpha.62 automated validation and physical-runner
-CI are pending. A real-session GUI smoke test, accessibility review, and any
-future privileged-operation design remain separate gates.
+`python-gobject` packages. Alpha.62 local validation passed (191/191 tests), live read-only backend
+acceptance passed (12 status items), and Physical CI #216 passed all workflow
+steps. A real-session GUI smoke test and accessibility review remain separate
+gates. Any future privileged-operation design remains out of scope for this alpha.
 
 
 ### M4 Alpha.62 live-host status backend
@@ -247,3 +248,11 @@ On 2026-11-30, the user's physical Arch workstation passed both the
 Control Center launch dry-run and live `--check`: **12 read-only status
 items collected**. This is CLI/backend evidence only; graphical rendering
 and accessibility remain pending.
+
+
+### M4 Alpha.62 Physical CI — passed
+
+Physical CI run #216 passed on the stacked M4 branch. Manifest validation,
+all automated tests, complete-workstation application preflight, shell syntax,
+project-update journal CLI smoke tests and installer dry-runs succeeded.
+The live graphical window and accessibility review remain pending.
