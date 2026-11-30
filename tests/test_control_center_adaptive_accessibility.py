@@ -78,7 +78,9 @@ class AdaptiveAccessibilityTests(unittest.TestCase):
             "parsing-error",
             lambda _provider, _section, error: errors.append(str(error)),
         )
-        provider.load_from_data(control_center_app._stylesheet_for_gtk(Gtk))
+        control_center_app._load_stylesheet(
+            provider, control_center_app._stylesheet_for_gtk(Gtk)
+        )
         self.assertEqual(errors, [], "; ".join(errors))
 
         if Gtk.get_major_version() > 4 or (
