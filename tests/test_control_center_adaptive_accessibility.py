@@ -64,5 +64,23 @@ class AdaptiveAccessibilityTests(unittest.TestCase):
         self.assertIn(".sidebar row:focus, .refresh-button:focus { border: 4px solid #233fbd; }", css)
 
 
+    def test_installed_gtk_css_provider_parses_the_versioned_stylesheet(self):
+        try:
+            import gi
+            gi.require_version("Gtk", "4.0")
+            from gi.repository import Gtk
+        except (ImportError, ValueError):
+            self.skipTest("PyGObject/GTK4 is unavailable in this test environment")
+
+        errors = []
+        provider = Gtk.CssProvider()
+        provider.connect(
+            "parsing-error",
+            lambda _provider, _section, error: errors.append(str(error)),
+        )
+        provider.load_from_data(control_center_app._stylesheet_for_gtk(Gtk))
+        self.assertEqual(errors, [], "; ".join(errors))
+
+
 if __name__ == "__main__":
     unittest.main()
