@@ -228,8 +228,17 @@ def create_snapshot() -> Path:
     try:
         records = []
         for relative, source in entries:
-            target = temp_dir / "files" / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
+            target_directory = temp_dir / "files"
+            directories = [target_directory]
+            for component in relative.parent.parts:
+                target_directory = target_directory / component
+                directories.append(target_directory)
+            for directory in directories:
+                directory.mkdir(mode=0o700, exist_ok=True)
+                if directory.is_symlink() or not directory.is_dir():
+                    raise SafetyError("Snapshot payload directories must be real directories.")
+                os.chmod(directory, 0o700)
+            target = target_directory / relative.name
             source_mode = copy_source_snapshot(source, target, home)
             os.chmod(target, 0o600)
             fsync_file(target)
