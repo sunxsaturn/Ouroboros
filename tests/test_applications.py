@@ -1,4 +1,5 @@
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -224,16 +225,16 @@ class ApplicationManifestTests(unittest.TestCase):
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
              patch.object(install_applications.subprocess, "run") as run:
             run.return_value.returncode = 0
-            run.return_value.stdout = "flathub https://dl.flathub.org/repo/\\n"
+            run.return_value.stdout = "flathub https://dl.flathub.org/repo/\n"
             self.assertTrue(install_applications.flatpak_remote_configured())
-            run.return_value.stdout = "flathub https://mirror.example.invalid/repo/\\n"
+            run.return_value.stdout = "flathub https://mirror.example.invalid/repo/\n"
             self.assertFalse(install_applications.flatpak_remote_configured())
 
     def test_flatpak_remote_parser_rejects_additional_system_remote(self):
         result = subprocess.CompletedProcess(
             args=["flatpak", "remotes"],
             returncode=0,
-            stdout="flathub https://dl.flathub.org/repo/\\nthird-party https://example.invalid/\\n",
+            stdout="flathub https://dl.flathub.org/repo/\nthird-party https://example.invalid/\n",
             stderr="",
         )
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
