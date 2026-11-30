@@ -23,7 +23,13 @@ Before installing, identify the NVMe and SATA drives by their **model and capaci
 1. Back up any personal data on the OS disk that must survive. Verify that the backup can actually be read. A clean OS installation can erase the selected OS partitions and the home directory on them.
 2. Keep the Kingston SATA data disk intact. Do not repartition, format, repair or initialize it. Disconnecting it during OS installation is an extra safety measure when practical; otherwise, positively identify it by model and capacity and leave every partition unchanged.
 3. Do not select or operate on `/mnt/storage`. It remains excluded from this project.
-4. If the SATA volume must be mounted automatically after installation, record its filesystem UUID and type before reinstalling. Create a machine-local allowlist entry only after the new system is running and the device identity is reconfirmed. The installer intentionally skips storage setup when no local allowlist exists.
+4. If the SATA volume must be mounted automatically after installation, record its filesystem UUID and type before reinstalling. When `/mnt/SSD SATA` is currently mounted, this read-only command reports only that mount's backing device identity:
+
+   ```bash
+   source="$(findmnt --noheadings --raw --mountpoint "/mnt/SSD SATA" --output SOURCE)" && test -n "$source" && sudo blkid -s UUID -s TYPE "$source"
+   ```
+
+   Save the UUID and filesystem type somewhere outside the OS disk. This query does not read files from the volume. Create a machine-local allowlist entry only after the new system is running and the device identity is reconfirmed. The installer intentionally skips storage setup when no local allowlist exists.
 5. Ensure the official Arch installation media, network access, required login credentials and a recovery path are available before retiring the current installation.
 6. Ensure all intended project work is committed to GitHub. GitHub is the project source of truth; uncommitted files and personal application data are not protected by that statement.
 
