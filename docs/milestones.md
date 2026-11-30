@@ -152,4 +152,4 @@ final Hyprland config deployment. Each phase is durably marked before and after
 execution; interrupted and failed runs remain inspectable through a read-only status
 command. The config deployment is moved to the final stage and continues to use its
 dedicated snapshot/rollback transaction. Package, Flatpak, service and mount changes
-are explicitly not represented as automatically reversible. Automated validation passed (144/144 tests), manifest validation passed (33 unique base packages), and shell syntax checks passed. Read-only real-host acceptance remains pending; M3 remains open.
+are explicitly not represented as automatically reversible. Automated validation passed (144/144 tests), manifest validation passed (33 unique base packages), and shell syntax checks passed. Read-only real-host status acceptance passed: `project-update-transaction.py --status` reported no existing journal and made no changes. The full installer `--apply` workflow remains untested; M3 remains open.

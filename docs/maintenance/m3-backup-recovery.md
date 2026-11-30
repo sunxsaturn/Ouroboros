@@ -770,4 +770,4 @@ are not automatically rolled back. A failed or interrupted run remains visible
 through `python scripts/maintenance/project-update-transaction.py --status`, which
 is read-only and does not attempt recovery.
 
-Alpha.58 automated validation passed: **144/144 tests**, manifest validation passed (33 unique base packages), and shell syntax checks passed. Read-only real-host status acceptance remains pending. No live installer `--apply` acceptance is implied by unit tests or plan-only checks. M3 remains open.
+Alpha.58 automated validation passed: **144/144 tests**, manifest validation passed (33 unique base packages), and shell syntax checks passed. Read-only real-host status acceptance passed on the Arch workstation: `project-update-transaction.py --status` reported no existing project-update journal and made no changes. No live installer `--apply` acceptance is claimed. M3 remains open.
