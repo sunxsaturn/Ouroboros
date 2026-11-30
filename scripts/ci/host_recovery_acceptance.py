@@ -21,11 +21,22 @@ COMMAND_TIMEOUT_SECONDS = 20
 
 
 def read_config_snapshot(source: Path) -> tuple[os.stat_result, bytes]:
-    info = source.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_CONFIG_BYTES:
-        raise RuntimeError("The active Hyprland config is not a bounded regular file.")
-    data = source.read_bytes()
-    after = source.stat()
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    try:
+        descriptor = os.open(source, flags)
+    except OSError:
+        raise RuntimeError("The active Hyprland config could not be opened safely.") from None
+    with os.fdopen(descriptor, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_CONFIG_BYTES:
+            raise RuntimeError("The active Hyprland config is not a bounded regular file.")
+        data = stream.read(MAX_CONFIG_BYTES + 1)
+        after = os.fstat(stream.fileno())
     identity_before = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
     identity_after = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
     if len(data) != info.st_size or len(data) > MAX_CONFIG_BYTES or identity_before != identity_after:
