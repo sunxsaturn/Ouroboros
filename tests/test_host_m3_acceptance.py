@@ -48,6 +48,11 @@ class HostM3AcceptanceTests(unittest.TestCase):
             }],
         }
 
+    def test_m3_project_update_plan_uses_the_fixed_application_set(self):
+        source = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("project_plan = run_read_only(PROJECT_TRANSACTION_SCRIPT)", source)
+        self.assertNotIn('run_read_only(PROJECT_TRANSACTION_SCRIPT, "--profile"', source)
+
     def test_accepts_complete_redacted_diagnostics(self):
         self.assertIsNone(MODULE.validate_diagnostics(self.valid_report()))
 
