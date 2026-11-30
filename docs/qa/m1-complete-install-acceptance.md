@@ -33,7 +33,7 @@ Complete these checks in the graphical session after the read-only package accep
 |---|---|
 | Firefox | **PASS — operator confirmed it runs normally on 2026-11-30** |
 | EasyEffects | **PASS — operator confirmed it opens and works with the active audio setup on 2026-11-30** |
-| qpwgraph | Opens and displays the PipeWire nodes and links |
+| qpwgraph | **PASS — operator confirmed it opens and displays the audio graph on 2026-11-30** |
 | Guitarix | Opens and connects to the selected PipeWire/JACK audio backend |
 | Calf plugins | The installed plug-ins are discoverable in a supported plug-in host |
 | Steam | Opens; confirm the AMD Vulkan and 32-bit runtime path, then launch a game only when one is already available |
