@@ -12,7 +12,7 @@ The supported installer selects one fixed complete workstation application set. 
 
 ## Supported installation
 
-On the target Arch Linux installation, open a root TTY and run this exact command:
+On the target Arch Linux installation, open a terminal as your normal desktop user (not root) and run this exact command:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/install/bootstrap.sh | bash
@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/in
 
 This is the **only supported default installation command**. The bootstrap installs its Git/Python prerequisites, creates a unique fresh checkout, fetches the pinned installer source branch, validates it, and starts the complete apply workflow as the normal desktop user. It preserves all existing project folders and connects the installer's confirmation prompt to the real TTY.
 
-The expected desktop account is `sunxsaturn`, already created under `/home` with working `sudo` access. Run the command as root from an interactive TTY. The installer first prints an application preflight report; that list is not the completed installation. At the later `Continue? [y/N]` prompt, enter `y` to begin the complete transaction.
+Run the command as your normal desktop user from an interactive terminal. The current user must have a writable home directory under `/home` and working `sudo` access. Do not prefix the command with `sudo` or open a root shell. The installer first prints an application preflight report; that list is not the completed installation. At the later `Continue? [y/N]` prompt, enter `y` to begin the complete transaction.
 
 See [the installation and troubleshooting guide](docs/installation.md) for the exact stages, prerequisites, recovery guidance, and safety boundaries.
 
