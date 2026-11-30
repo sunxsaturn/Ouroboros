@@ -71,7 +71,9 @@ else
     git clone --depth=1 --single-branch --branch "$BRANCH" "$REPOSITORY" "$WORK_DIR"
 fi
 
-python "$WORK_DIR/scripts/install/disable-testing-repositories.py" --apply\n\nchown -R "$uid:$gid" "$WORK_DIR"
+python "$WORK_DIR/scripts/install/disable-testing-repositories.py" --apply
+
+chown -R "$uid:$gid" "$WORK_DIR"
 
 printf '\nStarting the installer as %s (not root).\n' "$DESKTOP_USER"
 runuser -u "$DESKTOP_USER" -- env HOME="$user_home" bash "$WORK_DIR/install.sh" --apply
