@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Root-run bootstrap for a clean or partially installed Arch workstation.
-# Reuses a valid existing checkout and safely fast-forwards it before resuming.
+# Root-run bootstrap. Never overwrites an existing non-Git or modified checkout.
 set -Eeuo pipefail
 
 readonly DESKTOP_USER="sunxsaturn"
@@ -23,26 +22,38 @@ command -v runuser >/dev/null 2>&1 || fail "runuser is required."
 passwd_entry="$(getent passwd "$DESKTOP_USER")" || fail "the normal user '$DESKTOP_USER' does not exist. Create that account during Arch installation first."
 IFS=: read -r _ _ uid gid _ user_home user_shell <<< "$passwd_entry"
 [[ "$uid" -ne 0 ]] || fail "the desktop account must not be root."
-[[ "$user_home" == /home/* ]] || fail "the desktop account home must be under /home."
-[[ -d "$user_home" ]] || fail "the desktop user's home directory does not exist."
+[[ "$user_home" == /home/* && -d "$user_home" ]] || fail "the desktop user's home directory must exist under /home."
 
 readonly PROJECT_DIR="$user_home/arch-hyprland-desktop"
+WORK_DIR="$PROJECT_DIR"
 
 pacman -S --needed git python
 
 if [[ -e "$PROJECT_DIR" ]]; then
-    [[ -d "$PROJECT_DIR/.git" ]] || fail "$PROJECT_DIR exists but is not a Git checkout. It was left untouched."
-    current_origin="$(git -C "$PROJECT_DIR" remote get-url origin 2>/dev/null)" || fail "the existing checkout has no origin remote. It was left untouched."
-    [[ "$current_origin" == "$REPOSITORY" ]] || fail "the existing checkout points to '$current_origin', not the expected project. It was left untouched."
-    [[ -z "$(git -C "$PROJECT_DIR" status --porcelain)" ]] || fail "the existing checkout has local changes. They were left untouched; preserve or commit them before retrying."
-    printf 'Reusing existing checkout at %s and updating it safely.\n' "$PROJECT_DIR"
-    git -C "$PROJECT_DIR" fetch --depth=1 origin "$BRANCH"
-    git -C "$PROJECT_DIR" checkout -B "$BRANCH" FETCH_HEAD
+    if [[ -d "$PROJECT_DIR/.git" ]] &&
+       [[ "$(git -C "$PROJECT_DIR" remote get-url origin 2>/dev/null || true)" == "$REPOSITORY" ]] &&
+       [[ -z "$(git -C "$PROJECT_DIR" status --porcelain 2>/dev/null || true)" ]]; then
+        printf 'Reusing the verified checkout at %s.\n' "$PROJECT_DIR"
+        git -C "$PROJECT_DIR" fetch --depth=1 origin "$BRANCH"
+        git -C "$PROJECT_DIR" checkout -B "$BRANCH" FETCH_HEAD
+    else
+        WORK_DIR="$PROJECT_DIR-bootstrap"
+        printf 'Preserving the existing folder. Using a separate installer checkout at %s.\n' "$WORK_DIR"
+        if [[ -e "$WORK_DIR" ]]; then
+            [[ -d "$WORK_DIR/.git" ]] || fail "$WORK_DIR already exists and is not a Git checkout. Both existing folders were left untouched."
+            [[ "$(git -C "$WORK_DIR" remote get-url origin 2>/dev/null || true)" == "$REPOSITORY" ]] || fail "$WORK_DIR is not linked to the expected repository. Both existing folders were left untouched."
+            [[ -z "$(git -C "$WORK_DIR" status --porcelain 2>/dev/null || true)" ]] || fail "$WORK_DIR has local changes. Both existing folders were left untouched."
+            git -C "$WORK_DIR" fetch --depth=1 origin "$BRANCH"
+            git -C "$WORK_DIR" checkout -B "$BRANCH" FETCH_HEAD
+        else
+            git clone --depth=1 --single-branch --branch "$BRANCH" "$REPOSITORY" "$WORK_DIR"
+        fi
+    fi
 else
-    git clone --depth=1 --single-branch --branch "$BRANCH" "$REPOSITORY" "$PROJECT_DIR"
+    git clone --depth=1 --single-branch --branch "$BRANCH" "$REPOSITORY" "$WORK_DIR"
 fi
 
-chown -R "$uid:$gid" "$PROJECT_DIR"
+chown -R "$uid:$gid" "$WORK_DIR"
 
-printf '\nStarting or resuming the installer as %s (not root).\n' "$DESKTOP_USER"
-runuser -u "$DESKTOP_USER" -- env HOME="$user_home" bash "$PROJECT_DIR/install.sh" --apply
+printf '\nStarting the installer as %s (not root).\n' "$DESKTOP_USER"
+runuser -u "$DESKTOP_USER" -- env HOME="$user_home" bash "$WORK_DIR/install.sh" --apply
