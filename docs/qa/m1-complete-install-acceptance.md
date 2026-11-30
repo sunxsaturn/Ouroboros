@@ -36,7 +36,7 @@ Complete these checks in the graphical session after the read-only package accep
 | qpwgraph | **PASS — operator confirmed it opens and displays the audio graph on 2026-11-30** |
 | Guitarix | **PASS — operator confirmed it opens and works using `guitarix-pwjack` on 2026-11-30** |
 | Calf plugins | **PASS — operator confirmed Calf plugins appear in REAPER's FX browser on 2026-11-30** |
-| Steam | Opens; confirm the AMD Vulkan and 32-bit runtime path, then launch a game only when one is already available |
+| Steam | **PARTIAL PASS — operator confirmed the client opens and detects the SSD library on 2026-11-30; AMD Vulkan/32-bit runtime and game-launch checks remain open** |
 | RPCS3 | Opens to its main interface; optionally test with legally owned game data |
 | Prism Launcher | Opens to its main interface; instance launch can be checked separately |
 | Heroic Games Launcher | Opens to its main interface; game launch can be checked separately |
