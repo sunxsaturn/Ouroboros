@@ -1,4 +1,4 @@
-# M4 Control Center and System Manager — Alpha.66
+# M4 Control Center and System Manager — Alpha.67
 
 ## Scope
 
@@ -135,7 +135,7 @@ refusal, monitor parsing, private journal-path suppression, GTK-free dry-run,
 and the absence of privileged actions. CI tests the backend without requiring
 a graphical session.
 
-M4 remains in progress at Alpha.66. The live application-menu deployment and
+M4 remains in progress at Alpha.67. The live application-menu deployment and
 launch are confirmed on the user's Arch workstation. The responsive layout,
 selected-page retention after refresh and five-page navigation have also
 passed live review. Keyboard-only navigation, high-contrast/system-theme,
@@ -229,3 +229,113 @@ Tab and Shift+Tab. The user also confirmed the visual result is satisfactory.
 This confirms the tested navigation and Refresh focus indicator only; it does
 not establish screen-reader, high-contrast/system-theme or text-scaling
 conformance.
+
+
+## Adaptive theme and typography — Alpha.67
+
+All Control Center text styles now use relative `em` sizes instead of fixed
+pixel font sizes. GTK resolves `em` against the inherited font size, allowing
+the interface typography to follow the user's configured GTK font sizing.
+
+On GTK 4.20 and newer, the stylesheet also follows the system color-scheme and
+contrast preferences:
+
+- Dark mode retains the established navy/blue appearance.
+- Light mode uses pale neutral surfaces, dark readable text and blue controls.
+- Higher-contrast mode strengthens card and navigation borders and increases
+  the focus indicator from two to four pixels.
+- A combined light/high-contrast rule keeps the text and borders dark against
+  light surfaces.
+
+The preference media queries are only loaded when the running GTK version is
+4.20 or newer. On supported versions, the app explicitly reads GTK's
+system-wide `gtk-interface-color-scheme` and `gtk-interface-contrast` settings
+and forwards them to its CSS provider. It listens for both settings to change,
+so the app updates while open. When the desktop reports an unsupported or
+unspecified color scheme, the provider is explicitly kept in dark mode; a
+light palette is never selected merely because the system preference is
+unavailable. Older GTK 4 releases retain the default dark palette and relative
+typography; unsupported media-query syntax and settings properties are not
+used on those older parsers.
+
+Automated tests cover the GTK version gate, scalable font declarations,
+default dark appearance, light palette and both high-contrast variants. The
+implementation follows GTK's documented relative `em` font sizing and its
+GTK 4.20 color-scheme/contrast media-query support:
+
+- https://docs.gtk.org/gtk4/css-properties.html
+- https://docs.gtk.org/gtk4/css-overview.html
+- https://docs.gtk.org/gtk4/property.CssProvider.prefers-contrast.html
+
+Live light-mode and high-contrast appearance still require confirmation on the
+workstation. The existing dark-mode visual acceptance remains unchanged.
+
+
+## Alpha.67 physical validation
+
+Physical CI run #284 passed on the self-hosted Arch workstation. All 218
+automated tests passed, including the GTK-version gate, relative typography,
+light palette, high-contrast styles, installed GTK CSS-provider parsing and
+preference-bridge tests. Manifest validation, the
+complete 15-application preflight, shell syntax, update-journal checks,
+Control Center deployment dry-run and all installer dry-runs passed. No system
+changes were applied.
+
+
+The installed GTK runtime accepted the version-gated stylesheet without CSS
+parsing errors. The app uses `load_from_string` when available, with a
+compatibility fallback to `load_from_data` for older GTK 4 builds; the final
+physical run completed without the earlier deprecation warning.
+
+
+## System preference bridge — Alpha.67 correction
+
+The first Alpha.67 integration loaded the CSS media-query rules but did not
+forward the desktop's GTK settings to the per-application CSS provider. This
+was corrected before live theme acceptance. The Control Center now initializes
+the provider to the established dark palette and normal contrast, reads the
+system color-scheme/contrast values on GTK 4.20+, then updates those provider
+properties whenever GTK settings emit their corresponding change notifications.
+Unsupported or unspecified settings preserve dark mode and normal contrast.
+
+Regression tests cover dark fallback, light preference, increased contrast,
+live preference changes and the GTK version boundary. The live GTK CI test is
+also extended to exercise the actual typed CSS-provider properties.
+
+
+## Temporary light-theme preview — Alpha.67
+
+The Control Center can be launched with `--preview-light` to inspect its light
+palette without changing system settings:
+
+    python scripts/control_center/app.py --preview-light
+
+This override is scoped to the Control Center's CSS provider for that process.
+It does not write GTK settings, desktop portals, configuration files or
+persistent environment variables. Close the preview window to return to the
+normal system-preference behavior. The option requires GTK 4.20 or newer and
+fails closed on older GTK versions.
+
+The system-preference bridge itself remains separate: normal launch reads
+GTK's system color-scheme/contrast settings and tracks subsequent changes.
+The preview flag is a visual QA aid, not a replacement for that integration.
+
+
+## System-preference bridge and preview validation
+
+The CSS provider is initialized to dark mode and normal contrast, then updated
+from GTK's system-wide `gtk-interface-color-scheme` and
+`gtk-interface-contrast` settings on GTK 4.20+. The app tracks setting-change
+notifications. Unspecified or unsupported system preferences preserve the
+dark palette. The optional `--preview-light` switch overrides only this
+application's CSS provider, disables preference-following for that preview
+process and does not write GTK or desktop settings.
+
+
+## Final Alpha.67 physical acceptance — run #284
+
+Run #284 validated the final GTK preference bridge, isolated preview option,
+and modern stylesheet-loading helper. All 218 tests passed; manifest
+validation, the fixed 15-application preflight, shell syntax, update-journal
+CLI, Control Center deployment dry-run and installer dry-runs also passed.
+No system configuration or package state was changed.
