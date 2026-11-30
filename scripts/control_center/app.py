@@ -17,8 +17,8 @@ window, .app-shell { background: #0b0e16; color: #edf1fb; }
 headerbar { background: #101625; color: #edf1fb; border-bottom: 1px solid #29334c; }
 .app-title { color: #f5f7ff; font-size: 18px; font-weight: 700; }
 .app-subtitle { color: #a8b4ce; font-size: 12px; }
-.sidebar { background: #101625; padding: 12px; min-width: 190px; }
-.sidebar row { border-radius: 8px; padding: 8px; }
+.sidebar { background: #101625; padding: 8px; }
+.sidebar row { border-radius: 8px; padding: 10px 8px; }
 .sidebar row:selected { background: #272b50; color: #ffffff; }
 .page { padding: 24px; }
 .page-title { color: #f4f6ff; font-size: 24px; font-weight: 700; }
@@ -62,6 +62,7 @@ def _card(Gtk, item: StatusItem):
     name.add_css_class("status-name")
     value = Gtk.Label(label=item.value, xalign=0, wrap=True)
     value.add_css_class("status-value")
+    value.set_selectable(True)
     state_class = f"state-{item.state}" if item.state in {"good", "warning", "unknown"} else "state-unknown"
     value.add_css_class(state_class)
     detail = Gtk.Label(label=item.detail, xalign=0, wrap=True)
@@ -82,11 +83,17 @@ def _page(Gtk, title: str, description: str, items: tuple[StatusItem, ...]):
     subtitle.add_css_class("page-description")
     page.append(subtitle)
 
-    grid = Gtk.Grid(column_spacing=12, row_spacing=12)
-    grid.set_column_homogeneous(True)
-    for index, item in enumerate(items):
-        grid.attach(_card(Gtk, item), index % 2, index // 2, 1, 1)
-    page.append(grid)
+    cards = Gtk.FlowBox()
+    cards.add_css_class("status-grid")
+    cards.set_selection_mode(Gtk.SelectionMode.NONE)
+    cards.set_homogeneous(True)
+    cards.set_min_children_per_line(1)
+    cards.set_max_children_per_line(2)
+    cards.set_row_spacing(12)
+    cards.set_column_spacing(12)
+    for item in items:
+        cards.append(_card(Gtk, item))
+    page.append(cards)
     return page
 
 
@@ -125,9 +132,9 @@ class ControlCenterApplication:
         title = Gtk.Label(label="Arch Hyprland Control Center")
         title.add_css_class("app-title")
         header.set_title_widget(title)
-        refresh = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
+        refresh = Gtk.Button(label="Refresh status")
         refresh.add_css_class("refresh-button")
-        refresh.set_tooltip_text("Refresh read-only workstation status")
+        refresh.set_tooltip_text("Refresh all read-only workstation status checks")
         refresh.connect("clicked", self._refresh)
         header.pack_end(refresh)
         shell.append(header)
@@ -141,7 +148,13 @@ class ControlCenterApplication:
         sidebar = Gtk.StackSidebar()
         sidebar.add_css_class("sidebar")
         sidebar.set_stack(self.stack)
-        body.append(sidebar)
+        sidebar_scroll = Gtk.ScrolledWindow()
+        sidebar_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        sidebar_scroll.set_min_content_width(156)
+        sidebar_scroll.set_max_content_width(216)
+        sidebar_scroll.set_child(sidebar)
+        sidebar_scroll.set_vexpand(True)
+        body.append(sidebar_scroll)
         scroller = Gtk.ScrolledWindow()
         scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroller.set_child(self.stack)
@@ -152,47 +165,40 @@ class ControlCenterApplication:
         self.window.set_child(shell)
         self.window.present()
 
+    def _build_page(self, page_id: str, title: str, description: str, group: str):
+        page = _page(self.Gtk, title, description, self.snapshot.for_group(group))
+        if page_id == "manager":
+            notice = self.Gtk.Label(
+                label=(
+                    "Read-only mode: package installation, upgrades, service changes, "
+                    "mount operations and privileged actions are intentionally unavailable "
+                    "until their approval and recovery boundaries are implemented."
+                ),
+                xalign=0,
+                wrap=True,
+            )
+            notice.add_css_class("notice")
+            page.append(notice)
+        return page
+
     def _populate_pages(self):
-        Gtk = self.Gtk
         for page_id, title, description, group in PAGES:
-            page_items = self.snapshot.for_group(group)
-            page = _page(Gtk, title, description, page_items)
-            if page_id == "manager":
-                notice = Gtk.Label(
-                    label=(
-                        "Read-only mode: package installation, upgrades, service changes, "
-                        "mount operations and privileged actions are intentionally unavailable "
-                        "until their approval and recovery boundaries are implemented."
-                    ),
-                    xalign=0,
-                    wrap=True,
-                )
-                notice.add_css_class("notice")
-                page.append(notice)
+            page = self._build_page(page_id, title, description, group)
             self.stack.add_titled(page, page_id, title)
             self.pages[page_id] = page
 
     def _refresh(self, _button):
         try:
+            visible_page = self.stack.get_visible_child_name()
             self.snapshot = collect_snapshot()
             for page_id, title, description, group in PAGES:
                 old_page = self.pages[page_id]
-                new_page = _page(self.Gtk, title, description, self.snapshot.for_group(group))
-                if page_id == "manager":
-                    notice = self.Gtk.Label(
-                        label=(
-                            "Read-only mode: package installation, upgrades, service changes, "
-                            "mount operations and privileged actions are intentionally unavailable "
-                            "until their approval and recovery boundaries are implemented."
-                        ),
-                        xalign=0,
-                        wrap=True,
-                    )
-                    notice.add_css_class("notice")
-                    new_page.append(notice)
+                new_page = self._build_page(page_id, title, description, group)
                 self.stack.remove(old_page)
                 self.stack.add_titled(new_page, page_id, title)
                 self.pages[page_id] = new_page
+            if visible_page in self.pages:
+                self.stack.set_visible_child_name(visible_page)
         except ReadOnlyError as exc:
             print(str(exc), file=sys.stderr)
 
