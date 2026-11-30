@@ -25,21 +25,23 @@ class ApplicationManifestTests(unittest.TestCase):
         })
         self.assertEqual(fallback, {"heroic-games-launcher", "discord", "whatsie", "rpcs3"})
 
-    def test_gaming_profile_includes_native_amd_32bit_graphics_support(self):
-        gaming = install_applications.resolve_profile(self.manifest, "gaming")
-        names = [item["name"] for item in gaming]
-        self.assertLess(names.index("steam-32bit-mesa"), names.index("steam"))
-        self.assertLess(names.index("steam-32bit-vulkan-radeon"), names.index("steam"))
-        self.assertEqual(self.manifest["packages"]["steam-32bit-mesa"]["package"], "lib32-mesa")
-        self.assertEqual(self.manifest["packages"]["steam-32bit-vulkan-radeon"]["package"], "lib32-vulkan-radeon")
-        self.assertTrue(all(item["repository"] == "multilib" for item in gaming if item["source"] == "official" and item["name"].startswith("steam")))
+    def test_single_fixed_workstation_set_contains_every_application(self):
+        self.assertEqual(set(self.manifest["profiles"]), {"desktop"})
+        selected = install_applications.resolve_profile(self.manifest, "desktop")
+        names = {item["name"] for item in selected}
+        self.assertEqual(names, set(self.manifest["packages"]))
+        self.assertEqual(len(selected), len(self.manifest["packages"]))
+        self.assertEqual(len(names), 15)
 
-    def test_desktop_profile_uses_native_packages(self):
-        desktop = install_applications.resolve_profile(self.manifest, "desktop")
-        self.assertEqual({p["name"] for p in desktop}, {
-            "firefox", "easyeffects", "qpwgraph", "guitarix", "calf-plugins"
-        })
-        self.assertTrue(all(p["source"] == "official" for p in desktop))
+    def test_complete_set_includes_native_amd_gaming_support_and_all_fallbacks(self):
+        selected = install_applications.resolve_profile(self.manifest, "desktop")
+        by_name = {item["name"]: item for item in selected}
+        self.assertEqual(by_name["steam-32bit-mesa"]["package"], "lib32-mesa")
+        self.assertEqual(by_name["steam-32bit-vulkan-radeon"]["package"], "lib32-vulkan-radeon")
+        self.assertTrue(all(by_name[name]["repository"] == "multilib"
+                            for name in ("steam-32bit-mesa", "steam-32bit-vulkan-radeon", "steam")))
+        fallbacks = {name for name, item in by_name.items() if item["source"] == "flatpak"}
+        self.assertEqual(fallbacks, {"rpcs3", "heroic-games-launcher", "discord", "whatsie"})
 
     def test_firefox_is_stable_native_package(self):
         package = self.manifest["packages"]["firefox"]
@@ -83,10 +85,19 @@ class ApplicationManifestTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     install_applications.load_manifest(path)
 
-    def test_full_profile_deduplicates_packages(self):
-        full = install_applications.resolve_profile(self.manifest, "full")
-        names = [item["name"] for item in full]
+    def test_fixed_workstation_set_has_no_duplicate_applications(self):
+        selected = install_applications.resolve_profile(self.manifest, "desktop")
+        names = [item["name"] for item in selected]
         self.assertEqual(len(names), len(set(names)))
+
+    def test_cli_rejects_profile_selection(self):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "install" / "install_applications.py"),
+             "--profile", "gaming"],
+            check=False, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unrecognized arguments: --profile", result.stderr)
 
     def test_unknown_profile_and_cycles_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "unknown profile"):
