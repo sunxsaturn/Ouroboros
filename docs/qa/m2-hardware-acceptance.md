@@ -39,7 +39,7 @@
 
 A separate `vainfo` run reported Mesa Gallium on the RX 6750 XT with H.264/HEVC decode and encode, VP9 decode and AV1 decode profiles; AV1 encode was not reported. This supplies VA-API evidence that was missing from the earlier record. A dedicated `glxinfo` renderer report remains outstanding.
 
-The fixed official-Arch base manifest now includes the five physical-host-confirmed packages `hyprlock`, `swaync`, `awww`, `alsa-utils` and `libva-utils`. They provide manual locking, notifications, wallpaper control, ALSA diagnostics and VA-API diagnostics. `hypridle` remains deliberately excluded to preserve the no-automatic-screen-off/no-inactivity-lock requirement. This source integration does not prove a separate clean installation; M1/M1.1 remain open.
+The fixed official-Arch base manifest now includes the five physical-host-confirmed packages `hyprlock`, `swaync`, `awww`, `alsa-utils` and `libva-utils`. They provide manual locking, notifications, wallpaper control, ALSA diagnostics and VA-API diagnostics. `hypridle` remains deliberately excluded to preserve the no-automatic-screen-off/no-inactivity-lock requirement. The physical CI workflow also runs the established read-only live-host M1 acceptance against the active runner, proving that its declared base packages are present and source checks pass. This checks the existing workstation only; it does not prove a separate clean installation or app-by-app runtime compatibility, so M1/M1.1 remain open.
 
 The protected `/mnt/storage` path remains out of scope. The existing SATA wallpaper volume is not automatically rediscovered or modified by this package change.
 

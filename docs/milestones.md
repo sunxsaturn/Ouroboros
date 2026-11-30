@@ -11,7 +11,7 @@
 
 ## Alpha.70 — physical desktop package baseline
 
-The fixed official-Arch base manifest now includes five additional packages confirmed on the physical workstation: `hyprlock`, `swaync`, `awww`, `alsa-utils` and `libva-utils`. Regression tests require all five in the base manifest and explicitly prohibit `hypridle`, preserving the no-automatic-screen-off and no-inactivity-lock policy. The plan-only base installer must list every addition. Physical runner CI validates repository availability and preflight; this does not replace a clean-install rehearsal.
+The fixed official-Arch base manifest now includes five additional packages confirmed on the physical workstation: `hyprlock`, `swaync`, `awww`, `alsa-utils` and `libva-utils`. Regression tests require all five in the base manifest and explicitly prohibit `hypridle`, preserving the no-automatic-screen-off and no-inactivity-lock policy. The plan-only base installer must list every addition. Physical runner CI validates repository availability/preflight and runs the read-only live-host M1 source/package acceptance. That checks the current workstation only and does not replace a clean-install rehearsal.
 
 The 2026-11-30 physical evidence and updated M2 record are linked from the README. VA-API capability evidence is recorded; a separate OpenGL renderer report and the external Wake-on-LAN test remain outstanding. The SATA wallpaper mount is documented but this package change does not write mount configuration, discover disks or access the protected path.
 

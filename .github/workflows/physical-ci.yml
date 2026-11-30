@@ -86,3 +86,6 @@ jobs:
             bash scripts/install/mount-data-disks.sh --dry-run
           HOME="$temp_config" XDG_CONFIG_HOME="$temp_config/.config" \
             bash scripts/install/deploy-hyprland-config.sh --dry-run
+
+      - name: Verify current physical Arch host package/source baseline (read-only)
+        run: python scripts/ci/host_m1_acceptance.py
