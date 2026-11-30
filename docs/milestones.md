@@ -239,3 +239,11 @@ The fixed base manifest now includes the official `gtk4` and
 `python-gobject` packages. Alpha.62 automated validation and physical-runner
 CI are pending. A real-session GUI smoke test, accessibility review, and any
 future privileged-operation design remain separate gates.
+
+
+### M4 Alpha.62 live-host status backend
+
+On 2026-11-30, the user's physical Arch workstation passed both the
+Control Center launch dry-run and live `--check`: **12 read-only status
+items collected**. This is CLI/backend evidence only; graphical rendering
+and accessibility remain pending.
