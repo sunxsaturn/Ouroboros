@@ -174,7 +174,7 @@ def flatpak_app_origin(ref: str) -> tuple[str | None, str | None]:
     if result.returncode != 0:
         return None, None
     origin = result.stdout.strip()
-    if not origin or "\\n" in origin:
+    if not origin or "\n" in origin:
         return None, "installed Flatpak application origin was invalid"
     return origin, None
 
@@ -368,7 +368,7 @@ def main() -> int:
             print(f"  - {blocker}")
         return 4
     flatpak_selected = [package for package in selected if package["source"] == "flatpak"]
-    if not native_pending and not flatpak_pending and not flatpak_selected:
+    if not native_pending and not flatpak_pending:
         print("All selected applications are already installed.")
         return 0
     if not args.apply:
