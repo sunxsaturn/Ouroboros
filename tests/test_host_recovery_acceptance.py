@@ -32,7 +32,7 @@ class HostRecoveryAcceptanceTests(unittest.TestCase):
             link = root / "hyprland.lua"
             target.write_text("return {}", encoding="utf-8")
             link.symlink_to(target)
-            with self.assertRaisesRegex(RuntimeError, "bounded regular file"):
+            with self.assertRaisesRegex(RuntimeError, "opened safely"):
                 MODULE.read_config_snapshot(link)
 
     def test_rejects_oversized_config_before_reading(self):
