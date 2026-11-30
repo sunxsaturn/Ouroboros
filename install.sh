@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reliable one-command bootstrap for the fixed Arch Hyprland workstation.
+# Canonical one-command install.sh launcher for the fixed Arch Hyprland workstation.
 # Run as the normal desktop user; sudo is used only for privileged operations.
 # Existing project folders are never reused, inspected, overwritten or removed.
 set -Eeuo pipefail
