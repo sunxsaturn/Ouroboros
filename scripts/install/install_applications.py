@@ -253,24 +253,24 @@ def preflight(selected: list[dict[str, str]], flatpak_will_be_installed: bool = 
             native_pending.append(package)
 
     if flatpak:
-        flatpak_available = bool(shutil.which("flatpak"))
-        if not flatpak_available and flatpak_will_be_installed and pacman_available:
-            if source_inspection_error is None and "extra" in repositories:
-                flatpak_available = run_check(["pacman", "-Si", "extra/flatpak"])
-            if flatpak_available:
+        flatpak_installed = bool(shutil.which("flatpak"))
+        flatpak_available = flatpak_installed
+        if pacman_available and source_inspection_error is None:
+            if "extra" not in repositories:
+                blockers.append("the official [extra] repository must be enabled for Flatpak")
+            elif not run_check(["pacman", "-Si", "extra/flatpak"]):
+                blockers.append("extra/flatpak is unavailable in the official [extra] repository")
+            elif not flatpak_installed and flatpak_will_be_installed:
+                flatpak_available = True
                 print("Flatpak will be installed from the official Arch repositories before fallback applications.")
-            elif not any("flatpak" in blocker.lower() for blocker in blockers):
-                blockers.append("extra/flatpak is unavailable; enable the official [extra] repository")
-        if not flatpak_available:
-            blockers.append("Flatpak is required for fallback applications; it must come from official Arch repositories")
-        else:
-            if pacman_available and source_inspection_error is None:
+            if flatpak_installed:
                 if not run_check(["pacman", "-Q", "flatpak"]):
                     blockers.append("the flatpak executable is not backed by the installed official Arch flatpak package")
                 elif "flatpak" in foreign:
                     blockers.append("Flatpak is installed as a foreign package, not from an approved synchronized repository")
-                if "extra" not in repositories:
-                    blockers.append("the official [extra] repository must be enabled for Flatpak")
+        if not flatpak_available:
+            blockers.append("Flatpak is required for fallback applications; it must come from official Arch repositories")
+        else:
             remotes, remote_error = flatpak_system_remotes()
             if remote_error:
                 blockers.append(remote_error)
