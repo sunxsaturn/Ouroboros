@@ -75,3 +75,11 @@ On the active Arch workstation, both CLI modes passed:
 This verifies the status backend against the live host. It does not yet verify
 the graphical window, theme rendering, keyboard navigation, screen-reader
 accessibility or GUI refresh behavior.
+
+
+## Physical CI — passed
+
+Physical CI run #216 passed on the stacked M4 branch. The workflow completed
+manifest validation, all unit tests, the complete application-set preflight,
+shell syntax checks, project-update journal CLI checks in a disposable home,
+and installer dry-runs without privileges.
