@@ -38,7 +38,9 @@ if ! command -v pacman >/dev/null 2>&1 || ! command -v pacman-conf >/dev/null 2>
     exit 3
 fi
 
-python "$ROOT/scripts/install/disable-testing-repositories.py" --apply\n\nREPOSITORY_OUTPUT="$(pacman-conf --repo-list 2>/dev/null)" || {
+python "$ROOT/scripts/install/disable-testing-repositories.py" --apply
+
+REPOSITORY_OUTPUT="$(pacman-conf --repo-list 2>/dev/null)" || {
     echo 'Refusing: configured Pacman repositories could not be inspected.' >&2
     exit 4
 }
