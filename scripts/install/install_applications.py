@@ -19,7 +19,7 @@ FLATHUB_REPO_URL = "https://dl.flathub.org/repo/"
 PACKAGE_RE = re.compile(r"^[a-z0-9][a-z0-9@._+:-]*$")
 APP_ID_RE = re.compile(r"^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$")
 BRANCH_RE = re.compile(r"^[A-Za-z0-9._-]+$")
-OFFICIAL_REPOSITORIES = {"core", "extra", "multilib"}
+OFFICIAL_REPOSITORIES = {"core", "extra", "multilib", "core-testing", "extra-testing", "multilib-testing"}
 
 
 def load_manifest(path: Path = MANIFEST) -> dict[str, Any]:
