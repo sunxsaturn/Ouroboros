@@ -104,14 +104,15 @@ def deploy(project_root: Path, home: Path) -> Path:
 
     app_path = current / "scripts/control_center/app.py"
     # Desktop Entry Exec uses a quoted absolute executable path, not a shell.
-    escaped_app = str(app_path).replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`")
+    escaped_python = sys.executable.replace("\\", "\\\\").replace('"', '\\\"')
+    escaped_app = str(app_path).replace("\\", "\\\\").replace('"', '\\\"').replace("$", "\\$").replace("`", "\\`")
     desktop = (
         "[Desktop Entry]\n"
         "Version=1.0\n"
         "Type=Application\n"
         "Name=Arch Hyprland Control Center\n"
         "Comment=Read-only workstation status and recovery visibility\n"
-        f'Exec="{escaped_app}"\n'
+        f'Exec="{escaped_python}" "{escaped_app}"\n'
         "Terminal=false\n"
         "StartupNotify=true\n"
         "Categories=Settings;System;\n"
