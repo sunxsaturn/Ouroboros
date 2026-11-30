@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "install"))
 import install_applications  # noqa: E402
 
-OFFICIAL_REPOSITORIES: Final = {"core", "extra", "multilib"}
-REQUIRED_REPOSITORIES: Final = {"core", "extra", "multilib"}
+OFFICIAL_REPOSITORIES: Final = {"core", "extra", "multilib", "core-testing", "extra-testing", "multilib-testing"}
+REQUIRED_REPOSITORIES: Final = {"core", "extra", "multilib", "core-testing", "extra-testing", "multilib-testing"}
 PACKAGE_NAME = re.compile(r"^[a-z0-9][a-z0-9@._+:-]*$")
 MAX_OUTPUT = 8 * 1024 * 1024
 COMMAND_TIMEOUT = 20
