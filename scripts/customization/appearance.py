@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+"""Persist and apply the user's System / Light / Dark appearance preference."""
+from __future__ import annotations
+
+import argparse
+import configparser
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+from typing import Callable, Sequence
+
+SCHEMA = "org.gnome.desktop.interface"
+COLOR_KEY = "color-scheme"
+MODE_TO_GSETTINGS = {
+    "system": "default",
+    "light": "prefer-light",
+    "dark": "prefer-dark",
+}
+PORTAL_VALUES = {0: "system", 1: "dark", 2: "light"}
+RUNNER = Callable[..., subprocess.CompletedProcess[str]]
+
+
+class AppearanceError(RuntimeError):
+    """A desktop appearance setting could not be safely applied."""
+
+
+def _home() -> Path:
+    try:
+        return Path.home().resolve(strict=True)
+    except OSError as exc:
+        raise AppearanceError("The current user's home directory is unavailable.") from exc
+
+
+def _safe_user_path(path: Path) -> Path:
+    home = _home()
+    resolved = path.resolve(strict=False)
+    if resolved == Path("/mnt/storage") or Path("/mnt/storage") in resolved.parents:
+        raise AppearanceError("Refusing to access or modify the protected /mnt/storage path.")
+    if resolved == home or home not in resolved.parents:
+        raise AppearanceError("Refusing an appearance path outside the user's home directory.")
+    return resolved
+
+
+def _config_home() -> Path:
+    configured = os.environ.get("XDG_CONFIG_HOME")
+    path = Path(configured) if configured else _home() / ".config"
+    if not path.is_absolute():
+        raise AppearanceError("XDG_CONFIG_HOME must be an absolute path.")
+    return _safe_user_path(path)
+
+
+def _state_file() -> Path:
+    configured = os.environ.get("XDG_STATE_HOME")
+    path = Path(configured) if configured else _home() / ".local" / "state"
+    if not path.is_absolute():
+        raise AppearanceError("XDG_STATE_HOME must be an absolute path.")
+    return _safe_user_path(path) / "arch-hyprland-desktop" / "appearance.json"
+
+
+def _run(argv: Sequence[str], runner: RUNNER = subprocess.run) -> str:
+    try:
+        result = runner(
+            list(argv),
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise AppearanceError(f"Could not run {argv[0]}: {exc}") from exc
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "command failed").strip()
+        raise AppearanceError(detail[:400])
+    return result.stdout.strip()
+
+
+def _schema_keys(runner: RUNNER = subprocess.run) -> set[str]:
+    output = _run(["gsettings", "list-keys", SCHEMA], runner)
+    return {line.strip() for line in output.splitlines() if line.strip()}
+
+
+def _gsettings_get(key: str, runner: RUNNER = subprocess.run) -> str:
+    return _run(["gsettings", "get", SCHEMA, key], runner)
+
+
+def _gsettings_set(key: str, value: str, runner: RUNNER = subprocess.run) -> None:
+    _run(["gsettings", "set", SCHEMA, key, value], runner)
+
+
+def _unquote_gvariant(value: str) -> str:
+    value = value.strip()
+    if len(value) >= 2 and value[0] == "'" and value[-1] == "'":
+        return value[1:-1].replace("\\'", "'")
+    return value
+
+
+def _load_state() -> dict[str, object] | None:
+    path = _state_file()
+    if path.is_symlink():
+        raise AppearanceError("Refusing a symlinked appearance state file.")
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise AppearanceError("The saved appearance state is unreadable; no settings were changed.") from exc
+    if not isinstance(data, dict) or data.get("schema") != 1:
+        raise AppearanceError("The saved appearance state has an unsupported format.")
+    if not isinstance(data.get("original"), dict):
+        raise AppearanceError("The saved appearance baseline is invalid.")
+    return data
+
+
+def _atomic_write(path: Path, content: bytes, mode: int = 0o600) -> None:
+    path = _safe_user_path(path)
+    if path.is_symlink():
+        raise AppearanceError(f"Refusing to replace a symlink: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
+def _capture_baseline(keys: set[str], runner: RUNNER) -> dict[str, str]:
+    baseline: dict[str, str] = {}
+    for key in (COLOR_KEY, "gtk-theme", "gtk-application-prefer-dark-theme"):
+        if key in keys:
+            baseline[key] = _gsettings_get(key, runner)
+    if COLOR_KEY not in baseline:
+        raise AppearanceError("The desktop settings schema does not expose color-scheme.")
+    return baseline
+
+
+def _ensure_state(keys: set[str], runner: RUNNER) -> dict[str, object]:
+    state = _load_state()
+    if state is not None:
+        return state
+    baseline = _capture_baseline(keys, runner)
+    state = {
+        "schema": 1,
+        "mode": "system",
+        "original": baseline,
+    }
+    path = _state_file()
+    _atomic_write(path, (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+    return state
+
+
+def _apply_gsettings(mode: str, keys: set[str], state: dict[str, object], runner: RUNNER) -> str:
+    baseline = state["original"]
+    assert isinstance(baseline, dict)
+    if mode == "system":
+        desired = {key: str(value) for key, value in baseline.items()}
+        desired.setdefault(COLOR_KEY, "'default'")
+        resolved = _unquote_gvariant(desired[COLOR_KEY])
+        if resolved == "prefer-dark":
+            palette_mode = "dark"
+        elif resolved == "prefer-light":
+            palette_mode = "light"
+        else:
+            original_theme = _unquote_gvariant(desired.get("gtk-theme", ""))
+            palette_mode = "dark" if "dark" in original_theme.lower() else "light"
+    else:
+        desired = {COLOR_KEY: f"'{MODE_TO_GSETTINGS[mode]}'"}
+        palette_mode = mode
+        if "gtk-theme" in keys:
+            desired["gtk-theme"] = "'Adwaita-dark'" if mode == "dark" else "'Adwaita'"
+        if "gtk-application-prefer-dark-theme" in keys:
+            desired["gtk-application-prefer-dark-theme"] = "true" if mode == "dark" else "false"
+
+    old_values: dict[str, str] = {}
+    for key in desired:
+        if key in keys:
+            old_values[key] = _gsettings_get(key, runner)
+    changed: list[str] = []
+    try:
+        for key, value in desired.items():
+            if key in keys:
+                _gsettings_set(key, value, runner)
+                changed.append(key)
+    except AppearanceError:
+        for key in reversed(changed):
+            try:
+                _gsettings_set(key, old_values[key], runner)
+            except AppearanceError:
+                pass
+        raise
+    return palette_mode
+
+
+def _write_qt_palette(version: str, palette_mode: str, root: Path) -> bool:
+    tool = f"qt{version}ct"
+    if shutil.which(tool) is None:
+        return False
+    config_home = _config_home()
+    qt_root = config_home / tool
+    colors_dir = _safe_user_path(qt_root / "colors")
+    source = root / "config" / "qt-colors" / f"{palette_mode}.conf"
+    if not source.is_file() or source.is_symlink():
+        raise AppearanceError(f"The {tool} color palette is missing or unsafe.")
+    colors_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    palette_path = colors_dir / "arch-hyprland.conf"
+    _atomic_write(palette_path, source.read_bytes(), 0o600)
+
+    config_path = qt_root / f"{tool}.conf"
+    if config_path.is_symlink():
+        raise AppearanceError(f"Refusing a symlinked {tool} configuration.")
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.optionxform = str
+    if config_path.exists():
+        try:
+            parser.read(config_path, encoding="utf-8")
+        except (OSError, configparser.Error) as exc:
+            raise AppearanceError(f"Could not preserve the existing {tool} configuration.") from exc
+    if not parser.has_section("Appearance"):
+        parser.add_section("Appearance")
+    parser["Appearance"]["color_scheme_path"] = str(palette_path)
+    parser["Appearance"]["custom_palette"] = "true"
+    parser["Appearance"].setdefault("style", "Fusion")
+    from io import StringIO
+    output = StringIO()
+    parser.write(output)
+    _atomic_write(config_path, output.getvalue().encode("utf-8"), 0o600)
+    return True
+
+
+def _reload_waybar() -> None:
+    config_home = _config_home()
+    if not (config_home / "waybar" / "config.jsonc").is_file():
+        return
+    pgrep = shutil.which("pgrep")
+    if not pgrep:
+        return
+    try:
+        result = subprocess.run(
+            [pgrep, "-x", "waybar"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return
+    for value in result.stdout.splitlines():
+        if value.strip().isdigit():
+            try:
+                os.kill(int(value.strip()), signal.SIGUSR2)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+
+def get_portal_color_scheme(runner: RUNNER = subprocess.run) -> int | None:
+    """Read the standardized, read-only XDG Settings portal color-scheme value."""
+    base = [
+        "gdbus", "call", "--session",
+        "--dest", "org.freedesktop.portal.Desktop",
+        "--object-path", "/org/freedesktop/portal/desktop",
+        "--method",
+    ]
+    methods = [
+        base + ["org.freedesktop.portal.Settings.ReadOne", "org.freedesktop.appearance", COLOR_KEY],
+        base + ["org.freedesktop.portal.Settings.Read", "org.freedesktop.appearance", COLOR_KEY],
+    ]
+    for argv in methods:
+        try:
+            output = _run(argv, runner)
+        except AppearanceError:
+            continue
+        match = re.search(r"\buint32\s+([0-2])\b", output)
+        if match:
+            return int(match.group(1))
+        match = re.search(r"\b([0-2])\b", output)
+        if match:
+            return int(match.group(1))
+    return None
+
+
+def get_mode(runner: RUNNER = subprocess.run) -> str:
+    keys = _schema_keys(runner)
+    raw = _unquote_gvariant(_gsettings_get(COLOR_KEY, runner)) if COLOR_KEY in keys else "default"
+    state = _load_state()
+    if state is not None and state.get("mode") in MODE_TO_GSETTINGS:
+        return str(state["mode"])
+    reverse = {value: key for key, value in MODE_TO_GSETTINGS.items()}
+    return reverse.get(raw, "system")
+
+
+def set_mode(mode: str, *, runner: RUNNER = subprocess.run, root: Path | None = None) -> dict[str, object]:
+    if mode not in MODE_TO_GSETTINGS:
+        raise ValueError("mode must be system, light or dark")
+    keys = _schema_keys(runner)
+    state = _ensure_state(keys, runner)
+    project_root = root or Path(__file__).resolve().parents[2]
+    palette_mode = _apply_gsettings(mode, keys, state, runner)
+    qt5 = _write_qt_palette("5", palette_mode, project_root)
+    qt6 = _write_qt_palette("6", palette_mode, project_root)
+    state["mode"] = mode
+    _atomic_write(_state_file(), (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+    _reload_waybar()
+    portal = get_portal_color_scheme(runner)
+    return {
+        "mode": mode,
+        "palette": palette_mode,
+        "portal": portal,
+        "qt5": qt5,
+        "qt6": qt6,
+    }
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--get", action="store_true", help="show the current preference")
+    group.add_argument("--set", choices=tuple(MODE_TO_GSETTINGS), help="set the global preference")
+    args = parser.parse_args(argv)
+    try:
+        if args.get:
+            mode = get_mode()
+            print(f"Appearance: {mode}")
+            portal = get_portal_color_scheme()
+            print(f"XDG portal color-scheme: {portal if portal is not None else 'unavailable'}")
+            return 0
+        result = set_mode(args.set)
+        print(f"Appearance preference set to {result['mode']}; resolved palette: {result['palette']}.")
+        print(f"XDG portal color-scheme: {result['portal'] if result['portal'] is not None else 'not readable yet'}.")
+        print(f"Qt integration configured: qt5ct={result['qt5']}, qt6ct={result['qt6']}.")
+        print("Some applications may need to be restarted; unsupported applications keep their own appearance.")
+        return 0
+    except (AppearanceError, OSError, ValueError) as exc:
+        print(f"Appearance update failed: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
