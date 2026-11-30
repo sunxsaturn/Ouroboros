@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import configparser
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -22,8 +24,8 @@ MODE_TO_GSETTINGS = {
     "light": "prefer-light",
     "dark": "prefer-dark",
 }
-PORTAL_VALUES = {0: "system", 1: "dark", 2: "light"}
 RUNNER = Callable[..., subprocess.CompletedProcess[str]]
+MAX_USER_CONFIG_BYTES = 1024 * 1024
 
 
 class AppearanceError(RuntimeError):
@@ -38,13 +40,30 @@ def _home() -> Path:
 
 
 def _safe_user_path(path: Path) -> Path:
+    """Reject symlinks and paths outside the home before resolving anything."""
     home = _home()
-    resolved = path.resolve(strict=False)
-    if resolved == Path("/mnt/storage") or Path("/mnt/storage") in resolved.parents:
+    candidate = Path(os.path.abspath(os.fspath(path)))
+    protected = Path("/mnt/storage")
+    if candidate == protected or protected in candidate.parents:
+        raise AppearanceError("Refusing to access or modify the protected /mnt/storage path.")
+    if candidate == home or home not in candidate.parents:
+        raise AppearanceError("Refusing an appearance path outside the user's home directory.")
+
+    current = home
+    try:
+        for component in candidate.relative_to(home).parts:
+            current = current / component
+            if current.is_symlink():
+                raise AppearanceError("Refusing a symlink in the user appearance path.")
+    except ValueError as exc:
+        raise AppearanceError("Refusing an appearance path outside the user's home directory.") from exc
+
+    resolved = candidate.resolve(strict=False)
+    if resolved == protected or protected in resolved.parents:
         raise AppearanceError("Refusing to access or modify the protected /mnt/storage path.")
     if resolved == home or home not in resolved.parents:
         raise AppearanceError("Refusing an appearance path outside the user's home directory.")
-    return resolved
+    return candidate
 
 
 def _config_home() -> Path:
@@ -100,6 +119,38 @@ def _unquote_gvariant(value: str) -> str:
     return value
 
 
+def _user_files() -> dict[str, Path]:
+    config = _config_home()
+    return {
+        "gtk3": config / "gtk-3.0" / "settings.ini",
+        "qt5": config / "qt5ct" / "qt5ct.conf",
+        "qt6": config / "qt6ct" / "qt6ct.conf",
+    }
+
+
+def _capture_user_file(path: Path) -> dict[str, object]:
+    path = _safe_user_path(path)
+    if path.is_symlink():
+        raise AppearanceError(f"Refusing a symlinked user appearance file: {path.name}")
+    if not path.exists():
+        return {"exists": False, "content": "", "mode": 0o600, "last_written_sha256": ""}
+    if not path.is_file():
+        raise AppearanceError(f"Refusing a non-regular user appearance file: {path.name}")
+    try:
+        info = path.stat()
+        if info.st_size > MAX_USER_CONFIG_BYTES:
+            raise AppearanceError(f"Refusing an oversized user appearance file: {path.name}")
+        data = path.read_bytes()
+    except OSError as exc:
+        raise AppearanceError(f"Could not preserve the existing user file: {path.name}") from exc
+    return {
+        "exists": True,
+        "content": base64.b64encode(data).decode("ascii"),
+        "mode": info.st_mode & 0o777,
+        "last_written_sha256": "",
+    }
+
+
 def _load_state() -> dict[str, object] | None:
     path = _state_file()
     if path.is_symlink():
@@ -110,10 +161,14 @@ def _load_state() -> dict[str, object] | None:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise AppearanceError("The saved appearance state is unreadable; no settings were changed.") from exc
-    if not isinstance(data, dict) or data.get("schema") != 1:
+    if not isinstance(data, dict) or data.get("schema") not in {1, 2}:
         raise AppearanceError("The saved appearance state has an unsupported format.")
     if not isinstance(data.get("original"), dict):
         raise AppearanceError("The saved appearance baseline is invalid.")
+    if data.get("schema") == 1:
+        data["files"] = {}
+    if not isinstance(data.get("files", {}), dict):
+        raise AppearanceError("The saved appearance file baseline is invalid.")
     return data
 
 
@@ -121,6 +176,8 @@ def _atomic_write(path: Path, content: bytes, mode: int = 0o600) -> None:
     path = _safe_user_path(path)
     if path.is_symlink():
         raise AppearanceError(f"Refusing to replace a symlink: {path}")
+    if len(content) > MAX_USER_CONFIG_BYTES:
+        raise AppearanceError("Refusing to write an oversized appearance configuration.")
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
@@ -128,7 +185,7 @@ def _atomic_write(path: Path, content: bytes, mode: int = 0o600) -> None:
             stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
-        os.chmod(temporary, mode)
+        os.chmod(temporary, mode & 0o777)
         os.replace(temporary, path)
     finally:
         try:
@@ -137,14 +194,15 @@ def _atomic_write(path: Path, content: bytes, mode: int = 0o600) -> None:
             pass
 
 
-def _capture_baseline(keys: set[str], runner: RUNNER) -> dict[str, str]:
-    baseline: dict[str, str] = {}
-    for key in (COLOR_KEY, "gtk-theme", "gtk-application-prefer-dark-theme"):
+def _capture_baseline(keys: set[str], runner: RUNNER) -> dict[str, object]:
+    baseline: dict[str, object] = {}
+    for key in (COLOR_KEY, "gtk-theme"):
         if key in keys:
             baseline[key] = _gsettings_get(key, runner)
     if COLOR_KEY not in baseline:
         raise AppearanceError("The desktop settings schema does not expose color-scheme.")
-    return baseline
+    files = {name: _capture_user_file(path) for name, path in _user_files().items()}
+    return {"gsettings": baseline, "files": files}
 
 
 def _ensure_state(keys: set[str], runner: RUNNER) -> dict[str, object]:
@@ -153,9 +211,10 @@ def _ensure_state(keys: set[str], runner: RUNNER) -> dict[str, object]:
         return state
     baseline = _capture_baseline(keys, runner)
     state = {
-        "schema": 1,
+        "schema": 2,
         "mode": "system",
-        "original": baseline,
+        "original": baseline["gsettings"],
+        "files": baseline["files"],
     }
     path = _state_file()
     _atomic_write(path, (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"))
@@ -181,8 +240,6 @@ def _apply_gsettings(mode: str, keys: set[str], state: dict[str, object], runner
         palette_mode = mode
         if "gtk-theme" in keys:
             desired["gtk-theme"] = "'Adwaita-dark'" if mode == "dark" else "'Adwaita'"
-        if "gtk-application-prefer-dark-theme" in keys:
-            desired["gtk-application-prefer-dark-theme"] = "true" if mode == "dark" else "false"
 
     old_values: dict[str, str] = {}
     for key in desired:
@@ -204,13 +261,84 @@ def _apply_gsettings(mode: str, keys: set[str], state: dict[str, object], runner
     return palette_mode
 
 
-def _write_qt_palette(version: str, palette_mode: str, root: Path) -> bool:
+def _file_record(state: dict[str, object], name: str) -> dict[str, object]:
+    files = state.setdefault("files", {})
+    assert isinstance(files, dict)
+    record = files.get(name)
+    if not isinstance(record, dict):
+        record = {"exists": False, "content": "", "mode": 0o600, "last_written_sha256": ""}
+        files[name] = record
+    return record
+
+
+def _restore_user_file(path: Path, state: dict[str, object], name: str) -> None:
+    path = _safe_user_path(path)
+    record = _file_record(state, name)
+    last_hash = str(record.get("last_written_sha256", ""))
+    if not last_hash:
+        return
+    if path.is_symlink():
+        raise AppearanceError(f"Refusing to restore a symlinked user file: {path.name}")
+    if not path.exists():
+        raise AppearanceError(f"The managed appearance file disappeared: {path.name}")
+    try:
+        current = path.read_bytes()
+    except OSError as exc:
+        raise AppearanceError(f"Could not inspect the managed appearance file: {path.name}") from exc
+    if hashlib.sha256(current).hexdigest() != last_hash:
+        raise AppearanceError(
+            f"{path.name} changed outside Customization. It was left untouched; review it before restoring System mode."
+        )
+    if record.get("exists"):
+        try:
+            original = base64.b64decode(str(record.get("content", "")), validate=True)
+        except ValueError as exc:
+            raise AppearanceError(f"The saved original {path.name} is invalid.") from exc
+        _atomic_write(path, original, int(record.get("mode", 0o600)))
+    else:
+        path.unlink()
+    record["last_written_sha256"] = ""
+
+
+def _write_gtk3_settings(mode: str, palette_mode: str, state: dict[str, object]) -> None:
+    path = _user_files()["gtk3"]
+    if mode == "system":
+        _restore_user_file(path, state, "gtk3")
+        return
+    path = _safe_user_path(path)
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.optionxform = str
+    if path.is_symlink():
+        raise AppearanceError("Refusing a symlinked GTK3 settings file.")
+    if path.exists():
+        try:
+            parser.read(path, encoding="utf-8")
+        except (OSError, configparser.Error) as exc:
+            raise AppearanceError("Could not preserve existing GTK3 settings.") from exc
+    if not parser.has_section("Settings"):
+        parser.add_section("Settings")
+    parser["Settings"]["gtk-theme-name"] = "Adwaita-dark" if palette_mode == "dark" else "Adwaita"
+    parser["Settings"]["gtk-application-prefer-dark-theme"] = "true" if palette_mode == "dark" else "false"
+    from io import StringIO
+    output = StringIO()
+    parser.write(output)
+    data = output.getvalue().encode("utf-8")
+    _atomic_write(path, data, 0o600)
+    _file_record(state, "gtk3")["last_written_sha256"] = hashlib.sha256(data).hexdigest()
+
+
+def _write_qt_palette(version: str, palette_mode: str, root: Path, mode: str, state: dict[str, object]) -> bool:
     tool = f"qt{version}ct"
     if shutil.which(tool) is None:
         return False
     config_home = _config_home()
     qt_root = config_home / tool
     colors_dir = _safe_user_path(qt_root / "colors")
+    config_path = qt_root / f"{tool}.conf"
+    if mode == "system":
+        _restore_user_file(config_path, state, f"qt{version}")
+        return True
+
     source = root / "config" / "qt-colors" / f"{palette_mode}.conf"
     if not source.is_file() or source.is_symlink():
         raise AppearanceError(f"The {tool} color palette is missing or unsafe.")
@@ -218,7 +346,6 @@ def _write_qt_palette(version: str, palette_mode: str, root: Path) -> bool:
     palette_path = colors_dir / "arch-hyprland.conf"
     _atomic_write(palette_path, source.read_bytes(), 0o600)
 
-    config_path = qt_root / f"{tool}.conf"
     if config_path.is_symlink():
         raise AppearanceError(f"Refusing a symlinked {tool} configuration.")
     parser = configparser.ConfigParser(interpolation=None)
@@ -236,7 +363,9 @@ def _write_qt_palette(version: str, palette_mode: str, root: Path) -> bool:
     from io import StringIO
     output = StringIO()
     parser.write(output)
-    _atomic_write(config_path, output.getvalue().encode("utf-8"), 0o600)
+    data = output.getvalue().encode("utf-8")
+    _atomic_write(config_path, data, 0o600)
+    _file_record(state, f"qt{version}")["last_written_sha256"] = hashlib.sha256(data).hexdigest()
     return True
 
 
@@ -273,22 +402,33 @@ def get_portal_color_scheme(runner: RUNNER = subprocess.run) -> int | None:
         "--object-path", "/org/freedesktop/portal/desktop",
         "--method",
     ]
-    methods = [
-        base + ["org.freedesktop.portal.Settings.ReadOne", "org.freedesktop.appearance", COLOR_KEY],
-        base + ["org.freedesktop.portal.Settings.Read", "org.freedesktop.appearance", COLOR_KEY],
-    ]
-    for argv in methods:
+    try:
+        output = _run(
+            base + [
+                "org.freedesktop.portal.Settings.ReadOne",
+                "org.freedesktop.appearance",
+                COLOR_KEY,
+            ],
+            runner,
+        )
+    except AppearanceError:
         try:
-            output = _run(argv, runner)
+            output = _run(
+                base + [
+                    "org.freedesktop.portal.Settings.Read",
+                    "org.freedesktop.appearance",
+                ],
+                runner,
+            )
         except AppearanceError:
-            continue
-        match = re.search(r"\buint32\s+([0-2])\b", output)
-        if match:
-            return int(match.group(1))
-        match = re.search(r"\b([0-2])\b", output)
-        if match:
-            return int(match.group(1))
-    return None
+            return None
+        match = re.search(r"['\"]?color-scheme['\"]?\s*:\s*<uint32\s+([0-2])", output)
+        return int(match.group(1)) if match else None
+    match = re.search(r"\buint32\s+([0-2])\b", output)
+    if match:
+        return int(match.group(1))
+    match = re.search(r"\b([0-2])\b", output)
+    return int(match.group(1)) if match else None
 
 
 def get_mode(runner: RUNNER = subprocess.run) -> str:
@@ -308,8 +448,9 @@ def set_mode(mode: str, *, runner: RUNNER = subprocess.run, root: Path | None = 
     state = _ensure_state(keys, runner)
     project_root = root or Path(__file__).resolve().parents[2]
     palette_mode = _apply_gsettings(mode, keys, state, runner)
-    qt5 = _write_qt_palette("5", palette_mode, project_root)
-    qt6 = _write_qt_palette("6", palette_mode, project_root)
+    _write_gtk3_settings(mode, palette_mode, state)
+    qt5 = _write_qt_palette("5", palette_mode, project_root, mode, state)
+    qt6 = _write_qt_palette("6", palette_mode, project_root, mode, state)
     state["mode"] = mode
     _atomic_write(_state_file(), (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"))
     _reload_waybar()
@@ -340,7 +481,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Appearance preference set to {result['mode']}; resolved palette: {result['palette']}.")
         print(f"XDG portal color-scheme: {result['portal'] if result['portal'] is not None else 'not readable yet'}.")
         print(f"Qt integration configured: qt5ct={result['qt5']}, qt6ct={result['qt6']}.")
-        print("Some applications may need to be restarted; unsupported applications keep their own appearance.")
+        print("GTK3 and project GTK/Waybar themes update live where supported; some apps need restarting.")
+        print("Unsupported applications keep their own appearance.")
         return 0
     except (AppearanceError, OSError, ValueError) as exc:
         print(f"Appearance update failed: {exc}", file=sys.stderr)
