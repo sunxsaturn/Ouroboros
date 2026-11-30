@@ -15,19 +15,19 @@ from control_center.system_manager import ReadOnlyError, StatusItem, collect_sna
 CSS = b"""
 window, .app-shell { background: #0b0e16; color: #edf1fb; }
 headerbar { background: #101625; color: #edf1fb; border-bottom: 1px solid #29334c; }
-.app-title { color: #f5f7ff; font-size: 18px; font-weight: 700; }
-.app-subtitle { color: #a8b4ce; font-size: 12px; }
+.app-title { color: #f5f7ff; font-size: 1.35em; font-weight: 700; }
+.app-subtitle { color: #a8b4ce; font-size: 0.9em; }
 .sidebar { background: #101625; padding: 8px; }
 .sidebar row { border: 2px solid transparent; border-radius: 8px; padding: 10px 8px; }
 .sidebar row:selected { background: #272b50; color: #ffffff; }
 .sidebar row:focus { border-color: #aebaff; }
 .page { padding: 24px; }
-.page-title { color: #f4f6ff; font-size: 24px; font-weight: 700; }
-.page-description { color: #a8b4ce; font-size: 13px; }
+.page-title { color: #f4f6ff; font-size: 1.8em; font-weight: 700; }
+.page-description { color: #a8b4ce; font-size: 0.975em; }
 .status-card { background: #151c2b; border: 1px solid #28344e; border-radius: 12px; padding: 16px; }
 .status-name { color: #aebbd5; font-size: 12px; }
 .status-value { color: #edf1fb; font-size: 18px; font-weight: 650; }
-.status-detail { color: #94a4c2; font-size: 11px; }
+.status-detail { color: #94a4c2; font-size: 0.825em; }
 .state-good { color: #66d9a6; }
 .state-warning { color: #ff7188; }
 .state-unknown { color: #a8b4ce; }
@@ -35,6 +35,46 @@ headerbar { background: #101625; color: #edf1fb; border-bottom: 1px solid #29334
 .refresh-button { background: #30386f; color: #ffffff; border: 2px solid transparent; border-radius: 8px; }
 .refresh-button:hover { background: #414c91; }
 .refresh-button:focus { border-color: #aebaff; }
+"""
+
+# System preference media queries are supported by GTK 4.20 and newer.
+# Older GTK 4 releases keep the default dark appearance and scalable type.
+CSS_PREFERENCES = b"""
+@media (prefers-color-scheme: light) {
+  window, .app-shell { background: #f4f6fb; color: #182238; }
+  headerbar, .sidebar { background: #e8edf6; color: #182238; }
+  headerbar { border-bottom-color: #c4cede; }
+  .app-title, .page-title, .status-value { color: #182238; }
+  .app-subtitle, .page-description { color: #40506b; }
+  .sidebar row:selected { background: #d8e1f6; color: #17264c; }
+  .sidebar row:focus { border-color: #233fbd; }
+  .status-card { background: #ffffff; border-color: #c1cada; }
+  .status-name { color: #35445d; }
+  .status-detail { color: #42516a; }
+  .state-good { color: #087447; }
+  .state-warning { color: #a51e43; }
+  .state-unknown { color: #34425c; }
+  .notice { background: #e4eafa; border-color: #8798c2; color: #1e2e54; }
+  .refresh-button { background: #354b99; color: #ffffff; }
+  .refresh-button:hover { background: #263d86; }
+  .refresh-button:focus { border-color: #233fbd; }
+}
+
+@media (prefers-contrast: more) {
+  .page-description, .status-name, .status-detail { color: #f8faff; }
+  .status-card { border: 2px solid #f8faff; }
+  .sidebar row { border-color: #f8faff; }
+  .refresh-button { border-color: #f8faff; }
+  .sidebar row:focus, .refresh-button:focus { border: 4px solid #ffffff; }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: light) {
+  .page-description, .status-name, .status-detail { color: #172238; }
+  .status-card { border: 2px solid #172238; }
+  .sidebar row { border-color: #172238; }
+  .refresh-button { border-color: #172238; }
+  .sidebar row:focus, .refresh-button:focus { border: 4px solid #233fbd; }
+}
 """
 
 
@@ -55,6 +95,17 @@ def _gtk_modules():
     except (ImportError, ValueError) as exc:
         raise RuntimeError("GTK4 and python-gobject are required to open the graphical Control Center.") from exc
     return Gdk, Gio, Gtk
+
+
+def _stylesheet_for_gtk(Gtk) -> bytes:
+    """Keep preference media queries gated to the GTK version that supports them."""
+    try:
+        supports_preferences = Gtk.get_major_version() > 4 or (
+            Gtk.get_major_version() == 4 and Gtk.get_minor_version() >= 20
+        )
+    except AttributeError:
+        supports_preferences = False
+    return CSS + CSS_PREFERENCES if supports_preferences else CSS
 
 
 def _card(Gtk, item: StatusItem):
@@ -149,7 +200,7 @@ class ControlCenterApplication:
         display = self.Gdk.Display.get_default()
         if display is not None:
             provider = Gtk.CssProvider()
-            provider.load_from_data(CSS)
+            provider.load_from_data(_stylesheet_for_gtk(Gtk))
             Gtk.StyleContext.add_provider_for_display(
                 display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
             )
