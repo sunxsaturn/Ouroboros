@@ -118,4 +118,4 @@ The user confirmed on the physical Arch workstation:
 - Full M4 integration Physical CI #295 passed with 221 tests, manifest validation, complete 15-application preflight, shell syntax, update-journal CLI, Control Center deployment dry-run and installer dry-runs.
 - Portal dependency regression Physical CI #296 passed after adding coverage for the three Wayland appearance portal packages.
 
-Screen-reader functionality is not a project requirement and is out of scope. The Control Center remains read-only; any future privileged-action design would require separate threat modeling, authorization boundaries, transaction semantics and recovery tests.
+The Control Center remains read-only; any future privileged-action design would require separate threat modeling, authorization boundaries, transaction semantics and recovery tests.
