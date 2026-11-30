@@ -127,6 +127,7 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertIn('SOURCE_FILE="$ROOT/config/hyprland/hyprland.lua"', deploy)
         self.assertIn('DEST_FILE="$DEST_DIR/hyprland.lua"', deploy)
         self.assertIn('CONFIG_RELATIVE = Path(".config/hypr/hyprland.lua")', transaction)
+        self.assertIn('SOURCE_RELATIVE = Path("config/hyprland/hyprland.lua")', transaction)
         lua = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
         self.assertIn('output   = "DP-2"', lua)
         self.assertIn('mode     = "2560x1440@155"', lua)
