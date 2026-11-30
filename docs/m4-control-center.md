@@ -263,3 +263,13 @@ GTK 4.20 color-scheme/contrast media-query support:
 
 Live light-mode and high-contrast appearance still require confirmation on the
 workstation. The existing dark-mode visual acceptance remains unchanged.
+
+
+## Alpha.67 physical validation
+
+Physical CI run #268 passed on the self-hosted Arch workstation. All 209
+automated tests passed, including the GTK-version gate, relative typography,
+light palette and high-contrast stylesheet tests. Manifest validation, the
+complete 15-application preflight, shell syntax, update-journal checks,
+Control Center deployment dry-run and all installer dry-runs passed. No system
+changes were applied.
