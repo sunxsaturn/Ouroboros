@@ -5,7 +5,7 @@
 | M1.1 | Native-first application layer | Only official `core`/`extra`/`multilib` Pacman repositories; installed native targets not foreign; Flathub only from the official remote with verified installed origin; AUR forbidden; clean-install and application compatibility evidence | In progress — Physical CI #202 passed (175 tests); live host acceptance passed 2026-11-29; clean-install and runtime compatibility remain pending |
 | M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — physical hardware evidence and functional audio confirmed; external magic-packet wake test remains |
 | M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-config-update rollback, project-update journal, and redacted diagnostics | Defined Alpha.59 scope passed: Physical CI #190 (156 tests) and consolidated read-only live-desktop acceptance; whole-system rollback and privileged apply paths remain unclaimed |
-| M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Pending |
+| M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Alpha.62 read-only GTK4 foundation implemented; automated and physical validation pending |
 | M5 | Dark-fantasy visual refinement | Performance and accessibility checks | Pending |
 | M6 | Wallpaper system | Independent, non-AI source and palette tests | Deferred |
 
@@ -225,3 +225,17 @@ The sole fixed set includes all 15 declared applications: 11 official native
 package targets and four Flathub fallbacks. The CLI no longer accepts
 `--profile`; the installer preview and apply paths both select the same complete
 set. Automated and physical validation of this exact Alpha.61 head is pending.
+
+
+## M4 — Alpha.62 read-only Control Center foundation
+
+The Control Center is a native GTK4 application with Overview, Desktop,
+Hardware, System Manager and Recovery pages. Its status backend uses a fixed
+allowlist of read-only commands, bounded execution and output, a minimal
+environment, and normal-user-only execution. It does not expose privileged
+actions or mutate packages, services, mounts, boot, wallpapers, or configuration.
+
+The fixed base manifest now includes the official `gtk4` and
+`python-gobject` packages. Alpha.62 automated validation and physical-runner
+CI are pending. A real-session GUI smoke test, accessibility review, and any
+future privileged-operation design remain separate gates.
