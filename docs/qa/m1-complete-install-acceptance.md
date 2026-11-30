@@ -32,7 +32,7 @@ Complete these checks in the graphical session after the read-only package accep
 | Application | Runtime check |
 |---|---|
 | Firefox | **PASS — operator confirmed it runs normally on 2026-11-30** |
-| EasyEffects | Opens and can see the active PipeWire audio graph |
+| EasyEffects | **PASS — operator confirmed it opens and works with the active audio setup on 2026-11-30** |
 | qpwgraph | Opens and displays the PipeWire nodes and links |
 | Guitarix | Opens and connects to the selected PipeWire/JACK audio backend |
 | Calf plugins | The installed plug-ins are discoverable in a supported plug-in host |
