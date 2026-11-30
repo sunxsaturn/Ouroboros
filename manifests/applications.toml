@@ -2,25 +2,13 @@
 # AUR packages, helpers, PKGBUILDs and third-party native repositories are forbidden.
 
 [profiles.desktop]
-includes = ["communication", "audio"]
-
-[profiles.communication]
-packages = ["firefox"]
-
-[profiles.audio]
-packages = ["easyeffects", "qpwgraph", "guitarix", "calf-plugins"]
-
-[profiles.gaming]
-packages = ["steam-32bit-mesa", "steam-32bit-vulkan-radeon", "steam", "rpcs3", "prismlauncher", "heroic-games-launcher"]
-
-[profiles.communication-extras]
-packages = ["discord", "spotify", "whatsie", "reaper"]
-
-[profiles.all-applications]
-includes = ["communication", "audio", "gaming", "communication-extras"]
-
-[profiles.full]
-includes = ["all-applications"]
+# The single fixed workstation application set. Every manifest entry is installed.
+packages = [
+  "firefox", "easyeffects", "qpwgraph", "guitarix", "calf-plugins",
+  "steam-32bit-mesa", "steam-32bit-vulkan-radeon", "steam",
+  "rpcs3", "prismlauncher", "heroic-games-launcher",
+  "discord", "spotify", "whatsie", "reaper",
+]
 
 [packages.firefox]
 source = "official"
