@@ -514,7 +514,7 @@ def show_status() -> int:
         return 0
 
     for record in incomplete:
-        print(f"Project transaction {record['transaction_id']}: {record['status']} (profile: {record['profile']})")
+        print(f"Project transaction {record['transaction_id']}: {record['status']} (application set: complete workstation)")
         for step in record["steps"]:
             if step["status"] != "pending":
                 print(f"  {step['name']}: {step['status']}")
