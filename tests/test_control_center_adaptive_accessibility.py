@@ -53,7 +53,7 @@ class AdaptiveAccessibilityTests(unittest.TestCase):
     def test_light_palette_preserves_readable_text_and_status_colors(self):
         css = control_center_app.CSS_PREFERENCES.decode("utf-8")
         self.assertIn(".status-card { background: #ffffff; border-color: #c1cada; }", css)
-        self.assertIn(".status-value { color: #182238; }", css)
+        self.assertIn(".app-title, .page-title, .status-value { color: #182238; }", css)
         self.assertIn(".state-good { color: #087447; }", css)
         self.assertIn(".state-warning { color: #a51e43; }", css)
 
