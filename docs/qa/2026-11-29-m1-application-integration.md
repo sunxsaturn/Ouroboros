@@ -1,5 +1,8 @@
 # M1 Application Integration — CI Evidence
 
+> **Historical branch-specific evidence.** This report validates an early application-integration branch from 2026-11-29. Its Alpha.9 version, profile terminology and test counts are not the current manifest or current M1 acceptance state. The current application model is one fixed 15-application workstation set; see [the current application policy](../applications.md) and [milestones](../milestones.md).
+
+
 **Project version:** `0.1.0-alpha.9`  
 **Validated commit:** `514825e7919b3af9d815d7f719ef396644bb53a3`  
 **Date:** 2026-11-29
