@@ -29,6 +29,10 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertFalse(config["session"]["automatic_screen_off"])
         self.assertFalse(config["session"]["inactivity_lock"])
         self.assertEqual(config["keyboard"]["variant"], "intl")
+        self.assertEqual(config["storage"]["manifest"], "manifests/storage-mounts.local.tsv")
+        self.assertEqual(config["display"]["output"], "DP-2")
+        self.assertEqual(config["display"]["mode_policy"], "fixed-reference-target")
+        self.assertEqual(config["display"]["connector_policy"], "fixed-reference-output")
         self.assertIn("hyprland", packages)
         self.assertIn("ethtool", packages)
         self.assertEqual(config["storage"]["automatic_mounting"], "explicit-uuid-allowlist")
@@ -123,6 +127,9 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertIn('SOURCE_FILE="$ROOT/config/hyprland/hyprland.lua"', deploy)
         self.assertIn('DEST_FILE="$DEST_DIR/hyprland.lua"', deploy)
         self.assertIn('CONFIG_RELATIVE = Path(".config/hypr/hyprland.lua")', transaction)
+        lua = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
+        self.assertIn('output   = "DP-2"', lua)
+        self.assertIn('mode     = "2560x1440@155"', lua)
         for obsolete in ("hyprland.conf", "input.conf", "monitors.conf"):
             self.assertFalse((ROOT / "config" / "hyprland" / obsolete).exists())
 
