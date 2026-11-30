@@ -5,7 +5,6 @@ set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 MODE="--dry-run"
-PROFILE="desktop"
 MODE_SET=0
 
 while (( $# )); do
@@ -19,13 +18,8 @@ while (( $# )); do
             MODE_SET=1
             shift
             ;;
-        --profile)
-            if (( $# < 2 )); then echo "Missing value for --profile." >&2; exit 2; fi
-            PROFILE="$2"
-            shift 2
-            ;;
         *)
-            echo "Usage: ./install.sh [--dry-run|--apply] [--profile NAME]" >&2
+            echo "Usage: ./install.sh [--dry-run|--apply]" >&2
             exit 2
             ;;
     esac
@@ -57,22 +51,22 @@ if [[ "$MODE" == "--apply" ]] && ! command -v sudo >/dev/null 2>&1; then
     exit 3
 fi
 
-APP_ARGS=(--profile "$PROFILE" --flatpak-will-be-installed)
+APP_ARGS=(--flatpak-will-be-installed)
 
 if [[ "$MODE" == "--dry-run" ]]; then
     echo "PLAN ONLY — no packages, files, disks, or services will be changed."
     bash "$ROOT/scripts/install/install-base.sh" --dry-run
     python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
-    python "$ROOT/scripts/maintenance/project-update-transaction.py" --profile "$PROFILE"
+    python "$ROOT/scripts/maintenance/project-update-transaction.py"
     bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
     bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
     bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
-    echo "Selected application profile: $PROFILE"
+    echo "Selected application set: complete workstation (all declared applications)"
     echo "The apply run upgrades Arch, installs the base and selected applications, configures Wake-on-LAN, core services and only explicitly allowlisted data disks, then deploys the Hyprland Lua config as its final stage."
     echo "Applications use official native Arch packages first; Flathub is used only for declared fallbacks. AUR is never used."
     echo "A private pre-change package inventory and phase journal are retained. The journal tracks completed stages; it does not automatically roll back packages, services or mounts."
     echo "The installer never partitions or formats disks and never accesses or modifies /mnt/storage."
-    echo "Review the plan, then run: ./install.sh --apply --profile $PROFILE"
+    echo "Review the plan, then run: ./install.sh --apply"
     exit 0
 fi
 
@@ -83,7 +77,7 @@ printf '%s\n' \
     "This will:" \
     "  1. Capture a private pre-change package inventory." \
     "  2. Upgrade Arch and install the native base package manifest." \
-    "  3. Install application profile: $PROFILE (official native packages first; Flathub fallback only)." \
+    "  3. Install the complete workstation application set (official native packages first; Flathub fallback only)." \
     "  4. Enable persistent magic-packet Wake-on-LAN." \
     "  5. Configure only explicitly allowlisted data disks for persistent mounting." \
     "  6. Enable NetworkManager, Bluetooth and SDDM at boot." \
@@ -96,7 +90,7 @@ case "$answer" in
     *) echo "Installation cancelled."; exit 0 ;;
 esac
 
-python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply --profile "$PROFILE"
+python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
 
 echo
 echo "Installation completed."
