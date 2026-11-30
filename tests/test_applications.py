@@ -275,7 +275,7 @@ class ApplicationManifestTests(unittest.TestCase):
              patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
              patch.object(install_applications, "flatpak_system_remotes",
                           return_value=({"flathub": install_applications.FLATHUB_REPO_URL.rstrip("/")}, None)), \
-             patch.object(install_applications, "run_check", side_effect=[True, False, False]):
+             patch.object(install_applications, "run_check", side_effect=[True, True, False, False]):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertEqual(flatpak, selected)
         self.assertFalse(native)
@@ -289,7 +289,7 @@ class ApplicationManifestTests(unittest.TestCase):
              patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
              patch.object(install_applications, "flatpak_system_remotes",
                           return_value=({"flathub": install_applications.FLATHUB_REPO_URL.rstrip("/"), "third-party": "https://example.invalid/"}, "unapproved system Flatpak remotes are enabled: third-party")), \
-             patch.object(install_applications, "run_check", side_effect=[True, False]):
+             patch.object(install_applications, "run_check", side_effect=[True, True, False]):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertFalse(native)
         self.assertTrue(any("unapproved system Flatpak remotes" in item for item in blockers))
@@ -302,7 +302,7 @@ class ApplicationManifestTests(unittest.TestCase):
              patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
              patch.object(install_applications, "flatpak_system_remotes",
                           return_value=({"flathub": install_applications.FLATHUB_REPO_URL.rstrip("/")}, None)), \
-             patch.object(install_applications, "run_check", side_effect=[True, True]), \
+             patch.object(install_applications, "run_check", side_effect=[True, True, True]), \
              patch.object(install_applications, "flatpak_app_origin", return_value=("third-party", None)):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertFalse(native)
