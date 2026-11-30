@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Installs only the curated package manifest. No disk or service operations.
 set -euo pipefail
+PATH=/usr/bin:/bin
+export PATH
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 MANIFEST="$ROOT/manifests/base.txt"
