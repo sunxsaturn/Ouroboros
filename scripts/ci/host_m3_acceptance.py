@@ -325,7 +325,7 @@ def main() -> int:
     project_status = run_read_only(PROJECT_TRANSACTION_SCRIPT, "--status")
     require(project_status.returncode == 0, "An incomplete project-update transaction exists or status inspection failed.")
 
-    project_plan = run_read_only(PROJECT_TRANSACTION_SCRIPT, "--profile", "desktop")
+    project_plan = run_read_only(PROJECT_TRANSACTION_SCRIPT)
     require(project_plan.returncode == 0 and "PLAN ONLY" in project_plan.stdout, "The project-update plan-only path failed.")
 
     config_plan = run_read_only(CONFIG_TRANSACTION_SCRIPT)
