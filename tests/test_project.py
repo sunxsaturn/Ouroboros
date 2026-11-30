@@ -50,7 +50,7 @@ class ProjectManifestTests(unittest.TestCase):
                 f"{private_uuid}\t{private_target}\text4\tdefaults,nofail\n",
                 encoding="utf-8",
             )
-            env = {**os.environ, "FENRIR_STORAGE_MANIFEST": str(manifest)}
+            env = {**os.environ, "ARCH_HYPRLAND_DESKTOP_STORAGE_MANIFEST": str(manifest)}
             result = subprocess.run(
                 ["bash", str(ROOT / "scripts" / "install" / "mount-data-disks.sh"), "--dry-run"],
                 check=False, capture_output=True, text=True, env=env,
@@ -63,7 +63,7 @@ class ProjectManifestTests(unittest.TestCase):
 
     def test_storage_installer_without_local_allowlist_is_safe_noop(self):
         with tempfile.TemporaryDirectory() as temp_dir:
-            env = {**os.environ, "FENRIR_STORAGE_MANIFEST": str(Path(temp_dir) / "absent.tsv")}
+            env = {**os.environ, "ARCH_HYPRLAND_DESKTOP_STORAGE_MANIFEST": str(Path(temp_dir) / "absent.tsv")}
             result = subprocess.run(
                 ["bash", str(ROOT / "scripts" / "install" / "mount-data-disks.sh"), "--dry-run"],
                 check=False, capture_output=True, text=True, env=env,
