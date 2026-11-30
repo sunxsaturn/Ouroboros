@@ -138,21 +138,23 @@ class ProjectManifestTests(unittest.TestCase):
             self.assertIn("PLAN ONLY", result.stdout)
             self.assertFalse(config_home.exists())
 
-    def test_unified_installer_uses_transactional_config_deployment(self):
+    def test_unified_installer_uses_journalled_project_transaction(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
-        helper = "scripts/maintenance/config-deploy-transaction.py"
+        helper = "scripts/maintenance/project-update-transaction.py"
         self.assertIn(helper, installer)
-        self.assertIn('python "$ROOT/scripts/maintenance/config-deploy-transaction.py" --apply', installer)
-        self.assertIn('python "$ROOT/scripts/maintenance/config-deploy-transaction.py"', installer)
+        self.assertIn('python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply --profile "$PROFILE"', installer)
+        transaction = (ROOT / "scripts" / "maintenance" / "project-update-transaction.py").read_text(encoding="utf-8")
+        self.assertIn('"hyprland_config_deployment"', transaction)
+        self.assertIn('str(project_root / "scripts/maintenance/config-deploy-transaction.py"), "--apply"', transaction)
+        self.assertIn('python "$ROOT/scripts/maintenance/project-update-transaction.py" --profile "$PROFILE"', installer)
 
     def test_unified_installer_captures_package_inventory_before_upgrades(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
-        helper = 'scripts/maintenance/package-inventory.py'
-        self.assertIn(helper, installer)
-        capture = installer.index('python "$ROOT/scripts/maintenance/package-inventory.py"')
-        upgrade = installer.index('sudo bash "$ROOT/scripts/install/install-base.sh" --apply')
-        self.assertLess(capture, upgrade)
+        transaction = (ROOT / "scripts" / "maintenance" / "project-update-transaction.py").read_text(encoding="utf-8")
         self.assertIn("scripts/maintenance/package-inventory.py", installer.split("for required in", 1)[1].split("; do", 1)[0])
+        self.assertIn("PACKAGES.collect_inventory()", transaction)
+        self.assertIn("PACKAGES.write_inventory(inventory)", transaction)
+        self.assertIn('"pre_change_package_inventory"', transaction)
 
     def test_hyprland_deploy_contains_protected_storage_guard(self):
         script = (ROOT / "scripts" / "install" / "deploy-hyprland-config.sh").read_text(encoding="utf-8")

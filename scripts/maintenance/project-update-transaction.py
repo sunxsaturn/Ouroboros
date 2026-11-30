@@ -283,7 +283,7 @@ def execute_transaction(
         plan = command_plan(project_root, profile)
         capture = inventory_capture or capture_prechange_inventory
 
-        steps = [record["steps"][0]]
+        steps = record["steps"]
         steps[0]["status"] = "running"
         steps[0]["started_at"] = now_utc()
         record["status"] = "in_progress"
