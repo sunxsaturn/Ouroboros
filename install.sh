@@ -70,7 +70,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
     exit 0
 fi
 
-# Run application availability checks before the first system change.
+# Present the approved apply plan before making the repository-policy change.
 printf '%s\n' \
     "This will:" \
     "  1. Capture a private pre-change package inventory." \
