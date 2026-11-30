@@ -215,3 +215,13 @@ passed on 2026-11-29: all 33 base packages were installed and non-foreign, all 1
 native targets were available from their declared official repositories, and the
 base, complete-application and unified-installer dry-runs remained plan-only.
 Runtime compatibility and a clean-install rehearsal remain separate gates.
+
+
+### Alpha.61 — fixed complete workstation application set
+
+Alpha.61 removes application subset selection across the manifest, application
+installer, unified installer, project-update transaction, live acceptance and CI.
+The sole fixed set includes all 15 declared applications: 11 official native
+package targets and four Flathub fallbacks. The CLI no longer accepts
+`--profile`; the installer preview and apply paths both select the same complete
+set. Automated and physical validation of this exact Alpha.61 head is pending.
