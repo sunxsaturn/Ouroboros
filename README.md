@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.56` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence now confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 now includes an allowlisted, checksum-verified configuration backup and explicit restore foundation; isolated recovery drills, expanded best-effort diagnostics redaction and config-deployment transactions are under active hardening. Alpha.29 passed physical validation (83 tests); alpha.30 passed physical validation: 84 tests, manifest validation, and shell syntax checks all passed (exit 0). This alpha is not a production release. Alpha.47 physical validation passed on the existing `arch-desktop-primary` runner: manifest/safety checks, **107/107 tests**, audio-profile preflight, shell syntax and installer dry-runs; workflow exit 0. Alpha.48 pins every restore-journal path component through no-follow directory descriptors and adds parent-directory and final-component symlink-swap regressions. Fresh physical validation passed: **109/109 tests**, manifest/safety validation, audio preflight, shell syntax and installer dry-runs; exit 0.
+> **Status:** `0.1.0-alpha.57` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 includes verified configuration backup, explicit restore, recovery/rollback drills, best-effort diagnostics redaction, and config-deployment transactions. Alpha.56 passed 121/121 automated tests and non-destructive real-host snapshot acceptance. Alpha.57 adds private read-only diagnostics and package-inventory acceptance; fresh automated and real-host validation is pending. This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -170,3 +170,12 @@ Alpha.55 removes machine-specific storage identifiers from the tracked tree. Loc
 
 
 Alpha.56 adds a separately gated, non-destructive real-host recovery acceptance workflow. It creates and verifies one private snapshot of the allowlisted Hyprland Lua config, checks restore plan-only behavior, and proves the active config remained unchanged.
+
+
+## Alpha.57 — read-only diagnostics and package inventory
+
+The real-host acceptance script is designed for the active Arch desktop user's terminal. It runs the allowlisted diagnostics collector with output captured in memory, checks its expected sections and re-applies the best-effort redactor as a safety check. Diagnostic output is not written to disk or uploaded.
+
+It then runs the Pacman inventory tool using only `pacman -Q`, `pacman -Qqe` and `pacman -Qm`. One private local JSON inventory is retained under `~/.local/share/arch-hyprland-desktop/inventories`; the directory is mode 0700 and the file mode 0600. The acceptance checks schema, package rows and aggregate counts without printing package names, versions, report contents or private paths. No package, service, mount or active desktop configuration changes are performed. The protected `/mnt/storage` location is not accessed.
+
+Run automated tests first, then `python scripts/ci/host_readonly_acceptance.py` from the active desktop user's terminal. M3 remains open; no whole-system recovery or stable-release claim is made.

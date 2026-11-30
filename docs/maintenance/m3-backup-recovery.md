@@ -724,3 +724,28 @@ statements and does not print the user's home path, snapshot path, config conten
 or checksums. A failure stops the workflow without attempting repair or recovery.
 This is a real-host snapshot/verification and plan-only acceptance, not a live
 restore drill or a power-loss test.
+
+
+## Alpha.57 — read-only diagnostics and package-inventory acceptance
+
+Alpha.57 adds a narrowly scoped real-host acceptance script for the existing
+diagnostics collector and Pacman package inventory. It runs both tools as the
+normal desktop user, captures diagnostic output in memory, checks the required
+report sections and applies the existing redactor a second time to detect any
+remaining redactable identifiers. The diagnostic report is neither saved nor
+uploaded.
+
+The package inventory is generated only through the existing read-only Pacman
+queries (`pacman -Q`, `pacman -Qqe`, and `pacman -Qm`). It is retained as
+local metadata under
+`~/.local/share/arch-hyprland-desktop/inventories`. The directory is enforced
+as mode 0700 and the inventory file as mode 0600. The acceptance validates the
+new file's location, permissions, schema, package rows and aggregate counts
+without printing package names, versions, paths or report contents.
+
+This acceptance does not install, remove, upgrade or downgrade packages; change
+services; inspect disks or mounts; access `/mnt/storage`; or upload data. It
+does create one private local inventory record. Best-effort redaction remains
+limited and is not a guarantee that arbitrary sensitive text can never appear.
+Automated validation and real-host acceptance are separate gates; fresh
+workstation execution is pending. M3 remains open.

@@ -41,6 +41,7 @@ def package_rows(output: str, label: str) -> dict[str, str]:
         rows[fields[0]] = fields[1]
     return rows
 
+
 def package_names(output: str, label: str) -> set[str]:
     names: set[str] = set()
     for line in output.splitlines():
@@ -96,10 +97,11 @@ def write_inventory(inventory: dict) -> Path:
         home / ".local/share/arch-hyprland-desktop/inventories", home
     )
     BACKUP.reject_symlink_components(directory, home)
-    directory.mkdir(parents=True, exist_ok=True)
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     BACKUP.reject_symlink_components(directory, home)
     if directory.is_symlink() or not directory.is_dir():
         raise BACKUP.SafetyError("Inventory destination is not a safe directory.")
+    directory.chmod(0o700)
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     target = directory / f"pacman-{stamp}.json"

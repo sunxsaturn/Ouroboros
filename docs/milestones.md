@@ -1,4 +1,4 @@
-# Milestones and Acceptance Gates
+| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-update rollback and redacted diagnostics | In progress — Alpha.56 non-destructive real-host recovery acceptance passed; Alpha.57 read-only diagnostics/inventory acceptance pending |
 
 | Milestone | Scope | Exit evidence | Status |
 |---|---|---|---|
@@ -132,3 +132,15 @@ Recovery backup artifacts are now stored with owner-only permissions: backup roo
 ### Alpha.26 physical validation — passed
 
 Fresh shallow clone of the exact alpha.26 branch head tested on the user's physical Arch workstation. Manifest validation passed (33 unique base packages); **82 unit tests passed**, zero failures/errors; shell syntax checks passed; final validation exit code: **0**. The new snapshot privacy regression passed, confirming owner-only backup directories and private payload/manifest files even when the synthetic source is mode 0644. No installer/recovery apply operation or live desktop change was performed. M3 remains open; this does not establish whole-system rollback or a power-loss guarantee.
+
+
+### M3 read-only host acceptance — alpha.57
+
+Alpha.57 adds a read-only real-host acceptance script for the fixed diagnostics
+collector and Pacman inventory. Diagnostics stay in memory and are never
+uploaded or saved. The inventory is retained locally with a mode-0700 directory
+and mode-0600 file; schema, package rows and counts are verified without
+printing package metadata. Only read-only Pacman queries are invoked. No package,
+service, mount or configuration changes are performed, and the protected
+storage location is not accessed. Automated tests and real-host validation are
+pending; M3 remains open.

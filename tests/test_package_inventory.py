@@ -98,7 +98,28 @@ class PackageInventoryTests(unittest.TestCase):
         self.assertTrue(target.is_file())
         self.assertEqual(json.loads(target.read_text(encoding="utf-8")), inventory)
         self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(target.parent.stat().st_mode & 0o777, 0o700)
         self.assertEqual(target.parent, self.home / ".local/share/arch-hyprland-desktop/inventories")
+
+    def test_preexisting_inventory_directory_is_restricted_to_owner(self):
+        directory = self.home / ".local/share/arch-hyprland-desktop/inventories"
+        directory.mkdir(parents=True)
+        directory.chmod(0o755)
+        inventory = {
+            "format_version": 1,
+            "captured_at": "2026-11-29T00:00:00+00:00",
+            "architecture": "x86_64",
+            "source": "local-pacman-read-only-queries",
+            "package_count": 0,
+            "explicit_package_count": 0,
+            "foreign_package_count": 0,
+            "packages": [],
+        }
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            target = MODULE.write_inventory(inventory)
+        self.assertTrue(target.is_file())
+        self.assertEqual(directory.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(target.stat().st_mode & 0o777, 0o600)
 
     def test_inventory_refuses_symlinked_destination(self):
         real = self.home / "real"
