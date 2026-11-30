@@ -221,12 +221,26 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertIn("remote-info", check.call_args_list[-1].args[0])
 
     def test_flathub_remote_url_is_verified(self):
-        with patch.object(install_applications.subprocess, "run") as run:
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
+             patch.object(install_applications.subprocess, "run") as run:
             run.return_value.returncode = 0
-            run.return_value.stdout = "flathub https://dl.flathub.org/repo/\n"
+            run.return_value.stdout = "flathub https://dl.flathub.org/repo/\\n"
             self.assertTrue(install_applications.flatpak_remote_configured())
-            run.return_value.stdout = "flathub https://mirror.example.invalid/repo/\n"
+            run.return_value.stdout = "flathub https://mirror.example.invalid/repo/\\n"
             self.assertFalse(install_applications.flatpak_remote_configured())
+
+    def test_flatpak_remote_parser_rejects_additional_system_remote(self):
+        result = subprocess.CompletedProcess(
+            args=["flatpak", "remotes"],
+            returncode=0,
+            stdout="flathub https://dl.flathub.org/repo/\\nthird-party https://example.invalid/\\n",
+            stderr="",
+        )
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
+             patch.object(install_applications, "run_output", return_value=result):
+            remotes, error = install_applications.flatpak_system_remotes()
+        self.assertIn("third-party", remotes)
+        self.assertIn("unapproved system Flatpak remotes", error)
 
     def test_existing_non_flathub_remote_named_flathub_is_rejected(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
