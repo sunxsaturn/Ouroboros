@@ -38,7 +38,13 @@ def validate() -> list[str]:
     config_path = ROOT / "config/desktop.toml"
     packages = read_packages(manifest)
     config = tomllib.loads(config_path.read_text(encoding="utf-8"))
-    install_applications.load_manifest(ROOT / "manifests/applications.toml")
+    application_data = install_applications.load_manifest(ROOT / "manifests/applications.toml")
+    if set(application_data["profiles"]) != {"desktop"}:
+        raise ValueError("the manifest must define exactly one fixed workstation application set")
+    selected_applications = install_applications.resolve_profile(application_data, "desktop")
+    selected_names = {item["name"] for item in selected_applications}
+    if selected_names != set(application_data["packages"]):
+        raise ValueError("the fixed workstation set must include every declared application")
 
     protected = config.get("storage", {}).get("protected_paths", [])
     if "/mnt/storage" not in protected:
@@ -62,4 +68,4 @@ if __name__ == "__main__":
     except (OSError, ValueError, tomllib.TOMLDecodeError) as exc:
         print(f"VALIDATION FAILED: {exc}", file=sys.stderr)
         raise SystemExit(1)
-    print(f"VALIDATION PASSED: {len(packages)} unique base packages; application profiles, TOML and safety defaults are valid.")
+    print(f"VALIDATION PASSED: {len(packages)} unique base packages; single fixed workstation application set, TOML and safety defaults are valid.")
