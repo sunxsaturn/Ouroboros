@@ -71,7 +71,6 @@ else
     git clone --depth=1 --single-branch --branch "$BRANCH" "$REPOSITORY" "$WORK_DIR"
 fi
 
-python "$WORK_DIR/scripts/install/disable-testing-repositories.py" --apply
 
 chown -R "$uid:$gid" "$WORK_DIR"
 
