@@ -135,6 +135,33 @@ class ApplicationManifestTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unknown application"):
                 install_applications.load_manifest(path)
 
+    def test_apply_reports_success_when_all_fixed_workstation_apps_are_installed(self):
+        data = {
+            "workstation": {"packages": ["firefox", "discord"]},
+            "packages": {
+                "firefox": {"source": "official", "package": "firefox", "repository": "extra"},
+                "discord": {"source": "flatpak", "app_id": "com.discordapp.Discord"},
+            },
+        }
+        with patch.object(sys, "argv", ["install_applications.py", "--dry-run"]), \
+             patch.object(install_applications.os, "geteuid", return_value=1000), \
+             patch.object(install_applications, "load_manifest", return_value=data), \
+             patch.object(install_applications, "preflight", return_value=([], [], [])), \
+             patch.object(install_applications, "flatpak_remote_configured", side_effect=AssertionError("no remote setup needed")), \
+             patch("builtins.print") as output:
+            result = install_applications.main()
+        self.assertEqual(result, 0)
+        output.assert_any_call("All selected applications are already installed.")
+
+    def test_flatpak_origin_rejects_embedded_newline(self):
+        result = subprocess.CompletedProcess(
+            args=["flatpak", "info"], returncode=0, stdout="flathub\\nother\\n", stderr=""
+        )
+        with patch.object(install_applications, "run_output", return_value=result):
+            origin, error = install_applications.flatpak_app_origin("org.example.App")
+        self.assertIsNone(origin)
+        self.assertIsNotNone(error)
+
     def test_native_preflight_uses_only_approved_repositories(self):
         selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
