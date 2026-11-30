@@ -16,11 +16,13 @@ Native application packages are installed with repository-qualified `pacman` tar
 
 ## Quick installation
 
-On a clean Arch installation, paste this as one command:
+On a clean Arch installation, log in as root and paste this single command:
 
 ```bash
-sudo pacman -S --needed extra/git core/python && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
+pacman -S --needed curl && bash <(curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/m1/native-first-acceptance-alpha.60-stack/bootstrap.sh)
 ```
+
+The bootstrap installs Git and Python, clones this branch into the normal desktop user's home directory, fixes ownership, and starts the installer as that user (never as root). It expects the account `sunxsaturn` to have been created during Arch installation and its `sudo` access to be configured. It does not overwrite an existing project directory. The installer still asks for confirmation before applying system changes.
 
 The installer has exactly one fixed application set. It installs every application in the manifest on every normal installation; there are no smaller profiles, optional application groups or `--profile` selector.
 
