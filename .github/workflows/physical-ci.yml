@@ -41,8 +41,20 @@ jobs:
       - name: Run automated tests
         run: python -m unittest discover -s tests -v
 
-      - name: Preflight complete workstation application set without changes
-        run: python scripts/install/install_applications.py --dry-run --flatpak-will-be-installed
+      - name: Preflight complete workstation application set against stable-only config
+        run: |
+          temp_config="$(mktemp -d)"
+          trap 'rm -rf "$temp_config"' EXIT
+          python - "$temp_config/pacman.conf" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path("scripts/install").resolve()))
+          from disable_testing_repositories import sanitized_config
+          source = Path("/etc/pacman.conf").read_text(encoding="utf-8")
+          Path(sys.argv[1]).write_text(sanitized_config(source), encoding="utf-8")
+          PY
+          ARCH_HYPRLAND_DESKTOP_PACMAN_CONFIG="$temp_config/pacman.conf" \\
+            python scripts/install/install_applications.py --dry-run --flatpak-will-be-installed
 
       - name: Validate shell syntax
         run: bash -n install.sh scripts/install/*.sh
