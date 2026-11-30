@@ -50,6 +50,21 @@ class AdaptiveAccessibilityTests(unittest.TestCase):
         self.assertIn(b"and (prefers-color-scheme: light)", stylesheet)
         self.assertIn(b".refresh-button:focus", stylesheet)
 
+    def test_wayland_system_theme_portals_are_in_the_fixed_base_manifest(self):
+        manifest = ROOT / "manifests" / "base.txt"
+        packages = {
+            line.partition("#")[0].strip()
+            for line in manifest.read_text(encoding="utf-8").splitlines()
+            if line.partition("#")[0].strip()
+        }
+        self.assertTrue(
+            {
+                "xdg-desktop-portal",
+                "xdg-desktop-portal-gtk",
+                "xdg-desktop-portal-hyprland",
+            }.issubset(packages)
+        )
+
     def test_light_palette_preserves_readable_text_and_status_colors(self):
         css = control_center_app.CSS_PREFERENCES.decode("utf-8")
         self.assertIn(".status-card { background: #ffffff; border-color: #c1cada; }", css)
