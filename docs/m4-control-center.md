@@ -1,4 +1,4 @@
-# M4 Control Center and System Manager — Alpha.64
+# M4 Control Center and System Manager — Alpha.65
 
 ## Scope
 
@@ -46,6 +46,25 @@ navigation pages remain accessible. This is limited live acceptance, not a
 claim of full accessibility conformance. Keyboard-only navigation, high-
 contrast/system-theme behavior, text scaling and screen-reader behavior still
 require review.
+
+## Keyboard navigation — Alpha.65
+
+The Control Center registers fixed GTK application actions with standard
+primary-modifier accelerators:
+
+- `Ctrl+1` Overview
+- `Ctrl+2` Desktop
+- `Ctrl+3` Hardware
+- `Ctrl+4` System Manager
+- `Ctrl+5` Recovery
+- `Ctrl+R` refresh status
+
+The page shortcuts only select one of the five built-in read-only pages.
+Refresh invokes the same bounded, read-only snapshot path as the visible
+button. No command, target, package or operation can be supplied through a
+shortcut. The visible header hint and refresh tooltip disclose the shortcuts.
+Automated tests verify the exact action/accelerator registry, page routing and
+refresh callback.
 
 ## User-local application-menu deployment — Alpha.63
 
@@ -116,7 +135,7 @@ refusal, monitor parsing, private journal-path suppression, GTK-free dry-run,
 and the absence of privileged actions. CI tests the backend without requiring
 a graphical session.
 
-M4 remains in progress at Alpha.64. The live application-menu deployment and
+M4 remains in progress at Alpha.65. The live application-menu deployment and
 launch are confirmed on the user's Arch workstation. The responsive layout,
 selected-page retention after refresh and five-page navigation have also
 passed live review. Keyboard-only navigation, high-contrast/system-theme,
@@ -150,3 +169,11 @@ Regression tests exercise responsive one-to-two-column FlowBox constraints,
 non-selectable cards, and preservation of the selected navigation page during
 refresh. The UI remains read-only; no package, service, disk, mount or privileged
 operation was added.
+
+
+## Alpha.65 automated coverage
+
+Dedicated tests verify the fixed keyboard action and accelerator set, switching
+to the correct page, use of the existing refresh path, and safe behavior when
+the window or target page is unavailable. Keyboard shortcuts remain limited
+to navigation and read-only refresh.
