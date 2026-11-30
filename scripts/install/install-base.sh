@@ -38,7 +38,7 @@ if ! command -v pacman >/dev/null 2>&1 || ! command -v pacman-conf >/dev/null 2>
     exit 3
 fi
 
-REPOSITORY_OUTPUT="$(pacman-conf --repo-list 2>/dev/null)" || {
+python "$ROOT/scripts/install/disable-testing-repositories.py" --apply\n\nREPOSITORY_OUTPUT="$(pacman-conf --repo-list 2>/dev/null)" || {
     echo 'Refusing: configured Pacman repositories could not be inspected.' >&2
     exit 4
 }
@@ -51,9 +51,9 @@ HAS_CORE=0
 HAS_EXTRA=0
 for repository in "${REPOSITORIES[@]}"; do
     case "$repository" in
-        core|core-testing) HAS_CORE=1 ;;
-        extra|extra-testing) HAS_EXTRA=1 ;;
-        multilib|multilib-testing) ;;
+        core) HAS_CORE=1 ;;
+        extra) HAS_EXTRA=1 ;;
+        multilib) ;;
         *)
             echo "Refusing: non-approved Pacman repository is enabled: $repository" >&2
             exit 4
