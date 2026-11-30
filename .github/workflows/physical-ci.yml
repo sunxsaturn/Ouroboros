@@ -11,6 +11,9 @@ on:
       - m4/control-center-alpha.62
       - m4/control-center-launcher-alpha.63
       - m4/control-center-ux-alpha.64
+      - m4/control-center-keyboard-alpha.65
+      - m4/control-center-focus-alpha.66
+      - m4/control-center-adaptive-accessibility-alpha.67
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
