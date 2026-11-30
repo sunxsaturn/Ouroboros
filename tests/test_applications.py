@@ -100,48 +100,65 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertIn("unrecognized arguments: --profile", result.stderr)
 
     def test_legacy_profile_schema_is_rejected(self):
+        lines = [
+            '[profiles.desktop]',
+            'packages=["sample"]',
+            '[packages.sample]',
+            'source="official"',
+            'package="sample"',
+            'repository="extra"',
+        ]
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "applications.toml"
-            path.write_text(
-                '[profiles.desktop]\npackages=["sample"]\n'
-                '[packages.sample]\nsource="official"\npackage="sample"\nrepository="extra"\n',
-                encoding="utf-8",
-            )
+            path.write_text("\n".join(lines), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "one fixed workstation set"):
                 install_applications.load_manifest(path)
 
     def test_manifest_rejects_non_string_fields_and_unknown_record_keys(self):
         cases = [
-            '[workstation]\\npackages=["sample"]\\n'
-            '[packages.sample]\\nsource="official"\\npackage=42\\nrepository="extra"\\n',
-            '[workstation]\\npackages=["sample"]\\n'
-            '[packages.sample]\\nsource="flatpak"\\napp_id=42\\n',
-            '[workstation]\\npackages=["sample"]\\n'
-            '[packages.sample]\\nsource="flatpak"\\napp_id="org.example.App"\\nbranch=42\\n',
-            '[workstation]\\npackages=["sample"]\\n'
-            '[packages.sample]\\nsource="official"\\npackage="sample"\\nrepository="extra"\\nunknown="field"\\n',
+            [
+                '[workstation]', 'packages=["sample"]', '[packages.sample]',
+                'source="official"', 'package=42', 'repository="extra"',
+            ],
+            [
+                '[workstation]', 'packages=["sample"]', '[packages.sample]',
+                'source="flatpak"', 'app_id=42',
+            ],
+            [
+                '[workstation]', 'packages=["sample"]', '[packages.sample]',
+                'source="flatpak"', 'app_id="org.example.App"', 'branch=42',
+            ],
+            [
+                '[workstation]', 'packages=["sample"]', '[packages.sample]',
+                'source="official"', 'package="sample"', 'repository="extra"',
+                'unknown="field"',
+            ],
         ]
-        for payload in cases:
-            with self.subTest(payload=payload), tempfile.TemporaryDirectory() as directory:
+        for lines in cases:
+            with self.subTest(lines=lines), tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / "applications.toml"
-                path.write_text(payload, encoding="utf-8")
+                path.write_text("\n".join(lines), encoding="utf-8")
                 with self.assertRaises(ValueError):
                     install_applications.load_manifest(path)
 
     def test_fixed_workstation_schema_rejects_duplicates_and_unselected_records(self):
-        duplicate = (
-            '[workstation]\npackages=["sample","sample"]\n'
-            '[packages.sample]\nsource="official"\npackage="sample"\nrepository="extra"\n'
-        )
-        unselected = (
-            '[workstation]\npackages=["sample"]\n'
-            '[packages.sample]\nsource="official"\npackage="sample"\nrepository="extra"\n'
-            '[packages.other]\nsource="official"\npackage="other"\nrepository="extra"\n'
-        )
-        for payload, expected in ((duplicate, "duplicate"), (unselected, "every declared application")):
+        duplicate = [
+            '[workstation]', 'packages=["sample","sample"]', '[packages.sample]',
+            'source="official"', 'package="sample"', 'repository="extra"',
+        ]
+        unselected = [
+            '[workstation]', 'packages=["sample"]', '[packages.sample]',
+            'source="official"', 'package="sample"', 'repository="extra"',
+            '[packages.other]', 'source="official"', 'package="other"',
+            'repository="extra"',
+        ]
+        for lines, expected in (
+            (duplicate, "duplicate"),
+            (unselected, "every declared application"),
+        ):
             with self.subTest(expected=expected), tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / "applications.toml"
-                path.write_text(payload, encoding="utf-8")
+                path.write_text("\n".join(lines), encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, expected):
                     install_applications.load_manifest(path)
 
