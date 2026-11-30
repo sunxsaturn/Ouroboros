@@ -183,9 +183,9 @@ class SystemManagerBoundaryTests(unittest.TestCase):
             class SelectionMode:
                 NONE = "none"
 
-            Box = Widget
-            Label = Widget
-            FlowBox = FlowBox
+        FakeGtk.Box = Widget
+        FakeGtk.Label = Widget
+        FakeGtk.FlowBox = FlowBox
 
         item = manager.StatusItem("Desktop", "Hyprland", "Running", "Read-only status.", "good")
         page = control_center_app._page(FakeGtk, "Desktop", "Display status.", (item,))
@@ -212,7 +212,9 @@ class SystemManagerBoundaryTests(unittest.TestCase):
                 pass
 
         class FakeGtk:
-            Label = Label
+            pass
+
+        FakeGtk.Label = Label
 
         class Stack:
             def __init__(self):
