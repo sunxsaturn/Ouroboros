@@ -5,7 +5,7 @@
 On the target Arch Linux installation, open a terminal as your normal desktop user (not root) and run this exact command:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/install/bootstrap.sh | bash
+curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/install/install.sh | bash
 ```
 
 This is the canonical installation entry point. Do not substitute an older direct-clone command, reuse a previous checkout, or start a branch-local `install.sh` manually.
@@ -14,11 +14,11 @@ This is the canonical installation entry point. Do not substitute an older direc
 
 - Arch Linux is already installed and connected to the network.
 - `curl` is available.
-- The normal desktop account `sunxsaturn` already exists, has a home directory under `/home`, and has working `sudo` access.
+- The current desktop user has a home directory under `/home` and working `sudo` access.
 - Run the command as your normal desktop user from an interactive terminal. Do not use `sudo` before the command and do not switch to a root shell.
-- The account must have working `sudo` access so the bootstrap can request authorization for system-level package operations.
+- The account must have working `sudo` access so the launcher can request authorization for system-level package operations.
 
-The bootstrap installs the small official-repository prerequisites `git` and `python`. It does not run `pacman -Sy`; the full installer performs the supported system-upgrade transaction.
+The launcher installs the small official-repository prerequisites `git` and `python`. It does not run `pacman -Sy`; the full installer performs the supported system-upgrade transaction.
 
 ## What the command does
 
@@ -26,7 +26,7 @@ The bootstrap installs the small official-repository prerequisites `git` and `py
 2. Requests `sudo` authorization, then installs `git` and `python` from the configured official Arch repositories.
 3. Creates a brand-new, uniquely named checkout under the current user's home directory. It never reuses, validates, deletes, or overwrites an older installer directory. Existing folders—including the former `arch-hyprland-desktop-bootstrap` path—are left alone.
 4. Clones the pinned installer source branch `m1/native-first-acceptance-alpha.60-stack` (version `0.1.0-alpha.61`) into a checkout owned by the current user and checks that the required installer files exist.
-5. Starts `install.sh --apply` directly as the current normal user, with no root shell or `runuser` step. The bootstrap explicitly connects the installer's standard input to `/dev/tty`, so its confirmation prompt still works even though the bootstrap itself was started through a `curl | bash` pipeline. The installer uses `sudo` only where privileged system changes are required.
+5. Starts `install.sh --apply` directly as the current normal user, with no root shell or `runuser` step. The bootstrap explicitly connects the installer's standard input to `/dev/tty`, so its confirmation prompt still works even though the launcher itself was started through a `curl | bash` pipeline. The installer uses `sudo` only where privileged system changes are required.
 6. The installer performs application and system preflight before system changes. The application list shown during this phase is a readiness report—not proof that installation has finished.
 7. At `Continue? [y/N]`, enter `y` to start the complete fixed workstation transaction. There is one application set; all declared applications are selected automatically. There is no profile or optional-app selection.
 8. The transaction records a private pre-change package inventory and phase journal, upgrades Arch, installs the base and complete application set, configures Wake-on-LAN and core services, processes only explicitly allowlisted data disks, and deploys the Hyprland Lua configuration as its final stage.
@@ -45,11 +45,11 @@ Every normal installation selects the complete 15-application set. Official Arch
 
 ## Troubleshooting decisions captured from real installation attempts
 
-**An old checkout directory already exists.** Do not delete it. The bootstrap now uses `mktemp` to create a unique new checkout every time, rather than refusing because a legacy directory is present.
+**An old checkout directory already exists.** Do not delete it. The launcher now uses `mktemp` to create a unique new checkout every time, rather than refusing because a legacy directory is present.
 
 **The installer prints a list of applications.** That is the preflight report. The apply stage has not started yet. Continue only when the separate `Continue? [y/N]` prompt appears; enter `y` to begin the complete transaction.
 
-**The confirmation prompt does not appear or cannot read input.** Run the exact command from an interactive terminal as your normal user. The bootstrap passes `/dev/tty` into the installer so a piped bootstrap does not consume the installer's answer.
+**The confirmation prompt does not appear or cannot read input.** Run the exact command from an interactive terminal as your normal user. The launcher passes `/dev/tty` into the installer so a piped bootstrap does not consume the installer's answer.
 
 **A preflight check fails.** The transaction stops before its system-change stages. Keep the printed checkout path; do not delete it or replace it with a different branch.
 
