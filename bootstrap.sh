@@ -27,7 +27,25 @@ IFS=: read -r _ _ uid gid _ user_home user_shell <<< "$passwd_entry"
 readonly PROJECT_DIR="$user_home/arch-hyprland-desktop"
 WORK_DIR="$PROJECT_DIR"
 
-pacman -S --needed git python
+# Bootstrap prerequisites must also use stable repositories. Keep the temporary
+# config beside /etc/pacman.conf so relative Include paths retain their meaning.
+bootstrap_config="$(mktemp /etc/pacman.conf.arch-hyprland-desktop.XXXXXX)"
+trap 'rm -f -- "$bootstrap_config"' EXIT
+awk '
+    /^[[:space:]]*\\[[^]]+\\][[:space:]]*([#].*)?$/ {
+        section=$0
+        gsub(/^[[:space:]]*\\[/, "", section)
+        gsub(/\\].*$/, "", section)
+    }
+    section ~ /^(core|extra|multilib)-testing$/ && $0 !~ /^[[:space:]]*#/ {
+        print "# " $0
+        next
+    }
+    { print }
+' /etc/pacman.conf > "$bootstrap_config"
+pacman --config "$bootstrap_config" -S --needed git python
+rm -f -- "$bootstrap_config"
+trap - EXIT
 
 if [[ -e "$PROJECT_DIR" ]]; then
     if [[ -d "$PROJECT_DIR/.git" ]] &&
@@ -53,7 +71,7 @@ else
     git clone --depth=1 --single-branch --branch "$BRANCH" "$REPOSITORY" "$WORK_DIR"
 fi
 
-chown -R "$uid:$gid" "$WORK_DIR"
+python "$WORK_DIR/scripts/install/disable-testing-repositories.py" --apply\n\nchown -R "$uid:$gid" "$WORK_DIR"
 
 printf '\nStarting the installer as %s (not root).\n' "$DESKTOP_USER"
 runuser -u "$DESKTOP_USER" -- env HOME="$user_home" bash "$WORK_DIR/install.sh" --apply
