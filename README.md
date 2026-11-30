@@ -19,7 +19,7 @@ Native application packages are installed with repository-qualified `pacman` tar
 On a clean Arch installation, paste this as one command:
 
 ```bash
-sudo pacman -S --needed extra/git extra/python && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
+sudo pacman -S --needed extra/git core/python && git clone --depth=1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && bash install.sh --apply
 ```
 
 The default `desktop` profile installs native Firefox and native audio applications. Other profiles are `communication`, `audio`, `gaming`, `communication-extras`, `all-applications` and `full`.
