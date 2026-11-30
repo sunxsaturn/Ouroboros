@@ -6,8 +6,16 @@
 | M2 | Physical workstation hardware integration | AMD GPU/Vulkan/VA-API, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — 2026-11-30 host report records both AMD GPUs, RADV, VA-API, QHD/155 Hz, H510-PRO playback/capture and network; the five Alpha.70 base additions are installed and CI #310 confirms 40/40 base packages; external magic-packet wake and OpenGL renderer evidence remain |
 | M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-config-update rollback, project-update journal, and redacted diagnostics | Defined Alpha.59 scope passed: Physical CI #190 (156 tests) and consolidated read-only live-desktop acceptance; whole-system rollback and privileged apply paths remain unclaimed |
 | M4 | Control Center and System Manager | Read-only GUI, responsive layout, keyboard navigation, system-adaptive appearance and recovery visibility | Alpha.68 integrated and visually accepted; Physical CI #295 passed (221 tests), portal dependency regression passed in #296; no privileged UI actions are in scope |
-| M5 | Dark-fantasy visual refinement | Performance and accessibility checks | Pending |
+| M5 | Unified visual customization and application appearance | Persisted System/Light/Dark preference; coherent GTK/Qt/Electron/Flatpak/shell themes where supported; dedicated customization UI; Waybar audio input/output selector; accessibility and compatibility evidence | Scope defined in `docs/m5-visual-customization.md`; implementation pending |
 | M6 | Wallpaper system | Independent, non-AI source and palette tests | Deferred |
+
+## M5 — Visual customization and unified application appearance
+
+M5 now targets a single user-facing System / Light / Dark appearance setting and a shared visual language across the fixed workstation application set. GTK, Qt, Electron/Chromium, Flatpak and project-owned components will be integrated through their supported settings interfaces and tested individually. Universal forced recoloring is not promised; apps with independent rendering or their own theme systems receive app-specific integration or a documented exception. The existing Control Center remains read-only; appearance changes belong in a separate user-level Customization interface.
+
+The project palette excludes yellow, orange and brown, preferring black, white, blue, purple and red, with green allowed where semantically appropriate. The M5 scope and compatibility tiers are defined in [Visual Customization](m5-visual-customization.md).
+
+M5 also tracks the separately testable Waybar audio input/output selector: show active PipeWire devices, allow live switching through PipeWire/WirePlumber, and never restart the desktop or silently change defaults during installation. Wallpaper integration remains M6.
 
 ## Alpha.70 — physical desktop package baseline
 
