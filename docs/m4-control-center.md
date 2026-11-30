@@ -177,3 +177,12 @@ Dedicated tests verify the fixed keyboard action and accelerator set, switching
 to the correct page, use of the existing refresh path, and safe behavior when
 the window or target page is unavailable. Keyboard shortcuts remain limited
 to navigation and read-only refresh.
+
+
+## Alpha.65 physical validation
+
+Physical CI run #258 passed on the user's self-hosted Arch workstation.
+All 199 automated tests passed, including the four keyboard-action tests.
+Manifest validation, the complete 15-application preflight, shell syntax,
+project-update journal checks, Control Center deployment dry-run and all
+installer dry-runs completed successfully. No system changes were applied.
