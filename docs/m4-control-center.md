@@ -273,7 +273,7 @@ workstation. The existing dark-mode visual acceptance remains unchanged.
 
 ## Alpha.67 physical validation
 
-Physical CI run #282 passed on the self-hosted Arch workstation. All 218
+Physical CI run #284 passed on the self-hosted Arch workstation. All 218
 automated tests passed, including the GTK-version gate, relative typography,
 light palette, high-contrast styles, installed GTK CSS-provider parsing and
 preference-bridge tests. Manifest validation, the
@@ -283,8 +283,9 @@ changes were applied.
 
 
 The installed GTK runtime accepted the version-gated stylesheet without CSS
-parsing errors. The app uses `load_from_string` on GTK versions that provide
-it, with a compatibility fallback to `load_from_data` for older GTK 4 builds.
+parsing errors. The app uses `load_from_string` when available, with a
+compatibility fallback to `load_from_data` for older GTK 4 builds; the final
+physical run completed without the earlier deprecation warning.
 
 
 ## System preference bridge — Alpha.67 correction
@@ -329,3 +330,12 @@ notifications. Unspecified or unsupported system preferences preserve the
 dark palette. The optional `--preview-light` switch overrides only this
 application's CSS provider, disables preference-following for that preview
 process and does not write GTK or desktop settings.
+
+
+## Final Alpha.67 physical acceptance — run #284
+
+Run #284 validated the final GTK preference bridge, isolated preview option,
+and modern stylesheet-loading helper. All 218 tests passed; manifest
+validation, the fixed 15-application preflight, shell syntax, update-journal
+CLI, Control Center deployment dry-run and installer dry-runs also passed.
+No system configuration or package state was changed.
