@@ -328,11 +328,17 @@ class RecoveryDrillTests(unittest.TestCase):
         self.config.chmod(0o644)
         snapshot = self.snapshot()
         backup_root = snapshot.parent
-        payload = snapshot / "files/.config/hypr/hyprland.lua"
+        files_dir = snapshot / "files"
+        config_dir = files_dir / ".config"
+        hypr_dir = config_dir / "hypr"
+        payload = hypr_dir / "hyprland.lua"
         manifest = snapshot / "manifest.json"
 
         self.assertEqual(stat.S_IMODE(backup_root.stat().st_mode), 0o700)
         self.assertEqual(stat.S_IMODE(snapshot.stat().st_mode), 0o700)
+        for directory in (files_dir, config_dir, hypr_dir):
+            with self.subTest(directory=directory.relative_to(snapshot)):
+                self.assertEqual(stat.S_IMODE(directory.stat().st_mode), 0o700)
         self.assertEqual(stat.S_IMODE(payload.stat().st_mode), 0o600)
         self.assertEqual(stat.S_IMODE(manifest.stat().st_mode), 0o600)
 
