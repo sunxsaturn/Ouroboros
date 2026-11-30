@@ -17,6 +17,7 @@ pipewire-jack
 pipewire-pulse
 polkit
 polkit-gnome
+python-gobject
 qt6-wayland
 sddm
 sudo
@@ -31,5 +32,6 @@ xdg-desktop-portal-gtk
 xdg-desktop-portal-hyprland
 zsh
 fuzzel
+gtk4
 linux
 linux-firmware
