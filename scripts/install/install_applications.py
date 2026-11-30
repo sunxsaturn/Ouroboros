@@ -27,74 +27,60 @@ def load_manifest(path: Path = MANIFEST) -> dict[str, Any]:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as exc:
         raise ValueError(f"cannot read application manifest: {exc}") from exc
-    profiles, packages = data.get("profiles"), data.get("packages")
-    if not isinstance(profiles, dict) or not profiles:
-        raise ValueError("application manifest must define profiles")
+    if set(data) != {"workstation", "packages"}:
+        raise ValueError("application manifest must define only one fixed workstation set and its packages")
+    workstation, packages = data.get("workstation"), data.get("packages")
+    if not isinstance(workstation, dict) or set(workstation) != {"packages"}:
+        raise ValueError("application manifest must define one fixed workstation set")
     if not isinstance(packages, dict) or not packages:
         raise ValueError("application manifest must define packages")
+    entries = workstation.get("packages")
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("the fixed workstation set must contain a non-empty package list")
+    if any(not isinstance(name, str) for name in entries):
+        raise ValueError("the fixed workstation set contains an invalid application reference")
+    if len(entries) != len(set(entries)):
+        raise ValueError("the fixed workstation set contains duplicate applications")
     for name, record in packages.items():
-        if not PACKAGE_RE.fullmatch(name) or not isinstance(record, dict):
+        if not isinstance(name, str) or not PACKAGE_RE.fullmatch(name) or not isinstance(record, dict):
             raise ValueError(f"invalid application record: {name!r}")
         source = record.get("source")
         if source == "official":
-            if not PACKAGE_RE.fullmatch(record.get("package", "")):
+            package_name = record.get("package")
+            repository = record.get("repository")
+            if set(record) != {"source", "package", "repository"}:
+                raise ValueError(f"{name}: native records require only source, package and repository fields")
+            if not isinstance(package_name, str) or not PACKAGE_RE.fullmatch(package_name):
                 raise ValueError(f"{name}: a valid official Arch package name is required")
-            if record.get("repository") not in OFFICIAL_REPOSITORIES:
+            if repository not in OFFICIAL_REPOSITORIES:
                 raise ValueError(f"{name}: repository must be one of {', '.join(sorted(OFFICIAL_REPOSITORIES))}")
-            if "app_id" in record or "branch" in record:
-                raise ValueError(f"{name}: native records cannot contain Flatpak fields")
         elif source == "flatpak":
-            if not APP_ID_RE.fullmatch(record.get("app_id", "")):
+            app_id = record.get("app_id")
+            if set(record) not in ({"source", "app_id"}, {"source", "app_id", "branch"}):
+                raise ValueError(f"{name}: Flatpak records require app_id and do not accept native fields")
+            if not isinstance(app_id, str) or not APP_ID_RE.fullmatch(app_id):
                 raise ValueError(f"{name}: a valid Flatpak app_id is required")
-            if "package" in record or "repository" in record:
-                raise ValueError(f"{name}: Flatpak records cannot contain native package fields")
-            if "branch" in record and not BRANCH_RE.fullmatch(record["branch"]):
+            if "branch" in record and (
+                not isinstance(record["branch"], str)
+                or not BRANCH_RE.fullmatch(record["branch"])
+            ):
                 raise ValueError(f"{name}: invalid Flatpak branch")
         else:
             raise ValueError(f"{name}: source must be official or flatpak; AUR is forbidden")
-    for name, profile in profiles.items():
-        if not re.fullmatch(r"[a-z][a-z0-9_-]*", name) or not isinstance(profile, dict):
-            raise ValueError(f"invalid profile: {name!r}")
-        includes, entries = profile.get("includes", []), profile.get("packages", [])
-        if not isinstance(includes, list) or not isinstance(entries, list):
-            raise ValueError(f"{name}: includes and packages must be arrays")
-        if len(includes) != len(set(includes)) or len(entries) != len(set(entries)):
-            raise ValueError(f"{name}: duplicate profile entries")
-        for child in includes:
-            if child not in profiles:
-                raise ValueError(f"{name}: unknown included profile {child!r}")
-        for package in entries:
-            if package not in packages:
-                raise ValueError(f"{name}: unknown application {package!r}")
-    for name in profiles:
-        resolve_profile(data, name)
+    unknown = set(entries) - set(packages)
+    unselected = set(packages) - set(entries)
+    if unknown:
+        raise ValueError("fixed workstation set references an unknown application")
+    if unselected:
+        raise ValueError("every declared application must belong to the fixed workstation set")
     return data
 
 
-def resolve_profile(data: dict[str, Any], selected: str) -> list[dict[str, str]]:
-    profiles, packages = data["profiles"], data["packages"]
-    if selected not in profiles:
-        raise ValueError(f"unknown profile {selected!r}; choose: {', '.join(sorted(profiles))}")
-    ordered: list[str] = []
-    visiting: set[str] = set()
-    visited: set[str] = set()
-
-    def visit(name: str) -> None:
-        if name in visiting:
-            raise ValueError(f"profile dependency cycle involving {name!r}")
-        if name in visited:
-            return
-        visiting.add(name)
-        for child in profiles[name].get("includes", []):
-            visit(child)
-        for package in profiles[name].get("packages", []):
-            if package not in ordered:
-                ordered.append(package)
-        visiting.remove(name)
-        visited.add(name)
-
-    visit(selected)
-    return [{"name": name, **packages[name]} for name in ordered]
+def resolve_applications(data: dict[str, Any]) -> list[dict[str, str]]:
+    """Return every application in the sole fixed workstation set, in manifest order."""
+    names = data["workstation"]["packages"]
+    packages = data["packages"]
+    return [{"name": name, **packages[name]} for name in names]
 
 
 def run_output(command: list[str], timeout: int = 10) -> subprocess.CompletedProcess:
@@ -195,7 +181,7 @@ def flatpak_app_origin(ref: str) -> tuple[str | None, str | None]:
     if result.returncode != 0:
         return None, None
     origin = result.stdout.strip()
-    if not origin or "\\n" in origin:
+    if not origin or "\n" in origin:
         return None, "installed Flatpak application origin was invalid"
     return origin, None
 
@@ -351,7 +337,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="show the plan without changing the system (default)")
-    mode.add_argument("--apply", action="store_true", help="install selected applications")
+    mode.add_argument("--apply", action="store_true", help="install the complete workstation application set")
     parser.add_argument("--flatpak-will-be-installed", action="store_true", help="allow clean-install preflight before base setup installs Flatpak")
     parser.add_argument("--yes", action="store_true", help="skip helper confirmation after unified installer confirmation")
     args = parser.parse_args()
@@ -366,16 +352,16 @@ def main() -> int:
 
     try:
         data = load_manifest()
-        selected = resolve_profile(data, "desktop")
+        selected = resolve_applications(data)
     except ValueError as exc:
         print(f"APPLICATION VALIDATION FAILED: {exc}", file=sys.stderr)
         return 2
 
     native_pending, flatpak_pending, blockers = preflight(selected, args.flatpak_will_be_installed)
-    print("Application set: complete workstation (fixed; no profile selection)")
+    print("Application set: complete workstation (fixed).")
     print("PLAN ONLY — no package, repository, or configuration changes will be made." if not args.apply else "Preflight complete; preparing the approved application transaction.")
     if selected:
-        print("Selected applications (official native first; Flatpak only as fallback):")
+        print("Complete workstation applications (official native first; Flatpak fallbacks):")
         for package in selected:
             pending = native_pending if package["source"] == "official" else flatpak_pending
             detail = f"{package['repository']}/{package['package']}" if package["source"] == "official" else flatpak_ref(package)
@@ -389,7 +375,7 @@ def main() -> int:
             print(f"  - {blocker}")
         return 4
     flatpak_selected = [package for package in selected if package["source"] == "flatpak"]
-    if not native_pending and not flatpak_pending and not flatpak_selected:
+    if not native_pending and not flatpak_pending:
         print("All selected applications are already installed.")
         return 0
     if not args.apply:

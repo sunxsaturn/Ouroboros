@@ -15,16 +15,64 @@ ROOT = Path(__file__).resolve().parents[2]
 RECOVERY = ROOT / "scripts" / "maintenance" / "backup-recovery.py"
 RELATIVE = Path(".config/hypr/hyprland.lua")
 BACKUPS = Path(".local/share/arch-hyprland-desktop/backups")
+MAX_CONFIG_BYTES = 1024 * 1024
+MAX_COMMAND_OUTPUT_BYTES = 256 * 1024
+COMMAND_TIMEOUT_SECONDS = 20
+
+
+def read_config_snapshot(source: Path) -> tuple[os.stat_result, bytes]:
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    try:
+        descriptor = os.open(source, flags)
+    except OSError:
+        raise RuntimeError("The active Hyprland config could not be opened safely.") from None
+    with os.fdopen(descriptor, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_CONFIG_BYTES:
+            raise RuntimeError("The active Hyprland config is not a bounded regular file.")
+        data = stream.read(MAX_CONFIG_BYTES + 1)
+        after = os.fstat(stream.fileno())
+    identity_before = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    identity_after = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+    if len(data) != info.st_size or len(data) > MAX_CONFIG_BYTES or identity_before != identity_after:
+        raise RuntimeError("The active Hyprland config changed while it was being read.")
+    return after, data
 
 
 def run(*args: str) -> str:
-    result = subprocess.run(
-        [sys.executable, str(RECOVERY), *args],
-        check=False,
-        capture_output=True,
-        text=True,
-        env=os.environ.copy(),
+    try:
+        result = subprocess.run(
+            [sys.executable, str(RECOVERY), *args],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=COMMAND_TIMEOUT_SECONDS,
+            check=False,
+            shell=False,
+            env={
+                "PATH": "/usr/bin:/bin",
+                "LANG": "C.UTF-8",
+                "HOME": str(Path.home()),
+                "PYTHONDONTWRITEBYTECODE": "1",
+            },
+        )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("A recovery CLI acceptance command timed out.") from None
+    except OSError:
+        raise RuntimeError("A recovery CLI acceptance command could not start.") from None
+    output_size = len(result.stdout.encode("utf-8", errors="replace")) + len(
+        result.stderr.encode("utf-8", errors="replace")
     )
+    if output_size > MAX_COMMAND_OUTPUT_BYTES:
+        raise RuntimeError("A recovery CLI acceptance command exceeded its output limit.")
     if result.returncode:
         raise RuntimeError("A recovery CLI acceptance command failed.")
     return result.stdout
@@ -50,20 +98,12 @@ def main() -> int:
         raise RuntimeError("This host acceptance requires the intended Arch Linux workstation.")
 
     source = home / RELATIVE
+    for component in (home / ".config", home / ".config" / "hypr"):
+        if component.is_symlink():
+            raise RuntimeError("The active Hyprland config path contains a symlink.")
     if source.is_symlink() or not source.is_file():
-        account_home_matches = pwd.getpwuid(os.geteuid()).pw_dir == str(home)
-        config_dir = home / ".config" / "hypr"
-        lua_present = (config_dir / "hyprland.lua").is_file()
-        conf_present = (config_dir / "hyprland.conf").is_file()
-        raise RuntimeError(
-            "Allowlisted Lua config unavailable; "
-            f"HOME matches account={account_home_matches}, "
-            f"Hyprland config directory exists={config_dir.is_dir()}, "
-            f"Lua config exists={lua_present}, legacy conf exists={conf_present}. "
-            "No snapshot was created."
-        )
-    before_stat = source.stat()
-    before_bytes = source.read_bytes()
+        raise RuntimeError("The allowlisted Hyprland Lua config is unavailable; no snapshot was created.")
+    before_stat, before_bytes = read_config_snapshot(source)
     before_mode = stat.S_IMODE(before_stat.st_mode)
     if before_mode not in (0o600, 0o640, 0o644):
         raise RuntimeError("The active config has an unsupported permission mode.")
@@ -109,9 +149,9 @@ def main() -> int:
     if "No pending restore transaction." not in final_status:
         raise RuntimeError("A restore journal appeared during read-only acceptance.")
 
-    after_stat = source.stat()
+    after_stat, after_bytes = read_config_snapshot(source)
     unchanged = (
-        source.read_bytes() == before_bytes
+        after_bytes == before_bytes
         and stat.S_IMODE(after_stat.st_mode) == before_mode
         and (before_stat.st_dev, before_stat.st_ino, before_stat.st_size,
              before_stat.st_mtime_ns, before_stat.st_ctime_ns)

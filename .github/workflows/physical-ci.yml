@@ -9,12 +9,8 @@ on:
     branches:
       - main
       - m1/native-first-acceptance-alpha.60-stack
+      - m3/recovery-drills-alpha.17
       - m4/control-center-alpha.62
-      - m4/control-center-launcher-alpha.63
-      - m4/control-center-ux-alpha.64
-      - m4/control-center-keyboard-alpha.65
-      - m4/control-center-focus-alpha.66
-      - m4/control-center-adaptive-accessibility-alpha.67
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
@@ -41,7 +37,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out source without persisting credentials
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 

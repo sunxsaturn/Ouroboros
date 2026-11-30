@@ -22,15 +22,18 @@ def read_packages(path: Path) -> list[str]:
         packages.append(entry)
     if not packages:
         raise ValueError(f"{path.relative_to(ROOT)}: package manifest is empty")
-    duplicates = sorted({name for name in packages if packages.count(name) > 1})
+    seen: set[str] = set()
+    duplicates: set[str] = set()
+    for name in packages:
+        if name in seen:
+            duplicates.add(name)
+        seen.add(name)
     if duplicates:
         raise ValueError(f"{path.relative_to(ROOT)}: duplicate packages: {', '.join(duplicates)}")
     return packages
 
 
 def validate() -> list[str]:
-    from pathlib import Path
-    import sys
     sys.path.insert(0, str(ROOT / "scripts" / "install"))
     import install_applications
 
@@ -39,9 +42,9 @@ def validate() -> list[str]:
     packages = read_packages(manifest)
     config = tomllib.loads(config_path.read_text(encoding="utf-8"))
     application_data = install_applications.load_manifest(ROOT / "manifests/applications.toml")
-    if set(application_data["profiles"]) != {"desktop"}:
+    if set(application_data) != {"workstation", "packages"}:
         raise ValueError("the manifest must define exactly one fixed workstation application set")
-    selected_applications = install_applications.resolve_profile(application_data, "desktop")
+    selected_applications = install_applications.resolve_applications(application_data)
     selected_names = {item["name"] for item in selected_applications}
     if selected_names != set(application_data["packages"]):
         raise ValueError("the fixed workstation set must include every declared application")
@@ -49,10 +52,17 @@ def validate() -> list[str]:
     protected = config.get("storage", {}).get("protected_paths", [])
     if "/mnt/storage" not in protected:
         raise ValueError("/mnt/storage must remain in storage.protected_paths")
-    if config.get("display", {}).get("mode_policy") != "verify-before-apply":
-        raise ValueError("display mode must be verified before applying a fixed mode")
-    if config.get("display", {}).get("connector_policy") != "discover-at-runtime":
-        raise ValueError("display connector must be discovered at runtime")
+    if config.get("storage", {}).get("manifest") != "manifests/storage-mounts.local.tsv":
+        raise ValueError("storage manifest must use the ignored machine-local allowlist")
+    display = config.get("display", {})
+    if display.get("mode_policy") != "fixed-reference-target":
+        raise ValueError("display mode policy must describe the fixed reference workstation target")
+    if display.get("connector_policy") != "fixed-reference-output":
+        raise ValueError("display connector policy must describe the fixed reference output")
+    if display.get("output") != "DP-2":
+        raise ValueError("display output must match the reference workstation")
+    if (display.get("width"), display.get("height"), display.get("refresh_rate_hz")) != (2560, 1440, 155):
+        raise ValueError("display mode must match the 2560x1440@155 reference target")
     if config.get("keyboard", {}).get("layout") != "us" or config.get("keyboard", {}).get("variant") != "intl":
         raise ValueError("keyboard baseline must remain us(intl)")
     if config.get("session", {}).get("automatic_screen_off") is not False:

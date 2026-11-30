@@ -1,44 +1,39 @@
 # Runner Security Architecture
 
-## Current state (2026-11-29)
+## Current state — 2026-11-30
 
 The repository uses a dedicated, unprivileged self-hosted runner on the owner's physical Arch workstation. It is a restricted native systemd service, not a disposable virtual machine.
 
 The Physical CI workflow is deliberately restricted:
 
-- Trigger: push to `main` only.
-- No `pull_request`, `pull_request_target`, fork, issue-comment or manual trigger.
-- Job condition independently checks that the event is a push to `refs/heads/main`.
-- Runner labels: `self-hosted`, `linux`, `x64`, `arch-desktop`.
-- Workflow token permission: `contents: read`.
-- Checkout uses a pinned action revision and `persist-credentials: false`.
-- Job timeout: 10 minutes; superseded runs on the same ref are cancelled.
+- Push events are limited to `main` and the M4 integration branch.
+- Pull-request events are limited to the explicitly listed integration bases.
+- A pull-request job runs only when the head repository is this repository and the author is the project owner (`sunxsaturn`).
+- Forks, untrusted authors, `pull_request_target`, issue-comment commands and manual dispatch are not accepted.
+- The workflow checks out source with credential persistence disabled.
+- CI runs validation, tests, preflight and plan-only commands. It does not execute the unified installer's apply path or privileged system changes.
 
-The runner account is `actions-runner`, separate from the interactive user, with no supplementary groups or sudo access. Its service hardening includes `NoNewPrivileges`, `PrivateDevices`, `PrivateTmp`, `ProtectSystem=strict`, `ProtectHome=yes`, an empty capability bounding set, and narrowly scoped writable paths (`/opt/actions-runner` and `/var/lib/actions-runner`).
+Runner labels are `self-hosted`, `linux`, `x64`, `arch-desktop`.
 
-## Workflow limits
+## Host isolation
 
-- CI performs static validation, standard-library tests, shell syntax checks and non-privileged dry-runs only.
-- CI does not install packages, run the unified installer, alter services, access libvirt, or modify physical storage.
-- The workflow must not access `/mnt/storage`, user home data, browser profiles, SSH agents or personal credentials.
-- No physical disk is passed to a test environment; the workflow does not perform destructive disk tests.
+The runner uses a separate account and restricted systemd service. It has no sudo access or supplementary interactive-user groups. Service hardening includes `NoNewPrivileges`, `PrivateDevices`, `PrivateTmp`, `ProtectSystem=strict`, `ProtectHome=yes`, an empty capability bounding set, and narrowly scoped writable paths for the runner's own files.
 
-## Explicit limitations
+The runner does not have access through its service sandbox to the interactive user's home, browser profiles, SSH agent, physical block devices, `/mnt/storage` or `/dev/kvm`. These controls reduce the impact of workflow mistakes; they are not equivalent to a disposable security boundary.
 
-- This is still a self-hosted runner on the physical workstation. systemd hardening reduces access; it is not equivalent to a disposable security boundary.
-- Outbound network egress is not currently filtered.
-- The runner is intended only for trusted code committed by the repository owner to `main`. Do not enable pull-request or fork execution on this runner.
-- The runner has no KVM device, physical disk, `/mnt/storage`, host home directory, browser profile or SSH agent access through its service sandbox.
-- Do not place repository, cloud, signing, deployment or personal credentials in runner environment variables or workspaces.
+## Workflow requirements
 
-## Operational rules
-
-- Keep the runner disabled if the service sandbox, main-only trigger or repository permissions drift.
+- Keep workflow permissions minimal and read-only unless a separately reviewed workflow requires more.
+- Keep `persist-credentials: false` on checkout.
+- Do not execute user-supplied command strings or arbitrary scripts.
+- Never run installer `--apply`, Pacman transactions, service mutations, mount operations, boot changes or configuration deployments from CI.
+- Keep all installer tests plan-only and all recovery tests confined to synthetic temporary homes.
+- Keep the self-hosted runner disabled if the service sandbox, actor/repository conditions, trigger list or permissions drift.
 - Never run untrusted pull requests, fork code, arbitrary issue-comment commands or user-supplied scripts on this runner.
-- Keep the runner registration token out of Git; registration tokens are short-lived.
+- Keep runner registration tokens out of Git; registration tokens are short-lived.
 - Review workflow changes before merging them to `main`.
-- Recheck the systemd unit and runner labels whenever the runner is re-registered.
 
+The separate real-host recovery acceptance workflow is explicitly scoped to its dedicated trigger branch and runs the read-only host recovery acceptance script. It must not be generalized into a generic pull-request or issue-comment runner.
 
 ## Local diagnostics collection
 

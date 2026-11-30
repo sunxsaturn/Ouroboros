@@ -1,5 +1,8 @@
 # M2 Physical Hardware Integration
 
+> **Historical status snapshot (2026-11-29).** This report records the diagnostics tooling and planned M2 procedure at that date. It is not the current hardware acceptance state. See the [current M2 physical acceptance record](m2-hardware-acceptance.md) for the remaining external Wake-on-LAN gate and the verified workstation results.
+
+
 **Project version:** `0.1.0-alpha.14`  
 **Status:** Diagnostic tooling and acceptance procedure added; physical acceptance remains pending.
 

@@ -1,11 +1,11 @@
 | Milestone | Scope | Exit evidence | Status |
 |---|---|---|---|
 | M0 | Installer foundation, safety policies, tests and physical-runner CI | Main-branch CI passes; physical desktop boots into Hyprland | Complete |
-| M1 | Complete workstation applications | One fixed application set; all manifest entries included; no app-selection/profile options; package provenance and installer preflight | Single-set implementation and live source-validation passed; runtime installation/compatibility remains open |
+| M1 | Complete workstation applications | One fixed application set; all manifest entries included; no application-selection option; package provenance and installer preflight | Single-set implementation and live source-validation passed; clean-install repeatability and runtime application compatibility remain open |
 | M1.1 | Native-first application layer | Only official `core`/`extra`/`multilib` Pacman repositories; installed native targets not foreign; Flathub only from the official remote with verified installed origin; AUR forbidden; clean-install and application compatibility evidence | In progress — Physical CI #202 passed (175 tests); live host acceptance passed 2026-11-29; clean-install and runtime compatibility remain pending |
 | M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — physical hardware evidence and functional audio confirmed; external magic-packet wake test remains |
 | M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-config-update rollback, project-update journal, and redacted diagnostics | Defined Alpha.59 scope passed: Physical CI #190 (156 tests) and consolidated read-only live-desktop acceptance; whole-system rollback and privileged apply paths remain unclaimed |
-| M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Alpha.62 read-only GTK4 foundation implemented; automated and physical validation pending |
+| M4 | Control Center and System Manager | Read-only GUI, responsive layout, keyboard navigation, system-adaptive appearance and recovery visibility | Alpha.68 integrated and visually accepted; Physical CI #295 passed (221 tests), portal dependency regression passed in #296; no privileged UI actions are in scope |
 | M5 | Dark-fantasy visual refinement | Performance and accessibility checks | Pending |
 | M6 | Wallpaper system | Independent, non-AI source and palette tests | Deferred |
 
@@ -199,11 +199,10 @@ The unified installer dry-run no longer invokes the base package dry-run
 through sudo. It runs as the normal desktop user and performs no package,
 service, disk, mount, boot, or configuration change.
 
-Alpha.60 automated and physical-runner validation is still pending. These
-checks do not establish successful clean installation or full application
-compatibility. Live-machine acceptance must separately confirm the current
-Pacman repository list, installed base targets, selected application sources,
-Flatpak remotes and origins, and the complete plan-only installer workflow.
+The initial Alpha.60 changes were superseded by the fixed-set Alpha.61
+implementation and subsequent M1/M1.1 live source validation recorded above.
+Those checks do not establish a repeatable clean installation or full
+application compatibility.
 
 
 ### M1/M1.1 — one fixed workstation application set
@@ -224,35 +223,46 @@ installer, unified installer, project-update transaction, live acceptance and CI
 The sole fixed set includes all 15 declared applications: 11 official native
 package targets and four Flathub fallbacks. The CLI no longer accepts
 `--profile`; the installer preview and apply paths both select the same complete
-set. Automated and physical validation of this exact Alpha.61 head is pending.
+set. The current M1/M1.1 status is recorded in the milestone table: source
+validation passed on the live host, while clean-install repeatability and
+runtime application compatibility remain open.
 
 
-## M4 — Alpha.62 read-only Control Center foundation
+## M4 — Control Center and System Manager (Alpha.62–68)
 
-The Control Center is a native GTK4 application with Overview, Desktop,
-Hardware, System Manager and Recovery pages. Its status backend uses a fixed
-allowlist of read-only commands, bounded execution and output, a minimal
-environment, and normal-user-only execution. It does not expose privileged
-actions or mutate packages, services, mounts, boot, wallpapers, or configuration.
+The Control Center is a native GTK4, read-only application with Overview,
+Desktop, Hardware, System Manager and Recovery pages. The integrated Alpha.68
+implementation includes a responsive card layout, independently scrolling
+navigation, selected-page retention after refresh, Ctrl+1–5 page navigation,
+Ctrl+R refresh, visible keyboard focus, relative typography and automatic
+light/dark appearance following the desktop's GTK system color-scheme
+preference. Optional application-local previews cover light mode and both
+high-contrast combinations.
 
-The fixed base manifest now includes the official `gtk4` and
-`python-gobject` packages. Alpha.62 local validation passed (191/191 tests), live read-only backend
-acceptance passed (12 status items), and Physical CI #216 passed all workflow
-steps. A real-session GUI smoke test and accessibility review remain separate
-gates. Any future privileged-operation design remains out of scope for this alpha.
+The normal UI has no privileged operations and does not mutate packages,
+services, mounts, disks, boot, wallpapers or configuration.
 
+### Live physical-workstation acceptance
 
-### M4 Alpha.62 live-host status backend
+The user confirmed:
+- The application opens from the Hyprland application menu.
+- All five pages, keyboard shortcuts and refresh work.
+- Responsive cards and selected-page retention work.
+- The light-blue focus indicator is visible and accepted.
+- Light mode is accepted.
+- Dark/high-contrast and light/high-contrast previews are both accepted.
 
-On 2026-11-30, the user's physical Arch workstation passed both the
-Control Center launch dry-run and live `--check`: **12 read-only status
-items collected**. This is CLI/backend evidence only; graphical rendering
-and accessibility remain pending.
+### Physical CI evidence
 
+- Alpha.64–68 individual and integrated validation passed.
+- Clean-base Alpha.64–68 Physical CI #294 passed with 221 tests.
+- Full M4 integration Physical CI #295 passed with 221 tests, manifest validation,
+  the complete 15-application preflight, shell syntax, project-update journal,
+  Control Center deployment dry-run and installer dry-runs.
+- Physical CI #296 passed after a regression test was added for the three XDG
+  portal packages required for Wayland system appearance integration.
 
-### M4 Alpha.62 Physical CI — passed
-
-Physical CI run #216 passed on the stacked M4 branch. Manifest validation,
-all automated tests, complete-workstation application preflight, shell syntax,
-project-update journal CLI smoke tests and installer dry-runs succeeded.
-The live graphical window and accessibility review remain pending.
+The M4 implementation is integrated on the M4 branch. Its overarching PR remains
+a draft stacked on the M1/M1.1 integration branch; this does not close the separate
+M1 clean-install and application-compatibility gates or declare the complete
+desktop installer release-ready.

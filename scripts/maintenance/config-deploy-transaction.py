@@ -25,6 +25,9 @@ if SPEC is None or SPEC.loader is None:
 BACKUP = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BACKUP)
 
+CONFIG_RELATIVE = Path(".config/hypr/hyprland.lua")
+SOURCE_RELATIVE = Path("config/hyprland/hyprland.lua")
+
 
 def transaction_directory(home: Path) -> Path:
     path = BACKUP.ensure_inside_home(
@@ -71,15 +74,13 @@ def execute_transaction(project_root: Path, apply: bool = False) -> int:
             "Transactional deployment currently supports only the default ~/.config path."
         )
 
-    destination = BACKUP.ensure_inside_home(
-        home / ".config/hypr/hyprland.lua", home
-    )
+    destination = BACKUP.ensure_inside_home(home / CONFIG_RELATIVE, home)
     BACKUP.reject_symlink_components(destination, home)
     if destination.exists() and (destination.is_symlink() or not destination.is_file()):
         raise BACKUP.SafetyError("Existing Hyprland config is not a regular file.")
 
     deploy_script = project_root / "scripts/install/deploy-hyprland-config.sh"
-    source = project_root / "config/hyprland/hyprland.lua"
+    source = project_root / SOURCE_RELATIVE
     if not deploy_script.is_file() or not source.is_file():
         raise BACKUP.SafetyError("Config deployment source or script is missing.")
 
@@ -96,7 +97,7 @@ def execute_transaction(project_root: Path, apply: bool = False) -> int:
         "transaction_id": transaction_id,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "scope": "hyprland-user-config-deployment",
-        "target": ".config/hypr/hyprland.lua",
+        "target": CONFIG_RELATIVE.as_posix(),
         "snapshot": str(snapshot.relative_to(home)) if snapshot else None,
         "status": "prepared",
     }

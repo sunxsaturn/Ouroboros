@@ -18,6 +18,6 @@ the desktop preferences. Each preview requires GTK 4.20 or newer and fails
 closed on older GTK versions; the standard dark-mode application remains
 available on older supported GTK 4 releases.
 
-The high-contrast previews check the palette and visible focus styling. They
-do not establish screen-reader conformance or replace a live review with the
-desktop's actual accessibility settings.
+These are optional, process-local visual previews. Normal application launch
+follows the system color-scheme and contrast preferences; the preview flags do
+not change desktop settings or add a manual theme selector.

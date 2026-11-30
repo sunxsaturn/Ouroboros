@@ -1,7 +1,7 @@
 # Native official Arch packages are preferred; Flathub is the fallback.
 # AUR packages, helpers, PKGBUILDs and third-party native repositories are forbidden.
 
-[profiles.desktop]
+[workstation]
 # The single fixed workstation application set. Every manifest entry is installed.
 packages = [
   "firefox", "easyeffects", "qpwgraph", "guitarix", "calf-plugins",
