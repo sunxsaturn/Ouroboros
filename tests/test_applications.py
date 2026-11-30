@@ -90,7 +90,7 @@ class ApplicationManifestTests(unittest.TestCase):
         names = [item["name"] for item in selected]
         self.assertEqual(len(names), len(set(names)))
 
-    def test_cli_rejects_profile_selection(self):
+    def test_cli_rejects_application_subset_selection(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "install" / "install_applications.py"),
              "--profile", "gaming"],
