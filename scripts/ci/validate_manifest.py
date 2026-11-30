@@ -49,10 +49,15 @@ def validate() -> list[str]:
     protected = config.get("storage", {}).get("protected_paths", [])
     if "/mnt/storage" not in protected:
         raise ValueError("/mnt/storage must remain in storage.protected_paths")
-    if config.get("display", {}).get("mode_policy") != "verify-before-apply":
-        raise ValueError("display mode must be verified before applying a fixed mode")
-    if config.get("display", {}).get("connector_policy") != "discover-at-runtime":
-        raise ValueError("display connector must be discovered at runtime")
+    display = config.get("display", {})
+    if display.get("mode_policy") != "fixed-reference-target":
+        raise ValueError("display mode policy must describe the fixed reference workstation target")
+    if display.get("connector_policy") != "fixed-reference-output":
+        raise ValueError("display connector policy must describe the fixed reference output")
+    if display.get("output") != "DP-2":
+        raise ValueError("display output must match the reference workstation")
+    if (display.get("width"), display.get("height"), display.get("refresh_rate_hz")) != (2560, 1440, 155):
+        raise ValueError("display mode must match the 2560x1440@155 reference target")
     if config.get("keyboard", {}).get("layout") != "us" or config.get("keyboard", {}).get("variant") != "intl":
         raise ValueError("keyboard baseline must remain us(intl)")
     if config.get("session", {}).get("automatic_screen_off") is not False:
