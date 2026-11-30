@@ -771,3 +771,34 @@ through `python scripts/maintenance/project-update-transaction.py --status`, whi
 is read-only and does not attempt recovery.
 
 Alpha.58 automated validation passed: **144/144 tests**, manifest validation passed (33 unique base packages), and shell syntax checks passed. Read-only real-host status acceptance passed on the Arch workstation: `project-update-transaction.py --status` reported no existing project-update journal and made no changes. No live installer `--apply` acceptance is claimed. M3 remains open.
+
+
+## Alpha.59 — serialized project updates and one-pass M3 host acceptance
+
+The project-update transaction acquires an owner-private advisory lock before
+publishing a new journal or starting a phase. A second updater is refused while
+the lock is held. The lock is opened without following symlinks, checked as an
+owner-owned regular file, restricted to mode 0600, and released automatically
+when the process exits. The durable journal remains after process termination.
+Automated tests cover lock contention, lock symlink refusal, abrupt process exit
+during a simulated base upgrade, read-only status inspection of the surviving
+journal, and lock reacquisition after process death.
+
+A final config-deployment failure is explicitly retained as a partial failure in
+the project journal. The config-specific transaction remains the only automatic
+rollback scope; earlier package, Flatpak, service and mount changes may remain
+and must be inspected rather than falsely reported as reverted.
+
+The consolidated read-only desktop acceptance is
+`python scripts/ci/host_m3_acceptance.py`. It checks the previously retained
+private snapshot and inventory; validates diagnostics and a fresh Pacman inventory
+in memory; verifies the snapshot and restore plan-only; checks restore-journal and
+project-update status; exercises project-update and config-deployment dry-runs;
+and proves the live config and inspected private artifacts remain unchanged.
+It creates no snapshot, inventory, or journal and performs no `--apply` action.
+
+Physical CI run 186 passed: **156/156 automated tests**, manifest validation
+(33 unique base packages), native-audio preflight, shell syntax validation,
+project-update CLI smoke tests in a disposable home, and installer component
+dry-runs. Final live-desktop acceptance is the remaining M3 gate. M3 remains open
+until that one-pass acceptance completes successfully.

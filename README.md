@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.58` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 includes verified configuration backup, explicit restore, recovery/rollback drills, best-effort diagnostics redaction, and config-deployment transactions. Alpha.57 passed 132/132 automated tests and non-destructive real-host diagnostics/inventory acceptance (535 local package records, private permissions verified). Alpha.58 automated validation passed (144/144 tests, manifest validation, and shell syntax checks). Its private phase journal, read-only status inspection and final-stage Hyprland config deployment now require read-only real-host acceptance; no live installer apply was run. This alpha is not a production release.
+> **Status:** `0.1.0-alpha.59` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 contains verified configuration backup/restore, adversarial recovery drills, failed-config-update rollback, best-effort diagnostics redaction, read-only package inventory and a journalled project-update flow. Alpha.57/58 real-host checks passed. Alpha.59 adds concurrent-update exclusion, abrupt-process-interruption recovery coverage and a consolidated read-only M3 desktop acceptance script. Physical CI passed 156/156 tests, manifest validation, shell syntax, native-audio preflight, journal CLI smoke checks and installer dry-runs. The final consolidated live-desktop acceptance is ready; no installer `--apply` workflow has been run. This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -194,3 +194,28 @@ The journal is an execution record, not a whole-system rollback engine. Package,
 Flatpak, service and mount changes are not automatically reversed. The
 Hyprland Lua config is deployed last through its dedicated snapshot/rollback
 transaction. Alpha.58 automated validation passed (144/144 tests); read-only real-host acceptance is pending.
+
+
+## Alpha.59 — M3 serialization and consolidated desktop acceptance
+
+Project updates are protected by a private advisory lock, preventing two installer
+runs from overlapping. A process-level termination drill verifies that the durable
+phase journal remains inspectable and that the operating-system lock is released
+after the process exits. The final config-deployment failure path is also verified
+to remain recorded as a partial failure, with config rollback delegated to the
+dedicated config transaction.
+
+After all runner tests pass, perform the consolidated, non-destructive M3 desktop
+acceptance from the active Arch user's terminal:
+
+```bash
+python scripts/ci/host_m3_acceptance.py
+```
+
+It reuses the existing private safety snapshot and package inventory; it does not
+create new snapshots, inventories or transaction journals. Diagnostics and the
+current Pacman inventory remain in memory. Backup verification, restore plan-only,
+project-update status/dry-run, and config-deployment dry-run are checked together.
+The script verifies that the active Hyprland config and inspected private artifacts
+remain unchanged. It never invokes installer or restore `--apply`, changes
+packages/services/mounts/boot state, or accesses the protected storage location.

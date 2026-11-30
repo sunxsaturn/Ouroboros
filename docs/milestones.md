@@ -4,7 +4,7 @@
 | M1 | Initial application-profile integration | Profile/schema tests and physical-runner checks | Complete: initial implementation validated |
 | M1.1 | Native-first application layer | Repository-qualified `core`/`extra`/`multilib` packages; Flathub fallback prevalidated before native install; AUR forbidden; permissions, updates and physical compatibility tested | In progress — implementation and CI validated; clean-install and compatibility acceptance remain |
 | M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — physical hardware evidence and functional audio confirmed; external magic-packet wake test remains |
-| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-update rollback, transaction journal and redacted diagnostics | In progress — Alpha.57 automated and real-host acceptance passed (132 tests; diagnostics and a 535-record private inventory validated); Alpha.58 project-update transaction acceptance pending |
+| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-config-update rollback, project-update journal, and redacted diagnostics | In progress — Alpha.57/58 real-host checks passed; Alpha.59 Physical CI passed (156 tests plus manifest, shell, preflight, journal CLI and installer dry-runs); consolidated one-pass read-only desktop acceptance is ready |
 | M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Pending |
 | M5 | Dark-fantasy visual refinement | Performance and accessibility checks | Pending |
 | M6 | Wallpaper system | Independent, non-AI source and palette tests | Deferred |
@@ -153,3 +153,26 @@ execution; interrupted and failed runs remain inspectable through a read-only st
 command. The config deployment is moved to the final stage and continues to use its
 dedicated snapshot/rollback transaction. Package, Flatpak, service and mount changes
 are explicitly not represented as automatically reversible. Automated validation passed (144/144 tests), manifest validation passed (33 unique base packages), and shell syntax checks passed. Read-only real-host status acceptance passed: `project-update-transaction.py --status` reported no existing journal and made no changes. The full installer `--apply` workflow remains untested; M3 remains open.
+
+
+### M3 serialization and consolidated desktop acceptance — Alpha.59
+
+Alpha.59 adds an owner-private advisory lock to prevent overlapping project updates.
+A process-termination integration drill exits abruptly during a simulated base
+upgrade, then verifies that the durable phase journal remains inspectable and the
+kernel lock is released. A failed final config-deployment stage is recorded as a
+partial failure; its config-specific rollback remains the responsibility of the
+existing tested config transaction. Package, Flatpak, service and mount changes are
+not represented as automatically reversible.
+
+The consolidated `scripts/ci/host_m3_acceptance.py` runs the remaining desktop-side
+checks in one pass after runner validation. It reuses the retained private snapshot
+and inventory, validates diagnostics and Pacman output in memory, exercises
+snapshot verification and restore plan-only, checks project-update status/dry-run,
+and checks config-deployment dry-run. It verifies that local M3 artifacts and the
+active Hyprland config remain unchanged. It does not run any `--apply` operation.
+
+Physical CI run 186 passed: **156/156 tests**, manifest validation (33 unique base
+packages), native-audio preflight, shell syntax, project-update CLI smoke tests,
+and installer component dry-runs. The final consolidated live-desktop acceptance
+is prepared for the owner-operated final gate.
