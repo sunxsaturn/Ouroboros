@@ -2,7 +2,7 @@
 
 ## Purpose and authorization boundary
 
-The owner has stated that the reference workstation can be reinstalled. This makes a real physical clean-install rehearsal possible without a VM or a second computer.
+The reference workstation has now been reinstalled and the clean-install package/source acceptance passed on 2026-11-30. This runbook is retained as the reproducible procedure for future clean-install rehearsals.
 
 The rehearsal is an **operator-performed OS reinstall**, not an installer feature. The project does not partition, format, select, repair or erase disks. No destructive operation is run automatically by project scripts. Planning this runbook does not itself authorize a disk erase; the owner must perform the operating-system installation deliberately.
 
@@ -104,6 +104,6 @@ Never save a registration token in the repository, acceptance report, shell hist
 
 ## Exit criteria
 
-M1/M1.1 clean-install acceptance is complete only after the new physical installation passes Stage C and every required application runtime check in Stage D. The old live-host CI results remain valid evidence about the former installation, but they are not evidence about the newly installed OS.
+Stage C passed on 2026-11-30: the new physical installation passed the read-only 40-package/15-application checker. Stage D application runtime acceptance remains open. The old live-host CI results remain evidence about the former installation, not the newly installed OS.
 
 M2 hardware checks must be reviewed after reinstall; the existing physical hardware evidence does not automatically prove that the newly installed system has the same services and settings. The protected `/mnt/storage` path remains excluded throughout.
