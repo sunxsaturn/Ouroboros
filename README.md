@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.61` — M0 is established. M1/M1.1 now has one fixed complete-workstation application set: all 15 declared applications are selected automatically, with no profile selector or optional application groups. Alpha.60 enforces official Pacman sources, rejects foreign native targets, validates exact repository availability, restricts Flatpak to the official Flathub remote and verifies installed fallback origins. Physical CI #202 passed 175 tests; the read-only live M1 host acceptance also passed on 2026-11-29 (33/33 base packages, 11/11 native targets available, plan-only installer flows). The Alpha.61 single-set changes require a fresh validation run; only Firefox is currently installed from the application manifest and Flatpak is not installed, so application runtime compatibility and clean-install repeatability remain open. M2 physical evidence confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3's defined backup, recovery, diagnostics, private inventory and project-journal scope passed Physical CI #190 and consolidated read-only live-desktop acceptance on the Alpha.59 development line. Whole-system rollback and privileged apply paths are not claimed. This alpha is not a production release.
+> **Status:** `0.1.0-alpha.62` — M0 is established. M1/M1.1 has one fixed complete-workstation application set: all 15 declared applications are selected automatically, with no profile selector or optional app groups. Alpha.61 validation passed on the accepted branch head: 177/177 tests, manifest validation, and read-only live M1 host acceptance (33 base packages and 11 native targets). Clean-install repeatability and actual application compatibility remain open. M2 physical evidence confirms GPU/Vulkan, display, US International keyboard, audio playback/capture, network, allowlisted volume mounting and persistent WOL configuration; external magic-packet wake remains open. M3's defined backup, recovery, diagnostics, private inventory, journal and configuration-transaction scope passed the consolidated read-only live-desktop acceptance on this branch; whole-system rollback and privileged apply paths are not claimed. M4 Alpha.62 adds a read-only GTK4 Control Center foundation; automated, physical-runner and GUI-session validation are pending. This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -58,6 +58,20 @@ Native official packages are preflighted and installed first. The installer then
 | Whatsie | Flathub fallback: `com.ktechpit.whatsie` |
 
 
+
+
+## Control Center and System Manager (Alpha.62)
+
+A native GTK4, read-only Control Center is available from the repository root:
+
+```bash
+python scripts/control_center/app.py
+```
+
+It provides Overview, Desktop, Hardware, System Manager and Recovery pages.
+The CLI-only safety checks are `--dry-run` and `--check`. The UI refuses root
+execution and exposes no privileged or state-changing action. See
+[the M4 design and security boundary](docs/m4-control-center.md).
 
 ## Backup and recovery (initial M3 foundation)
 
