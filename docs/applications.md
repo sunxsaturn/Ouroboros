@@ -2,7 +2,7 @@
 
 ## Fixed installation policy
 
-The project has **one application set only**. Every normal installation selects every entry in `manifests/applications.toml`. There are no selectable profiles, optional application groups, or `--profile` argument.
+The project has **one application set only**. Every normal installation selects every entry in `manifests/applications.toml`. There is no application subset selection or optional application group.
 
 **Priority 1: native packages from official Arch Linux repositories. Priority 2: Flatpak from Flathub. AUR is permanently forbidden.**
 
@@ -61,7 +61,7 @@ bash install.sh --dry-run
 bash install.sh --apply
 ```
 
-The only installer mode choice is whether to preview or apply the complete workstation installation. There is no choice of application subset. Application installation never changes the storage allowlist or accesses `/mnt/storage`.
+The only installer mode choice is whether to preview or apply the complete workstation installation. The full set is always selected. Application installation never changes the storage allowlist or accesses `/mnt/storage`.
 
 ## References
 
