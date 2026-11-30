@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - m1/native-first-acceptance-alpha.60-stack
+      - m4/control-center-alpha.62
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
@@ -58,6 +59,14 @@ jobs:
           HOME="$temp_home" PYTHONDONTWRITEBYTECODE=1 \
             python scripts/maintenance/project-update-transaction.py
           test ! -e "$temp_home/.local/share/arch-hyprland-desktop/project-transactions"
+
+      - name: Exercise Control Center deployment dry-run without writes
+        run: |
+          temp_home="$(mktemp -d)"
+          trap 'rm -rf "$temp_home"' EXIT
+          HOME="$temp_home" PYTHONDONTWRITEBYTECODE=1 \\
+            python scripts/install/deploy-control-center.py --dry-run
+          test ! -e "$temp_home/.local"
 
       - name: Exercise installer dry-runs without privileges
         run: |
