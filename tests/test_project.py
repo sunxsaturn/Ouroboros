@@ -17,6 +17,11 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertGreater(len(packages), 10)
         self.assertEqual(len(packages), len(set(packages)))
 
+    def test_control_center_uses_official_fixed_base_dependencies(self):
+        packages = validate_manifest.read_packages(ROOT / "manifests" / "base.txt")
+        self.assertIn("gtk4", packages)
+        self.assertIn("python-gobject", packages)
+
     def test_safety_defaults(self):
         packages = validate_manifest.validate()
         config = tomllib.loads((ROOT / "config" / "desktop.toml").read_text(encoding="utf-8"))
