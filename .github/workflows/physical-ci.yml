@@ -64,7 +64,7 @@ jobs:
         run: |
           temp_home="$(mktemp -d)"
           trap 'rm -rf "$temp_home"' EXIT
-          HOME="$temp_home" PYTHONDONTWRITEBYTECODE=1 \\
+          HOME="$temp_home" PYTHONDONTWRITEBYTECODE=1 \
             python scripts/install/deploy-control-center.py --dry-run
           test ! -e "$temp_home/.local"
 
