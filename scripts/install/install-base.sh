@@ -51,9 +51,9 @@ HAS_CORE=0
 HAS_EXTRA=0
 for repository in "${REPOSITORIES[@]}"; do
     case "$repository" in
-        core) HAS_CORE=1 ;;
-        extra) HAS_EXTRA=1 ;;
-        multilib) ;;
+        core|core-testing) HAS_CORE=1 ;;
+        extra|extra-testing) HAS_EXTRA=1 ;;
+        multilib|multilib-testing) ;;
         *)
             echo "Refusing: non-approved Pacman repository is enabled: $repository" >&2
             exit 4
