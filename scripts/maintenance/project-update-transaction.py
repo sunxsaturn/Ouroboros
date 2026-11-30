@@ -278,7 +278,7 @@ def new_record() -> dict:
 
 def print_plan() -> None:
     print("PLAN ONLY — no package, service, mount or configuration changes will be made.")
-    print("Application set: complete workstation (fixed; no profile selection)")
+    print("Application set: complete workstation (fixed).")
     print("A private pre-change Pacman inventory and a durable phase journal will be retained.")
     print("Hyprland config deployment is the final stage and uses its dedicated rollback transaction.")
     print("Package, Flatpak, service and mount changes are not automatically rolled back.")
