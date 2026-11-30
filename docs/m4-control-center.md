@@ -1,0 +1,64 @@
+# M4 Control Center and System Manager — Alpha.62
+
+## Scope
+
+Alpha.62 introduces a native GTK4 Control Center and a read-only System
+Manager status model. It is an observation interface, not a privileged
+administration console.
+
+The first UI exposes Overview, Desktop, Hardware, System Manager and Recovery
+pages. It reports the operating system and kernel, Hyprland version, active
+monitor modes, audio graph availability, NetworkManager/PipeWire/WirePlumber/
+SDDM service states, an installed-package count, and restore-journal status.
+
+## Runtime
+
+The fixed workstation base manifest includes the official Arch packages
+`gtk4` and `python-gobject`. Launch from the repository root as the normal
+desktop user:
+
+    python scripts/control_center/app.py
+
+Safe command-line checks are also available without opening a window:
+
+    python scripts/control_center/app.py --dry-run
+    python scripts/control_center/app.py --check
+
+The dry-run prints the launch plan without importing GTK or executing probes.
+The check mode collects the read-only status model but does not open a window.
+
+## Security boundary
+
+- The application refuses to run as root.
+- Every external command comes from an immutable, fixed probe registry.
+- No user-supplied executable, argument vector, shell string or environment
+  override is accepted.
+- Commands use `shell=False`, no stdin, a bounded timeout, bounded captured
+  output and a minimal environment.
+- The UI does not use sudo, pkexec, a D-Bus system service or a privileged helper.
+- No package transaction, update, service mutation, mount, disk, boot,
+  wallpaper or configuration write operation is available.
+- Package inventory is reduced to a count; package names and versions are not
+  displayed.
+- Restore-journal state is summarized without displaying private paths.
+- Status output stays in process memory and is not saved or transmitted.
+- The visual palette uses dark navy, blue, white, restrained red and green;
+  yellow, orange and brown are excluded.
+
+This first increment intentionally contains no administrative action buttons.
+Privilege-mediated actions require a separate design review: a fixed
+operation allowlist, explicit authorization, input validation, transaction
+record, failure handling and recovery tests. Package and system changes cannot
+be represented as automatically reversible.
+
+## Validation
+
+The standard-library test suite verifies the fixed command registry, rejection
+of user-supplied commands, no-shell execution, bounded time/output, root
+refusal, monitor parsing, private journal-path suppression, GTK-free dry-run,
+and the absence of privileged actions. CI tests the backend without requiring
+a graphical session.
+
+M4 is not complete at Alpha.62. A real-session GUI smoke test, accessibility
+review, privilege-boundary review and recovery integration remain separate
+acceptance gates.
