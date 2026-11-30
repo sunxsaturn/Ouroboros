@@ -1,4 +1,4 @@
-# M4 Control Center and System Manager — Alpha.66
+# M4 Control Center and System Manager — Alpha.67
 
 ## Scope
 
@@ -135,7 +135,7 @@ refusal, monitor parsing, private journal-path suppression, GTK-free dry-run,
 and the absence of privileged actions. CI tests the backend without requiring
 a graphical session.
 
-M4 remains in progress at Alpha.66. The live application-menu deployment and
+M4 remains in progress at Alpha.67. The live application-menu deployment and
 launch are confirmed on the user's Arch workstation. The responsive layout,
 selected-page retention after refresh and five-page navigation have also
 passed live review. Keyboard-only navigation, high-contrast/system-theme,
@@ -229,3 +229,37 @@ Tab and Shift+Tab. The user also confirmed the visual result is satisfactory.
 This confirms the tested navigation and Refresh focus indicator only; it does
 not establish screen-reader, high-contrast/system-theme or text-scaling
 conformance.
+
+
+## Adaptive theme and typography — Alpha.67
+
+All Control Center text styles now use relative `em` sizes instead of fixed
+pixel font sizes. GTK resolves `em` against the inherited font size, allowing
+the interface typography to follow the user's configured GTK font sizing.
+
+On GTK 4.20 and newer, the stylesheet also follows the system color-scheme and
+contrast preferences:
+
+- Dark mode retains the established navy/blue appearance.
+- Light mode uses pale neutral surfaces, dark readable text and blue controls.
+- Higher-contrast mode strengthens card and navigation borders and increases
+  the focus indicator from two to four pixels.
+- A combined light/high-contrast rule keeps the text and borders dark against
+  light surfaces.
+
+The preference media queries are only loaded when the running GTK version is
+4.20 or newer. Older GTK 4 releases retain the default dark palette and the
+relative typography; the app does not feed unsupported media-query syntax to
+those older parsers.
+
+Automated tests cover the GTK version gate, scalable font declarations,
+default dark appearance, light palette and both high-contrast variants. The
+implementation follows GTK's documented relative `em` font sizing and its
+GTK 4.20 color-scheme/contrast media-query support:
+
+- https://docs.gtk.org/gtk4/css-properties.html
+- https://docs.gtk.org/gtk4/css-overview.html
+- https://docs.gtk.org/gtk4/property.CssProvider.prefers-contrast.html
+
+Live light-mode and high-contrast appearance still require confirmation on the
+workstation. The existing dark-mode visual acceptance remains unchanged.
