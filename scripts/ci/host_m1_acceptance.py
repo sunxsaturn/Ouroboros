@@ -63,7 +63,8 @@ def require_arch_user() -> None:
     require(os.geteuid() != 0, "Run this acceptance as the normal desktop user, never with sudo.")
     home = Path(os.environ.get("HOME", ""))
     require(home.is_absolute() and home == Path.home(), "HOME does not match the executing user.")
-    require(not Path("/mnt/storage").is_relative_to(home), "Refusing a protected home path.")
+    protected = Path("/mnt/storage")
+    require(home != protected and not home.is_relative_to(protected), "Refusing a protected home path.")
     try:
         release = Path("/etc/os-release").read_text(encoding="utf-8")
     except OSError:
@@ -184,6 +185,9 @@ def verify_flatpak_sources(installed: set[str], foreign: set[str]) -> tuple[int,
             installed_count += 1
         else:
             require(origin.returncode == 1, "A fallback application origin could not be safely inspected.")
+    if installed_count:
+        require(parsed.get("flathub") == install_applications.FLATHUB_REPO_URL.rstrip("/"),
+                "An installed Flathub application has no canonical system Flathub remote.")
     return len(records), installed_count
 
 
