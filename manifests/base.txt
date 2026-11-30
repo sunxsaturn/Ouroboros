@@ -1,12 +1,16 @@
-# Official Arch repository packages for the minimum desktop foundation.
+# Official Arch repository packages for the complete fixed desktop foundation.
 # Flatpak is installed from official Arch repositories only when a selected app needs a fallback.
 amd-ucode
+alsa-utils
+awww
 base
 bluez
 bluez-utils
 ethtool
 hyprland
+hyprlock
 kitty
+libva-utils
 mesa
 networkmanager
 noto-fonts
@@ -21,6 +25,7 @@ python-gobject
 qt6-wayland
 sddm
 sudo
+swaync
 thunar
 vulkan-radeon
 vulkan-tools

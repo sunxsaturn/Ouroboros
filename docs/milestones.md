@@ -3,11 +3,17 @@
 | M0 | Installer foundation, safety policies, tests and physical-runner CI | Main-branch CI passes; physical desktop boots into Hyprland | Complete |
 | M1 | Complete workstation applications | One fixed application set; all manifest entries included; no application-selection option; package provenance and installer preflight | Single-set implementation and live source-validation passed; Alpha.69 adds strict read-only verification of all 15 installed apps; clean-install repeatability and runtime compatibility remain open |
 | M1.1 | Native-first application layer | Only official `core`/`extra`/`multilib` Pacman repositories; installed native targets not foreign; Flathub only from the official remote with verified installed origin; AUR forbidden; clean-install and application compatibility evidence | In progress — Physical CI #202 passed (175 tests); live source acceptance passed 2026-11-29; Alpha.69 adds a strict 15/15 post-install checker; clean-install and runtime compatibility remain pending |
-| M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — physical hardware evidence and functional audio confirmed; external magic-packet wake test remains |
+| M2 | Physical workstation hardware integration | AMD GPU/Vulkan/VA-API, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — 2026-11-30 host evidence now records both AMD GPUs, RADV, VA-API, QHD/155 Hz, H510-PRO playback/capture and network; Alpha.70 integrates five verified desktop/media utilities; external magic-packet wake test remains |
 | M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-config-update rollback, project-update journal, and redacted diagnostics | Defined Alpha.59 scope passed: Physical CI #190 (156 tests) and consolidated read-only live-desktop acceptance; whole-system rollback and privileged apply paths remain unclaimed |
 | M4 | Control Center and System Manager | Read-only GUI, responsive layout, keyboard navigation, system-adaptive appearance and recovery visibility | Alpha.68 integrated and visually accepted; Physical CI #295 passed (221 tests), portal dependency regression passed in #296; no privileged UI actions are in scope |
 | M5 | Dark-fantasy visual refinement | Performance and accessibility checks | Pending |
 | M6 | Wallpaper system | Independent, non-AI source and palette tests | Deferred |
+
+## Alpha.70 — physical desktop package baseline
+
+The fixed official-Arch base manifest now includes five additional packages confirmed on the physical workstation: \`hyprlock\`, \`swaync\`, \`awww\`, \`alsa-utils\` and \`libva-utils\`. Regression tests require all five in the base manifest and explicitly prohibit \`hypridle\`, preserving the no-automatic-screen-off and no-inactivity-lock policy. The plan-only base installer must list every addition. Physical runner CI validates repository availability and preflight; this does not replace a clean-install rehearsal.
+
+The 2026-11-30 physical evidence and updated M2 record are linked from the README. VA-API capability evidence is recorded; a separate OpenGL renderer report and the external Wake-on-LAN test remain outstanding. The SATA wallpaper mount is documented but this package change does not write mount configuration, discover disks or access the protected path.
 
 ## Alpha.69 — strict post-install acceptance
 
