@@ -10,6 +10,7 @@ on:
       - m1/native-first-acceptance-alpha.60-stack
       - m4/control-center-alpha.62
       - m4/control-center-launcher-alpha.63
+      - m4/control-center-ux-alpha.64
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
