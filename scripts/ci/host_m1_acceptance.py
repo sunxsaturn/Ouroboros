@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 from typing import Final
 
+sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "install"))
 import install_applications  # noqa: E402
@@ -46,7 +47,12 @@ def run_read_only(argv: list[str], timeout: int = COMMAND_TIMEOUT) -> subprocess
             timeout=timeout,
             check=False,
             shell=False,
-            env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "HOME": str(Path.home())},
+            env={
+                "PATH": "/usr/bin:/bin",
+                "LANG": "C.UTF-8",
+                "HOME": str(Path.home()),
+                "PYTHONDONTWRITEBYTECODE": "1",
+            },
         )
     except subprocess.TimeoutExpired:
         raise AcceptanceError("A read-only M1 command timed out.") from None
