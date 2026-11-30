@@ -136,8 +136,14 @@ def verify_base_manifest(installed: set[str], foreign: set[str]) -> int:
     require(bool(packages) and len(packages) == len(set(packages)), "The base package manifest is empty or duplicated.")
     missing = set(packages) - installed
     foreign_targets = set(packages) & foreign
-    require(not missing, "One or more required base packages are not installed.")
-    require(not foreign_targets, "One or more base packages are classified as foreign.")
+    require(
+        not missing,
+        "required base packages are not installed: " + ", ".join(sorted(missing)),
+    )
+    require(
+        not foreign_targets,
+        "Base packages are classified as foreign: " + ", ".join(sorted(foreign_targets)),
+    )
     return len(packages)
 
 

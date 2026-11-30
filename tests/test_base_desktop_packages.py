@@ -1,0 +1,46 @@
+"""Regression tests for the fixed physical desktop foundation package set."""
+from pathlib import Path
+import subprocess
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+ADDITIONAL_PACKAGES = {
+    "hyprlock",
+    "swaync",
+    "awww",
+    "alsa-utils",
+    "libva-utils",
+}
+
+
+def base_packages() -> set[str]:
+    return {
+        line.split("#", 1)[0].strip()
+        for line in (ROOT / "manifests" / "base.txt").read_text(encoding="utf-8").splitlines()
+        if line.split("#", 1)[0].strip()
+    }
+
+
+class BaseDesktopPackageTests(unittest.TestCase):
+    def test_host_verified_desktop_and_media_tools_are_in_base_manifest(self):
+        self.assertTrue(ADDITIONAL_PACKAGES <= base_packages())
+
+    def test_idle_daemon_is_not_installed_by_default(self):
+        self.assertNotIn("hypridle", base_packages())
+
+    def test_base_dry_run_includes_added_packages_without_changes(self):
+        result = subprocess.run(
+            ["bash", str(ROOT / "scripts" / "install" / "install-base.sh"), "--dry-run"],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("PLAN ONLY", result.stdout)
+        for package in ADDITIONAL_PACKAGES:
+            self.assertIn(package, result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
