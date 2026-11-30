@@ -199,11 +199,10 @@ The unified installer dry-run no longer invokes the base package dry-run
 through sudo. It runs as the normal desktop user and performs no package,
 service, disk, mount, boot, or configuration change.
 
-Alpha.60 automated and physical-runner validation is still pending. These
-checks do not establish successful clean installation or full application
-compatibility. Live-machine acceptance must separately confirm the current
-Pacman repository list, installed base targets, selected application sources,
-Flatpak remotes and origins, and the complete plan-only installer workflow.
+The initial Alpha.60 changes were superseded by the fixed-set Alpha.61
+implementation and subsequent M1/M1.1 live source validation recorded above.
+Those checks do not establish a repeatable clean installation or full
+application compatibility.
 
 
 ### M1/M1.1 — one fixed workstation application set
@@ -224,7 +223,9 @@ installer, unified installer, project-update transaction, live acceptance and CI
 The sole fixed set includes all 15 declared applications: 11 official native
 package targets and four Flathub fallbacks. The CLI no longer accepts
 `--profile`; the installer preview and apply paths both select the same complete
-set. Automated and physical validation of this exact Alpha.61 head is pending.
+set. The current M1/M1.1 status is recorded in the milestone table: source
+validation passed on the live host, while clean-install repeatability and
+runtime application compatibility remain open.
 
 
 ## M4 — Control Center and System Manager (Alpha.62–68)
@@ -239,8 +240,7 @@ preference. Optional application-local previews cover light mode and both
 high-contrast combinations.
 
 The normal UI has no privileged operations and does not mutate packages,
-services, mounts, disks, boot, wallpapers or configuration. Screen-reader
-functionality is not a project requirement.
+services, mounts, disks, boot, wallpapers or configuration.
 
 ### Live physical-workstation acceptance
 
