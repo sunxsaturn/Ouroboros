@@ -117,11 +117,14 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertIn('systemctl cat "$unit"', script)
         self.assertIn('systemctl enable "${UNITS[@]}"', script)
 
-    def test_monitor_config_uses_discovered_preferred_mode(self):
-        text = (ROOT / "config" / "hyprland" / "monitors.conf").read_text(encoding="utf-8")
-        self.assertIn("monitor = ,preferred,auto,1", text)
-        active_lines = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
-        self.assertNotIn("monitor = DP-1,2560x1440@155,0x0,1", active_lines)
+    def test_lua_is_the_only_deployed_hyprland_config(self):
+        deploy = (ROOT / "scripts" / "install" / "deploy-hyprland-config.sh").read_text(encoding="utf-8")
+        transaction = (ROOT / "scripts" / "maintenance" / "config-deploy-transaction.py").read_text(encoding="utf-8")
+        self.assertIn('SOURCE_FILE="$ROOT/config/hyprland/hyprland.lua"', deploy)
+        self.assertIn('DEST_FILE="$DEST_DIR/hyprland.lua"', deploy)
+        self.assertIn('CONFIG_RELATIVE = Path(".config/hypr/hyprland.lua")', transaction)
+        for obsolete in ("hyprland.conf", "input.conf", "monitors.conf"):
+            self.assertFalse((ROOT / "config" / "hyprland" / obsolete).exists())
 
     def test_hyprland_deploy_dry_run_does_not_create_config(self):
         with tempfile.TemporaryDirectory() as temp_dir:
