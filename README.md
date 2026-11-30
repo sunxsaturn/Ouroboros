@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Current version:** `0.1.0-alpha.68`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. M1/M1.1 clean-install repeatability and real application compatibility remain open. M2 physical hardware integration is substantially validated; an external-device Wake-on-LAN test remains. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
+> **Current version:** `0.1.0-alpha.69`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. M1/M1.1 clean-install repeatability and real application compatibility remain open. M2 physical hardware integration is substantially validated; an external-device Wake-on-LAN test remains. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
 
 ## Installation
 
@@ -13,6 +13,8 @@ sudo pacman -S --needed extra/git core/python && git clone --depth=1 https://git
 ```
 
 The installer has one fixed complete-workstation application set. It does not offer profiles, subsets or optional application groups. Run `bash install.sh --dry-run` first to inspect the plan. The apply path requires explicit confirmation.
+
+After completing a clean install on a separate target, run `python scripts/ci/host_m1_complete_acceptance.py` to verify that all 15 applications are installed from their approved sources. This is a read-only post-install package/source check, not an application launch test; see [M1/M1.1 acceptance](docs/qa/m1-complete-install-acceptance.md). Do not use `--apply` on the active desktop to imitate a clean install.
 
 ## Application delivery policy
 
