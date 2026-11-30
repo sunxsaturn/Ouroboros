@@ -27,11 +27,20 @@ def load_manifest(path: Path = MANIFEST) -> dict[str, Any]:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as exc:
         raise ValueError(f"cannot read application manifest: {exc}") from exc
-    profiles, packages = data.get("profiles"), data.get("packages")
-    if not isinstance(profiles, dict) or not profiles:
-        raise ValueError("application manifest must define profiles")
+    if set(data) != {"workstation", "packages"}:
+        raise ValueError("application manifest must define only one fixed workstation set and its packages")
+    workstation, packages = data.get("workstation"), data.get("packages")
+    if not isinstance(workstation, dict):
+        raise ValueError("application manifest must define one fixed workstation set")
     if not isinstance(packages, dict) or not packages:
         raise ValueError("application manifest must define packages")
+    entries = workstation.get("packages")
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("the fixed workstation set must contain a non-empty package list")
+    if any(not isinstance(name, str) for name in entries):
+        raise ValueError("the fixed workstation set contains an invalid application reference")
+    if len(entries) != len(set(entries)):
+        raise ValueError("the fixed workstation set contains duplicate applications")
     for name, record in packages.items():
         if not PACKAGE_RE.fullmatch(name) or not isinstance(record, dict):
             raise ValueError(f"invalid application record: {name!r}")
@@ -52,50 +61,20 @@ def load_manifest(path: Path = MANIFEST) -> dict[str, Any]:
                 raise ValueError(f"{name}: invalid Flatpak branch")
         else:
             raise ValueError(f"{name}: source must be official or flatpak; AUR is forbidden")
-    for name, profile in profiles.items():
-        if not re.fullmatch(r"[a-z][a-z0-9_-]*", name) or not isinstance(profile, dict):
-            raise ValueError(f"invalid profile: {name!r}")
-        includes, entries = profile.get("includes", []), profile.get("packages", [])
-        if not isinstance(includes, list) or not isinstance(entries, list):
-            raise ValueError(f"{name}: includes and packages must be arrays")
-        if len(includes) != len(set(includes)) or len(entries) != len(set(entries)):
-            raise ValueError(f"{name}: duplicate profile entries")
-        for child in includes:
-            if child not in profiles:
-                raise ValueError(f"{name}: unknown included profile {child!r}")
-        for package in entries:
-            if package not in packages:
-                raise ValueError(f"{name}: unknown application {package!r}")
-    for name in profiles:
-        resolve_profile(data, name)
+    unknown = set(entries) - set(packages)
+    unselected = set(packages) - set(entries)
+    if unknown:
+        raise ValueError("fixed workstation set references an unknown application")
+    if unselected:
+        raise ValueError("every declared application must belong to the fixed workstation set")
     return data
 
 
-def resolve_profile(data: dict[str, Any], selected: str) -> list[dict[str, str]]:
-    profiles, packages = data["profiles"], data["packages"]
-    if selected not in profiles:
-        raise ValueError(f"unknown profile {selected!r}; choose: {', '.join(sorted(profiles))}")
-    ordered: list[str] = []
-    visiting: set[str] = set()
-    visited: set[str] = set()
-
-    def visit(name: str) -> None:
-        if name in visiting:
-            raise ValueError(f"profile dependency cycle involving {name!r}")
-        if name in visited:
-            return
-        visiting.add(name)
-        for child in profiles[name].get("includes", []):
-            visit(child)
-        for package in profiles[name].get("packages", []):
-            if package not in ordered:
-                ordered.append(package)
-        visiting.remove(name)
-        visited.add(name)
-
-    visit(selected)
-    return [{"name": name, **packages[name]} for name in ordered]
-
+def resolve_applications(data: dict[str, Any]) -> list[dict[str, str]]:
+    """Return every application in the sole fixed workstation set, in manifest order."""
+    names = data["workstation"]["packages"]
+    packages = data["packages"]
+    return [{"name": name, **packages[name]} for name in names]
 
 def run_output(command: list[str], timeout: int = 10) -> subprocess.CompletedProcess:
     return subprocess.run(
@@ -366,7 +345,7 @@ def main() -> int:
 
     try:
         data = load_manifest()
-        selected = resolve_profile(data, "desktop")
+        selected = resolve_applications(data)
     except ValueError as exc:
         print(f"APPLICATION VALIDATION FAILED: {exc}", file=sys.stderr)
         return 2
