@@ -159,6 +159,23 @@ def _apply_system_preferences(Gtk, provider, settings=None, listen_for_changes=T
     return settings
 
 
+def _apply_preview_theme(Gtk, provider, preview_light: bool = False):
+    """Apply a temporary per-window preview without mutating desktop settings."""
+    if not preview_light:
+        return
+    try:
+        supported = Gtk.get_major_version() > 4 or (
+            Gtk.get_major_version() == 4 and Gtk.get_minor_version() >= 20
+        )
+    except AttributeError:
+        supported = False
+    if not supported:
+        raise RuntimeError("--preview-light requires GTK 4.20 or newer.")
+    provider.set_property(
+        "prefers-color-scheme", Gtk.InterfaceColorScheme.LIGHT
+    )
+
+
 def _card(Gtk, item: StatusItem):
     card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
     card.add_css_class("status-card")
@@ -259,14 +276,7 @@ class ControlCenterApplication:
             self._css_preferences_settings = _apply_system_preferences(
                 Gtk, provider, listen_for_changes=not self.preview_light
             )
-            if self.preview_light:
-                if Gtk.get_major_version() < 4 or (
-                    Gtk.get_major_version() == 4 and Gtk.get_minor_version() < 20
-                ):
-                    raise RuntimeError("--preview-light requires GTK 4.20 or newer.")
-                provider.set_property(
-                    "prefers-color-scheme", Gtk.InterfaceColorScheme.LIGHT
-                )
+            _apply_preview_theme(Gtk, provider, self.preview_light)
             Gtk.StyleContext.add_provider_for_display(
                 display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
             )
