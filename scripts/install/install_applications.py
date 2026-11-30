@@ -337,7 +337,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="show the plan without changing the system (default)")
-    mode.add_argument("--apply", action="store_true", help="install selected applications")
+    mode.add_argument("--apply", action="store_true", help="install the complete workstation application set")
     parser.add_argument("--flatpak-will-be-installed", action="store_true", help="allow clean-install preflight before base setup installs Flatpak")
     parser.add_argument("--yes", action="store_true", help="skip helper confirmation after unified installer confirmation")
     args = parser.parse_args()
@@ -358,10 +358,10 @@ def main() -> int:
         return 2
 
     native_pending, flatpak_pending, blockers = preflight(selected, args.flatpak_will_be_installed)
-    print("Application set: complete workstation (fixed; no profile selection)")
+    print("Application set: complete workstation (fixed).")
     print("PLAN ONLY — no package, repository, or configuration changes will be made." if not args.apply else "Preflight complete; preparing the approved application transaction.")
     if selected:
-        print("Selected applications (official native first; Flatpak only as fallback):")
+        print("Complete workstation applications (official native first; Flatpak fallbacks):")
         for package in selected:
             pending = native_pending if package["source"] == "official" else flatpak_pending
             detail = f"{package['repository']}/{package['package']}" if package["source"] == "official" else flatpak_ref(package)
