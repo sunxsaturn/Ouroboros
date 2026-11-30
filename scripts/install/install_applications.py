@@ -30,7 +30,7 @@ def load_manifest(path: Path = MANIFEST) -> dict[str, Any]:
     if set(data) != {"workstation", "packages"}:
         raise ValueError("application manifest must define only one fixed workstation set and its packages")
     workstation, packages = data.get("workstation"), data.get("packages")
-    if not isinstance(workstation, dict):
+    if not isinstance(workstation, dict) or set(workstation) != {"packages"}:
         raise ValueError("application manifest must define one fixed workstation set")
     if not isinstance(packages, dict) or not packages:
         raise ValueError("application manifest must define packages")
@@ -42,22 +42,28 @@ def load_manifest(path: Path = MANIFEST) -> dict[str, Any]:
     if len(entries) != len(set(entries)):
         raise ValueError("the fixed workstation set contains duplicate applications")
     for name, record in packages.items():
-        if not PACKAGE_RE.fullmatch(name) or not isinstance(record, dict):
+        if not isinstance(name, str) or not PACKAGE_RE.fullmatch(name) or not isinstance(record, dict):
             raise ValueError(f"invalid application record: {name!r}")
         source = record.get("source")
         if source == "official":
-            if not PACKAGE_RE.fullmatch(record.get("package", "")):
+            package_name = record.get("package")
+            repository = record.get("repository")
+            if set(record) != {"source", "package", "repository"}:
+                raise ValueError(f"{name}: native records require only source, package and repository fields")
+            if not isinstance(package_name, str) or not PACKAGE_RE.fullmatch(package_name):
                 raise ValueError(f"{name}: a valid official Arch package name is required")
-            if record.get("repository") not in OFFICIAL_REPOSITORIES:
+            if repository not in OFFICIAL_REPOSITORIES:
                 raise ValueError(f"{name}: repository must be one of {', '.join(sorted(OFFICIAL_REPOSITORIES))}")
-            if "app_id" in record or "branch" in record:
-                raise ValueError(f"{name}: native records cannot contain Flatpak fields")
         elif source == "flatpak":
-            if not APP_ID_RE.fullmatch(record.get("app_id", "")):
+            app_id = record.get("app_id")
+            if set(record) not in ({"source", "app_id"}, {"source", "app_id", "branch"}):
+                raise ValueError(f"{name}: Flatpak records require app_id and do not accept native fields")
+            if not isinstance(app_id, str) or not APP_ID_RE.fullmatch(app_id):
                 raise ValueError(f"{name}: a valid Flatpak app_id is required")
-            if "package" in record or "repository" in record:
-                raise ValueError(f"{name}: Flatpak records cannot contain native package fields")
-            if "branch" in record and not BRANCH_RE.fullmatch(record["branch"]):
+            if "branch" in record and (
+                not isinstance(record["branch"], str)
+                or not BRANCH_RE.fullmatch(record["branch"])
+            ):
                 raise ValueError(f"{name}: invalid Flatpak branch")
         else:
             raise ValueError(f"{name}: source must be official or flatpak; AUR is forbidden")
@@ -75,6 +81,7 @@ def resolve_applications(data: dict[str, Any]) -> list[dict[str, str]]:
     names = data["workstation"]["packages"]
     packages = data["packages"]
     return [{"name": name, **packages[name]} for name in names]
+
 
 def run_output(command: list[str], timeout: int = 10) -> subprocess.CompletedProcess:
     return subprocess.run(
