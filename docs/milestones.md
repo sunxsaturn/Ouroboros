@@ -1,12 +1,10 @@
-| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-update rollback and redacted diagnostics | In progress — Alpha.56 non-destructive real-host recovery acceptance passed; Alpha.57 read-only diagnostics/inventory acceptance pending |
-
 | Milestone | Scope | Exit evidence | Status |
 |---|---|---|---|
 | M0 | Installer foundation, safety policies, tests and physical-runner CI | Main-branch CI passes; physical desktop boots into Hyprland | Complete |
 | M1 | Initial application-profile integration | Profile/schema tests and physical-runner checks | Complete: initial implementation validated |
 | M1.1 | Native-first application layer | Repository-qualified `core`/`extra`/`multilib` packages; Flathub fallback prevalidated before native install; AUR forbidden; permissions, updates and physical compatibility tested | In progress — implementation and CI validated; clean-install and compatibility acceptance remain |
 | M2 | Physical workstation hardware integration | AMD GPU/Vulkan, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — physical hardware evidence and functional audio confirmed; external magic-packet wake test remains |
-| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-update rollback and redacted diagnostics | In progress — alpha.26 physical validation passed (82 tests); independent review and remaining acceptance gates remain |
+| M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-update rollback, transaction journal and redacted diagnostics | In progress — Alpha.57 automated and real-host acceptance passed (132 tests; diagnostics and a 535-record private inventory validated); Alpha.58 project-update transaction acceptance pending |
 | M4 | Control Center and System Manager | GUI tests, privilege boundaries and recovery tests | Pending |
 | M5 | Dark-fantasy visual refinement | Performance and accessibility checks | Pending |
 | M6 | Wallpaper system | Independent, non-AI source and palette tests | Deferred |
@@ -144,3 +142,16 @@ printing package metadata. Only read-only Pacman queries are invoked. No package
 service, mount or configuration changes are performed, and the protected
 storage location is not accessed. Automated tests and real-host validation are
 pending; M3 remains open.
+
+
+### M3 project-update transaction journal — Alpha.58
+
+Alpha.58 introduces a durable, owner-private project-update journal covering preflight,
+pre-change package inventory, sudo authorization, base system upgrade, application
+installation, Wake-on-LAN, allowlisted mount configuration, core services, and the
+final Hyprland config deployment. Each phase is durably marked before and after
+execution; interrupted and failed runs remain inspectable through a read-only status
+command. The config deployment is moved to the final stage and continues to use its
+dedicated snapshot/rollback transaction. Package, Flatpak, service and mount changes
+are explicitly not represented as automatically reversible. Automated and real-host
+acceptance are pending; M3 remains open.

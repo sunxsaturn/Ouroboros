@@ -46,7 +46,7 @@ if [[ "${ID:-}" != "arch" ]]; then
     exit 3
 fi
 
-for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py scripts/maintenance/package-inventory.py manifests/applications.toml systemd/arch-hyprland-desktop-wol.service; do
+for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py scripts/maintenance/project-update-transaction.py scripts/maintenance/package-inventory.py manifests/applications.toml systemd/arch-hyprland-desktop-wol.service; do
     if [[ ! -f "$ROOT/$required" ]]; then
         echo "Refusing: missing installer component: $required" >&2
         exit 4
@@ -63,13 +63,14 @@ if [[ "$MODE" == "--dry-run" ]]; then
     echo "PLAN ONLY — no packages, files, disks, or services will be changed."
     sudo bash "$ROOT/scripts/install/install-base.sh" --dry-run
     python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
-    python "$ROOT/scripts/maintenance/config-deploy-transaction.py"
+    python "$ROOT/scripts/maintenance/project-update-transaction.py" --profile "$PROFILE"
     bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
     bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
     bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
     echo "Selected application profile: $PROFILE"
-    echo "The apply run upgrades Arch, installs the base and selected applications, deploys the Hyprland Lua config, enables Wake-on-LAN and core services, and configures only the explicitly allowlisted data disks."
+    echo "The apply run upgrades Arch, installs the base and selected applications, configures Wake-on-LAN, core services and only explicitly allowlisted data disks, then deploys the Hyprland Lua config as its final stage."
     echo "Applications use official native Arch packages first; Flathub is used only for declared fallbacks. AUR is never used."
+    echo "A private pre-change package inventory and phase journal are retained. The journal tracks completed stages; it does not automatically roll back packages, services or mounts."
     echo "The installer never partitions or formats disks and never accesses or modifies /mnt/storage."
     echo "Review the plan, then run: ./install.sh --apply --profile $PROFILE"
     exit 0
@@ -80,12 +81,13 @@ python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}
 
 printf '%s\n' \
     "This will:" \
-    "  1. Upgrade Arch and install the native base package manifest." \
-    "  2. Install application profile: $PROFILE (official native packages first; Flathub fallback only)." \
-    "  3. Back up and deploy ~/.config/hypr/hyprland.lua." \
-    "  4. Enable persistent magic-packet Wake-on-LAN on enp8s0." \
+    "  1. Capture a private pre-change package inventory." \
+    "  2. Upgrade Arch and install the native base package manifest." \
+    "  3. Install application profile: $PROFILE (official native packages first; Flathub fallback only)." \
+    "  4. Enable persistent magic-packet Wake-on-LAN." \
     "  5. Configure only explicitly allowlisted data disks for persistent mounting." \
     "  6. Enable NetworkManager, Bluetooth and SDDM at boot." \
+    "  7. Deploy ~/.config/hypr/hyprland.lua as the final transactional stage." \
     "" \
     "It will NOT partition or format disks, guess mounts for unknown disks, or access/modify /mnt/storage."
 read -r -p "Continue? [y/N] " answer
@@ -94,14 +96,7 @@ case "$answer" in
     *) echo "Installation cancelled."; exit 0 ;;
 esac
 
-python "$ROOT/scripts/maintenance/package-inventory.py"
-sudo -v
-sudo bash "$ROOT/scripts/install/install-base.sh" --apply
-python "$ROOT/scripts/install/install_applications.py" --apply --yes "${APP_ARGS[@]}"
-python "$ROOT/scripts/maintenance/config-deploy-transaction.py" --apply
-sudo bash "$ROOT/scripts/install/enable-wol.sh" --apply
-sudo bash "$ROOT/scripts/install/mount-data-disks.sh" --apply
-sudo bash "$ROOT/scripts/install/enable-core-services.sh" --apply
+python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply --profile "$PROFILE"
 
 echo
 echo "Installation completed."

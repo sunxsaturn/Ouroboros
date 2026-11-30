@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Status:** `0.1.0-alpha.57` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 includes verified configuration backup, explicit restore, recovery/rollback drills, best-effort diagnostics redaction, and config-deployment transactions. Alpha.56 passed 121/121 automated tests and non-destructive real-host snapshot acceptance. Alpha.57 adds private read-only diagnostics and package-inventory acceptance; fresh automated and real-host validation is pending. This alpha is not a production release.
+> **Status:** `0.1.0-alpha.58` — M0/M1 and physical-runner CI are established. M1.1 native-first application acceptance still requires clean-install and compatibility validation. M2 physical evidence confirms GPU/Vulkan, display, keyboard, network, allowlisted volume mounting, headset playback and microphone capture; external magic-packet wake validation remains open. M3 includes verified configuration backup, explicit restore, recovery/rollback drills, best-effort diagnostics redaction, and config-deployment transactions. Alpha.57 passed 132/132 automated tests and non-destructive real-host diagnostics/inventory acceptance (535 local package records, private permissions verified). Alpha.58 adds a private phase journal for project installs/updates, read-only status inspection and final-stage Hyprland config deployment; automated and real-host acceptance are pending. This alpha is not a production release.
 
 ## Package delivery policy
 
@@ -179,3 +179,18 @@ The real-host acceptance script is designed for the active Arch desktop user's t
 It then runs the Pacman inventory tool using only `pacman -Q`, `pacman -Qqe` and `pacman -Qm`. One private local JSON inventory is retained under `~/.local/share/arch-hyprland-desktop/inventories`; the directory is mode 0700 and the file mode 0600. The acceptance checks schema, package rows and aggregate counts without printing package names, versions, report contents or private paths. No package, service, mount or active desktop configuration changes are performed. The protected `/mnt/storage` location is not accessed.
 
 Run automated tests first, then `python scripts/ci/host_readonly_acceptance.py` from the active desktop user's terminal. M3 remains open; no whole-system recovery or stable-release claim is made.
+
+
+## Project update journal (Alpha.58)
+
+The installer records each project-update phase in a private local journal and
+captures a Pacman inventory before system changes. Inspect incomplete runs with:
+
+```bash
+python scripts/maintenance/project-update-transaction.py --status
+```
+
+The journal is an execution record, not a whole-system rollback engine. Package,
+Flatpak, service and mount changes are not automatically reversed. The
+Hyprland Lua config is deployed last through its dedicated snapshot/rollback
+transaction. Alpha.58 automated and real-host acceptance are pending.

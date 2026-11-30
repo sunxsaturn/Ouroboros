@@ -49,15 +49,15 @@ The unit tests cover snapshot creation, checksum verification, plan-only restore
 
 ## Remaining M3 work
 
-1. Expand the backup manifest only after each additional path has a documented owner, sensitivity classification, restore semantics and tests.
-2. Add package inventory capture as metadata, without automatically reinstalling or downgrading packages.
-3. Add transaction records for project-managed installer changes, with pre-change snapshots and explicit rollback plans.
-4. Integrate the tested configuration rollback primitive with a controlled project-update transaction; do not attempt package-database or whole-system rollback.
-5. Define an allowlisted diagnostics collection contract and verify that every collector routes output through redaction before any artifact upload.
+1. Keep the backup scope limited to the documented Hyprland Lua configuration until any additional path has an owner, sensitivity classification, restore semantics and independent tests.
+2. **Completed:** capture Pacman package inventory as private metadata before system changes. Alpha.57 passed real-host validation with 535 package records; the inventory is not an installer or package rollback mechanism.
+3. **Alpha.58 implementation:** record project-managed installer phases in a private durable journal, link the pre-change inventory, and expose read-only status for interrupted or failed runs. Automated and real-host acceptance are pending.
+4. **Alpha.58 implementation:** run the tested Hyprland configuration deployment transaction as the final installer stage. It remains limited to the one allowlisted config file; package databases and system state are not rolled back.
+5. **Completed:** define the allowlisted diagnostics contract and verify real-host output stays in memory and passes the best-effort redaction check. Alpha.57 passed.
 
 ## Completion gate
 
-M3 remains open until backup integrity, restore drills, rollback after a simulated failed project update, recovery documentation and diagnostics redaction are all tested. A passing unit-test run validates the implementation, not a real-world recovery claim.
+M3 remains open until the journal and final-stage config transaction pass the complete automated suite and real-host acceptance, backup integrity and restore drills remain green, failed project-update states are inspectable, and recovery/diagnostics documentation matches tested behavior. No whole-system or power-loss recovery guarantee is claimed.
 
 ## Recovery hardening increment (alpha.16)
 
@@ -747,5 +747,28 @@ This acceptance does not install, remove, upgrade or downgrade packages; change
 services; inspect disks or mounts; access `/mnt/storage`; or upload data. It
 does create one private local inventory record. Best-effort redaction remains
 limited and is not a guarantee that arbitrary sensitive text can never appear.
-Automated validation and real-host acceptance are separate gates; fresh
-workstation execution is pending. M3 remains open.
+Alpha.57 automated validation passed (**132/132 tests**) and real-host read-only
+acceptance passed. The real workstation validated **535 package records**, mode
+0700 for the inventory directory and mode 0600 for the retained JSON file.
+Diagnostic output remained in memory and was not saved or uploaded. M3 remains open.
+
+
+## Alpha.58 — project-update transaction journal
+
+Alpha.58 adds a private project-update journal under the user's local application
+data directory. It links the pre-change Pacman inventory to a sequence of named
+installer stages and atomically records each stage as pending, running, completed
+or failed. The journal is stored in a mode-0700 directory with mode-0600 records.
+Writes and status reads use descriptor-relative, no-follow file operations; status
+rejects symlinked, non-regular, oversized, non-private or duplicate-key records.
+
+The stages are ordered so the Hyprland Lua config deployment is last. That final
+stage delegates to the existing config-specific snapshot/rollback transaction.
+This is not an atomic transaction for the whole machine: package upgrades,
+Flatpak changes, systemd service configuration and allowlisted mount configuration
+are not automatically rolled back. A failed or interrupted run remains visible
+through `python scripts/maintenance/project-update-transaction.py --status`, which
+is read-only and does not attempt recovery.
+
+Automated and real-host Alpha.58 validation are pending. No live installer
+`--apply` acceptance is implied by unit tests or plan-only checks. M3 remains open.
