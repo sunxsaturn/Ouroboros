@@ -81,6 +81,38 @@ class AdaptiveAccessibilityTests(unittest.TestCase):
         provider.load_from_data(control_center_app._stylesheet_for_gtk(Gtk))
         self.assertEqual(errors, [], "; ".join(errors))
 
+        if Gtk.get_major_version() > 4 or (
+            Gtk.get_major_version() == 4 and Gtk.get_minor_version() >= 20
+        ):
+            settings = FakeSettings(
+                Gtk.InterfaceColorScheme.UNSUPPORTED,
+                Gtk.InterfaceContrast.UNSUPPORTED,
+            )
+            control_center_app._apply_system_preferences(Gtk, provider, settings)
+            self.assertEqual(
+                provider.get_property("prefers-color-scheme"),
+                Gtk.InterfaceColorScheme.DARK,
+            )
+            self.assertEqual(
+                provider.get_property("prefers-contrast"),
+                Gtk.InterfaceContrast.NO_PREFERENCE,
+            )
+
+            settings.change(
+                "gtk-interface-color-scheme", Gtk.InterfaceColorScheme.LIGHT
+            )
+            settings.change(
+                "gtk-interface-contrast", Gtk.InterfaceContrast.MORE
+            )
+            self.assertEqual(
+                provider.get_property("prefers-color-scheme"),
+                Gtk.InterfaceColorScheme.LIGHT,
+            )
+            self.assertEqual(
+                provider.get_property("prefers-contrast"),
+                Gtk.InterfaceContrast.MORE,
+            )
+
 
 class FakeSettings:
     def __init__(self, scheme, contrast):
