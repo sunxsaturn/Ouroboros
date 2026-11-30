@@ -31,5 +31,6 @@ xdg-desktop-portal-gtk
 xdg-desktop-portal-hyprland
 zsh
 fuzzel
+flatpak
 linux
 linux-firmware
