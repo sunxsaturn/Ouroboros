@@ -1,99 +1,46 @@
 #!/usr/bin/env bash
-# One-command orchestrator for the Arch Hyprland desktop.
-# Run as normal user, never as root.
-set -euo pipefail
+# Reliable one-command bootstrap for the fixed Arch Hyprland workstation.
+# Run as the normal desktop user; sudo is used only for privileged operations.
+# Existing project folders are never reused, inspected, overwritten or removed.
+set -Eeuo pipefail
 
-ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-MODE="--dry-run"
-MODE_SET=0
+readonly BRANCH="m1/native-first-acceptance-alpha.60-stack"
+readonly REPOSITORY="https://github.com/sunxsaturn/arch-hyprland-desktop.git"
 
-while (( $# )); do
-    case "$1" in
-        --dry-run|--apply)
-            if (( MODE_SET )); then
-                echo "Refusing: choose exactly one of --dry-run or --apply." >&2
-                exit 2
-            fi
-            MODE="$1"
-            MODE_SET=1
-            shift
-            ;;
-        *)
-            echo "Usage: ./install.sh [--dry-run|--apply]" >&2
-            exit 2
-            ;;
-    esac
-done
+fail() { printf '\nINSTALLER STOPPED: %s\n' "$*" >&2; exit 1; }
 
-if (( EUID == 0 )); then
-    echo "Refusing: run ./install.sh as your normal desktop user, without sudo." >&2
-    exit 3
-fi
-if [[ ! -r /etc/os-release ]]; then
-    echo "Refusing: cannot identify the operating system." >&2
-    exit 3
-fi
-# shellcheck disable=SC1091
-. /etc/os-release
-if [[ "${ID:-}" != "arch" ]]; then
-    echo "Refusing: this installer supports Arch Linux only." >&2
-    exit 3
+(( EUID != 0 )) || fail "Do not run this command as root. Run it as your normal desktop user; sudo will be requested when needed."
+[[ -r /dev/tty && -w /dev/tty ]] || fail "An interactive terminal is required."
+command -v pacman >/dev/null 2>&1 || fail "This is not an Arch Linux environment (pacman missing)."
+command -v sudo >/dev/null 2>&1 || fail "sudo is required for privileged installation steps."
+command -v getent >/dev/null 2>&1 || fail "getent is required."
+command -v id >/dev/null 2>&1 || fail "id is required."
+
+current_uid="$(id -u)"
+current_user="$(id -un)"
+passwd_entry="$(getent passwd "$current_user")" || fail "Could not resolve the current user account."
+IFS=: read -r _ _ account_uid _ _ user_home _ <<< "$passwd_entry"
+[[ "$account_uid" == "$current_uid" && "$user_home" == /home/* && -d "$user_home" && -w "$user_home" ]] || fail "Run as a normal desktop user with a writable home directory under /home."
+
+printf '\n[1/3] Authorizing the required official Arch package operation...\n'
+sudo -v </dev/tty
+sudo pacman -S --needed git python </dev/tty
+
+printf '\n[2/3] Downloading a fresh installer checkout...\n'
+WORK_DIR="$(mktemp -d "$user_home/.arch-hyprland-desktop-installer.XXXXXX")"
+if ! git clone --depth=1 --single-branch --branch "$BRANCH" "$REPOSITORY" "$WORK_DIR"; then
+    fail "The installer could not be downloaded. Your existing files were not changed."
 fi
 
-for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py scripts/maintenance/project-update-transaction.py scripts/maintenance/package-inventory.py manifests/applications.toml systemd/arch-hyprland-desktop-wol.service; do
-    if [[ ! -f "$ROOT/$required" ]]; then
-        echo "Refusing: missing installer component: $required" >&2
-        exit 4
-    fi
-done
-if [[ "$MODE" == "--apply" ]] && ! command -v sudo >/dev/null 2>&1; then
-    echo "Refusing: sudo is required for the approved package and system-service operations." >&2
-    exit 3
+[[ -f "$WORK_DIR/install.sh" && -f "$WORK_DIR/manifests/applications.toml" ]] || fail "The downloaded installer is incomplete."
+
+printf '\n[3/3] Starting the complete fixed workstation installation...\n'
+printf 'The application list shown first is a preflight report, not the installation result.\n'
+printf 'Confirm once at the installer prompt to begin the complete installation.\n'
+if ! bash "$WORK_DIR/install.sh" --apply </dev/tty; then
+    fail "Installation did not complete. The downloaded project is preserved at: $WORK_DIR"
 fi
 
-APP_ARGS=(--flatpak-will-be-installed)
-
-if [[ "$MODE" == "--dry-run" ]]; then
-    echo "PLAN ONLY — no packages, files, disks, or services will be changed."
-    bash "$ROOT/scripts/install/install-base.sh" --dry-run
-    python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
-    python "$ROOT/scripts/maintenance/project-update-transaction.py"
-    bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
-    bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
-    bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
-    echo "Selected application set: complete workstation (all declared applications)"
-    echo "The apply run upgrades Arch, installs the base and selected applications, configures Wake-on-LAN, core services and only explicitly allowlisted data disks, then deploys the Hyprland Lua config as its final stage."
-    echo "Applications use official native Arch packages first; Flathub is used only for declared fallbacks. AUR is never used."
-    echo "A private pre-change package inventory and phase journal are retained. The journal tracks completed stages; it does not automatically roll back packages, services or mounts."
-    echo "The installer never partitions or formats disks and never accesses or modifies /mnt/storage."
-    echo "Review the plan, then run: ./install.sh --apply"
-    exit 0
-fi
-
-# Run application availability checks before the first system change.
-python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
-
-printf '%s\n' \
-    "This will:" \
-    "  1. Capture a private pre-change package inventory." \
-    "  2. Upgrade Arch and install the native base package manifest." \
-    "  3. Install the complete workstation application set (official native packages first; Flathub fallback only)." \
-    "  4. Enable persistent magic-packet Wake-on-LAN." \
-    "  5. Configure only explicitly allowlisted data disks for persistent mounting." \
-    "  6. Enable NetworkManager, Bluetooth and SDDM at boot." \
-    "  7. Deploy ~/.config/hypr/hyprland.lua as the final transactional stage." \
-    "" \
-    "It will NOT partition or format disks, guess mounts for unknown disks, or access/modify /mnt/storage."
-read -r -p "Continue? [y/N] " answer
-case "$answer" in
-    y|Y|yes|YES) ;;
-    *) echo "Installation cancelled."; exit 0 ;;
-esac
-
-python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
-
-echo
-echo "Installation completed."
-echo "Any configured machine-local data-disk allowlist has been processed; without one, disk setup is safely skipped."
-echo "Reboot when convenient to start the configured graphical session."
-echo "No reboot was initiated."
+printf '\nINSTALLATION FINISHED.\n'
+printf 'Installer source preserved at: %s\n' "$WORK_DIR"
+printf 'Reboot when convenient; no automatic reboot was performed.\n'
