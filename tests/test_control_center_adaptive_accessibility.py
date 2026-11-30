@@ -328,5 +328,76 @@ class PreviewThemeTests(unittest.TestCase):
         self.assertEqual(provider.values, {})
 
 
+
+
+class FakeAccessibleWidget:
+    def __init__(self):
+        self.properties = {}
+        self.announcements = []
+
+    def update_property(self, properties, values):
+        self.properties.update(zip(properties, values))
+
+    def announce(self, message, priority):
+        self.announcements.append((message, priority))
+
+
+class AccessibleGtk(VersionedGtk):
+    AccessibleProperty = type(
+        "AccessibleProperty",
+        (),
+        {"KEY_SHORTCUTS": "key-shortcuts"},
+    )
+    AccessibleAnnouncementPriority = type(
+        "AccessibleAnnouncementPriority",
+        (),
+        {"MEDIUM": "medium"},
+    )
+
+
+class AssistiveTechnologyTests(unittest.TestCase):
+    def test_refresh_shortcut_is_exposed_as_accessible_metadata(self):
+        widget = FakeAccessibleWidget()
+        gtk = AccessibleGtk(4, 20)
+
+        updated = control_center_app._update_accessible_properties(
+            widget, gtk, {"KEY_SHORTCUTS": "Control+R"}
+        )
+
+        self.assertTrue(updated)
+        self.assertEqual(widget.properties, {"key-shortcuts": "Control+R"})
+
+    def test_accessible_property_helper_skips_unavailable_bindings(self):
+        widget = object()
+        gtk = VersionedGtk(4, 20)
+
+        updated = control_center_app._update_accessible_properties(
+            widget, gtk, {"KEY_SHORTCUTS": "Control+R"}
+        )
+
+        self.assertFalse(updated)
+
+    def test_refresh_announcement_uses_medium_priority_on_gtk_4_14_plus(self):
+        widget = FakeAccessibleWidget()
+        gtk = AccessibleGtk(4, 14)
+        message = "Status refresh complete. 12 status items updated."
+
+        announced = control_center_app._announce_accessible(widget, gtk, message)
+
+        self.assertTrue(announced)
+        self.assertEqual(widget.announcements, [(message, "medium")])
+
+    def test_refresh_announcement_fails_closed_before_gtk_4_14(self):
+        widget = FakeAccessibleWidget()
+        gtk = AccessibleGtk(4, 13)
+
+        announced = control_center_app._announce_accessible(
+            widget, gtk, "Status refresh complete."
+        )
+
+        self.assertFalse(announced)
+        self.assertEqual(widget.announcements, [])
+
+
 if __name__ == "__main__":
     unittest.main()
