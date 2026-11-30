@@ -22,15 +22,18 @@ def read_packages(path: Path) -> list[str]:
         packages.append(entry)
     if not packages:
         raise ValueError(f"{path.relative_to(ROOT)}: package manifest is empty")
-    duplicates = sorted({name for name in packages if packages.count(name) > 1})
+    seen: set[str] = set()
+    duplicates: set[str] = set()
+    for name in packages:
+        if name in seen:
+            duplicates.add(name)
+        seen.add(name)
     if duplicates:
         raise ValueError(f"{path.relative_to(ROOT)}: duplicate packages: {', '.join(duplicates)}")
     return packages
 
 
 def validate() -> list[str]:
-    from pathlib import Path
-    import sys
     sys.path.insert(0, str(ROOT / "scripts" / "install"))
     import install_applications
 
@@ -49,6 +52,8 @@ def validate() -> list[str]:
     protected = config.get("storage", {}).get("protected_paths", [])
     if "/mnt/storage" not in protected:
         raise ValueError("/mnt/storage must remain in storage.protected_paths")
+    if config.get("storage", {}).get("manifest") != "manifests/storage-mounts.local.tsv":
+        raise ValueError("storage manifest must use the ignored machine-local allowlist")
     display = config.get("display", {})
     if display.get("mode_policy") != "fixed-reference-target":
         raise ValueError("display mode policy must describe the fixed reference workstation target")
