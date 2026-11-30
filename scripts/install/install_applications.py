@@ -382,7 +382,7 @@ def main() -> int:
             state = "already installed" if package not in pending else "planned"
             print(f"  {package['name']:24} {detail} [{package['source']}] ({state})")
     else:
-        print("This profile contains no applications.")
+        print("The fixed workstation application set is empty.")
     if blockers:
         print("BLOCKED — resolve these items before any changes:")
         for blocker in blockers:
@@ -412,7 +412,7 @@ def main() -> int:
     result = install_flatpak_apps(flatpak_pending)
     if result:
         return result
-    print("Application profile installation completed.")
+    print("Complete workstation application installation completed.")
     return 0
 
 
