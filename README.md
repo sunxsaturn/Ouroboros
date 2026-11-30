@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Current version:** `0.1.0-alpha.71`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. M1/M1.1 clean-install repeatability and real application compatibility remain open. M2 physical hardware integration is substantially validated; an external-device Wake-on-LAN test remains. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
+> **Current version:** `0.1.0-alpha.72`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. One fresh physical clean-install and package/source acceptance run passed on 2026-11-30 (40/40 base packages and 15/15 applications); individual GUI/runtime compatibility remains open. M2 physical hardware integration is substantially validated; an external-device Wake-on-LAN test remains. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
 
 ## Installation
 
@@ -57,7 +57,7 @@ See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md
 
 The milestones document is the source of truth for acceptance state and remaining gates: [project milestones](docs/milestones.md).
 
-The latest physical workstation evidence is recorded in [Physical Workstation Acceptance — 2026-11-30](docs/qa/physical-workstation-acceptance-2026-11-30.md). Alpha.70 adds five desktop/media utilities to the fixed official-Arch base manifest. After the operator installed them, Physical CI #310 confirmed all 40 base packages and all 15 applications on the live workstation from approved sources. The owner has made the reference workstation available for a controlled OS reinstall; the safe sequence is documented in the [clean-reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md). Application-runtime and external Wake-on-LAN gates remain open.
+The original hardware baseline is recorded in [Physical Workstation Acceptance — 2026-11-30](docs/qa/physical-workstation-acceptance-2026-11-30.md). After the owner reinstalled Arch on the reference workstation, the unified installer completed and the read-only post-install checker passed: 40/40 base packages and 15/15 applications from approved sources. See the [fresh clean-install acceptance record](docs/qa/clean-install-package-acceptance-2026-11-30.md). Individual application runtime, hardware revalidation and external Wake-on-LAN gates remain open.
 
 The restricted self-hosted Arch runner validates manifests, all unit tests, application preflight, shell syntax, the update journal, Control Center deployment dry-run and installer dry-runs. A green CI result validates these checks; it does not prove that a clean install or every application works on fresh hardware.
 
@@ -66,6 +66,7 @@ The restricted self-hosted Arch runner validates manifests, all unit tests, appl
 - [Runner security boundary](docs/runner-security.md)
 - [Physical hardware baseline](docs/hardware-baseline.md)
 - [Clean reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md)
+- [Fresh clean-install package acceptance](docs/qa/clean-install-package-acceptance-2026-11-30.md)
 - [Installation strategy](docs/installation-strategy.md)
 
 ## Contributing
