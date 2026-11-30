@@ -154,6 +154,9 @@ class SystemManagerBoundaryTests(unittest.TestCase):
             def append(self, child):
                 self.children.append(child)
 
+            def set_selectable(self, value):
+                self.selectable = value
+
         class FlowBox(Widget):
             def set_selection_mode(self, value):
                 self.selection_mode = value
