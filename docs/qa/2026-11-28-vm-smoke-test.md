@@ -1,4 +1,6 @@
-# Disposable Arch VM — First Graphical Smoke Test
+# Disposable Arch VM — Historical Graphical Smoke Test
+
+> **Historical, non-gating record (2026-11-28 to 2026-11-29).** This VM smoke test documents earlier exploratory work only. The project acceptance policy is now physical-workstation-only: VM, nested-compositor and virtual-hardware results do not satisfy M1/M2 or release gates. Do not use this report as evidence of current installer readiness or physical hardware compatibility. The credential-security warning below remains applicable to any archived guest image until the referenced GitHub CLI authorization and stored guest credential have been revoked/removed.
 
 **Date:** 2026-11-28 (local workstation date)  
 **Result:** Initial install and basic graphical smoke test passed. M1 remains in progress.
