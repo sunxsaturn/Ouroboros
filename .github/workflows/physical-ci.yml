@@ -56,7 +56,7 @@ jobs:
           source = Path("/etc/pacman.conf").read_text(encoding="utf-8")
           Path(sys.argv[1]).write_text(module.sanitized_config(source), encoding="utf-8")
           PY
-          ARCH_HYPRLAND_DESKTOP_PACMAN_CONFIG="$temp_config/pacman.conf" \\
+          ARCH_HYPRLAND_DESKTOP_PACMAN_CONFIG="$temp_config/pacman.conf" \
             python scripts/install/install_applications.py --dry-run --flatpak-will-be-installed
 
       - name: Validate shell syntax
