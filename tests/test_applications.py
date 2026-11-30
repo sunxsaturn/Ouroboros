@@ -234,14 +234,24 @@ class ApplicationManifestTests(unittest.TestCase):
         result = subprocess.CompletedProcess(
             args=["flatpak", "remotes"],
             returncode=0,
-            stdout="flathub https://dl.flathub.org/repo/\nthird-party https://example.invalid/\n",
+            stdout="flathub https://dl.flathub.org/repo/\\nthird-party https://example.invalid/\\n",
             stderr="",
         )
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
-             patch.object(install_applications, "run_output", return_value=result):
+             patch.object(install_applications, "run_output", return_value=result) as run:
             remotes, error = install_applications.flatpak_system_remotes()
         self.assertIn("third-party", remotes)
         self.assertIn("unapproved system Flatpak remotes", error)
+        self.assertIn("--show-disabled", run.call_args.args[0])
+
+    def test_provenance_probe_uses_fixed_system_path(self):
+        completed = subprocess.CompletedProcess(
+            args=["pacman", "-Q"], returncode=0, stdout="sample 1.0\\n", stderr=""
+        )
+        with patch.object(install_applications.subprocess, "run", return_value=completed) as run:
+            install_applications.run_output(["pacman", "-Q"])
+        self.assertEqual(run.call_args.kwargs["env"]["PATH"], "/usr/bin:/bin")
+        self.assertFalse(run.call_args.kwargs["shell"])
 
     def test_existing_non_flathub_remote_named_flathub_is_rejected(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
@@ -255,7 +265,7 @@ class ApplicationManifestTests(unittest.TestCase):
     def test_flatpak_fallback_can_bootstrap_from_official_arch_repo(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
         with patch.object(install_applications.shutil, "which",
-                          side_effect=lambda name: "/usr/bin/pacman" if name == "pacman" else None), \
+                          side_effect=lambda name, path=None: "/usr/bin/pacman" if name == "pacman" else None), \
              patch.object(install_applications, "configured_pacman_repositories",
                           return_value=({"core", "extra"}, None)), \
              patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
