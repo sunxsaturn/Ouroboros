@@ -42,17 +42,36 @@ readonly PROJECT_DIR="$user_home/arch-hyprland-desktop"
 WORK_DIR="$PROJECT_DIR"
 pacman -S --needed git python
 
-if [[ -e "$PROJECT_DIR" ]]; then
-    if valid_checkout "$PROJECT_DIR"; then
-        printf 'Reusing the verified checkout at %s.\n' "$PROJECT_DIR"
-    else
-        WORK_DIR="$PROJECT_DIR-bootstrap"
-        printf 'Preserving the existing folder. Using a separate installer checkout at %s.\n' "$WORK_DIR"
-    fi
+if [[ -e "$PROJECT_DIR" ]] && valid_checkout "$PROJECT_DIR"; then
+    WORK_DIR="$PROJECT_DIR"
+    printf 'Reusing the verified checkout at %s.\n' "$WORK_DIR"
+else
+    # Preserve every pre-existing folder. Select the first free installer path,
+    # or reuse an already-clean checkout of this exact repository.
+    candidates=(
+        "$PROJECT_DIR-bootstrap-install"
+        "$PROJECT_DIR-installer"
+        "$PROJECT_DIR-installer-2"
+        "$PROJECT_DIR-installer-3"
+        "$PROJECT_DIR-installer-4"
+    )
+    WORK_DIR=""
+    for candidate in "${candidates[@]}"; do
+        if [[ ! -e "$candidate" ]]; then
+            WORK_DIR="$candidate"
+            break
+        fi
+        if valid_checkout "$candidate"; then
+            WORK_DIR="$candidate"
+            break
+        fi
+    done
+    [[ -n "$WORK_DIR" ]] || fail "all safe installer folders are occupied. No existing folder was changed."
+    printf 'Preserving existing folders. Using %s.\n' "$WORK_DIR"
 fi
 
 if [[ -e "$WORK_DIR" ]]; then
-    valid_checkout "$WORK_DIR" || fail "$WORK_DIR exists but is not a clean checkout of this GitHub repository. It and the original project folder were left untouched."
+    valid_checkout "$WORK_DIR" || fail "the selected installer folder is not a clean checkout; no existing folder was changed."
     git -C "$WORK_DIR" fetch --depth=1 origin "$BRANCH"
     git -C "$WORK_DIR" checkout -B "$BRANCH" FETCH_HEAD
 else
