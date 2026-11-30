@@ -39,9 +39,9 @@ def validate() -> list[str]:
     packages = read_packages(manifest)
     config = tomllib.loads(config_path.read_text(encoding="utf-8"))
     application_data = install_applications.load_manifest(ROOT / "manifests/applications.toml")
-    if set(application_data["profiles"]) != {"desktop"}:
+    if set(application_data) != {"workstation", "packages"}:
         raise ValueError("the manifest must define exactly one fixed workstation application set")
-    selected_applications = install_applications.resolve_profile(application_data, "desktop")
+    selected_applications = install_applications.resolve_applications(application_data)
     selected_names = {item["name"] for item in selected_applications}
     if selected_names != set(application_data["packages"]):
         raise ValueError("the fixed workstation set must include every declared application")
