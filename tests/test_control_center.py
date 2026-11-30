@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
@@ -137,6 +138,46 @@ class SystemManagerBoundaryTests(unittest.TestCase):
         for forbidden in ("yellow", "orange", "brown"):
             self.assertNotIn(forbidden, app.lower())
         self.assertIn("package installation, upgrades, service changes", app)
+
+
+    def test_user_deployment_installs_versioned_app_and_menu_entry(self):
+        deploy_path = ROOT / "scripts" / "install" / "deploy-control-center.py"
+        spec = importlib.util.spec_from_file_location("control_center_deploy_test", deploy_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with __import__("tempfile").TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            source = Path(temporary) / "source"
+            home.mkdir()
+            for relative in module.SOURCE_FILES:
+                target = source / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("test payload: " + relative, encoding="utf-8")
+            menu = module.deploy(source, home)
+            self.assertTrue(menu.is_file())
+            self.assertIn("Arch Hyprland Control Center", menu.read_text(encoding="utf-8"))
+            current = home / module.INSTALL_RELATIVE / "current"
+            self.assertTrue(current.is_symlink())
+            self.assertTrue((current / "scripts/control_center/app.py").is_file())
+            self.assertTrue((current / "scripts/maintenance/backup-recovery.py").is_file())
+            entry = menu.read_text(encoding="utf-8")
+            self.assertIn(str(current / "scripts/control_center/app.py"), entry)
+            self.assertIn("Terminal=false", entry)
+            self.assertNotIn("sudo", entry.lower())
+
+    def test_user_deployment_refuses_symlinked_install_path(self):
+        deploy_path = ROOT / "scripts" / "install" / "deploy-control-center.py"
+        spec = importlib.util.spec_from_file_location("control_center_deploy_symlink_test", deploy_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with __import__("tempfile").TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            outside = Path(temporary) / "outside"
+            home.mkdir()
+            outside.mkdir()
+            (home / ".local").symlink_to(outside, target_is_directory=True)
+            with self.assertRaisesRegex(module.DeploymentError, "symlink"):
+                module.deploy(ROOT, home)
 
 
 if __name__ == "__main__":
