@@ -42,7 +42,7 @@ Complete these checks in the graphical session after the read-only package accep
 | Heroic Games Launcher | **PASS — operator confirmed it opens and works normally on 2026-11-30** |
 | Discord | **PASS — operator confirmed it opens normally on 2026-11-30**; voice testing is separate |
 | Spotify | **PASS — operator confirmed the application opens and works normally on 2026-11-30**; audio playback verification remains separate |
-| Whatsie | Opens to its main interface or initial pairing screen |
+| Whatsie | **PASS — operator confirmed it opens and works normally on 2026-11-30** |
 | REAPER | **PARTIAL PASS — operator confirmed REAPER launches on 2026-11-30; audio-backend and local record/playback checks remain open** |
 
 Also verify that normal desktop launchers are present, the intended output and microphone work, and PipeWire/JACK applications do not conflict. Game/account authentication is not required merely to prove that an application launches.
