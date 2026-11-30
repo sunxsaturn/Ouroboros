@@ -109,6 +109,7 @@ def run_output(command: list[str], timeout: int = 10) -> subprocess.CompletedPro
         timeout=timeout,
         check=False,
         shell=False,
+        env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "HOME": str(Path.home())},
     )
 
 
@@ -120,7 +121,7 @@ def run_check(command: list[str]) -> bool:
 
 
 def configured_pacman_repositories() -> tuple[set[str], str | None]:
-    if not shutil.which("pacman-conf"):
+    if not shutil.which("pacman-conf", path="/usr/bin:/bin"):
         return set(), "pacman-conf is required to verify configured package repositories"
     try:
         result = run_output(["pacman-conf", "--repo-list"])
@@ -162,10 +163,10 @@ def foreign_package_names() -> tuple[set[str], str | None]:
 
 def flatpak_system_remotes() -> tuple[dict[str, str], str | None]:
     """Inspect system-wide remotes and reject anything except official Flathub."""
-    if not shutil.which("flatpak"):
+    if not shutil.which("flatpak", path="/usr/bin:/bin"):
         return {}, None
     try:
-        result = run_output(["flatpak", "remotes", "--system", "--columns=name,url"])
+        result = run_output(["flatpak", "remotes", "--system", "--show-disabled", "--columns=name,url"])
     except (OSError, subprocess.SubprocessError):
         return {}, "system Flatpak remotes could not be inspected"
     if result.returncode != 0:
@@ -215,7 +216,7 @@ def preflight(selected: list[dict[str, str]], flatpak_will_be_installed: bool = 
     blockers: list[str] = []
     native = [p for p in selected if p["source"] == "official"]
     flatpak = [p for p in selected if p["source"] == "flatpak"]
-    pacman_available = bool(shutil.which("pacman"))
+    pacman_available = bool(shutil.which("pacman", path="/usr/bin:/bin"))
     repositories: set[str] = set()
     foreign: set[str] = set()
     source_inspection_error: str | None = None
@@ -253,7 +254,7 @@ def preflight(selected: list[dict[str, str]], flatpak_will_be_installed: bool = 
             native_pending.append(package)
 
     if flatpak:
-        flatpak_installed = bool(shutil.which("flatpak"))
+        flatpak_installed = bool(shutil.which("flatpak", path="/usr/bin:/bin"))
         flatpak_available = flatpak_installed
         if pacman_available and source_inspection_error is None:
             if "extra" not in repositories:
@@ -304,7 +305,7 @@ def prepare_flatpak_apps(packages: list[dict[str, str]]) -> int:
     """Prepare and validate every fallback before native app installation."""
     if not packages:
         return 0
-    if not shutil.which("flatpak"):
+    if not shutil.which("flatpak", path="/usr/bin:/bin"):
         result = subprocess.run(
             ["sudo", "pacman", "-S", "--needed", "--noconfirm", "extra/flatpak"], check=False
         )
