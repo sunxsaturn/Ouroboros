@@ -41,6 +41,6 @@ After applying, reload from the active Hyprland session with `hyprctl reload`, o
 
 ## Desktop validation
 
-The sole deployed configuration source is `config/hyprland/hyprland.lua`. Its monitor stanza discovers the preferred mode instead of guessing a connector or refresh rate. Confirm `hyprctl monitors all` on the target machine before considering a physical monitor override.
+The sole deployed configuration source is `config/hyprland/hyprland.lua`. It explicitly targets the reference workstation's DP-2 output at 2560×1440 and 155 Hz. This is a machine-specific setting, not runtime discovery or a portable default. Before applying the config, verify that `hyprctl monitors all` reports DP-2 and that the display advertises the target mode. Do not generalize the setting to another monitor or connector without checking that hardware first.
 
 The US International dead-key mapping is represented as `kb_layout = us` and `kb_variant = intl`; validate the actual physical keyboard after login.
