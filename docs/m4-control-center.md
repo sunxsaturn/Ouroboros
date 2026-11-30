@@ -62,3 +62,16 @@ a graphical session.
 M4 is not complete at Alpha.62. A real-session GUI smoke test, accessibility
 review, privilege-boundary review and recovery integration remain separate
 acceptance gates.
+
+
+## Live-host CLI acceptance — 2026-11-30
+
+On the active Arch workstation, both CLI modes passed:
+
+- `--dry-run` confirmed the launch plan without importing GTK or running probes.
+- `--check` collected **12 read-only status items** successfully and reported
+  that no state-changing operation is available.
+
+This verifies the status backend against the live host. It does not yet verify
+the graphical window, theme rendering, keyboard navigation, screen-reader
+accessibility or GUI refresh behavior.
