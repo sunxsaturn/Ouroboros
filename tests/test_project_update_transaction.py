@@ -27,11 +27,10 @@ class ProjectUpdateTransactionTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def run_transaction(self, runner=None, inventory_capture=None, profile="desktop"):
+    def run_transaction(self, runner=None, inventory_capture=None):
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
             return MODULE.execute_transaction(
                 ROOT,
-                profile,
                 apply=True,
                 runner=runner,
                 inventory_capture=inventory_capture,
@@ -45,7 +44,7 @@ class ProjectUpdateTransactionTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
             with mock.patch.object(MODULE.subprocess, "run") as run:
                 with mock.patch.object(MODULE, "capture_prechange_inventory") as inventory:
-                    result = MODULE.execute_transaction(ROOT, "desktop", apply=False)
+                    result = MODULE.execute_transaction(ROOT, apply=False)
         self.assertEqual(result, 0)
         run.assert_not_called()
         inventory.assert_not_called()
@@ -150,10 +149,15 @@ class ProjectUpdateTransactionTests(unittest.TestCase):
         self.assertEqual(record["steps"][0]["status"], "failed")
         self.assertEqual(record["steps"][1]["status"], "pending")
 
-    def test_invalid_profile_is_rejected_before_journal_creation(self):
-        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
-            with self.assertRaises(MODULE.BACKUP.SafetyError):
-                MODULE.execute_transaction(ROOT, "../desktop", apply=True)
+    def test_cli_rejects_profile_selection_before_journal_creation(self):
+        env = {**os.environ, "HOME": str(self.home), "PYTHONDONTWRITEBYTECODE": "1"}
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--profile", "gaming"],
+            env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, text=True, timeout=10, check=False,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unrecognized arguments: --profile", result.stderr)
         self.assertFalse((self.home / MODULE.TRANSACTION_RELATIVE).exists())
 
     def test_preexisting_transaction_directory_is_restricted_to_0700(self):
@@ -265,7 +269,6 @@ def terminate_on_upgrade(command, **kwargs):
     return type("Completed", (), {"returncode": 0})()
 module.execute_transaction(
     Path(sys.argv[1]),
-    "desktop",
     apply=True,
     runner=terminate_on_upgrade,
     inventory_capture=lambda: {"record": "pacman-before.json", "package_count": 1},
