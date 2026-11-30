@@ -1,84 +1,43 @@
 #!/usr/bin/env bash
-# Root-run bootstrap. Never overwrites an existing non-Git or modified checkout.
+# Reliable one-command bootstrap for the fixed Arch Hyprland workstation.
+# Existing project folders are never reused, inspected, overwritten or removed.
 set -Eeuo pipefail
 
 readonly DESKTOP_USER="sunxsaturn"
 readonly BRANCH="m1/native-first-acceptance-alpha.60-stack"
 readonly REPOSITORY="https://github.com/sunxsaturn/arch-hyprland-desktop.git"
 
-fail() { printf 'Bootstrap refused: %s\n' "$*" >&2; exit 1; }
-canonical_remote() {
-    local value="$1"
-    value="${value#https://github.com/}"
-    value="${value#http://github.com/}"
-    value="${value#git@github.com:}"
-    value="${value#ssh://git@github.com/}"
-    value="${value%.git}"
-    value="${value%/}"
-    printf '%s' "$value"
-}
-expected_remote="$(canonical_remote "$REPOSITORY")"
-valid_checkout() {
-    local directory="$1" remote
-    [[ -d "$directory/.git" ]] || return 1
-    remote="$(git -C "$directory" remote get-url origin 2>/dev/null || true)"
-    [[ -n "$remote" ]] || return 1
-    [[ "$(canonical_remote "$remote")" == "$expected_remote" ]] || return 1
-    [[ -z "$(git -C "$directory" status --porcelain 2>/dev/null || true)" ]]
-}
+fail() { printf '\nINSTALLER STOPPED: %s\n' "$*" >&2; exit 1; }
 
-(( EUID == 0 )) || fail "run this bootstrap as root from the Arch console."
-[[ -r /dev/tty && -w /dev/tty ]] || fail "an interactive TTY is required for installation confirmation."
-command -v pacman >/dev/null 2>&1 || fail "pacman was not found; this is not an Arch installation."
+(( EUID == 0 )) || fail "Open the Arch TTY as root and run the one-line bootstrap command."
+[[ -r /dev/tty && -w /dev/tty ]] || fail "An interactive TTY is required."
+command -v pacman >/dev/null 2>&1 || fail "This is not an Arch Linux environment (pacman missing)."
 command -v getent >/dev/null 2>&1 || fail "getent is required."
 command -v runuser >/dev/null 2>&1 || fail "runuser is required."
 
-passwd_entry="$(getent passwd "$DESKTOP_USER")" || fail "the normal user '$DESKTOP_USER' does not exist. Create that account during Arch installation first."
-IFS=: read -r _ _ uid gid _ user_home user_shell <<< "$passwd_entry"
-[[ "$uid" -ne 0 ]] || fail "the desktop account must not be root."
-[[ "$user_home" == /home/* && -d "$user_home" ]] || fail "the desktop user's home directory must exist under /home."
+passwd_entry="$(getent passwd "$DESKTOP_USER")" || fail "The account '$DESKTOP_USER' must exist before installation."
+IFS=: read -r _ _ uid gid _ user_home _ <<< "$passwd_entry"
+[[ "$uid" -ne 0 && "$user_home" == /home/* && -d "$user_home" ]] || fail "The desktop account must be a normal user with an existing /home directory."
 
-readonly PROJECT_DIR="$user_home/arch-hyprland-desktop"
-WORK_DIR="$PROJECT_DIR"
-pacman -S --needed git python
+printf '\n[1/3] Preparing official Arch prerequisites...\n'
+pacman -Sy --needed --noconfirm git python
 
-if [[ -e "$PROJECT_DIR" ]] && valid_checkout "$PROJECT_DIR"; then
-    WORK_DIR="$PROJECT_DIR"
-    printf 'Reusing the verified checkout at %s.\n' "$WORK_DIR"
-else
-    # Preserve every pre-existing folder. Select the first free installer path,
-    # or reuse an already-clean checkout of this exact repository.
-    candidates=(
-        "$PROJECT_DIR-bootstrap-install"
-        "$PROJECT_DIR-installer"
-        "$PROJECT_DIR-installer-2"
-        "$PROJECT_DIR-installer-3"
-        "$PROJECT_DIR-installer-4"
-    )
-    WORK_DIR=""
-    for candidate in "${candidates[@]}"; do
-        if [[ ! -e "$candidate" ]]; then
-            WORK_DIR="$candidate"
-            break
-        fi
-        if valid_checkout "$candidate"; then
-            WORK_DIR="$candidate"
-            break
-        fi
-    done
-    [[ -n "$WORK_DIR" ]] || fail "all safe installer folders are occupied. No existing folder was changed."
-    printf 'Preserving existing folders. Using %s.\n' "$WORK_DIR"
+printf '\n[2/3] Downloading a fresh installer checkout...\n'
+WORK_DIR="$(mktemp -d "$user_home/.arch-hyprland-desktop-installer.XXXXXX")"
+chown "$uid:$gid" "$WORK_DIR"
+if ! git clone --depth=1 --single-branch --branch "$BRANCH" "$REPOSITORY" "$WORK_DIR"; then
+    fail "The installer could not be downloaded. Your existing files were not changed."
 fi
-
-if [[ -e "$WORK_DIR" ]]; then
-    valid_checkout "$WORK_DIR" || fail "the selected installer folder is not a clean checkout; no existing folder was changed."
-    git -C "$WORK_DIR" fetch --depth=1 origin "$BRANCH"
-    git -C "$WORK_DIR" checkout -B "$BRANCH" FETCH_HEAD
-else
-    git clone --depth=1 --single-branch --branch "$BRANCH" "$REPOSITORY" "$WORK_DIR"
-fi
-
 chown -R "$uid:$gid" "$WORK_DIR"
-printf '\nStarting the installer as %s (not root).\n' "$DESKTOP_USER"
-# curl | bash uses the pipe as stdin; explicitly reconnect the installer to the real TTY.
-runuser -u "$DESKTOP_USER" -- env HOME="$user_home" bash "$WORK_DIR/install.sh" --apply </dev/tty
+
+[[ -f "$WORK_DIR/install.sh" && -f "$WORK_DIR/manifests/applications.toml" ]] || fail "The downloaded installer is incomplete."
+
+printf '\n[3/3] Starting the complete fixed workstation installation...\n'
+printf 'The installer will ask for one confirmation before making system changes.\n'
+if ! runuser -u "$DESKTOP_USER" -- env HOME="$user_home" bash "$WORK_DIR/install.sh" --apply </dev/tty; then
+    fail "Installation did not complete. The downloaded project is preserved at: $WORK_DIR"
+fi
+
+printf '\nINSTALLATION FINISHED.\n'
+printf 'Installer source preserved at: %s\n' "$WORK_DIR"
+printf 'Reboot when convenient; no automatic reboot was performed.\n'
