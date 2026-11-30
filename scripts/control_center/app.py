@@ -108,6 +108,56 @@ def _stylesheet_for_gtk(Gtk) -> bytes:
     return CSS + CSS_PREFERENCES if supports_preferences else CSS
 
 
+def _apply_system_preferences(Gtk, provider, settings=None):
+    """Bridge GTK's desktop preferences into this app's CSS media-query provider."""
+    try:
+        supported = Gtk.get_major_version() > 4 or (
+            Gtk.get_major_version() == 4 and Gtk.get_minor_version() >= 20
+        )
+    except AttributeError:
+        supported = False
+    if not supported:
+        return None
+
+    # Keep the established dark appearance when the desktop has no preference
+    # portal or reports an unsupported/default color scheme.
+    provider.set_property(
+        "prefers-color-scheme", Gtk.InterfaceColorScheme.DARK
+    )
+    provider.set_property(
+        "prefers-contrast", Gtk.InterfaceContrast.NO_PREFERENCE
+    )
+
+    settings = settings or Gtk.Settings.get_default()
+    if settings is None:
+        return None
+
+    def update_preferences(*_args):
+        system_scheme = settings.get_property("gtk-interface-color-scheme")
+        scheme = (
+            Gtk.InterfaceColorScheme.LIGHT
+            if system_scheme == Gtk.InterfaceColorScheme.LIGHT
+            else Gtk.InterfaceColorScheme.DARK
+        )
+        system_contrast = settings.get_property("gtk-interface-contrast")
+        contrast = (
+            Gtk.InterfaceContrast.MORE
+            if system_contrast == Gtk.InterfaceContrast.MORE
+            else Gtk.InterfaceContrast.NO_PREFERENCE
+        )
+        provider.set_property("prefers-color-scheme", scheme)
+        provider.set_property("prefers-contrast", contrast)
+
+    update_preferences()
+    settings.connect(
+        "notify::gtk-interface-color-scheme", update_preferences
+    )
+    settings.connect(
+        "notify::gtk-interface-contrast", update_preferences
+    )
+    return settings
+
+
 def _card(Gtk, item: StatusItem):
     card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
     card.add_css_class("status-card")
@@ -163,6 +213,8 @@ class ControlCenterApplication:
         self.stack = None
         self.pages = {}
         self.window = None
+        self._css_provider = None
+        self._css_preferences_settings = None
         self.application.connect("activate", self._activate)
         self._install_keyboard_actions()
 
@@ -201,6 +253,8 @@ class ControlCenterApplication:
         if display is not None:
             provider = Gtk.CssProvider()
             provider.load_from_data(_stylesheet_for_gtk(Gtk))
+            self._css_provider = provider
+            self._css_preferences_settings = _apply_system_preferences(Gtk, provider)
             Gtk.StyleContext.add_provider_for_display(
                 display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
             )
