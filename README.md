@@ -16,15 +16,15 @@ Native application packages are installed with repository-qualified `pacman` tar
 
 ## Quick installation
 
-On the target Arch Linux installation, open a root TTY and run this exact command:
+On the target Arch Linux installation, open a terminal as your normal desktop user (not root) and run this exact command:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/install/bootstrap.sh | bash
 ```
 
-This is the canonical installation command. It installs the small Git/Python bootstrap prerequisites, creates a unique fresh checkout under the normal desktop user's home directory, clones the pinned `m1/native-first-acceptance-alpha.60-stack` source (version `0.1.0-alpha.61`), validates the required files, fixes ownership, and starts `install.sh --apply` as `sunxsaturn` rather than root. The installer receives `/dev/tty` as standard input so the confirmation prompt works when the bootstrap is piped from curl.
+This is the canonical installation command. It requests `sudo` authorization only for the official Arch prerequisite packages and later privileged system operations. It creates a unique fresh checkout in the current user's home directory, clones the pinned `m1/native-first-acceptance-alpha.60-stack` source (version `0.1.0-alpha.61`), validates the required files, and starts `install.sh --apply` directly as the current normal user. The installer receives `/dev/tty` as standard input so the confirmation prompt works when the bootstrap is piped from curl.
 
-The expected desktop account `sunxsaturn` must already exist with a home directory under `/home` and working `sudo` access. Run the command from an interactive root TTY. The bootstrap never reuses, overwrites, or removes a previous checkout; each run uses a unique directory. It avoids standalone `pacman -Sy` and does not initiate a partial upgrade.
+The current user must have a writable home directory under `/home` and working `sudo` access. Do not prefix the command with `sudo` and do not open a root shell. The bootstrap never reuses, overwrites, or removes a previous checkout; each run uses a unique directory. It avoids standalone `pacman -Sy` and does not initiate a partial upgrade.
 
 The application list displayed during the first installer phase is a preflight/readiness report, not the completed installation. At the later `Continue? [y/N]` prompt, enter `y` to start the complete fixed workstation transaction. There is exactly one application set; every declared application is selected automatically.
 
