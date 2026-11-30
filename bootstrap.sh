@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 
 readonly DESKTOP_USER="sunxsaturn"
-readonly BRANCH="m1/native-first-acceptance-alpha.60-stack"
+readonly BRANCH="m1/stable-pacman-repositories-alpha63"
 readonly REPOSITORY="https://github.com/sunxsaturn/arch-hyprland-desktop.git"
 
 fail() {
