@@ -247,6 +247,85 @@ class ProjectUpdateTransactionTests(unittest.TestCase):
             record["rollback_policy"]["config_scope"],
         )
 
+
+    def test_process_exit_mid_update_preserves_journal_and_releases_lock(self):
+        bootstrap = r"""
+import importlib.util, os, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location(
+    "project_update_transaction", Path(sys.argv[1]) / "scripts/maintenance/project-update-transaction.py"
+)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+def terminate_on_upgrade(command, **kwargs):
+    if "install-base.sh" in " ".join(command):
+        os._exit(77)
+    return type("Completed", (), {"returncode": 0})()
+module.execute_transaction(
+    Path(sys.argv[1]),
+    "desktop",
+    apply=True,
+    runner=terminate_on_upgrade,
+    inventory_capture=lambda: {"record": "pacman-before.json", "package_count": 1},
+)
+"""
+        env = {**os.environ, "HOME": str(self.home), "PYTHONDONTWRITEBYTECODE": "1"}
+        crashed = subprocess.run(
+            [sys.executable, "-c", bootstrap, str(ROOT)],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        self.assertEqual(crashed.returncode, 77, crashed.stderr)
+        records = self.records()
+        self.assertEqual(len(records), 1)
+        record_path = records[0]
+        before = record_path.read_bytes()
+        record = json.loads(before)
+        self.assertEqual(record["status"], "in_progress")
+        upgrade = next(step for step in record["steps"] if step["name"] == "base_system_upgrade")
+        self.assertEqual(upgrade["status"], "running")
+
+        status = subprocess.run(
+            [sys.executable, str(SCRIPT), "--status"],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        self.assertEqual(status.returncode, 1, status.stderr)
+        self.assertIn("base_system_upgrade: running", status.stdout)
+        self.assertEqual(record_path.read_bytes(), before)
+
+        with mock.patch.dict(os.environ, {"HOME": str(self.home)}):
+            directory_fd = MODULE.open_transaction_directory(self.home, create=False)
+            lock_fd = MODULE.acquire_transaction_lock(directory_fd)
+            os.close(lock_fd)
+            os.close(directory_fd)
+
+    def test_status_cli_is_read_only_with_no_existing_records(self):
+        env = {**os.environ, "HOME": str(self.home), "PYTHONDONTWRITEBYTECODE": "1"}
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--status"],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("No project-update transaction records", result.stdout)
+        self.assertFalse((self.home / MODULE.TRANSACTION_RELATIVE).exists())
+
     def test_status_with_no_journal_is_read_only(self):
         output = StringIO()
         with mock.patch.dict(os.environ, {"HOME": str(self.home)}):

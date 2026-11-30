@@ -47,6 +47,17 @@ jobs:
       - name: Validate shell syntax
         run: bash -n install.sh scripts/install/*.sh
 
+
+      - name: Exercise project-update journal CLI in a disposable home
+        run: |
+          temp_home="$(mktemp -d)"
+          trap 'rm -rf "$temp_home"' EXIT
+          HOME="$temp_home" PYTHONDONTWRITEBYTECODE=1 \
+            python scripts/maintenance/project-update-transaction.py --status
+          HOME="$temp_home" PYTHONDONTWRITEBYTECODE=1 \
+            python scripts/maintenance/project-update-transaction.py --profile desktop
+          test ! -e "$temp_home/.local/share/arch-hyprland-desktop/project-transactions"
+
       - name: Exercise installer dry-runs without privileges
         run: |
           bash scripts/install/install-base.sh --dry-run
