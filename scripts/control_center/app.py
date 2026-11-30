@@ -195,6 +195,48 @@ def _apply_preview_theme(
         )
 
 
+def _update_accessible_properties(widget, Gtk, properties: dict[str, object]) -> bool:
+    """Apply GTK accessible metadata when the binding exposes the property API."""
+    updater = getattr(widget, "update_property", None)
+    accessible_properties = getattr(Gtk, "AccessibleProperty", None)
+    if updater is None or accessible_properties is None:
+        return False
+
+    names = []
+    values = []
+    for name, value in properties.items():
+        prop = getattr(accessible_properties, name, None)
+        if prop is None:
+            continue
+        names.append(prop)
+        values.append(value)
+
+    if not names:
+        return False
+    updater(names, values)
+    return True
+
+
+def _announce_accessible(widget, Gtk, message: str) -> bool:
+    """Send a non-interrupting screen-reader announcement on GTK 4.14+."""
+    try:
+        supported = Gtk.get_major_version() > 4 or (
+            Gtk.get_major_version() == 4 and Gtk.get_minor_version() >= 14
+        )
+    except AttributeError:
+        supported = False
+    if not supported:
+        return False
+
+    announce = getattr(widget, "announce", None)
+    priorities = getattr(Gtk, "AccessibleAnnouncementPriority", None)
+    medium = getattr(priorities, "MEDIUM", None)
+    if announce is None or medium is None:
+        return False
+    announce(message, medium)
+    return True
+
+
 def _card(Gtk, item: StatusItem):
     card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
     card.add_css_class("status-card")
@@ -329,6 +371,11 @@ class ControlCenterApplication:
         refresh.set_focusable(True)
         refresh.add_css_class("refresh-button")
         refresh.set_tooltip_text("Refresh all read-only workstation status checks (Ctrl+R)")
+        _update_accessible_properties(
+            refresh,
+            Gtk,
+            {"KEY_SHORTCUTS": "Control+R"},
+        )
         refresh.connect("clicked", self._refresh)
         header.pack_end(refresh)
         shell.append(header)
@@ -393,8 +440,18 @@ class ControlCenterApplication:
                 self.pages[page_id] = new_page
             if visible_page in self.pages:
                 self.stack.set_visible_child_name(visible_page)
+            _announce_accessible(
+                self.window,
+                self.Gtk,
+                f"Status refresh complete. {len(self.snapshot.items)} status items updated.",
+            )
         except ReadOnlyError as exc:
             print(str(exc), file=sys.stderr)
+            _announce_accessible(
+                self.window,
+                self.Gtk,
+                "Status refresh failed. Existing status information may be out of date.",
+            )
 
     def run(self, argv: list[str]) -> int:
         return self.application.run(argv)
