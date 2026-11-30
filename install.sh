@@ -71,8 +71,6 @@ if [[ "$MODE" == "--dry-run" ]]; then
 fi
 
 # Run application availability checks before the first system change.
-python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
-
 printf '%s\n' \
     "This will:" \
     "  1. Capture a private pre-change package inventory." \
@@ -89,6 +87,9 @@ case "$answer" in
     y|Y|yes|YES) ;;
     *) echo "Installation cancelled."; exit 0 ;;
 esac
+
+sudo python "$ROOT/scripts/install/disable-testing-repositories.py" --apply
+python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
 
 python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
 
