@@ -1,4 +1,4 @@
-# M4 Control Center and System Manager — Alpha.62
+# M4 Control Center and System Manager — Alpha.63
 
 ## Scope
 
@@ -27,6 +27,41 @@ Safe command-line checks are also available without opening a window:
 The dry-run prints the launch plan without importing GTK or executing probes.
 The check mode collects the read-only status model but does not open a window.
 
+## User-local application-menu deployment — Alpha.63
+
+The installer deploys the Control Center for the current desktop user after the
+journaled system installation succeeds. It does not run as root and does not
+require a terminal to launch afterward.
+
+The deployment copies only the fixed application modules and the read-only
+backup-status helper into:
+
+    ~/.local/lib/arch-hyprland-desktop/control-center/
+
+Each content version is stored in a versioned release directory. A
+user-owned `current` symlink is atomically switched to the new release, and
+the application-menu entry is written to:
+
+    ~/.local/share/applications/org.archhyprland.ControlCenter.desktop
+
+The launcher uses the user's Python interpreter and starts the GTK4 app
+directly; it does not invoke a shell, sudo, pkexec or a system service. The
+bundled helper remains adjacent to the deployed application so the Recovery
+page continues to use the existing bounded, read-only restore-status probe.
+The repository checkout may be moved or removed after deployment.
+
+Deployment refuses root, missing/non-regular source files, symlinked install
+path components, unexpected existing release pointers and a symlinked desktop
+entry. It stages each immutable release before publishing the pointer and
+writes the menu entry through a same-directory temporary file and atomic
+replacement. Older content-addressed releases are retained; no user data,
+Hyprland configuration, packages, services, disks or `/mnt/storage` contents
+are modified by this deployment step.
+
+The installer dry-run only reports this planned deployment. It does not create
+directories, files, symlinks or application-menu entries. The deployment is
+performed only after the user confirms `./install.sh --apply` and the
+journaled system transaction has completed successfully.
 ## Security boundary
 
 - The application refuses to run as root.
@@ -61,7 +96,8 @@ a graphical session.
 
 M4 is not complete at Alpha.62. A real-session GUI smoke test, accessibility
 review, privilege-boundary review and recovery integration remain separate
-acceptance gates.
+acceptance gates. Alpha.63 adds a user-local application-menu deployment path;
+its installer integration still requires CI and live-host acceptance.
 
 
 ## Live-host CLI acceptance — 2026-11-30
