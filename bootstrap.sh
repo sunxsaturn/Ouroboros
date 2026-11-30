@@ -20,7 +20,7 @@ IFS=: read -r _ _ uid gid _ user_home _ <<< "$passwd_entry"
 [[ "$uid" -ne 0 && "$user_home" == /home/* && -d "$user_home" ]] || fail "The desktop account must be a normal user with an existing /home directory."
 
 printf '\n[1/3] Preparing official Arch prerequisites...\n'
-pacman -Sy --needed --noconfirm git python
+pacman -S --needed git python
 
 printf '\n[2/3] Downloading a fresh installer checkout...\n'
 WORK_DIR="$(mktemp -d "$user_home/.arch-hyprland-desktop-installer.XXXXXX")"
