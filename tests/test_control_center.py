@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from control_center import system_manager as manager  # noqa: E402
+from control_center import app as control_center_app  # noqa: E402
 
 
 class SystemManagerBoundaryTests(unittest.TestCase):
@@ -139,6 +140,117 @@ class SystemManagerBoundaryTests(unittest.TestCase):
             self.assertNotIn(forbidden, app.lower())
         self.assertIn("package installation, upgrades, service changes", app)
 
+
+    def test_status_cards_use_responsive_non_selectable_flow_layout(self):
+        class Widget:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+                self.children = []
+                self.classes = set()
+
+            def add_css_class(self, value):
+                self.classes.add(value)
+
+            def append(self, child):
+                self.children.append(child)
+
+            def set_selectable(self, value):
+                self.selectable = value
+
+        class FlowBox(Widget):
+            def set_selection_mode(self, value):
+                self.selection_mode = value
+
+            def set_homogeneous(self, value):
+                self.homogeneous = value
+
+            def set_min_children_per_line(self, value):
+                self.minimum = value
+
+            def set_max_children_per_line(self, value):
+                self.maximum = value
+
+            def set_row_spacing(self, value):
+                self.row_spacing = value
+
+            def set_column_spacing(self, value):
+                self.column_spacing = value
+
+        class FakeGtk:
+            class Orientation:
+                VERTICAL = "vertical"
+
+            class SelectionMode:
+                NONE = "none"
+
+        FakeGtk.Box = Widget
+        FakeGtk.Label = Widget
+        FakeGtk.FlowBox = FlowBox
+
+        item = manager.StatusItem("Desktop", "Hyprland", "Running", "Read-only status.", "good")
+        page = control_center_app._page(FakeGtk, "Desktop", "Display status.", (item,))
+        flow = next(child for child in page.children if isinstance(child, FlowBox))
+        self.assertEqual(flow.minimum, 1)
+        self.assertEqual(flow.maximum, 2)
+        self.assertTrue(flow.homogeneous)
+        self.assertEqual(flow.selection_mode, FakeGtk.SelectionMode.NONE)
+        self.assertEqual(len(flow.children), 1)
+        self.assertTrue(flow.children[0].children[1].selectable)
+
+    def test_refresh_preserves_selected_navigation_page(self):
+        class Page:
+            def __init__(self):
+                self.children = []
+
+            def append(self, child):
+                self.children.append(child)
+
+        class Label:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+
+            def add_css_class(self, value):
+                pass
+
+        class FakeGtk:
+            pass
+
+        FakeGtk.Label = Label
+
+        class Stack:
+            def __init__(self):
+                self.visible = "hardware"
+                self.children = {}
+
+            def get_visible_child_name(self):
+                return self.visible
+
+            def remove(self, page):
+                for name, value in tuple(self.children.items()):
+                    if value is page:
+                        del self.children[name]
+
+            def add_titled(self, page, name, title):
+                self.children[name] = page
+
+            def set_visible_child_name(self, name):
+                self.visible = name
+
+        application = object.__new__(control_center_app.ControlCenterApplication)
+        application.Gtk = FakeGtk
+        application.snapshot = manager.StatusSnapshot(())
+        application.stack = Stack()
+        application.pages = {page_id: Page() for page_id, *_ in control_center_app.PAGES}
+        application.stack.children = dict(application.pages)
+        refreshed = manager.StatusSnapshot((
+            manager.StatusItem("Hardware", "Audio graph", "Available", "Read-only query.", "good"),
+        ))
+        with mock.patch.object(control_center_app, "collect_snapshot", return_value=refreshed), \
+             mock.patch.object(control_center_app, "_page", side_effect=lambda *_args: Page()):
+            application._refresh(None)
+        self.assertEqual(application.stack.visible, "hardware")
+        self.assertEqual(application.snapshot, refreshed)
+        self.assertEqual(set(application.pages), {page_id for page_id, *_ in control_center_app.PAGES})
 
     def test_user_deployment_installs_versioned_app_and_menu_entry(self):
         deploy_path = ROOT / "scripts" / "install" / "deploy-control-center.py"
