@@ -57,7 +57,7 @@ See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md
 
 The milestones document is the source of truth for acceptance state and remaining gates: [project milestones](docs/milestones.md).
 
-The latest physical workstation evidence is recorded in [Physical Workstation Acceptance — 2026-11-30](docs/qa/physical-workstation-acceptance-2026-11-30.md). Alpha.70 adds five reported desktop/media utilities to the fixed official-Arch base manifest. The latest read-only physical-runner inventory reports those five packages absent, so host package alignment remains pending alongside clean-install, application-runtime and external Wake-on-LAN gates.
+The latest physical workstation evidence is recorded in [Physical Workstation Acceptance — 2026-11-30](docs/qa/physical-workstation-acceptance-2026-11-30.md). Alpha.70 adds five desktop/media utilities to the fixed official-Arch base manifest. After the operator installed them, Physical CI #310 confirmed all 40 base packages and all 15 applications on the live workstation from approved sources. Separate clean-install, application-runtime and external Wake-on-LAN gates remain open.
 
 The restricted self-hosted Arch runner validates manifests, all unit tests, application preflight, shell syntax, the update journal, Control Center deployment dry-run and installer dry-runs. A green CI result validates these checks; it does not prove that a clean install or every application works on fresh hardware.
 

@@ -39,7 +39,9 @@
 
 A separate `vainfo` run reported Mesa Gallium on the RX 6750 XT with H.264/HEVC decode and encode, VP9 decode and AV1 decode profiles; AV1 encode was not reported. This supplies VA-API evidence that was missing from the earlier record. A dedicated `glxinfo` renderer report remains outstanding.
 
-The Alpha.70 fixed official-Arch base manifest adds five target packages: `hyprlock`, `swaync`, `awww`, `alsa-utils` and `libva-utils`. They provide manual locking, notifications, wallpaper control, ALSA diagnostics and VA-API diagnostics. `hypridle` remains deliberately excluded to preserve the no-automatic-screen-off/no-inactivity-lock requirement. The read-only physical-runner check in CI #309 reported all five packages absent from the current runner, so the manifest is the intended target but the live host is not yet aligned. No packages were installed by CI. M1/M1.1 remain open until host alignment, a separate clean installation and app-by-app runtime compatibility are proven.
+The Alpha.70 fixed official-Arch base manifest adds five target packages: `hyprlock`, `swaync`, `awww`, `alsa-utils` and `libva-utils`. They provide manual locking, notifications, wallpaper control, ALSA diagnostics and VA-API diagnostics. `hypridle` remains deliberately excluded to preserve the no-automatic-screen-off/no-inactivity-lock requirement.
+
+After the operator installed these five packages and their dependencies, Physical CI #310 passed the read-only live-host check: all 40 base packages are installed and none is classified as foreign; all 11 native applications are installed from their declared official repositories; and all 4 Flathub fallbacks are installed from the canonical Flathub remote. No package changes were made by CI. This confirms live-host package/source alignment but does not replace a separate clean-install rehearsal or app-by-app runtime compatibility; M1/M1.1 remain open.
 
 The protected `/mnt/storage` path remains out of scope. The existing SATA wallpaper volume is not automatically rediscovered or modified by this package change.
 
