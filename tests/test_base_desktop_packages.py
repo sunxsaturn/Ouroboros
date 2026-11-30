@@ -11,6 +11,12 @@ ADDITIONAL_PACKAGES = {
     "alsa-utils",
     "libva-utils",
 }
+CUSTOMIZATION_PACKAGES = {
+    "gsettings-desktop-schemas",
+    "gnome-themes-extra",
+    "qt5ct",
+    "qt6ct",
+}
 
 
 def base_packages() -> set[str]:
@@ -25,6 +31,9 @@ class BaseDesktopPackageTests(unittest.TestCase):
     def test_host_verified_desktop_and_media_tools_are_in_base_manifest(self):
         self.assertTrue(ADDITIONAL_PACKAGES <= base_packages())
 
+    def test_official_appearance_integration_packages_are_in_base_manifest(self):
+        self.assertTrue(CUSTOMIZATION_PACKAGES <= base_packages())
+
     def test_idle_daemon_is_not_installed_by_default(self):
         self.assertNotIn("hypridle", base_packages())
 
@@ -38,7 +47,7 @@ class BaseDesktopPackageTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PLAN ONLY", result.stdout)
-        for package in ADDITIONAL_PACKAGES:
+        for package in ADDITIONAL_PACKAGES | CUSTOMIZATION_PACKAGES:
             self.assertIn(package, result.stdout)
 
 
