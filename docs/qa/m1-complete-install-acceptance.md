@@ -49,6 +49,8 @@ Also verify that normal desktop launchers are present, the intended output and m
 
 Record each result and date in the physical acceptance evidence. A failed launch or integration check blocks M1/M1.1 completion for that application until the issue is corrected and the check is repeated.
 
-## Acceptance status
+## Acceptance status — 2026-11-30
 
-The Alpha.69 checker and its unit tests are repository artifacts; they do not constitute a clean-install rehearsal. M1/M1.1 remain open until the fresh physical Arch installation passes this checker and the application-by-application runtime checklist.
+**Clean physical installation and package/source acceptance: PASS.** The owner reinstalled Arch on the reference physical workstation, ran the complete unified installer, and the read-only checker reported all 40 base packages and all 15 applications installed from approved sources. The operator-supplied evidence is recorded in [Fresh Physical Clean-Install Package Acceptance](clean-install-package-acceptance-2026-11-30.md).
+
+**Application runtime acceptance: IN PROGRESS.** The checker does not launch applications. Complete the graphical launch and integration checklist above before closing M1/M1.1. The self-hosted runner must also be safely re-enrolled after the OS reinstall; this is separate from the package/source result.
