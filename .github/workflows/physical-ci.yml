@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - m1/native-first-acceptance-alpha.60-stack
+      - m4/control-center-alpha.62
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
@@ -47,7 +48,6 @@ jobs:
 
       - name: Validate shell syntax
         run: bash -n install.sh scripts/install/*.sh
-
 
       - name: Exercise project-update journal CLI in a disposable home
         run: |
