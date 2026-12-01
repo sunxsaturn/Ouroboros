@@ -81,7 +81,8 @@ class WallpaperEngineTests(unittest.TestCase):
 
         with patch.object(engine, "extract_palette", return_value=next_palette):
             with patch.object(engine.waybar_settings, "apply_wallpaper_palette") as apply_palette:
-                changed = engine.tick(self.home, now=900, runner=runner)
+                with patch.object(engine.appearance, "apply_wallpaper_palette") as apply_project_palette:
+                    changed = engine.tick(self.home, now=900, runner=runner)
 
         self.assertTrue(changed)
         saved = engine.load_preferences(self.home)
@@ -92,6 +93,7 @@ class WallpaperEngineTests(unittest.TestCase):
         self.assertEqual(saved_palette["accent"], next_palette["accent"])
         self.assertNotEqual(saved_palette["accent"], old_palette["accent"])
         apply_palette.assert_called_once_with(next_palette, home=self.home)
+        apply_project_palette.assert_called_once_with(next_palette, root=engine.SCRIPT_ROOT.parent)
         image_calls = [call for call in calls if call[0] == "awww"]
         self.assertEqual(len(image_calls), 1)
         self.assertEqual(image_calls[0][-1], str(second))

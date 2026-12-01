@@ -6,7 +6,7 @@ from pathlib import Path
 
 SCRIPT_ROOT=Path(__file__).resolve().parents[1]
 if str(SCRIPT_ROOT) not in sys.path: sys.path.insert(0,str(SCRIPT_ROOT))
-from settings import waybar as waybar_settings  # noqa: E402
+from settings import appearance, waybar as waybar_settings  # noqa: E402
 PROTECTED=Path("/mnt/storage")
 EXTENSIONS={".png",".jpg",".jpeg",".webp",".avif",".gif"}
 DEFAULT_ACCENT="#7567d6"; DEFAULT_SECONDARY="#4f78c9"
@@ -172,7 +172,7 @@ def _mode():
                 if "prefer-light" in r.stdout: return "light"
                 if "prefer-dark" in r.stdout: return "dark"
         except (OSError,subprocess.TimeoutExpired): pass
-    return "dark"
+    return appearance.get_effective_palette_mode()
 
 def extract_palette(path,mode=None):
     p=Path(path)
@@ -218,6 +218,10 @@ def _apply_one(path,prefs,home=None,now=None,runner=None):
     run(["awww","img","--transition-type","fade","--transition-duration","1.0","--resize","crop","--",str(path)])
     _write(palette_path(home),(json.dumps(palette,indent=2,sort_keys=True)+"\n").encode())
     waybar_settings.apply_wallpaper_palette(palette,home=home)
+    try:
+        appearance.apply_wallpaper_palette(palette, root=SCRIPT_ROOT.parent)
+    except appearance.AppearanceError as exc:
+        raise WallpaperError(f"Wallpaper applied, but desktop accent synchronization failed: {exc}") from exc
     updated=dict(prefs); history=list(prefs["history"]); current=str(prefs["current"])
     if current and current!=str(path): history=[current]+[x for x in history if x!=current]
     updated.update({"current":str(path),"history":history[:50],

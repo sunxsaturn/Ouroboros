@@ -1,6 +1,6 @@
 # M6 — Local Wallpaper App, Rotation and Dynamic Desktop Palette
 
-**Status:** Alpha.89 implements local-folder rotation and wallpaper-derived accents. Exact-head Physical CI **#413 passed on commit 298bb290d4616ee079ada4fbcc70bc208132757d**, including 302 automated tests, manifest/application preflight, shell syntax, disposable-home journal checks, installer dry-runs and read-only physical Arch host validation. Live Wayland/GTK rotation and visual acceptance remain pending; synchronization beyond Waybar remains open.
+**Status:** Alpha.90 extends wallpaper-derived accents beyond Waybar. Every timed/manual image change now updates managed GTK3/GTK4 CSS, Qt 5/6 palette files, Fuzzel, SwayNC and Hyprland border colors through the existing user-level appearance transaction. The System/Light/Dark choice remains unchanged. Exact-head Physical CI and live GUI acceptance for Alpha.90 are pending.
 
 ## Product direction
 
@@ -94,7 +94,10 @@ The separate GTK4 Wallpaper application is deployed from the same installer bund
 - A user-level systemd timer checks the persisted due time every 15 seconds (1-second timer accuracy). The one-shot service rotates only when active and when the selected interval has elapsed, so the schedule is not reset by the polling frequency. A due change is applied within at most one timer polling interval under a healthy user session. The awww daemon is a separate user service started when a wallpaper is applied.
 - The engine uses the installed awww CLI with a bounded fade transition and crop scaling. It does not restart Waybar, Hyprland or audio services.
 - Palette extraction uses GdkPixbuf downsampling and deterministic RGB/HSV ranking. Yellow, orange and brown hues are rejected; the violet/blue fallback is used when the image has no eligible accent.
-- Every scheduled or manual wallpaper change extracts a new palette from the incoming image, writes the shared user-local palette tokens, updates the active Waybar stylesheet and requests a Waybar-only reload. The timer path is integration-tested to verify the next image and its new accent are committed together; subsequent Waybar Apply operations preserve those accents.
+- Every scheduled or manual wallpaper change extracts a new palette from the incoming image and applies it to GTK3/GTK4 accent CSS, Qt 5/6 selection/link roles, Fuzzel prompt/selection/border colors, SwayNC CSS, Hyprland active/inactive window borders and Waybar.
+- User-owned GTK/SwayNC CSS outside a clearly marked generated block is preserved. All managed files use symlink/path guards, content hashes and rollback snapshots.
+- SwayNC reloads CSS when running; Hyprland reloads its generated palette module when a compositor session is available. GTK applications read their CSS at startup; Qt applications may need restarting; Fuzzel reads the updated file on next launch.
+- The timer path is integration-tested to verify the next image, its new accent and the shared project appearance bridge are updated together; subsequent Settings/Waybar Apply operations preserve wallpaper-driven accents.
 - Images are never copied, renamed, modified or downloaded. An unavailable folder is paused safely; no alternate folder is selected. The protected `/mnt/storage` path is rejected before scanning.
 
 This is the M6 foundation, not complete palette synchronization. GTK/Qt/Fuzzel/SwayNC/Hyprland consumers, visual accessibility and live rotation acceptance on the physical Wayland session remain open.
@@ -111,7 +114,8 @@ This is the M6 foundation, not complete palette synchronization. GTK/Qt/Fuzzel/S
 - [ ] Folder unmount/missing file/decode failure is handled safely.
 - [x] Palette extraction is deterministic and independently tested.
 - [x] Prohibited accent hues are excluded/fallback logic works.
-- [ ] GTK, Qt, Waybar, Fuzzel, SwayNC and Hyprland consumers update from shared tokens where supported.
+- [x] GTK, Qt, Waybar, Fuzzel, SwayNC and Hyprland palette consumers have generated wallpaper-token integrations.
+- [ ] Physical live-session reload and cross-application visual acceptance is complete.
 - [ ] Light/Dark mode stays selected when the wallpaper changes.
 - [x] Wallpaper images are never downloaded or modified by the app.
 

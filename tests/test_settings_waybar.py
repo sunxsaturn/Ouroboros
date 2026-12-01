@@ -374,6 +374,28 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(loaded["module_padding"], 10)
         self.assertEqual(loaded["corner_radius"], 8)
 
+    def test_wallpaper_surface_tokens_follow_the_selected_waybar_theme(self):
+        state_dir = self.config_home / "arch-hyprland-desktop"
+        state_dir.mkdir(parents=True, exist_ok=True)
+        palette = {
+            "schema": 1,
+            "source": "test-image",
+            "mode": "dark",
+            "accent": "#285ec7",
+            "secondary": "#7556b5",
+            "surface_tint": "#101a33",
+            "border": "#1c315a",
+            "focus": "#285ec7",
+            "foreground": "#edf1ff",
+        }
+        (state_dir / "wallpaper-palette.json").write_text(json.dumps(palette), encoding="utf-8")
+        dark = waybar.render_style(self.preferences(), "dark", ROOT).decode("utf-8")
+        light = waybar.render_style(self.preferences(), "light", ROOT).decode("utf-8")
+        self.assertIn("background: #0e182f;", dark)
+        self.assertIn("background: #dce5f7;", light)
+        self.assertIn("#clock, #custom-audio { color: #285ec7; }", dark)
+        self.assertIn("#clock, #custom-audio { color: #285ec7; }", light)
+
     def test_wallpaper_palette_tokens_are_rendered_and_invalid_tokens_are_ignored(self):
         import json
         state_dir = self.config_home / "arch-hyprland-desktop"

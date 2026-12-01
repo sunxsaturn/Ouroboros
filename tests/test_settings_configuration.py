@@ -30,6 +30,7 @@ class SettingsConfigurationTests(unittest.TestCase):
             "scripts/settings/hyprland.py",
             "scripts/wallpaper/engine.py",
             "scripts/wallpaper/app.py",
+            "scripts/settings/appearance.py",
         ):
             source = (ROOT / relative).read_text(encoding="utf-8")
             with self.subTest(path=relative):
@@ -57,6 +58,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn('hl.env("QT_QPA_PLATFORMTHEME", "qt5ct:qt6ct")', config)
         self.assertIn('"scripts/wallpaper/engine.py"', (ROOT / "scripts/install/deploy-settings.py").read_text(encoding="utf-8"))
         self.assertIn('pcall(require, "arch-hyprland-desktop.studio")', config)
+        self.assertIn('pcall(require, "arch-hyprland-desktop.palette")', config)
         self.assertIn('"scripts/settings/hyprland.py"', (ROOT / "scripts/install/deploy-settings.py").read_text(encoding="utf-8"))
 
     def test_unified_installer_previews_and_deploys_settings(self):

@@ -299,16 +299,40 @@ def _resolved_theme(theme: str) -> str:
     return "light" if portal_mode == 2 else "dark"
 
 
-def _wallpaper_palette_css(palette: object) -> str:
+def _wallpaper_palette_css(palette: object, theme_mode: str | None = None) -> str:
     if not isinstance(palette, dict) or palette.get("schema") != 1:
         return ""
-    fields = ("accent", "secondary", "surface_tint", "border", "focus", "foreground")
+    theme_mode = theme_mode or str(palette.get("mode", "dark"))
+    if theme_mode not in {"light", "dark"}:
+        return ""
     colors = {}
-    for field in fields:
+    for field in ("accent", "secondary"):
         value = palette.get(field)
         if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
             return ""
         colors[field] = value
+    def rgb(value: str) -> tuple[int, int, int]:
+        return tuple(int(value[index:index + 2], 16) for index in (1, 3, 5))
+    def luminance(value: tuple[int, int, int]) -> float:
+        channels = []
+        for channel in value:
+            normalized = channel / 255
+            channels.append(normalized / 12.92 if normalized <= 0.04045 else ((normalized + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+    def contrast(first: tuple[int, int, int], second: tuple[int, int, int]) -> float:
+        high, low = sorted((luminance(first), luminance(second)), reverse=True)
+        return (high + 0.05) / (low + 0.05)
+    def blend(first: tuple[int, int, int], second: tuple[int, int, int], amount: float) -> tuple[int, int, int]:
+        return tuple(round(left * (1 - amount) + right * amount) for left, right in zip(first, second))
+    def hex_color(value: tuple[int, int, int]) -> str:
+        return "#{:02x}{:02x}{:02x}".format(*value)
+    accent = rgb(colors["accent"])
+    background = (10, 14, 27) if theme_mode == "dark" else (244, 247, 253)
+    foreground = (237, 241, 255) if theme_mode == "dark" else (24, 34, 56)
+    surface = blend(background, accent, 0.12)
+    border = blend(background, accent, 0.48)
+    focus = accent if contrast(accent, background) >= 3.0 else blend(accent, foreground, 0.30)
+    colors.update({"surface_tint": hex_color(surface), "border": hex_color(border), "focus": hex_color(focus)})
     return (
         "\n/* Wallpaper-derived accents; the active light/dark surfaces remain authoritative. */\n"
         f"#workspaces button.focused {{ background: {colors['surface_tint']}; border-bottom-color: {colors['focus']}; }}\n"
@@ -397,7 +421,7 @@ def render_style(
     )
     palette = load_wallpaper_palette()
     if palette is not None:
-        css += _wallpaper_palette_css(palette)
+        css += _wallpaper_palette_css(palette, theme_mode)
     if preferences["icon_style"] == "nerd":
         if not nerd_font:
             raise WaybarSettingsError("Nerd Font icons are unavailable.")

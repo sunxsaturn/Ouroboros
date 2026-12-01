@@ -6,6 +6,7 @@ import argparse
 import copy
 import base64
 import configparser
+import colorsys
 import hashlib
 import json
 import os
@@ -123,10 +124,14 @@ def _user_files() -> dict[str, Path]:
     config = _config_home()
     return {
         "gtk3": config / "gtk-3.0" / "settings.ini",
+        "gtk3_css": config / "gtk-3.0" / "gtk.css",
+        "gtk4_css": config / "gtk-4.0" / "gtk.css",
         "qt5": config / "qt5ct" / "qt5ct.conf",
         "qt6": config / "qt6ct" / "qt6ct.conf",
         "fuzzel": config / "fuzzel" / "fuzzel.ini",
         "waybar": config / "waybar" / "style.css",
+        "swaync": config / "swaync" / "style.css",
+        "hyprland_palette": config / "hypr" / "arch-hyprland-desktop" / "palette.lua",
     }
 
 
@@ -339,7 +344,255 @@ def _ensure_managed_file_unchanged(path: Path, record: dict[str, object]) -> Non
         )
 
 
-def _write_fuzzel_config(palette_mode: str, root: Path, state: dict[str, object]) -> None:
+def _hex_rgb(value: object) -> tuple[int, int, int]:
+    if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+        raise AppearanceError("Wallpaper palette contains an invalid RGB color.")
+    return tuple(int(value[index:index + 2], 16) for index in (1, 3, 5))
+
+
+def _hex(value: tuple[int, int, int]) -> str:
+    return "#{:02x}{:02x}{:02x}".format(*value)
+
+
+def _luminance(rgb: tuple[int, int, int]) -> float:
+    channels = []
+    for channel in rgb:
+        value = channel / 255
+        channels.append(value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+
+def _contrast(first: tuple[int, int, int], second: tuple[int, int, int]) -> float:
+    high, low = sorted((_luminance(first), _luminance(second)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def _blend(first: tuple[int, int, int], second: tuple[int, int, int], amount: float) -> tuple[int, int, int]:
+    return tuple(round(left * (1 - amount) + right * amount) for left, right in zip(first, second))
+
+
+def _eligible_accent(value: object) -> tuple[int, int, int] | None:
+    try:
+        rgb = _hex_rgb(value)
+    except AppearanceError:
+        return None
+    hue, saturation, brightness = colorsys.rgb_to_hsv(*(channel / 255 for channel in rgb))
+    degrees = hue * 360
+    # Red, green, blue and purple are eligible. Yellow, orange and brown
+    # hues (15°–75°) are excluded from every generated desktop accent.
+    if 15 <= degrees < 75 or saturation < 0.24 or brightness < 0.22 or brightness > 0.96:
+        return None
+    return rgb
+
+
+def _wallpaper_palette_for_mode(value: object, mode: str) -> dict[str, object]:
+    if mode not in {"light", "dark"}:
+        raise AppearanceError("Wallpaper accents require a resolved Light or Dark palette.")
+    if not isinstance(value, dict) or value.get("schema") != 1:
+        raise AppearanceError("Saved wallpaper palette uses an unsupported format.")
+    source = value.get("source", "")
+    if not isinstance(source, str) or len(source) > 4096:
+        raise AppearanceError("Wallpaper palette source metadata is invalid.")
+    fallback_used = bool(value.get("fallback_used", False))
+    accent = _eligible_accent(value.get("accent"))
+    secondary = _eligible_accent(value.get("secondary"))
+    if accent is None:
+        accent = _hex_rgb("#7567d6")
+        fallback_used = True
+    if secondary is None:
+        secondary = _hex_rgb("#4f78c9")
+        fallback_used = True
+    background = (10, 14, 27) if mode == "dark" else (244, 247, 253)
+    foreground = (237, 241, 255) if mode == "dark" else (24, 34, 56)
+    surface = _blend(background, accent, 0.12)
+    border = _blend(background, accent, 0.48)
+    white = (255, 255, 255)
+    near_black = (11, 16, 32)
+    accent_foreground = white if _contrast(accent, white) >= _contrast(accent, near_black) else near_black
+    focus = accent if _contrast(accent, background) >= 3.0 else _blend(accent, foreground, 0.30)
+    return {
+        "schema": 1,
+        "source": source,
+        "mode": mode,
+        "accent": _hex(accent),
+        "secondary": _hex(secondary),
+        "surface_tint": _hex(surface),
+        "border": _hex(border),
+        "focus": _hex(focus),
+        "foreground": _hex(foreground),
+        "accent_foreground": _hex(accent_foreground),
+        "fallback_used": fallback_used,
+    }
+
+
+def _wallpaper_palette_path() -> Path:
+    return _safe_user_path(_config_home() / "arch-hyprland-desktop" / "wallpaper-palette.json")
+
+
+def _load_wallpaper_palette(mode: str) -> dict[str, object] | None:
+    path = _wallpaper_palette_path()
+    if path.is_symlink():
+        raise AppearanceError("Refusing a symlinked wallpaper palette file.")
+    if not path.exists():
+        return None
+    if not path.is_file() or path.stat().st_size > 64 * 1024:
+        raise AppearanceError("Wallpaper palette is not a small regular file.")
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise AppearanceError("Saved wallpaper palette is unreadable.") from exc
+    return _wallpaper_palette_for_mode(value, mode)
+
+
+def get_effective_palette_mode(runner: RUNNER = subprocess.run) -> str:
+    """Resolve Light/Dark surfaces without changing the user's System/Light/Dark choice."""
+    selected = get_mode(runner)
+    if selected in {"light", "dark"}:
+        return selected
+    portal = get_portal_color_scheme(runner)
+    if portal == 1:
+        return "dark"
+    if portal == 2:
+        return "light"
+    state = _load_state()
+    original = state.get("original", {}) if isinstance(state, dict) else {}
+    theme = _unquote_gvariant(str(original.get("gtk-theme", ""))).lower() if isinstance(original, dict) else ""
+    return "dark" if "dark" in theme else "light"
+
+
+def _managed_css(path: Path, name: str, css: str, state: dict[str, object]) -> None:
+    record = _file_record(state, name)
+    _ensure_managed_file_unchanged(path, record)
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise AppearanceError(f"Refusing an unsafe managed CSS file: {path.name}")
+    original = path.read_bytes() if path.exists() else b""
+    begin = f"/* BEGIN ARCH HYPRLAND {name.upper()} WALLPAPER ACCENTS */".encode("ascii")
+    end = f"/* END ARCH HYPRLAND {name.upper()} WALLPAPER ACCENTS */".encode("ascii")
+    has_begin, has_end = begin in original, end in original
+    if has_begin != has_end:
+        raise AppearanceError(f"The managed accent block in {path.name} is incomplete.")
+    if has_begin:
+        start = original.index(begin)
+        finish = original.index(end, start) + len(end)
+        original = original[:start] + original[finish:]
+    block = begin + b"\n" + css.encode("utf-8") + b"\n" + end + b"\n"
+    updated = original.rstrip() + b"\n\n" + block
+    mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
+    _atomic_write(path, updated, mode or 0o600)
+    record["last_written_sha256"] = hashlib.sha256(updated).hexdigest()
+
+
+def _gtk_accent_css(palette: dict[str, object]) -> str:
+    accent = str(palette["accent"])
+    secondary = str(palette["secondary"])
+    surface = str(palette["surface_tint"])
+    border = str(palette["border"])
+    focus = str(palette["focus"])
+    foreground = str(palette["foreground"])
+    accent_foreground = str(palette["accent_foreground"])
+    return (
+        f"@define-color accent_bg_color {accent};\n"
+        f"@define-color accent_fg_color {accent_foreground};\n"
+        f"@define-color accent_color {accent};\n"
+        f"@define-color theme_selected_bg_color {surface};\n"
+        f"@define-color theme_selected_fg_color {foreground};\n"
+        f"selection {{ background-color: {accent}; color: {accent_foreground}; }}\n"
+        f"button.suggested-action {{ background-color: {accent}; color: {accent_foreground}; border-color: {border}; }}\n"
+        f"button:hover, button:focus, entry:focus {{ border-color: {focus}; outline-color: {focus}; }}\n"
+        f"progressbar progress {{ background-color: {secondary}; }}\n"
+    )
+
+
+def _write_gtk_accent_css(palette: dict[str, object], state: dict[str, object]) -> None:
+    files = _user_files()
+    css = _gtk_accent_css(palette)
+    _managed_css(files["gtk3_css"], "gtk3_css", css, state)
+    _managed_css(files["gtk4_css"], "gtk4_css", css, state)
+
+
+def _fuzzel_color(value: object) -> str:
+    rgb = _hex_rgb(value)
+    return "".join(f"{channel:02x}" for channel in rgb) + "ff"
+
+
+def _write_swaync_css(palette: dict[str, object], state: dict[str, object]) -> None:
+    colors = _gtk_accent_css(palette)
+    colors += (
+        f".control-center {{ border: 1px solid {palette['border']}; }}\n"
+        f".notification {{ border: 1px solid {palette['border']}; }}\n"
+        f".notification-row:focus, button:hover {{ background-color: {palette['surface_tint']}; color: {palette['foreground']}; }}\n"
+        f"progressbar progress {{ background-color: {palette['accent']}; }}\n"
+    )
+    _managed_css(_user_files()["swaync"], "swaync", colors, state)
+
+
+def _write_hyprland_palette(palette: dict[str, object], state: dict[str, object]) -> None:
+    path = _user_files()["hyprland_palette"]
+    record = _file_record(state, "hyprland_palette")
+    _ensure_managed_file_unchanged(path, record)
+    accent = "".join(f"{channel:02x}" for channel in _hex_rgb(palette["accent"]))
+    secondary = "".join(f"{channel:02x}" for channel in _hex_rgb(palette["secondary"]))
+    inactive = "".join(f"{channel:02x}" for channel in _hex_rgb(palette["border"]))
+    lua = (
+        "-- Generated by Arch Hyprland Wallpaper. Do not edit this file manually.\n"
+        "hl.config({\n"
+        "    general = {\n"
+        "        col = {\n"
+        f'            active_border = {{ colors = {{"rgba({accent}ff)", "rgba({secondary}ff)"}}, angle = 45 }},\n'
+        f'            inactive_border = "rgba({inactive}cc)",\n'
+        "        },\n"
+        "    },\n"
+        "})\n"
+    )
+    data = lua.encode("utf-8")
+    _atomic_write(path, data, 0o600)
+    record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
+
+
+def _reload_swaync() -> bool:
+    executable = shutil.which("swaync-client", path="/usr/bin:/bin")
+    if not executable:
+        return False
+    try:
+        result = subprocess.run(
+            [executable, "--reload-css"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=4,
+            check=False,
+            shell=False,
+            env={"PATH": "/usr/bin:/bin", **{key: os.environ[key] for key in ("HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS") if key in os.environ}},
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
+def _reload_hyprland() -> bool:
+    executable = shutil.which("hyprctl", path="/usr/bin:/bin")
+    if not executable or not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return False
+    environment = {"PATH": "/usr/bin:/bin", **{key: os.environ[key] for key in ("HOME", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE") if key in os.environ}}
+    try:
+        result = subprocess.run(
+            [executable, "reload"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+            shell=False,
+            env=environment,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise AppearanceError("Could not reload Hyprland after updating wallpaper accents.") from exc
+    if result.returncode != 0:
+        raise AppearanceError("Hyprland rejected the wallpaper accent module; rollback was requested.")
+    return True
+
+
+def _write_fuzzel_config(palette_mode: str, root: Path, state: dict[str, object], palette: dict[str, object] | None = None) -> None:
     path = _user_files()["fuzzel"]
     record = _file_record(state, "fuzzel")
     _ensure_managed_file_unchanged(path, record)
@@ -379,6 +632,16 @@ def _write_fuzzel_config(palette_mode: str, root: Path, state: dict[str, object]
             parser.add_section(section)
         for key, value in theme.items(section):
             parser[section][key] = value
+
+    if palette is not None:
+        colors = parser["colors"]
+        colors["prompt"] = _fuzzel_color(palette["accent"])
+        colors["match"] = _fuzzel_color(palette["accent"])
+        colors["selection"] = _fuzzel_color(palette["surface_tint"])
+        colors["selection-text"] = _fuzzel_color(palette["foreground"])
+        colors["selection-match"] = _fuzzel_color(palette["accent"])
+        colors["counter"] = _fuzzel_color(palette["secondary"])
+        colors["border"] = _fuzzel_color(palette["accent"])
 
     from io import StringIO
     output = StringIO()
@@ -469,7 +732,14 @@ def _write_gtk3_settings(mode: str, palette_mode: str, state: dict[str, object])
     record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
 
 
-def _write_qt_palette(version: str, palette_mode: str, root: Path, mode: str, state: dict[str, object]) -> bool:
+def _write_qt_palette(
+    version: str,
+    palette_mode: str,
+    root: Path,
+    mode: str,
+    state: dict[str, object],
+    palette: dict[str, object] | None = None,
+) -> bool:
     tool = f"qt{version}ct"
     if shutil.which(tool) is None:
         return False
@@ -483,6 +753,34 @@ def _write_qt_palette(version: str, palette_mode: str, root: Path, mode: str, st
     # Keep generated palettes in private state, away from user-owned Qt files.
     palette_path = _safe_user_path(_state_file().parent / "generated" / tool / "arch-hyprland.conf")
     palette_data = source.read_bytes()
+    if palette is not None:
+        theme = configparser.ConfigParser(interpolation=None)
+        theme.optionxform = str
+        try:
+            theme.read_string(palette_data.decode("utf-8"))
+            scheme = theme["ColorScheme"]
+            def qt_color(color: object) -> str:
+                return "#ff" + "".join(f"{channel:02x}" for channel in _hex_rgb(color))
+            for key, accent_role in (
+                ("active_colors", "accent"),
+                ("inactive_colors", "accent"),
+                ("disabled_colors", "border"),
+            ):
+                roles = [item.strip() for item in scheme[key].split(",")]
+                if len(roles) < 21 or any(not re.fullmatch(r"#[0-9a-fA-F]{8}", item) for item in roles):
+                    raise AppearanceError(f"The {tool} source palette does not contain the expected Qt roles.")
+                roles[12] = qt_color(palette[accent_role])
+                roles[13] = qt_color(palette["accent_foreground"] if key != "disabled_colors" else palette["foreground"])
+                roles[14] = qt_color(palette["secondary"])
+                roles[15] = qt_color(palette["accent"])
+                roles[20] = qt_color(palette[accent_role])
+                scheme[key] = ", ".join(roles)
+            from io import StringIO
+            output = StringIO()
+            theme.write(output)
+            palette_data = output.getvalue().encode("utf-8")
+        except (KeyError, UnicodeError, configparser.Error) as exc:
+            raise AppearanceError(f"The {tool} source palette is invalid.") from exc
     _atomic_write(palette_path, palette_data, 0o600)
     record["palette_path"] = str(palette_path)
     record["palette_sha256"] = hashlib.sha256(palette_data).hexdigest()
@@ -563,6 +861,22 @@ def get_mode(runner: RUNNER = subprocess.run) -> str:
     return reverse.get(raw, "system")
 
 
+def get_effective_palette_mode(runner: RUNNER = subprocess.run) -> str:
+    """Resolve Light/Dark surfaces without changing System/Light/Dark preference."""
+    selected = get_mode(runner)
+    if selected in {"light", "dark"}:
+        return selected
+    portal = get_portal_color_scheme(runner)
+    if portal == 1:
+        return "dark"
+    if portal == 2:
+        return "light"
+    state = _load_state()
+    original = state.get("original", {}) if isinstance(state, dict) else {}
+    theme = _unquote_gvariant(str(original.get("gtk-theme", ""))).lower() if isinstance(original, dict) else ""
+    return "dark" if "dark" in theme else "light"
+
+
 def set_mode(mode: str, *, runner: RUNNER = subprocess.run, root: Path | None = None) -> dict[str, object]:
     if mode not in MODE_TO_GSETTINGS:
         raise ValueError("mode must be system, light or dark")
@@ -593,11 +907,19 @@ def set_mode(mode: str, *, runner: RUNNER = subprocess.run, root: Path | None = 
 
     try:
         palette_mode = _apply_gsettings(mode, keys, state, runner)
+        wallpaper_palette = _load_wallpaper_palette(palette_mode)
         _write_gtk3_settings(mode, palette_mode, state)
-        _write_fuzzel_config(palette_mode, project_root, state)
+        _write_fuzzel_config(palette_mode, project_root, state, wallpaper_palette)
         _write_waybar_fallback_palette(palette_mode, project_root, state)
-        qt5 = _write_qt_palette("5", palette_mode, project_root, mode, state)
-        qt6 = _write_qt_palette("6", palette_mode, project_root, mode, state)
+        qt5 = _write_qt_palette("5", palette_mode, project_root, mode, state, wallpaper_palette)
+        qt6 = _write_qt_palette("6", palette_mode, project_root, mode, state, wallpaper_palette)
+        if wallpaper_palette is not None:
+            _write_gtk_accent_css(wallpaper_palette, state)
+            _write_swaync_css(wallpaper_palette, state)
+            _write_hyprland_palette(wallpaper_palette, state)
+        else:
+            for name in ("gtk3_css", "gtk4_css", "swaync", "hyprland_palette"):
+                _restore_user_file(_user_files()[name], state, name)
         state["mode"] = mode
         _atomic_write(_state_file(), (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"))
     except Exception:
@@ -622,12 +944,74 @@ def set_mode(mode: str, *, runner: RUNNER = subprocess.run, root: Path | None = 
 
     _reload_waybar()
     portal = get_portal_color_scheme(runner)
+    if wallpaper_palette is not None:
+        _reload_swaync()
+        _reload_hyprland()
     return {
         "mode": mode,
         "palette": palette_mode,
         "portal": portal,
         "qt5": qt5,
         "qt6": qt6,
+        "wallpaper_accents": wallpaper_palette is not None,
+    }
+
+
+def apply_wallpaper_palette(
+    palette: object,
+    *,
+    runner: RUNNER = subprocess.run,
+    root: Path | None = None,
+) -> dict[str, object]:
+    """Apply wallpaper accents without changing the user's color-scheme preference."""
+    keys = _schema_keys(runner)
+    state = _ensure_state(keys, runner)
+    selected_mode = get_mode(runner)
+    palette_mode = get_effective_palette_mode(runner)
+    normalized = _wallpaper_palette_for_mode(palette, palette_mode)
+    project_root = root or Path(__file__).resolve().parents[2]
+    current_files = {name: _capture_user_file(path) for name, path in _user_files().items()}
+    palette_paths = {
+        version: _state_file().parent / "generated" / f"qt{version}ct" / "arch-hyprland.conf"
+        for version in ("5", "6")
+    }
+    current_palettes = {version: _capture_user_file(path) for version, path in palette_paths.items()}
+    state_before = copy.deepcopy(state)
+    try:
+        _write_gtk_accent_css(normalized, state)
+        _write_fuzzel_config(palette_mode, project_root, state, normalized)
+        qt5 = _write_qt_palette("5", palette_mode, project_root, selected_mode, state, normalized)
+        qt6 = _write_qt_palette("6", palette_mode, project_root, selected_mode, state, normalized)
+        _write_swaync_css(normalized, state)
+        _write_hyprland_palette(normalized, state)
+        state["mode"] = selected_mode
+        _atomic_write(_state_file(), (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+        hyprland_reloaded = _reload_hyprland()
+        swaync_reloaded = _reload_swaync()
+    except Exception:
+        for name, path in _user_files().items():
+            try:
+                _restore_captured_file(path, current_files[name])
+            except (AppearanceError, OSError):
+                pass
+        for version, path in palette_paths.items():
+            try:
+                _restore_captured_file(path, current_palettes[version])
+            except (AppearanceError, OSError):
+                pass
+        state.clear()
+        state.update(state_before)
+        raise
+    return {
+        "mode": selected_mode,
+        "palette": palette_mode,
+        "qt5": qt5,
+        "qt6": qt6,
+        "swaync_reloaded": swaync_reloaded,
+        "hyprland_reloaded": hyprland_reloaded,
+        "restart_gtk_apps": True,
+        "restart_qt_apps": True,
+        "fuzzel_next_launch": True,
     }
 
 
