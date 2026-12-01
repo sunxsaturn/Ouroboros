@@ -99,7 +99,7 @@ def load_preferences(home=None):
             p["last_error"] = f"Rotation paused: {exc}"
             _write(
                 preferences_path(home),
-                (json.dumps(p, indent=2, sort_keys=True) + "\\n").encode("utf-8"),
+                (json.dumps(p, indent=2, sort_keys=True) + "\n").encode("utf-8"),
             )
     return p
 

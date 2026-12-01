@@ -111,6 +111,9 @@ class WallpaperEngineTests(unittest.TestCase):
         self.folder.rename(unavailable)
         paused = engine.load_preferences(self.home)
         self.assertFalse(paused["active"])
+        import json
+        persisted = json.loads(engine.preferences_path(self.home).read_text(encoding="utf-8"))
+        self.assertFalse(persisted["active"])
         self.assertEqual(paused["next_change"], 0)
         self.assertIn("Rotation paused:", paused["last_error"])
         import json
