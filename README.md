@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Current version:** `0.1.0-alpha.74`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. One fresh physical clean-install and package/source acceptance run passed on 2026-11-30 (40/40 base packages and 15/15 applications); application runtime checks are progressing. M5 now includes global light/dark appearance and unified application customization. M2 physical hardware integration is substantially validated; an external-device Wake-on-LAN test remains. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
+> **Current version:** `0.1.0-alpha.74`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. One fresh physical clean-install and package/source acceptance run passed on 2026-11-30 (40/40 base packages and 15/15 applications); application runtime checks are progressing. M5 is being developed as one central Settings app plus a separate local-folder Wallpaper app in M6. The user confirmed Wake-on-LAN works; M2 still needs a dedicated OpenGL renderer report and post-reinstall hardware revalidation. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
 
 ## Installation
 
@@ -39,11 +39,13 @@ The user has accepted the light palette and both dark/high-contrast and light/hi
 
 See [Control Center design, behavior and safety boundaries](docs/m4-control-center.md).
 
-## Customization
+## Settings and Wallpaper
 
-The M5 Customization app is deployed from the unified installer into the user application menu. Its first implementation provides a System / Light / Dark appearance controller, GTK/Qt integration where supported, and a Waybar audio selector for the current PipeWire/WirePlumber playback and microphone devices. Clicking the Waybar audio module opens the device picker; changes affect WirePlumber's defaults without restarting audio services. Application compatibility and live hardware behavior remain under acceptance.
+The project is moving toward one comprehensive **Settings** application for global appearance, Waybar themes/layouts/icons/fonts, Hyprland configuration, audio, notification styling and updates. Customization is a section inside Settings, not a separate application. The Alpha.74 branch contains its first GTK4 Settings shell and appearance/audio foundations; the full interface and physical acceptance are still in progress.
 
-The existing Control Center remains read-only. See [M5 visual customization](docs/m5-visual-customization.md).
+A separate **Wallpaper** application belongs to M6. It will let the user choose local folders and rotate images on a configurable interval, then derive desktop accent colors from each selected wallpaper. There will be no online wallpaper search, discovery or automatic acquisition.
+
+The existing Control Center remains read-only. See [M5 Settings and desktop customization](docs/m5-visual-customization.md) and [M6 Wallpaper system](docs/m6-wallpaper-system.md).
 
 ## System and storage safety
 
@@ -63,7 +65,7 @@ See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md
 
 The milestones document is the source of truth for acceptance state and remaining gates: [project milestones](docs/milestones.md).
 
-The original hardware baseline is recorded in [Physical Workstation Acceptance — 2026-11-30](docs/qa/physical-workstation-acceptance-2026-11-30.md). After the owner reinstalled Arch on the reference workstation, the unified installer completed and the read-only post-install checker passed: 40/40 base packages and 15/15 applications from approved sources. See the [fresh clean-install acceptance record](docs/qa/clean-install-package-acceptance-2026-11-30.md). Individual application runtime, hardware revalidation and external Wake-on-LAN gates remain open.
+The original hardware baseline is recorded in [Physical Workstation Acceptance — 2026-11-30](docs/qa/physical-workstation-acceptance-2026-11-30.md). After the owner reinstalled Arch on the reference workstation, the unified installer completed and the read-only post-install checker passed: 40/40 base packages and 15/15 applications from approved sources. See the [fresh clean-install acceptance record](docs/qa/clean-install-package-acceptance-2026-11-30.md). Individual application runtime and hardware revalidation remain open. The user has confirmed Wake-on-LAN works.
 
 The restricted self-hosted Arch runner validates manifests, all unit tests, application preflight, shell syntax, the update journal, Control Center deployment dry-run and installer dry-runs. A green CI result validates these checks; it does not prove that a clean install or every application works on fresh hardware.
 
