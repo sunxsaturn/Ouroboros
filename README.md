@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Current version:** `0.1.0-alpha.77`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. One fresh physical clean-install and package/source acceptance run passed on 2026-11-30 (40/40 base packages and 15/15 applications); application runtime checks are progressing. M5 is being developed as one central Settings app plus a separate local-folder Wallpaper app in M6. The user confirmed Wake-on-LAN works; M2 still needs a dedicated OpenGL renderer report and post-reinstall hardware revalidation. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
+> **Current version:** `0.1.0-alpha.78`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. One fresh physical clean-install and package/source acceptance run passed on 2026-11-30 (40/40 base packages and 15/15 applications); application runtime checks are progressing. M5 is being developed as one central Settings app plus a separate local-folder Wallpaper app in M6. The user confirmed Wake-on-LAN works; M2 still needs a dedicated OpenGL renderer report and post-reinstall hardware revalidation. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
 
 ## Installation
 
@@ -67,7 +67,7 @@ The milestones document is the source of truth for acceptance state and remainin
 
 The original hardware baseline is recorded in [Physical Workstation Acceptance — 2026-11-30](docs/qa/physical-workstation-acceptance-2026-11-30.md). After the owner reinstalled Arch on the reference workstation, the unified installer completed and the read-only post-install checker passed: 40/40 base packages and 15/15 applications from approved sources. See the [fresh clean-install acceptance record](docs/qa/clean-install-package-acceptance-2026-11-30.md). Individual application runtime and hardware revalidation remain open. The user has confirmed Wake-on-LAN works.
 
-The restricted self-hosted Arch runner has been re-registered after the OS reinstall; its systemd service finalization is pending. The initial attempt exposed a runner-root working-directory issue, now fixed. The safe resume procedure is documented in [Runner Security](docs/runner-security.md) and automated by `scripts/ci/complete-physical-runner-service.sh`. Once online, Physical CI validates manifests, unit tests, application preflight, shell syntax, the update journal, Control Center deployment dry-run and installer dry-runs. A green CI result does not prove that a clean install or every application works on fresh hardware.
+The restricted self-hosted Arch runner has been re-registered after the OS reinstall; its systemd service finalization is pending. The resume helper now tolerates the UTF-8 BOM in the runner's local registration metadata. The safe resume procedure is documented in [Runner Security](docs/runner-security.md) and automated by `scripts/ci/complete-physical-runner-service.sh`. Once online, Physical CI validates manifests, unit tests, application preflight, shell syntax, the update journal, Control Center deployment dry-run and installer dry-runs. A green CI result does not prove that a clean install or every application works on fresh hardware.
 
 - [Architecture](docs/architecture.md)
 - [Quality-assurance strategy](docs/quality-assurance.md)
