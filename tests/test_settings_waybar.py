@@ -75,6 +75,7 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(value["clock_format"], "standard_24")
         self.assertEqual(value["module_padding"], 10)
         self.assertEqual(value["corner_radius"], 8)
+        self.assertEqual(value["surface_style"], "capsule")
         self.assertEqual(value["module_order"], "project")
         self.assertEqual(value["module_sequence"], list(waybar.MODULE_ORDER_PRESETS["project"]))
 
@@ -104,6 +105,9 @@ class WaybarSettingsTests(unittest.TestCase):
             with self.subTest(key=key):
                 with self.assertRaises(waybar.WaybarSettingsError):
                     waybar.normalize_preferences(value, fonts=FONTS, nerd_font=NERD_FONT)
+        value = self.preferences(surface_style="neon")
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.normalize_preferences(value, fonts=FONTS, nerd_font=NERD_FONT)
         value = self.preferences(module_order="exec /tmp/no")
         with self.assertRaises(waybar.WaybarSettingsError):
             waybar.normalize_preferences(value, fonts=FONTS, nerd_font=NERD_FONT)
@@ -353,6 +357,36 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertIn("border-radius: 4px;", css)
         self.assertNotIn("#ffb000", css)
 
+    def test_surface_style_gallery_uses_neutral_surfaces_and_never_sets_accent_hues(self):
+        expected = {
+            "capsule": "",
+            "minimal": "Minimal neutral Waybar surfaces",
+            "flat": "Flat neutral Waybar surfaces",
+            "translucent": "Translucent neutral Waybar surfaces",
+        }
+        for style, marker in expected.items():
+            with self.subTest(style=style):
+                css = waybar.render_style(self.preferences(surface_style=style), "dark", ROOT).decode("utf-8")
+                if marker:
+                    self.assertIn(marker, css)
+                self.assertNotIn("#ffff00", css.lower())
+                self.assertNotIn("#ffa500", css.lower())
+                self.assertNotIn("#a52a2a", css.lower())
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar._surface_style_css("neon", "dark")
+
+    def test_schema_six_preferences_migrate_to_schema_seven_capsule_style(self):
+        state_dir = self.config_home / "arch-hyprland-desktop"
+        state_dir.mkdir(parents=True, exist_ok=True)
+        legacy = self.preferences(font_size=17)
+        legacy.pop("surface_style")
+        (state_dir / "waybar.json").write_text(
+            json.dumps({"schema": 6, **legacy}), encoding="utf-8"
+        )
+        loaded = waybar.load_preferences(home=self.home, fonts=FONTS, nerd_font=NERD_FONT)
+        self.assertEqual(loaded["font_size"], 17)
+        self.assertEqual(loaded["surface_style"], "capsule")
+
     def test_apply_preserves_unmanaged_config_and_creates_dated_backups(self):
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
         config["custom/example"] = {"format": "Safe status"}
@@ -366,6 +400,7 @@ class WaybarSettingsTests(unittest.TestCase):
             font_size=15,
             module_padding=12,
             corner_radius=6,
+            surface_style="flat",
             module_positions={
                 **waybar.default_preferences()["module_positions"],
                 "cpu": "hidden",
@@ -397,7 +432,8 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertIn("font-size: 15px;", css)
         state = self.config_home / "arch-hyprland-desktop" / "waybar.json"
         saved_state = json.loads(state.read_text(encoding="utf-8"))
-        self.assertEqual(saved_state["schema"], 6)
+        self.assertEqual(saved_state["schema"], 7)
+        self.assertEqual(saved_state["surface_style"], "flat")
         self.assertEqual(saved_state["font_size"], 15)
         self.assertEqual(saved_state["clock_format"], "compact_24")
         self.assertEqual(saved_state["module_padding"], 12)
