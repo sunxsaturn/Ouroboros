@@ -217,12 +217,16 @@ class WaybarSettingsTests(unittest.TestCase):
             waybar.move_module(moved, hidden, "cpu", -1)
         with self.assertRaises(waybar.WaybarSettingsError):
             waybar.move_module(moved, preferences["module_positions"], "audio", 0)
+        malformed = ["workspaces", "clock", "cpu", "memory", "audio", {"bad": "entry"}]
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.move_module(malformed, preferences["module_positions"], "audio", 1)
 
     def test_invalid_manual_module_sequences_are_rejected(self):
         sequences = (
             ["workspaces", "clock", "cpu", "memory", "audio", "audio"],
             ["workspaces", "clock", "cpu", "memory", "audio"],
             ["workspaces", "clock", "cpu", "memory", "audio", "unknown"],
+            ["workspaces", "clock", "cpu", "memory", "audio", {"bad": "entry"}],
         )
         for sequence in sequences:
             with self.subTest(sequence=sequence):

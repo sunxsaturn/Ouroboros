@@ -132,7 +132,7 @@ Waybar Studio now persists an explicit ordering of all six supported managed mod
 - The in-app preview renders the exact selected sequence before Apply.
 - Unmanaged custom modules remain in their original group and relative order after the managed modules.
 - Preference schema 5 records the custom sequence. Existing schema 1–4 preferences migrate without losing their previous ordering profile.
-- The renderer validates that the sequence contains every supported managed module exactly once. Invalid, duplicate or unknown entries are rejected before any user file is changed.
+- The renderer validates that the sequence contains every supported managed module exactly once and that every entry is a string. Invalid, duplicate, unknown or malformed entries are rejected before any user file is changed.
 - Apply retains the existing multi-file staging, private preference file, dated backups, rollback and reload behavior.
 
 This uses explicit keyboard-accessible ordering controls rather than a mouse-only drag interaction.

@@ -208,6 +208,7 @@ def normalize_preferences(
     if (
         not isinstance(module_sequence, list)
         or len(module_sequence) != len(MODULE_KEYS)
+        or any(not isinstance(key, str) for key in module_sequence)
         or set(module_sequence) != set(MODULE_KEYS)
     ):
         raise WaybarSettingsError("Custom module order must contain every supported module exactly once.")
@@ -259,6 +260,7 @@ def move_module(
     if (
         not isinstance(sequence, list)
         or len(sequence) != len(MODULE_KEYS)
+        or any(not isinstance(key, str) for key in sequence)
         or set(sequence) != set(MODULE_KEYS)
     ):
         raise WaybarSettingsError("Custom module order is invalid.")
@@ -575,6 +577,7 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
     if (
         not isinstance(sequence, list)
         or len(sequence) != len(MODULE_KEYS)
+        or any(not isinstance(key, str) for key in sequence)
         or set(sequence) != set(MODULE_KEYS)
     ):
         raise WaybarSettingsError("Custom module order must contain every supported module exactly once.")
