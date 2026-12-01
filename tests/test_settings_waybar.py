@@ -408,8 +408,8 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertTrue(result["reloaded"])
         light_style = (self.waybar_home / "style-light.css").read_text(encoding="utf-8")
         dark_style = (self.waybar_home / "style-dark.css").read_text(encoding="utf-8")
-        self.assertIn("rgba(10, 14, 27", light_style)
-        self.assertIn("rgba(10, 14, 27", dark_style)
+        self.assertIn("rgba(246, 246, 246", light_style)
+        self.assertIn("rgba(12, 12, 12", dark_style)
         self.assertIn("font-size: 15px;", light_style)
         self.assertIn("font-size: 15px;", dark_style)
         self.assertIn("padding-left: 12px;", light_style)
@@ -433,9 +433,9 @@ class WaybarSettingsTests(unittest.TestCase):
         active = self.style_path.read_text(encoding="utf-8")
         light = (self.waybar_home / "style-light.css").read_text(encoding="utf-8")
         dark = (self.waybar_home / "style-dark.css").read_text(encoding="utf-8")
-        self.assertIn("rgba(10, 14, 27", active)
-        self.assertIn("rgba(244, 247, 253", light)
-        self.assertIn("rgba(10, 14, 27", dark)
+        self.assertIn("rgba(12, 12, 12", active)
+        self.assertIn("rgba(246, 246, 246", light)
+        self.assertIn("rgba(12, 12, 12", dark)
         for stylesheet in (active, light, dark):
             self.assertIn("font-size: 16px;", stylesheet)
 
@@ -444,7 +444,7 @@ class WaybarSettingsTests(unittest.TestCase):
         light = (self.waybar_home / "style-light.css").read_bytes()
         dark = (self.waybar_home / "style-dark.css").read_bytes()
         self.assertEqual(light, dark)
-        self.assertIn(b"rgba(244, 247, 253", light)
+        self.assertIn(b"rgba(246, 246, 246", light)
 
     def test_apply_side_position_persists_and_requests_reload(self):
         self.apply(self.preferences(position="right", thickness=32))

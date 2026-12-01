@@ -111,7 +111,7 @@ class AppearanceControllerTests(unittest.TestCase):
         ):
             appearance._write_waybar_fallback_palette("dark", ROOT, managed_state)
         stylesheet = (waybar_root / "style.css").read_text(encoding="utf-8")
-        self.assertIn("rgba(244, 247, 253", stylesheet)
+        self.assertIn("rgba(246, 246, 246", stylesheet)
         self.assertIn('font-family: "DejaVu Sans", sans-serif;', stylesheet)
         self.assertIn("font-size: 17px;", stylesheet)
 
@@ -158,8 +158,15 @@ class AppearanceControllerTests(unittest.TestCase):
         palette["accent"] = "#e0a020"
         palette["secondary"] = "#c06020"
         normalized = appearance._wallpaper_palette_for_mode(palette, "dark")
-        self.assertEqual(normalized["accent"], "#7567d6")
         self.assertTrue(normalized["fallback_used"])
+        accent = appearance._hex_rgb(normalized["accent"])
+        secondary = appearance._hex_rgb(normalized["secondary"])
+        self.assertEqual(accent[0], accent[1])
+        self.assertEqual(accent[1], accent[2])
+        self.assertEqual(secondary[0], secondary[1])
+        self.assertEqual(secondary[1], secondary[2])
+        self.assertNotEqual(normalized["accent"], "#7567d6")
+        self.assertNotEqual(normalized["secondary"], "#4f78c9")
 
         existing = self.config / "gtk-4.0" / "gtk.css"
         existing.parent.mkdir(parents=True)

@@ -64,7 +64,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertIn("--status", config_data["custom/audio"]["exec"])
             self.assertTrue((waybar / "style-dark.css").is_file())
             self.assertTrue((waybar / "style-light.css").is_file())
-            self.assertTrue(old_style.read_text(encoding="utf-8").startswith("/* Arch Hyprland Desktop — Obsidian Glass."))
+            self.assertTrue(old_style.read_text(encoding="utf-8").startswith("/* Arch Hyprland Desktop — monochrome dark surface."))
             backups = list(waybar.glob("style.css.backup.*"))
             self.assertEqual(len(backups), 1)
             self.assertEqual(backups[0].read_text(encoding="utf-8"), "/* user stylesheet */\n")

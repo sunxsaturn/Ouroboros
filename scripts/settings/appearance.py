@@ -396,20 +396,44 @@ def _wallpaper_palette_for_mode(value: object, mode: str) -> dict[str, object]:
     fallback_used = bool(value.get("fallback_used", False))
     accent = _eligible_accent(value.get("accent"))
     secondary = _eligible_accent(value.get("secondary"))
-    if accent is None:
-        accent = _hex_rgb("#7567d6")
+
+    # If only one eligible color exists, let that image color fill both roles.
+    # Never substitute a preset hue from an unrelated theme palette.
+    if accent is None and secondary is not None:
+        accent = secondary
         fallback_used = True
-    if secondary is None:
-        secondary = _hex_rgb("#4f78c9")
+    if secondary is None and accent is not None:
+        secondary = accent
         fallback_used = True
-    background = (10, 14, 27) if mode == "dark" else (244, 247, 253)
-    foreground = (237, 241, 255) if mode == "dark" else (24, 34, 56)
-    surface = _blend(background, accent, 0.12)
-    border = _blend(background, accent, 0.48)
+    if accent is None and secondary is None:
+        source_colors = []
+        for field in ("accent", "secondary"):
+            try:
+                source_colors.append(_hex_rgb(value.get(field)))
+            except AppearanceError:
+                pass
+        mean_luminance = (
+            sum(_luminance(color) for color in source_colors) / len(source_colors)
+            if source_colors else 0.5
+        )
+        if mode == "dark":
+            shade = round(120 + 64 * mean_luminance)
+            secondary_shade = min(196, shade + 8)
+        else:
+            shade = round(72 + 56 * mean_luminance)
+            secondary_shade = max(56, shade - 8)
+        accent = (shade, shade, shade)
+        secondary = (secondary_shade, secondary_shade, secondary_shade)
+        fallback_used = True
+
+    background = (12, 12, 12) if mode == "dark" else (246, 246, 246)
+    foreground = (242, 242, 242) if mode == "dark" else (18, 18, 18)
+    surface = _blend(background, accent, 0.14)
+    border = _blend(background, accent, 0.56)
     white = (255, 255, 255)
-    near_black = (11, 16, 32)
+    near_black = (8, 8, 8)
     accent_foreground = white if _contrast(accent, white) >= _contrast(accent, near_black) else near_black
-    focus = accent if _contrast(accent, background) >= 3.0 else _blend(accent, foreground, 0.30)
+    focus = accent if _contrast(accent, background) >= 3.0 else _blend(accent, foreground, 0.34)
     return {
         "schema": 1,
         "source": source,
@@ -423,7 +447,6 @@ def _wallpaper_palette_for_mode(value: object, mode: str) -> dict[str, object]:
         "accent_foreground": _hex(accent_foreground),
         "fallback_used": fallback_used,
     }
-
 
 def _wallpaper_palette_path() -> Path:
     return _safe_user_path(_config_home() / "arch-hyprland-desktop" / "wallpaper-palette.json")
