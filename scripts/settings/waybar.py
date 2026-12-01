@@ -19,6 +19,7 @@ from . import appearance
 THEMES = ("system", "light", "dark")
 POSITIONS = ("top", "bottom", "left", "right")
 ICON_STYLES = ("text", "nerd")
+SURFACE_STYLES = ("capsule", "minimal", "flat", "translucent")
 CLOCK_FORMATS = ("compact_24", "standard_24", "standard_12", "long_24")
 MODULE_KEYS = (
     "launcher", "workspaces", "window", "clock", "media", "cpu", "memory",
@@ -95,6 +96,7 @@ def default_preferences() -> dict[str, object]:
         "font_family": "Noto Sans",
         "font_size": 13,
         "icon_style": "text",
+        "surface_style": "capsule",
         "clock_format": "standard_24",
         "module_padding": 10,
         "corner_radius": 8,
@@ -259,6 +261,7 @@ def normalize_preferences(
     theme = value.get("theme")
     position = value.get("position")
     icon_style = value.get("icon_style")
+    surface_style = value.get("surface_style")
     clock_format = value.get("clock_format")
     module_positions = value.get("module_positions")
     if value.get("module_order") not in (*MODULE_ORDER_PRESETS, "custom"):
@@ -279,6 +282,8 @@ def normalize_preferences(
         raise WaybarSettingsError("Position must be Top, Bottom, Left or Right.")
     if icon_style not in ICON_STYLES:
         raise WaybarSettingsError("Icon style must be Text or Nerd Font.")
+    if surface_style not in SURFACE_STYLES:
+        raise WaybarSettingsError("Choose Capsule, Minimal, Flat or Translucent for the Waybar surface style.")
     if icon_style == "nerd" and nerd_font is None:
         raise WaybarSettingsError("Nerd Font icons are unavailable; install a Symbols Nerd Font first.")
     if clock_format not in CLOCK_FORMATS:
@@ -413,7 +418,7 @@ def load_preferences(
     fonts: Iterable[str] | None = None,
     nerd_font: str | None = None,
 ) -> dict[str, object]:
-    """Load schema 6 preferences and migrate earlier six-module layouts safely."""
+    """Load schema 7 preferences and migrate earlier layouts safely."""
     current_home = _home_path(home)
     _config, _style, state_path = _paths(current_home)
     raw = _read_regular(state_path)
@@ -423,17 +428,17 @@ def load_preferences(
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise WaybarSettingsError("Saved Waybar preferences are invalid; no settings were changed.") from exc
-    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3, 4, 5, 6}:
+    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3, 4, 5, 6, 7}:
         raise WaybarSettingsError("Saved Waybar preferences use an unsupported schema.")
     schema = value["schema"]
     payload = {key: item for key, item in value.items() if key != "schema"}
-    if schema == 6:
+    if schema == 7:
         return normalize_preferences(payload, fonts, nerd_font)
 
     migrated = default_preferences()
     for key in (
         "theme", "position", "thickness", "spacing", "font_family", "font_size",
-        "icon_style", "clock_format", "module_padding", "corner_radius",
+        "icon_style", "surface_style", "clock_format", "module_padding", "corner_radius",
     ):
         if key in payload:
             migrated[key] = payload[key]
@@ -598,6 +603,42 @@ def apply_wallpaper_palette(palette: object, home: Path | None = None, reload: b
     return request_reload() if reload else False
 
 
+def _surface_style_css(surface_style: str, theme_mode: str) -> str:
+    """Render one of four neutral surface treatments; wallpaper remains the only accent source."""
+    if theme_mode not in {"light", "dark"}:
+        raise WaybarSettingsError("The resolved Waybar palette must be Light or Dark.")
+    if surface_style not in SURFACE_STYLES:
+        raise WaybarSettingsError("Choose a supported Waybar surface style.")
+    if surface_style == "capsule":
+        return ""
+    module_selectors = (
+        "#workspaces, #clock, #mpris, #cpu, #memory, #temperature, #disk, "
+        "#network, #bluetooth, #custom-audio, #custom-notifications, #language, "
+        "#idle_inhibitor, #custom-launcher, #tray"
+    )
+    if surface_style == "minimal":
+        return (
+            "\\n/* Minimal neutral Waybar surfaces. */\\n"
+            f"{module_selectors} {{ background: transparent; border-color: transparent; "
+            "box-shadow: none; }\\n"
+            "#workspaces button { background: transparent; border-color: transparent; }\\n"
+            "#custom-launcher { background: transparent; border-color: transparent; }\\n"
+        )
+    if surface_style == "flat":
+        surface = "rgba(255, 255, 255, 0.075)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.04)"
+        border = "rgba(255, 255, 255, 0.15)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.12)"
+        radius = 4
+    else:
+        surface = "rgba(255, 255, 255, 0.12)" if theme_mode == "dark" else "rgba(255, 255, 255, 0.82)"
+        border = "rgba(255, 255, 255, 0.20)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.13)"
+        radius = 14
+    return (
+        f"\\n/* {surface_style.title()} neutral Waybar surfaces. */\\n"
+        f"{module_selectors} {{ background: {surface}; border-color: {border}; border-radius: {radius}px; }}\\n"
+        f"#workspaces button, #custom-launcher {{ border-radius: {radius}px; }}\\n"
+    )
+
+
 def render_style(
     preferences: dict[str, object],
     theme_mode: str,
@@ -631,6 +672,7 @@ def render_style(
     )
     if count != 1:
         raise WaybarSettingsError("The project Waybar stylesheet has no supported font-size rule.")
+    css += _surface_style_css(str(preferences["surface_style"]), theme_mode)
     module_padding = preferences["module_padding"]
     corner_radius = preferences["corner_radius"]
     for name, number in (("module padding", module_padding), ("corner radius", corner_radius)):
@@ -933,7 +975,7 @@ def apply_settings(
         raise WaybarSettingsError("Waybar settings could not be rendered safely.") from exc
     style_light_path = style_path.with_name("style-light.css")
     style_dark_path = style_path.with_name("style-dark.css")
-    state = {"schema": 6, **preferences}
+    state = {"schema": 7, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups = _publish(
         {
