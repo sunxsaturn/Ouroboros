@@ -60,10 +60,10 @@ import sys
 
 with open(sys.argv[1], encoding="utf-8-sig") as stream:
     data = json.load(stream)
-print(str(data.get("serverUrl", "")) + "\t" + str(data.get("agentName", "")))
+print(str(data.get("gitHubUrl", "")) + "\t" + str(data.get("agentName", "")))
 PY
 )" || fail "could not read the registered runner metadata."
-IFS=$'\t' read -r CONFIG_SERVER_URL CONFIG_AGENT_NAME <<< "$CONFIG_INFO"
+IFS=$'\t' read -r CONFIG_GITHUB_URL CONFIG_AGENT_NAME <<< "$CONFIG_INFO"
 [[ "$CONFIG_SERVER_URL" == "$REPO_URL" ]] || fail "registered runner belongs to a different repository."
 [[ "$CONFIG_AGENT_NAME" == "$RUNNER_NAME" ]] || fail "registered runner name does not match this host."
 
