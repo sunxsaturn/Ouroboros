@@ -70,6 +70,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertIn("Arch Hyprland Settings", entry.read_text(encoding="utf-8"))
             bundle = home / ".local/lib/arch-hyprland-desktop/settings/current/scripts/settings"
             self.assertTrue((bundle / "navigation.py").is_file())
+            self.assertTrue((bundle / "waybar.py").is_file())
 
 
 if __name__ == "__main__":
