@@ -297,6 +297,10 @@ M1 clean-install and application-compatibility gates or declare the complete
 desktop installer release-ready.
 
 
+## Alpha.106.1 — GTK application startup correction
+
+The Settings GTK application now passes `sys.argv` to `Gtk.Application.run` instead of an empty argument list. A regression assertion guards the startup call. The failure mode under investigation was a clean immediate process exit without a window. Exact-head Physical CI and live GUI launch confirmation remain required.
+
 ## Alpha.106 — searchable Hyprland shortcut reference
 
 The Settings / Hyprland Studio page now displays a searchable, read-only reference for the 29 shortcuts in the tracked Hyprland Lua profile. It covers application launch, close/float, directional focus and workspace actions. Modifier and application labels are sourced from the configuration. The parser recognizes only the supported profile structure and rejects symlinked or malformed configuration. Search is case-insensitive across shortcut, action and category.

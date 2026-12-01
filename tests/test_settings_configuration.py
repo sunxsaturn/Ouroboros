@@ -90,6 +90,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn('"Keyboard shortcuts"', settings_app)
         self.assertIn("Gtk.SearchEntry()", settings_app)
         self.assertIn("filter_rows", settings_app)
+        self.assertIn("return self.app.run(sys.argv)", settings_app)
         self.assertIn("def move_module(", (ROOT / "scripts/settings/waybar.py").read_text(encoding="utf-8"))
         self.assertIn("MODULE_ORDER_PRESETS", (ROOT / "scripts/settings/waybar.py").read_text(encoding="utf-8"))
         self.assertIn('pcall(require, "arch-hyprland-desktop.palette")', config)

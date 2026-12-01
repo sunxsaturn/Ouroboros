@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Current version:** `0.1.0-alpha.106`. The project continues to prioritize reproducible installation, transactional user configuration and physical-workstation evidence. M5 is one central Settings app for appearance, Waybar, Hyprland, audio, notifications and updates; Alpha.106 adds a searchable, read-only reference for all 29 shipped Hyprland shortcuts. M6 now includes Wallpaper Studio with folder previews, automatic rotation and wallpaper-driven accents; the user confirmed the deployed app is working on the physical workstation on 2026-12-01. Cross-application visual acceptance and remaining M1/M2 hardware/runtime gates are still tracked separately. M4's read-only Control Center remains visually accepted. This is an alpha, not a production release.
+> **Current version:** `0.1.0-alpha.106.1`. The project continues to prioritize reproducible installation, transactional user configuration and physical-workstation evidence. M5 is one central Settings app for appearance, Waybar, Hyprland, audio, notifications and updates; Alpha.106 adds a searchable, read-only reference for all 29 shipped Hyprland shortcuts. Alpha.106.1 fixes GTK application startup argument handling. M6 now includes Wallpaper Studio with folder previews, automatic rotation and wallpaper-driven accents; the user confirmed the deployed app is working on the physical workstation on 2026-12-01. Cross-application visual acceptance and remaining M1/M2 hardware/runtime gates are still tracked separately. M4's read-only Control Center remains visually accepted. This is an alpha, not a production release.
 
 ## Installation
 

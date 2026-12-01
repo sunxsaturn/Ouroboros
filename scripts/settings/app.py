@@ -1267,7 +1267,7 @@ class SettingsApplication:
             self.refresh_audio()
 
     def run(self):
-        return self.app.run([])
+        return self.app.run(sys.argv)
 
 
 def main() -> int:
