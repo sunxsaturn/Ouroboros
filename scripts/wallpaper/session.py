@@ -1,0 +1,366 @@
+"""Read-only live Hyprland and Wallpaper acceptance diagnostics."""
+from __future__ import annotations
+
+import colorsys
+import json
+import os
+from pathlib import Path
+import shutil
+import stat
+import subprocess
+
+from settings import appearance, waybar as waybar_settings
+from wallpaper import engine
+
+PROTECTED = Path("/mnt/storage")
+MAX_CONFIG_BYTES = 1024 * 1024
+
+
+def _under_protected(path: Path) -> bool:
+    absolute = Path(os.path.abspath(os.fspath(path)))
+    return absolute == PROTECTED or PROTECTED in absolute.parents
+
+
+def _has_symlink_component(path: Path) -> bool:
+    absolute = Path(os.path.abspath(os.fspath(path)))
+    current = Path(absolute.anchor)
+    for part in absolute.parts[1:]:
+        current = current / part
+        try:
+            if current.is_symlink():
+                return True
+        except OSError:
+            return True
+    return False
+
+
+def _socket_owned_by_user(path: Path, uid: int) -> bool:
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    return stat.S_ISSOCK(info.st_mode) and info.st_uid == uid
+
+
+def _command(argv: list[str], environment: dict[str, str], timeout: int = 5):
+    executable = shutil.which(argv[0], path="/usr/bin:/bin")
+    if not executable:
+        return None, f"{argv[0]} is unavailable"
+    try:
+        result = subprocess.run(
+            [executable, *argv[1:]],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+            shell=False,
+            env=environment,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return None, f"{argv[0]} could not be queried: {exc}"
+    if result.returncode != 0:
+        return None, (result.stderr.strip() or result.stdout.strip() or f"{argv[0]} failed")[:240]
+    return result.stdout.strip(), None
+
+
+def collect_session() -> dict[str, object]:
+    """Check session sockets and live command interfaces without changing them."""
+    uid = os.getuid()
+    runtime = Path(os.path.abspath(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{uid}")))
+    report: dict[str, object] = {
+        "read_only": True,
+        "session_detected": False,
+        "status": "no_live_session",
+        "checks": {},
+        "blockers": [],
+        "notes": [
+            "This probe does not change wallpapers, reload services, capture the screen, or modify configuration.",
+            "Physical CI runs under an isolated service account and is expected not to see your interactive Wayland runtime.",
+            "A green readiness result only confirms live interfaces can be queried; visual acceptance still requires observing the desktop.",
+        ],
+    }
+    blockers: list[str] = report["blockers"]  # type: ignore[assignment]
+    checks: dict[str, object] = report["checks"]  # type: ignore[assignment]
+
+    if _under_protected(runtime) or _has_symlink_component(runtime):
+        blockers.append("The runtime path is unsafe or resolves through a symlink; protected storage is never inspected.")
+        report["status"] = "unsafe_runtime_path"
+        return report
+    try:
+        runtime_info = runtime.stat()
+        runtime_owned = stat.S_ISDIR(runtime_info.st_mode) and runtime_info.st_uid == uid
+    except OSError:
+        runtime_owned = False
+    checks["runtime_directory"] = {"path": str(runtime), "owned_by_current_user": runtime_owned}
+    if not runtime_owned:
+        blockers.append(
+            "No user-owned XDG runtime directory is visible to this process. "
+            "This is expected for the isolated Physical CI service; run checks from the Wallpaper app in your desktop session."
+        )
+        report["status"] = "session_not_exported"
+        return report
+
+    wayland_display = os.environ.get("WAYLAND_DISPLAY", "")
+    if not wayland_display:
+        blockers.append("WAYLAND_DISPLAY is not exported; launch Wallpaper from the logged-in Hyprland desktop.")
+        report["status"] = "session_not_exported"
+        return report
+    wayland_socket = Path(wayland_display)
+    if not wayland_socket.is_absolute():
+        wayland_socket = runtime / wayland_socket
+    wayland_socket = Path(os.path.abspath(wayland_socket))
+    if _under_protected(wayland_socket) or _has_symlink_component(wayland_socket):
+        blockers.append("The Wayland socket path is unsafe; protected storage is never inspected.")
+        report["status"] = "unsafe_runtime_path"
+        return report
+    wayland_ok = _socket_owned_by_user(wayland_socket, uid)
+    checks["wayland_socket"] = {"path": str(wayland_socket), "owned_socket": wayland_ok}
+    if not wayland_ok:
+        blockers.append("The exported Wayland socket is missing or is not owned by the current user.")
+        report["status"] = "session_not_ready"
+        return report
+
+    signature = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+    if signature and (not signature.isascii() or not signature.replace("-", "").replace("_", "").isalnum()):
+        blockers.append("HYPRLAND_INSTANCE_SIGNATURE contains unexpected characters.")
+        report["status"] = "unsafe_runtime_path"
+        return report
+    instance_dir = runtime / "hypr" / signature if signature else runtime / "hypr"
+    hypr_socket = instance_dir / ".socket.sock"
+    if _under_protected(hypr_socket) or _has_symlink_component(hypr_socket):
+        blockers.append("The Hyprland control socket path is unsafe.")
+        report["status"] = "unsafe_runtime_path"
+        return report
+    hypr_ok = bool(signature) and _socket_owned_by_user(hypr_socket, uid)
+    checks["hyprland_socket"] = {
+        "signature_exported": bool(signature),
+        "path": str(hypr_socket),
+        "owned_socket": hypr_ok,
+    }
+    if not hypr_ok:
+        blockers.append("HYPRLAND_INSTANCE_SIGNATURE or its user-owned control socket is unavailable.")
+        report["status"] = "session_not_ready"
+        return report
+
+    report["session_detected"] = True
+    environment = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(Path.home()),
+        "XDG_RUNTIME_DIR": str(runtime),
+        "WAYLAND_DISPLAY": wayland_display,
+        "HYPRLAND_INSTANCE_SIGNATURE": signature,
+        "LANG": "C.UTF-8",
+    }
+    for key in ("DBUS_SESSION_BUS_ADDRESS", "XDG_CONFIG_HOME", "XDG_STATE_HOME"):
+        if key in os.environ:
+            environment[key] = os.environ[key]
+
+    hyprctl = shutil.which("hyprctl", path="/usr/bin:/bin")
+    checks["hyprctl_available"] = bool(hyprctl)
+    if not hyprctl:
+        blockers.append("hyprctl is unavailable.")
+    else:
+        output, error = _command([hyprctl, "-j", "monitors"], environment)
+        try:
+            monitors = json.loads(output) if output is not None else None
+        except json.JSONDecodeError:
+            monitors = None
+        monitor_ok = isinstance(monitors, list) and bool(monitors)
+        checks["hyprland_monitors"] = {
+            "query_ok": error is None and monitor_ok,
+            "count": len(monitors) if monitor_ok else 0,
+        }
+        if not monitor_ok:
+            blockers.append(error or "Hyprland returned no active monitors.")
+
+    for command in ("awww", "waybar", "swaync-client", "fuzzel"):
+        checks[f"{command}_available"] = shutil.which(command, path="/usr/bin:/bin") is not None
+
+    systemctl = shutil.which("systemctl", path="/usr/bin:/bin")
+    if systemctl:
+        for unit in ("arch-hyprland-awww.service", "arch-hyprland-wallpaper.timer"):
+            output, error = _command(
+                [systemctl, "--user", "show", unit, "-p", "LoadState", "-p", "ActiveState", "--no-pager"],
+                environment,
+            )
+            properties = {}
+            if output:
+                for line in output.splitlines():
+                    if "=" in line:
+                        key, value = line.split("=", 1)
+                        properties[key] = value
+            checks[unit] = properties if error is None else {"query_error": error}
+    else:
+        checks["user_systemd_available"] = False
+
+    report["status"] = "ready_for_manual_visual_acceptance" if not blockers else "diagnostic_incomplete"
+    return report
+
+
+def _read_user_file(path: Path, home: Path) -> bytes | None:
+    absolute = Path(os.path.abspath(path))
+    if _under_protected(absolute) or home not in absolute.parents or _has_symlink_component(absolute):
+        raise engine.WallpaperError(f"Refusing an unsafe acceptance-check path: {path.name}.")
+    try:
+        info = absolute.lstat()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise engine.WallpaperError(f"Could not inspect {path.name}.") from exc
+    if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_CONFIG_BYTES:
+        raise engine.WallpaperError(f"Refusing a non-regular or oversized acceptance file: {path.name}.")
+    return absolute.read_bytes()
+
+
+def _eligible_color(value: object) -> bool:
+    if not isinstance(value, str) or len(value) != 7 or not value.startswith("#"):
+        return False
+    try:
+        rgb = tuple(int(value[index:index + 2], 16) for index in (1, 3, 5))
+    except ValueError:
+        return False
+    hue, saturation, brightness = colorsys.rgb_to_hsv(*(channel / 255 for channel in rgb))
+    degrees = hue * 360
+    return not (15 <= degrees < 75 or saturation < 0.24 or brightness < 0.22 or brightness > 0.96)
+
+
+def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
+    """Inspect saved wallpaper, image decoding and accent consumers without writes."""
+    current_home = engine._home(home)
+    result: dict[str, object] = {
+        "read_only": True,
+        "status": "not_configured",
+        "folder_available": False,
+        "image_count": 0,
+        "current_image_available": False,
+        "image_decodes": False,
+        "palette_matches_current_image": False,
+        "accent_hues_allowed": False,
+        "consumers": {},
+        "blockers": [],
+    }
+    blockers: list[str] = result["blockers"]  # type: ignore[assignment]
+    raw = engine._read(engine.preferences_path(current_home))
+    if raw is None:
+        blockers.append("No Wallpaper folder/settings have been saved yet.")
+        return result
+    try:
+        preferences = engine.normalize(json.loads(raw.decode("utf-8")))
+    except (UnicodeError, json.JSONDecodeError, engine.WallpaperError) as exc:
+        blockers.append(f"Saved Wallpaper preferences are invalid: {exc}")
+        result["status"] = "invalid_preferences"
+        return result
+    folder_value = str(preferences["folder"])
+    if not folder_value:
+        blockers.append("Choose a local wallpaper folder first.")
+        return result
+    try:
+        folder = engine.validate_folder(folder_value)
+        images = engine.scan_folder(folder)
+    except engine.WallpaperError as exc:
+        blockers.append(str(exc))
+        result["status"] = "folder_unavailable"
+        return result
+    result["folder_available"] = True
+    result["image_count"] = len(images)
+    current_value = str(preferences["current"])
+    if not current_value:
+        blockers.append("Apply one image with Next so Wallpaper has a current image and palette to verify.")
+        result["status"] = "no_current_image"
+        return result
+    current = Path(current_value)
+    if current.is_symlink() or not current.is_file() or current.parent != folder:
+        blockers.append("The saved current image is missing, symlinked or outside the selected folder.")
+        result["status"] = "current_image_unavailable"
+        return result
+    result["current_image_available"] = True
+
+    try:
+        stored_palette = engine.load_palette(current_home)
+        mode = str(stored_palette.get("mode", "dark")) if stored_palette else "dark"
+        extracted = engine.extract_palette(current, mode)
+    except Exception as exc:
+        blockers.append(f"The current image could not be decoded or its palette read: {exc}")
+        result["status"] = "image_decode_failed"
+        return result
+    result["image_decodes"] = True
+    if not isinstance(stored_palette, dict):
+        blockers.append("No saved wallpaper palette exists for the current image.")
+        result["status"] = "palette_missing"
+        return result
+    palette_source_matches = stored_palette.get("source") == str(current.resolve())
+    accent_matches = (
+        stored_palette.get("accent") == extracted.get("accent")
+        and stored_palette.get("secondary") == extracted.get("secondary")
+    )
+    result["palette_matches_current_image"] = bool(palette_source_matches and accent_matches)
+    result["accent_hues_allowed"] = (
+        _eligible_color(stored_palette.get("accent"))
+        and _eligible_color(stored_palette.get("secondary"))
+    )
+    if not result["palette_matches_current_image"]:
+        blockers.append("Saved accent tokens do not match a fresh extraction from the current wallpaper.")
+    if not result["accent_hues_allowed"]:
+        blockers.append("Saved wallpaper accents include a prohibited or unsuitable hue.")
+
+    accent = str(stored_palette.get("accent", "")).lower()
+    files: dict[str, Path] = {}
+    try:
+        appearance_files = appearance._user_files()
+        _config, waybar_style, _state = waybar_settings._paths(current_home)
+        files.update({
+            "Waybar": waybar_style,
+            "GTK 3": appearance_files["gtk3_css"],
+            "GTK 4": appearance_files["gtk4_css"],
+            "Fuzzel": appearance_files["fuzzel"],
+            "SwayNC": appearance_files["swaync"],
+            "Hyprland": appearance_files["hyprland_palette"],
+        })
+        state_root = appearance._state_file().parent / "generated"
+        files["Qt 5"] = state_root / "qt5ct" / "arch-hyprland.conf"
+        files["Qt 6"] = state_root / "qt6ct" / "arch-hyprland.conf"
+    except Exception as exc:
+        blockers.append(f"Could not resolve managed appearance paths safely: {exc}")
+
+    consumers: dict[str, object] = {}
+    optional = {
+        "Qt 5": shutil.which("qt5ct", path="/usr/bin:/bin") is None,
+        "Qt 6": shutil.which("qt6ct", path="/usr/bin:/bin") is None,
+        "SwayNC": shutil.which("swaync-client", path="/usr/bin:/bin") is None,
+        "Fuzzel": shutil.which("fuzzel", path="/usr/bin:/bin") is None,
+    }
+    markers = {
+        "Waybar": accent[1:] in accent and "wallpaper palette" in " ".join([]),  # set below
+    }
+    expected = {
+        "Waybar": accent,
+        "GTK 3": f"@define-color accent_bg_color {accent};",
+        "GTK 4": f"@define-color accent_bg_color {accent};",
+        "Fuzzel": f"prompt = {accent[1:]}ff",
+        "SwayNC": accent,
+        "Hyprland": f"rgba({accent[1:]}ff)",
+        "Qt 5": f"#ff{accent[1:]}",
+        "Qt 6": f"#ff{accent[1:]}",
+    }
+    for name, path in files.items():
+        try:
+            data = _read_user_file(path, current_home)
+            text = data.decode("utf-8", errors="replace") if data is not None else ""
+            present = data is not None
+            matches = present and expected[name] in text
+            if name in optional and optional[name]:
+                consumers[name] = {"installed": False, "configured": present, "matches_accent": matches, "required": False}
+            else:
+                consumers[name] = {"installed": True, "configured": present, "matches_accent": bool(matches), "required": True}
+                if not matches:
+                    blockers.append(f"{name} does not have the current wallpaper accent in its managed configuration.")
+        except Exception as exc:
+            consumers[name] = {"installed": not optional.get(name, False), "configured": False, "matches_accent": False, "required": not optional.get(name, False), "error": str(exc)}
+            if not optional.get(name, False):
+                blockers.append(f"{name} palette could not be verified: {exc}")
+    result["consumers"] = consumers
+    result["status"] = "ready" if not blockers else "needs_attention"
+    return result

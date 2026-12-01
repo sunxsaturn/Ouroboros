@@ -1,0 +1,121 @@
+from pathlib import Path
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from settings import appearance, waybar
+from wallpaper import engine, session
+
+
+class WallpaperLiveAcceptanceTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.home = Path(self.temporary.name) / "home"
+        self.home.mkdir()
+        self.config = self.home / ".config"
+        self.state = self.home / ".local" / "state"
+        self.folder = self.home / "Wallpapers"
+        self.folder.mkdir()
+        self.image = self.folder / "current.png"
+        self.image.write_bytes(b"test image")
+        self.environment = patch.dict(os.environ, {
+            "HOME": str(self.home),
+            "XDG_CONFIG_HOME": str(self.config),
+            "XDG_STATE_HOME": str(self.state),
+        })
+        self.environment.start()
+        self.addCleanup(self.environment.stop)
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def _palette(self):
+        return engine.palette_from_pixels([(35, 85, 205)] * 20, "dark", str(self.image.resolve()))
+
+    def _write_consumers(self, accent):
+        colors = appearance._wallpaper_palette_for_mode(self._palette(), "dark")
+        paths = appearance._user_files()
+        config_files = {
+            "gtk3_css": f"@define-color accent_bg_color {accent};\n",
+            "gtk4_css": f"@define-color accent_bg_color {accent};\n",
+            "fuzzel": f"[colors]\nprompt = {accent[1:]}ff\n",
+            "swaync": f".notification {{ color: {accent}; }}\n",
+            "hyprland_palette": f'active_border = {{ colors = {{"rgba({accent[1:]}ff)"}} }}\n',
+        }
+        for key, content in config_files.items():
+            path = paths[key]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        _config, style_path, _state_path = waybar._paths(self.home)
+        style_path.parent.mkdir(parents=True, exist_ok=True)
+        style_path.write_text(f"#clock, #custom-audio {{ color: {accent}; }}\n", encoding="utf-8")
+        for version in ("qt5ct", "qt6ct"):
+            palette_path = appearance._state_file().parent / "generated" / version / "arch-hyprland.conf"
+            palette_path.parent.mkdir(parents=True, exist_ok=True)
+            palette_path.write_text(f"[ColorScheme]\nactive_colors = #ff{accent[1:]}\n", encoding="utf-8")
+
+    def test_live_state_check_is_read_only_and_checks_image_palette_and_consumers(self):
+        palette = self._palette()
+        self.image_time = self.image.stat().st_mtime_ns
+        preferences = dict(
+            engine.defaults(),
+            folder=str(self.folder),
+            current=str(self.image),
+            active=False,
+            next_change=0,
+        )
+        engine.save_preferences(preferences, self.home)
+        engine._write(
+            engine.palette_path(self.home),
+            (json.dumps(palette, sort_keys=True) + "\n").encode("utf-8"),
+        )
+        self._write_consumers(palette["accent"])
+        prefs_path = engine.preferences_path(self.home)
+        palette_path = engine.palette_path(self.home)
+        prefs_before = prefs_path.read_bytes()
+        palette_before = palette_path.read_bytes()
+        with patch.object(engine, "extract_palette", return_value=palette):
+            result = session.collect_wallpaper_state(self.home)
+        self.assertTrue(result["read_only"])
+        self.assertEqual(result["status"], "ready")
+        self.assertTrue(result["folder_available"])
+        self.assertEqual(result["image_count"], 1)
+        self.assertTrue(result["current_image_available"])
+        self.assertTrue(result["image_decodes"])
+        self.assertTrue(result["palette_matches_current_image"])
+        self.assertTrue(result["accent_hues_allowed"])
+        self.assertTrue(all(item["matches_accent"] for item in result["consumers"].values()))
+        self.assertEqual(prefs_path.read_bytes(), prefs_before)
+        self.assertEqual(palette_path.read_bytes(), palette_before)
+        self.assertEqual(self.image.stat().st_mtime_ns, self.image_time)
+
+    def test_missing_folder_is_reported_without_persisting_a_pause(self):
+        preferences = dict(engine.defaults(), folder=str(self.folder), active=True, next_change=900)
+        engine.save_preferences(preferences, self.home)
+        state_path = engine.preferences_path(self.home)
+        before = state_path.read_bytes()
+        self.folder.rename(self.home / "Wallpapers-offline")
+        result = session.collect_wallpaper_state(self.home)
+        self.assertEqual(result["status"], "folder_unavailable")
+        self.assertEqual(state_path.read_bytes(), before)
+
+    def test_prohibited_palette_is_reported_and_not_accepted(self):
+        palette = self._palette()
+        palette["accent"] = "#e0a020"
+        preferences = dict(engine.defaults(), folder=str(self.folder), current=str(self.image))
+        engine.save_preferences(preferences, self.home)
+        engine._write(engine.palette_path(self.home), (json.dumps(palette) + "\n").encode())
+        with patch.object(engine, "extract_palette", return_value=palette):
+            result = session.collect_wallpaper_state(self.home)
+        self.assertFalse(result["accent_hues_allowed"])
+        self.assertNotEqual(result["status"], "ready")
+
+
+if __name__ == "__main__":
+    unittest.main()

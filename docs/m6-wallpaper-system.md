@@ -1,6 +1,6 @@
 # M6 — Local Wallpaper App, Rotation and Dynamic Desktop Palette
 
-**Status:** Alpha.94 adds last-known-good rollback for wallpaper, shared palette and rotation state, plus a strictly read-only live-session readiness probe. Exact-head Physical CI **#422 passed on commit 1e25e5067ec5e76ffb36660667f61f3bc73482e2** with **315 tests** and read-only host validation. The probe reported `session_not_exported`: the runner has no user-owned interactive Wayland runtime. Live rotation and cross-application visual acceptance remain pending.
+**Status:** Alpha.101 adds the user-session acceptance panel inside Wallpaper. The same read-only checks are shared with Physical CI and the app, and additionally inspect current-image decoding, palette/source consistency and generated accent consumers. Exact-head CI and live-session/visual acceptance for Alpha.101 remain pending.
 
 ## Product direction
 
@@ -102,6 +102,19 @@ The separate GTK4 Wallpaper application is deployed from the same installer bund
 
 This is the M6 foundation, not complete palette synchronization. GTK/Qt/Fuzzel/SwayNC/Hyprland consumers, visual accessibility and live rotation acceptance on the physical Wayland session remain open.
 
+## Alpha.101 — in-app live-session acceptance
+
+Wallpaper now includes a collapsed **Live-session acceptance** section with a **Run live checks** action. It runs as the normal desktop user, unlike the isolated self-hosted CI account.
+
+- The same shared session module is used by the CI command and Wallpaper app; there is no duplicate probe implementation.
+- It verifies the user-owned runtime directory, Wayland and Hyprland control sockets, active monitor query, required command availability and user-systemd unit states.
+- A separate read-only state inspection validates the selected folder, direct-child image count, current image path, successful image decode, stored palette source and freshly extracted accent pair.
+- It checks that GTK3/GTK4, Qt 5/6 (when installed), Fuzzel, SwayNC, Hyprland and Waybar managed files contain the current wallpaper accent.
+- It does not change wallpapers, import session variables, start/reload/stop units, capture screenshots or modify configuration/preferences.
+- A passing report is only readiness; the user still visually confirms a manual Next transition and one timed change (5-minute interval recommended for acceptance).
+
+Physical CI deliberately remains isolated and is expected to report that it cannot see the interactive desktop. The app-level action provides the real-session check without weakening runner permissions.
+
 ## Acceptance checklist
 
 - [x] Folder picker selects an existing directory and reports its image count.
@@ -117,7 +130,9 @@ This is the M6 foundation, not complete palette synchronization. GTK/Qt/Fuzzel/S
 - [x] Prohibited accent hues are excluded/fallback logic works.
 - [x] GTK, Qt, Waybar, Fuzzel, SwayNC and Hyprland palette consumers have generated wallpaper-token integrations.
 - [ ] Physical live-session reload and cross-application visual acceptance is complete.
-- [x] The read-only Physical CI probe distinguishes a headless runner from a live graphical session without modifying desktop state.
+- [x] The read-only Physical CI probe distinguishes an isolated/headless runner from a live graphical session without modifying desktop state.
+- [x] The Wallpaper app exposes the same read-only live-session check and verifies current image decoding, palette/image consistency and managed consumer files.
+- [ ] Live checks are run from the user's interactive Hyprland session and the visual transition is manually accepted.
 - [x] Physical CI reports whether a live Wayland/Hyprland session is available without changing desktop state.
 - [ ] Light/Dark mode stays selected when the wallpaper changes.
 - [x] Wallpaper images are never downloaded or modified by the app.

@@ -75,6 +75,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertTrue((bundle / "updates.py").is_file())
             wallpaper_bundle = home / ".local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper"
             self.assertTrue((wallpaper_bundle / "engine.py").is_file())
+            self.assertTrue((wallpaper_bundle / "session.py").is_file())
             self.assertTrue((wallpaper_bundle / "app.py").is_file())
             wallpaper_entry = home / ".local/share/applications/org.archhyprland.Wallpaper.desktop"
             self.assertTrue(wallpaper_entry.is_file())

@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"))
-from wallpaper import engine  # noqa: E402
+from wallpaper import engine, session  # noqa: E402
 
 def _gtk():
     try:
@@ -23,6 +23,7 @@ class WallpaperApplication:
         self.prefs=engine.load_preferences(); self.window=None; self.chooser=None
         self.folder_label=self.count_label=self.picture=self.palette_label=self.schedule_label=self.status=None
         self.interval=self.custom=self.order=self.toggle=None
+        self.live_check_label=None
         self.app.connect("activate",self.activate)
     def label(self,text,title=False):
         x=self.Gtk.Label(label=text,xalign=0,wrap=True)
@@ -64,6 +65,21 @@ class WallpaperApplication:
         actions.append(self.button("Save settings",self.save_options))
         actions.append(self.button("Previous",self.previous)); actions.append(self.button("Next",self.next))
         self.toggle=self.button("Start rotation",self.toggle_rotation); actions.append(self.toggle); root.append(actions)
+
+        acceptance = Gtk.Expander(label="Live-session acceptance")
+        acceptance_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        acceptance_box.append(self.label(
+            "Run read-only checks from this graphical session. They do not change wallpapers, reload services, capture the screen or modify settings."
+        ))
+        acceptance_box.append(self.button("Run live checks", self.run_live_checks))
+        self.live_check_label = self.label("Not checked in this desktop session.")
+        acceptance_box.append(self.live_check_label)
+        acceptance_box.append(self.label(
+            "After readiness passes, use Next once to check the visual accent change. For timed acceptance, select 5 minutes, start rotation and observe one scheduled change."
+        ))
+        acceptance.set_child(acceptance_box)
+        root.append(acceptance)
+
         self.status=self.label(""); root.append(self.status); self.window.set_child(root)
         self.load_controls(); self.refresh(); self.window.present()
     def interval_changed(self,*_args):
@@ -108,6 +124,36 @@ class WallpaperApplication:
         except (engine.WallpaperError,OSError) as exc:
             self.images=[]; self.count_label.set_text(str(exc)); self.status_text(str(exc))
             self.update_schedule_label()
+    def run_live_checks(self,*_args):
+        try:
+            live = session.collect_session()
+            wallpaper = session.collect_wallpaper_state()
+            lines = [
+                f"Session: {live['status']}",
+                f"Wallpaper state: {wallpaper['status']}",
+                f"Image files: {wallpaper['image_count']}",
+                f"Current image decoded: {'yes' if wallpaper['image_decodes'] else 'no'}",
+                f"Palette matches current image: {'yes' if wallpaper['palette_matches_current_image'] else 'no'}",
+                f"Accent hues allowed: {'yes' if wallpaper['accent_hues_allowed'] else 'no'}",
+            ]
+            consumers = wallpaper.get("consumers", {})
+            for name, status in consumers.items():
+                if isinstance(status, dict):
+                    state = "OK" if status.get("matches_accent") else ("not installed" if not status.get("required", True) else "needs attention")
+                    lines.append(f"{name}: {state}")
+            for blocker in live.get("blockers", []):
+                lines.append(f"Session blocker: {blocker}")
+            for blocker in wallpaper.get("blockers", []):
+                lines.append(f"Wallpaper blocker: {blocker}")
+            if live["status"] == "ready_for_manual_visual_acceptance" and wallpaper["status"] == "ready":
+                lines.insert(0, "READY — live interfaces and saved wallpaper palette are consistent.")
+            else:
+                lines.insert(0, "NOT READY — resolve the items below before visual acceptance.")
+            self.live_check_label.set_text("\n".join(lines))
+            self.status_text("Read-only live checks complete; the desktop was not changed.")
+        except Exception as exc:
+            self.live_check_label.set_text(f"Live checks could not complete: {exc}")
+            self.status_text("Live acceptance diagnostics failed without changing desktop state.")
     def choose_folder(self,*_args):
         Gtk=self.Gtk; chooser=Gtk.FileChooserNative.new("Choose wallpaper folder",self.window,Gtk.FileChooserAction.SELECT_FOLDER,"Select folder","Cancel")
         chooser.connect("response",self.folder_response); self.chooser=chooser; chooser.show()

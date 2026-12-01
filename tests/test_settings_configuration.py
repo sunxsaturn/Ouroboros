@@ -31,6 +31,7 @@ class SettingsConfigurationTests(unittest.TestCase):
             "scripts/settings/notifications.py",
             "scripts/settings/updates.py",
             "scripts/wallpaper/engine.py",
+            "scripts/wallpaper/session.py",
             "scripts/wallpaper/app.py",
             "scripts/settings/appearance.py",
         ):
@@ -43,6 +44,11 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn("navigation.PAGES", app)
         self.assertIn("self._build_notifications_page()", app)
         self.assertIn("self._build_updates_page()", app)
+        wallpaper_app = (ROOT / "scripts" / "wallpaper" / "app.py").read_text(encoding="utf-8")
+        self.assertIn("Live-session acceptance", wallpaper_app)
+        self.assertIn("session.collect_session()", wallpaper_app)
+        self.assertIn("session.collect_wallpaper_state()", wallpaper_app)
+        self.assertIn("does not change wallpapers", wallpaper_app)
         self.assertIn("Gtk.StackSidebar()", app)
         self.assertIn("stack_sidebar.set_stack(self.stack)", app)
         self.assertIn("self.stack.add_titled(child, spec.key, spec.title)", app)

@@ -26,6 +26,7 @@ SOURCE_FILES = (
     "scripts/settings/hyprland.py",
     "scripts/wallpaper/__init__.py",
     "scripts/wallpaper/engine.py",
+    "scripts/wallpaper/session.py",
     "scripts/wallpaper/app.py",
     "systemd/user/arch-hyprland-awww.service",
     "systemd/user/arch-hyprland-wallpaper.service",
