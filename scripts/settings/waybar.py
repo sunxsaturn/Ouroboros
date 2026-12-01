@@ -360,6 +360,8 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
     position = str(preferences["position"])
     result["position"] = position
     result["spacing"] = int(preferences["spacing"])
+    # Applying settings relies on SIGUSR2 to reload the bar in place.
+    result["on-sigusr2"] = "reload"
     if position in {"top", "bottom"}:
         result["height"] = int(preferences["thickness"])
         result.pop("width", None)
@@ -522,14 +524,26 @@ def apply_settings(
         rendered_config = _update_config(config, preferences)
         config_bytes = (json.dumps(rendered_config, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         style_bytes = render_style(preferences, style_theme, project_root, nerd_font)
+        if preferences["theme"] == "system":
+            light_style_bytes = render_style(preferences, "light", project_root, nerd_font)
+            dark_style_bytes = render_style(preferences, "dark", project_root, nerd_font)
+        else:
+            # An explicit Waybar-only theme is applied consistently regardless
+            # of the desktop's global light/dark preference.
+            light_style_bytes = style_bytes
+            dark_style_bytes = style_bytes
     except (TypeError, ValueError) as exc:
         raise WaybarSettingsError("Waybar settings could not be rendered safely.") from exc
+    style_light_path = style_path.with_name("style-light.css")
+    style_dark_path = style_path.with_name("style-dark.css")
     state = {"schema": 1, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups = _publish(
         {
             config_path: (config_bytes, 0o644),
             style_path: (style_bytes, 0o644),
+            style_light_path: (light_style_bytes, 0o644),
+            style_dark_path: (dark_style_bytes, 0o644),
             state_path: (state_bytes, 0o600),
         },
         current_home,
