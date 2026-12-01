@@ -1,6 +1,6 @@
 # M6 — Local Wallpaper App, Rotation and Dynamic Desktop Palette
 
-**Status:** Alpha.90 extends wallpaper-derived accents beyond Waybar. Every timed/manual image change now updates managed GTK3/GTK4 CSS, Qt 5/6 palette files, Fuzzel, SwayNC and Hyprland border colors through the existing user-level appearance transaction. The System/Light/Dark choice remains unchanged. Exact-head Physical CI and live GUI acceptance for Alpha.90 are pending.
+**Status:** Alpha.90 adds wallpaper-derived accents across managed GTK3/GTK4, Qt 5/6, Fuzzel, SwayNC, Hyprland and Waybar consumers. Exact-head Physical CI **#416 passed on commit 24b65858559503f9ab272dbd5e521ea513d8bddb**, including **307 automated tests**, manifest validation, full official-source application preflight, shell syntax, journal smoke checks, deployment dry-runs and read-only physical Arch host verification. Live visual acceptance on the physical Wayland session remains pending.
 
 ## Product direction
 
