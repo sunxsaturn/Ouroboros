@@ -44,6 +44,7 @@ class WallpaperApplication:
         self.gallery_previous = self.gallery_next = self.live_check_label = None
         self.css_provider = None
         self.palette_monitor = None
+        self.theme_settings = None
         self.app.connect("activate", self.activate)
 
     def label(self, text, title=False):
@@ -80,7 +81,23 @@ class WallpaperApplication:
             self.css_provider,
             self.Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
         )
+        self.install_global_theme_monitor()
         self.apply_accent_css()
+
+    def install_global_theme_monitor(self):
+        try:
+            self.theme_settings = self.Gio.Settings.new("org.gnome.desktop.interface")
+            self.theme_settings.connect("changed::color-scheme", self.global_theme_changed)
+            self.theme_settings.connect("changed::gtk-theme", self.global_theme_changed)
+        except Exception:
+            self.theme_settings = None
+
+    def global_theme_changed(self, *_args):
+        self.GLib.idle_add(self.refresh_global_theme)
+
+    def refresh_global_theme(self):
+        self.apply_accent_css()
+        return False
 
     def apply_accent_css(self):
         if self.css_provider is None:
@@ -90,11 +107,25 @@ class WallpaperApplication:
         except engine.WallpaperError:
             palette = None
         try:
-            mode = str(palette.get("mode", "")) if palette else engine.appearance.get_effective_palette_mode()
+            mode = engine.appearance.get_effective_palette_mode()
         except Exception:
-            mode = "dark"
+            mode = str(palette.get("mode", "dark")) if palette else "dark"
         if mode not in {"light", "dark"}:
             mode = "dark"
+        if mode == "dark":
+            window_background = "#090c14"
+            card_background = "#121826"
+            hero_background = "#0f1520"
+            text_color = "#f4f6fb"
+            muted_color = "#aab3c3"
+            border_color = "#273143"
+        else:
+            window_background = "#f5f7fb"
+            card_background = "#ffffff"
+            hero_background = "#eef2f8"
+            text_color = "#202738"
+            muted_color = "#626d7f"
+            border_color = "#dde3ec"
         accent = palette.get("accent") if palette else None
         foreground = palette.get("accent_foreground") if palette else None
         if not isinstance(accent, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
@@ -104,9 +135,15 @@ class WallpaperApplication:
         css = f"""
 @define-color wallpaper_accent {accent};
 @define-color wallpaper_accent_foreground {foreground};
+@define-color wallpaper_window_background {window_background};
+@define-color wallpaper_card_background {card_background};
+@define-color wallpaper_hero_background {hero_background};
+@define-color wallpaper_text {text_color};
+@define-color wallpaper_muted {muted_color};
+@define-color wallpaper_border {border_color};
 window.wallpaper-studio {{
-  background-color: @theme_bg_color;
-  color: @theme_fg_color;
+  background-color: @wallpaper_window_background;
+  color: @wallpaper_text;
 }}
 .wallpaper-root {{
   padding: 22px;
@@ -114,8 +151,8 @@ window.wallpaper-studio {{
 .wallpaper-hero {{
   padding: 25px;
   border-radius: 20px;
-  background-color: alpha(@theme_fg_color, 0.055);
-  border: 1px solid alpha(@theme_fg_color, 0.13);
+  background-color: @wallpaper_hero_background;
+  border: 1px solid @wallpaper_border;
 }}
 .wallpaper-kicker {{
   color: @wallpaper_accent;
@@ -132,24 +169,24 @@ window.wallpaper-studio {{
   font-weight: 700;
 }}
 .wallpaper-muted {{
-  color: alpha(@theme_fg_color, 0.72);
+  color: @wallpaper_muted;
 }}
 .wallpaper-card {{
   padding: 18px;
   border-radius: 18px;
-  background-color: alpha(@theme_fg_color, 0.035);
-  border: 1px solid alpha(@theme_fg_color, 0.12);
-  color: @theme_fg_color;
+  background-color: @wallpaper_card_background;
+  border: 1px solid @wallpaper_border;
+  color: @wallpaper_text;
 }}
 .wallpaper-preview {{
   border-radius: 14px;
-  background-color: alpha(@theme_fg_color, 0.07);
+  background-color: @wallpaper_hero_background;
 }}
 button.wallpaper-thumbnail {{
   padding: 8px;
   border-radius: 12px;
-  border: 1px solid alpha(@theme_fg_color, 0.13);
-  background-color: alpha(@theme_fg_color, 0.035);
+  border: 1px solid @wallpaper_border;
+  background-color: @wallpaper_card_background;
 }}
 button.wallpaper-thumbnail:hover {{
   border-color: @wallpaper_accent;
