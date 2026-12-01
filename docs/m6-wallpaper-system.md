@@ -1,6 +1,6 @@
 # M6 — Local Wallpaper App, Rotation and Dynamic Desktop Palette
 
-**Status:** Alpha.89 implements the first local Wallpaper application and rotation slice: manual folder selection, interval/order controls, pause/resume, previous/next, a user-level timer, awww application and deterministic safe accent extraction. The interval selector now activates the custom-minute field when selected, saves visible controls before starting/pausing, and clears the preview safely when no current image exists. Exact-head Physical CI and live Wayland/GTK acceptance remain pending; synchronization beyond Waybar remains open.
+**Status:** Alpha.89 implements local-folder rotation and wallpaper-derived accents. Exact-head Physical CI **#413 passed on commit 298bb290d4616ee079ada4fbcc70bc208132757d**, including 302 automated tests, manifest/application preflight, shell syntax, disposable-home journal checks, installer dry-runs and read-only physical Arch host validation. Live Wayland/GTK rotation and visual acceptance remain pending; synchronization beyond Waybar remains open.
 
 ## Product direction
 
@@ -91,7 +91,7 @@ The separate GTK4 Wallpaper application is deployed from the same installer bund
 - Choose 5, 10, 15, 30 or 60-minute presets, or a custom interval from 5 minutes to 24 hours.
 - Choose sequential or random order. Random mode avoids immediately repeating the current image when more than one image exists.
 - Start/pause rotation; apply Next and Previous manually; show the current image, selected folder and image count.
-- A user-level systemd timer checks the persisted due time every 15 seconds (1-second timer accuracy). The one-shot service rotates only when active and when the selected interval has elapsed, so the schedule is not reset by the polling frequency. The awww daemon is a separate user service started when a wallpaper is applied.
+- A user-level systemd timer checks the persisted due time every 15 seconds (1-second timer accuracy). The one-shot service rotates only when active and when the selected interval has elapsed, so the schedule is not reset by the polling frequency. A due change is applied within at most one timer polling interval under a healthy user session. The awww daemon is a separate user service started when a wallpaper is applied.
 - The engine uses the installed awww CLI with a bounded fade transition and crop scaling. It does not restart Waybar, Hyprland or audio services.
 - Palette extraction uses GdkPixbuf downsampling and deterministic RGB/HSV ranking. Yellow, orange and brown hues are rejected; the violet/blue fallback is used when the image has no eligible accent.
 - Every scheduled or manual wallpaper change extracts a new palette from the incoming image, writes the shared user-local palette tokens, updates the active Waybar stylesheet and requests a Waybar-only reload. The timer path is integration-tested to verify the next image and its new accent are committed together; subsequent Waybar Apply operations preserve those accents.
