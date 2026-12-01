@@ -397,8 +397,26 @@ def _wallpaper_palette_for_mode(value: object, mode: str) -> dict[str, object]:
     accent = _eligible_accent(value.get("accent"))
     secondary = _eligible_accent(value.get("secondary"))
 
-    # If only one eligible color exists, let that image color fill both roles.
-    # Never substitute a preset hue from an unrelated theme palette.
+    def neutral(value: object) -> tuple[int, int, int] | None:
+        try:
+            rgb = _hex_rgb(value)
+        except AppearanceError:
+            return None
+        if max(rgb) - min(rgb) <= 5 and 0.22 <= rgb[0] / 255 <= 0.96:
+            return rgb
+        return None
+
+    # Preserve the engine's image-derived grayscale fallback exactly. It is
+    # deliberately neutral, marked as fallback, and must not become a theme hue.
+    if fallback_used:
+        neutral_accent = neutral(value.get("accent"))
+        neutral_secondary = neutral(value.get("secondary"))
+        if neutral_accent is not None and neutral_secondary is not None:
+            accent = neutral_accent
+            secondary = neutral_secondary
+
+    # If only one eligible image color exists, that image color fills both roles.
+    # Invalid/prohibited colors never fall back to a predefined theme hue.
     if accent is None and secondary is not None:
         accent = secondary
         fallback_used = True

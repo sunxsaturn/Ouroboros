@@ -130,6 +130,22 @@ class AppearanceControllerTests(unittest.TestCase):
             "fallback_used": False,
         }
 
+
+    def test_image_derived_neutral_fallback_is_preserved_by_shared_appearance(self):
+        palette = {
+            "schema": 1,
+            "source": "/home/test/Wallpapers/no-eligible-hue.png",
+            "mode": "dark",
+            "accent": "#a0a0a0",
+            "secondary": "#a8a8a8",
+            "fallback_used": True,
+        }
+        normalized = appearance._wallpaper_palette_for_mode(palette, "dark")
+        self.assertEqual(normalized["accent"], "#a0a0a0")
+        self.assertEqual(normalized["secondary"], "#a8a8a8")
+        self.assertTrue(normalized["fallback_used"])
+        self.assertFalse(appearance._eligible_accent(normalized["accent"]))
+
     def test_wallpaper_palette_updates_gtk_fuzzel_swaync_and_hyprland_without_changing_mode(self):
         palette = self.wallpaper_palette()
         before = dict(self.values)

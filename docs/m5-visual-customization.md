@@ -371,3 +371,10 @@ The wallpaper engine no longer injects a fixed blue/purple pair when no eligible
 The current System/Light/Dark selection still owns surface polarity and readable foregrounds. Wallpaper changes update accents without changing that mode. Contrast-safe text shades and neutral surfaces are computed from the wallpaper tokens at render time.
 
 Regression tests verify monochrome base themes, wallpaper-dependent color changes, image-derived neutral fallback behavior, one-color wallpapers and prohibited-hue rejection.
+
+
+## Alpha.108.2 — live acceptance of neutral wallpaper palettes
+
+The read-only Wallpaper live-session checker now recognizes grayscale palette values only when the palette explicitly marks \`fallback_used: true\`. The shared appearance bridge preserves these image-derived neutral tokens exactly instead of deriving a second, different grayscale pair. A neutral fallback therefore remains consistent between Wallpaper Studio, Waybar, GTK, Fuzzel, SwayNC and Hyprland.
+
+Regression coverage now includes a complete read-only Wallpaper acceptance run using a wallpaper without eligible chromatic hues.

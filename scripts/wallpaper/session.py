@@ -227,6 +227,17 @@ def _eligible_color(value: object) -> bool:
     return not (15 <= degrees < 75 or saturation < 0.24 or brightness < 0.22 or brightness > 0.96)
 
 
+def _neutral_fallback_color(value: object) -> bool:
+    """Accept image-derived grayscale only when the palette marks fallback use."""
+    if not isinstance(value, str) or len(value) != 7 or not value.startswith("#"):
+        return False
+    try:
+        rgb = tuple(int(value[index:index + 2], 16) for index in (1, 3, 5))
+    except ValueError:
+        return False
+    return max(rgb) - min(rgb) <= 5 and 0.22 <= rgb[0] / 255 <= 0.96
+
+
 def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
     """Inspect saved wallpaper, image decoding and accent consumers without writes."""
     current_home = engine._home(home)
@@ -297,9 +308,15 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
         and stored_palette.get("secondary") == extracted.get("secondary")
     )
     result["palette_matches_current_image"] = bool(palette_source_matches and accent_matches)
+    fallback_used = stored_palette.get("fallback_used") is True
     result["accent_hues_allowed"] = (
-        _eligible_color(stored_palette.get("accent"))
-        and _eligible_color(stored_palette.get("secondary"))
+        (_eligible_color(stored_palette.get("accent"))
+         and _eligible_color(stored_palette.get("secondary")))
+        or (
+            fallback_used
+            and _neutral_fallback_color(stored_palette.get("accent"))
+            and _neutral_fallback_color(stored_palette.get("secondary"))
+        )
     )
     if not result["palette_matches_current_image"]:
         blockers.append("Saved accent tokens do not match a fresh extraction from the current wallpaper.")

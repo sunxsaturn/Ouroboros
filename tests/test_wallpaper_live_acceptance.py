@@ -105,6 +105,25 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["status"], "folder_unavailable")
         self.assertEqual(state_path.read_bytes(), before)
 
+
+    def test_neutral_image_derived_fallback_is_accepted_by_read_only_live_check(self):
+        palette = engine.palette_from_pixels([(255, 220, 0)] * 20, "dark", str(self.image.resolve()))
+        self.assertTrue(palette["fallback_used"])
+        preferences = dict(engine.defaults(), folder=str(self.folder), current=str(self.image))
+        engine.save_preferences(preferences, self.home)
+        engine._write(
+            engine.palette_path(self.home),
+            (json.dumps(palette, sort_keys=True) + "\n").encode("utf-8"),
+        )
+        self._write_consumers(palette["accent"])
+        with patch.object(engine, "extract_palette", return_value=palette):
+            result = session.collect_wallpaper_state(self.home)
+        self.assertTrue(result["read_only"])
+        self.assertTrue(result["palette_matches_current_image"])
+        self.assertTrue(result["accent_hues_allowed"])
+        self.assertEqual(result["status"], "ready")
+        self.assertTrue(all(item["matches_accent"] for item in result["consumers"].values()))
+
     def test_prohibited_palette_is_reported_and_not_accepted(self):
         palette = self._palette()
         palette["accent"] = "#e0a020"

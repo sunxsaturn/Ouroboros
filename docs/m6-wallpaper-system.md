@@ -152,3 +152,10 @@ Physical CI deliberately remains isolated and is expected to report that it cann
 - AI wallpaper generation.
 - A remote wallpaper catalog that the user must curate.
 - Accessing or managing the protected /mnt/storage path.
+
+
+### Alpha.108.2 — neutral fallback validation
+
+- The shared appearance bridge preserves the wallpaper engine's image-derived grayscale values when \`fallback_used\` is true.
+- Read-only live-session checks accept grayscale accents only when the same explicit fallback flag is present; arbitrary neutral or low-saturation accent tokens are not accepted as normal chromatic wallpaper accents.
+- The complete acceptance test verifies that all configured consumers use the same neutral fallback and that the check remains read-only.
