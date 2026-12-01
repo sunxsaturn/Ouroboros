@@ -70,7 +70,8 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertEqual(backups[0].read_text(encoding="utf-8"), "/* user stylesheet */\n")
             entry = home / ".local/share/applications/org.archhyprland.Settings.desktop"
             self.assertTrue(entry.is_file())
-            self.assertIn("Arch Hyprland Settings", entry.read_text(encoding="utf-8"))
+            self.assertIn("Name=Settings", entry.read_text(encoding="utf-8"))
+            self.assertNotIn("Name=Arch Hyprland", entry.read_text(encoding="utf-8"))
             bundle = home / ".local/lib/arch-hyprland-desktop/settings/current/scripts/settings"
             self.assertTrue((bundle / "navigation.py").is_file())
             self.assertTrue((bundle / "waybar.py").is_file())
@@ -84,7 +85,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             wallpaper_entry = home / ".local/share/applications/org.archhyprland.Wallpaper.desktop"
             self.assertTrue(wallpaper_entry.is_file())
             wallpaper_text = wallpaper_entry.read_text(encoding="utf-8")
-            self.assertIn("Name=Wallpaper Studio", wallpaper_text)
+            self.assertIn("Name=Wallpapers", wallpaper_text)
             self.assertNotIn("Name=Arch Hyprland Wallpaper", wallpaper_text)
             self.assertEqual(wallpaper_text.splitlines()[0], "[Desktop Entry]")
             self.assertIn("Exec=", wallpaper_text)
