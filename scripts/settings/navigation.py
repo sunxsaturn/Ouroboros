@@ -1,0 +1,70 @@
+"""Navigation model for the central Settings application.
+
+This module is intentionally UI-toolkit independent so page availability and
+navigation order can be validated without opening a graphical session.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class SettingsPage:
+    key: str
+    title: str
+    description: str
+    state_title: str = "In development"
+    state_description: str = "This section is planned but does not apply changes in this release."
+
+
+PAGES = (
+    SettingsPage(
+        "appearance",
+        "Appearance",
+        "Global light/dark preference and supported application appearance integration.",
+        "Available",
+        "System, Light and Dark appearance controls are implemented in the current foundation.",
+    ),
+    SettingsPage(
+        "waybar",
+        "Waybar",
+        "Panel themes, layouts, modules, icon styles, fonts and typography.",
+        "Starter theme foundation available",
+        "Initial light/dark styles and the live audio status module exist; the visual editor is the next implementation slice.",
+    ),
+    SettingsPage(
+        "hyprland",
+        "Hyprland",
+        "Desktop layout, windows, animations, workspaces, input, monitors and keybindings.",
+        "Configuration studio planned",
+        "The modular editor and safe preview/apply/rollback workflow have not been implemented yet.",
+    ),
+    SettingsPage(
+        "audio",
+        "Audio",
+        "Playback output and microphone/input device selection.",
+        "Available",
+        "Live WirePlumber enumeration and verified default-device switching are implemented; optional meters and mute controls remain planned.",
+    ),
+    SettingsPage(
+        "notifications",
+        "Notifications",
+        "SwayNC notification center and popup appearance.",
+        "Theme synchronization planned",
+        "SwayNC remains the selected notification daemon; synchronized styling is not implemented yet.",
+    ),
+    SettingsPage(
+        "updates",
+        "Updates",
+        "Project releases, Arch package updates and Flathub application updates.",
+        "Update center planned",
+        "The existing project-update journal is a safety foundation, not a graphical update center.",
+    ),
+)
+
+
+def page_by_key(key: str) -> SettingsPage:
+    for page in PAGES:
+        if page.key == key:
+            return page
+    raise KeyError(key)
