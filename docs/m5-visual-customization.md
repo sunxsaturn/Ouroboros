@@ -109,6 +109,19 @@ The current branch contains the first foundations:
 
 This is only the foundation. It is not yet the full Settings experience described above. The Settings navigation/pages, theme gallery/presets, Waybar editor, modular Hyprland profile editor, font/icon catalog, notification sync, and Updates page remain to be built. The current implementation has not yet passed CI or fresh physical acceptance.
 
+## Delivery sequence
+
+The Settings application should grow in independently testable slices:
+
+1. **Settings shell:** sidebar navigation, pages, shared design tokens, user preference storage, preview and reset/recovery actions.
+2. **Appearance engine:** System/Light/Dark, GTK/Qt portal integrations, compatibility reporting and shared accent tokens.
+3. **Waybar Studio:** preset themes, layout/position, modules, icon styles, installed-font picker, font size and safe preview/apply/restore.
+4. **Hyprland Studio:** modular configuration generator, visual presets and safe controls for layout, gaps, borders, animation, workspace, input, monitor and keybinding settings. Validation and rollback are mandatory before activation.
+5. **Audio and notifications:** robust device switching first; then optional output/input level display, output mute and microphone mute. SwayNC styling follows the global appearance and wallpaper accent tokens.
+6. **Updates:** project-release checking, changelog view, Pacman and Flathub update summaries, explicit apply confirmation, configuration snapshot and recovery result.
+
+Each slice must have a documented preview, a safe apply path, user preference persistence and a restore/default action. The UI must never expose arbitrary shell command fields. The Control Center remains read-only.
+
 ## Visual system
 
 Project-owned palettes must continue to exclude yellow, orange and brown. Preferred colors are black, white, blue, purple and red; green is allowed where semantically appropriate.
