@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """GTK4 local Wallpaper folder, visual previews, rotation and dynamic palette."""
 from __future__ import annotations
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -16,17 +17,17 @@ def _gtk():
         gi.require_version("Gtk", "4.0")
         gi.require_version("Gdk", "4.0")
         gi.require_version("GdkPixbuf", "2.0")
-        from gi.repository import Gio, Gdk, GdkPixbuf, Gtk
+        from gi.repository import Gio, GLib, Gdk, GdkPixbuf, Gtk
     except (ImportError, ValueError) as exc:
         raise RuntimeError("GTK4, GdkPixbuf and python-gobject are required for Wallpaper.") from exc
-    return Gio, Gdk, GdkPixbuf, Gtk
+    return Gio, GLib, Gdk, GdkPixbuf, Gtk
 
 
 class WallpaperApplication:
     PREVIEW_PAGE_SIZE = 24
 
     def __init__(self):
-        self.Gio, self.Gdk, self.GdkPixbuf, self.Gtk = _gtk()
+        self.Gio, self.GLib, self.Gdk, self.GdkPixbuf, self.Gtk = _gtk()
         self.app = self.Gtk.Application(
             application_id="org.archhyprland.Wallpaper",
             flags=self.Gio.ApplicationFlags.DEFAULT_FLAGS,
@@ -41,6 +42,8 @@ class WallpaperApplication:
         self.interval = self.custom = self.order = self.toggle = None
         self.gallery = self.gallery_page_label = None
         self.gallery_previous = self.gallery_next = self.live_check_label = None
+        self.css_provider = None
+        self.palette_monitor = None
         self.app.connect("activate", self.activate)
 
     def label(self, text, title=False):
@@ -55,6 +58,153 @@ class WallpaperApplication:
         widget.set_halign(self.Gtk.Align.START)
         return widget
 
+    def section(self, title, description=None):
+        card = self.Gtk.Box(orientation=self.Gtk.Orientation.VERTICAL, spacing=11)
+        card.add_css_class("wallpaper-card")
+        heading = self.label(title)
+        heading.add_css_class("wallpaper-section-title")
+        card.append(heading)
+        if description:
+            detail = self.label(description)
+            detail.add_css_class("wallpaper-muted")
+            card.append(detail)
+        return card
+
+    def install_visual_identity(self):
+        display = self.Gdk.Display.get_default()
+        if display is None:
+            return
+        self.css_provider = self.Gtk.CssProvider()
+        self.Gtk.StyleContext.add_provider_for_display(
+            display,
+            self.css_provider,
+            self.Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+        self.apply_accent_css()
+
+    def apply_accent_css(self):
+        if self.css_provider is None:
+            return
+        try:
+            palette = engine.load_palette()
+        except engine.WallpaperError:
+            palette = None
+        try:
+            mode = str(palette.get("mode", "")) if palette else engine.appearance.get_effective_palette_mode()
+        except Exception:
+            mode = "dark"
+        if mode not in {"light", "dark"}:
+            mode = "dark"
+        accent = palette.get("accent") if palette else None
+        foreground = palette.get("accent_foreground") if palette else None
+        if not isinstance(accent, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
+            accent = "#ffffff" if mode == "dark" else "#56647a"
+        if not isinstance(foreground, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", foreground):
+            foreground = "#111722" if mode == "dark" else "#ffffff"
+        css = f"""
+@define-color wallpaper_accent {accent};
+@define-color wallpaper_accent_foreground {foreground};
+window.wallpaper-studio {{
+  background-color: @theme_bg_color;
+  color: @theme_fg_color;
+}}
+.wallpaper-root {{
+  padding: 22px;
+}}
+.wallpaper-hero {{
+  padding: 25px;
+  border-radius: 20px;
+  background-color: alpha(@theme_fg_color, 0.055);
+  border: 1px solid alpha(@theme_fg_color, 0.13);
+}}
+.wallpaper-kicker {{
+  color: @wallpaper_accent;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}}
+.wallpaper-hero-title {{
+  font-size: 30px;
+  font-weight: 700;
+}}
+.wallpaper-section-title {{
+  font-size: 17px;
+  font-weight: 700;
+}}
+.wallpaper-muted {{
+  color: alpha(@theme_fg_color, 0.72);
+}}
+.wallpaper-card {{
+  padding: 18px;
+  border-radius: 18px;
+  background-color: alpha(@theme_fg_color, 0.035);
+  border: 1px solid alpha(@theme_fg_color, 0.12);
+  color: @theme_fg_color;
+}}
+.wallpaper-preview {{
+  border-radius: 14px;
+  background-color: alpha(@theme_fg_color, 0.07);
+}}
+button.wallpaper-thumbnail {{
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid alpha(@theme_fg_color, 0.13);
+  background-color: alpha(@theme_fg_color, 0.035);
+}}
+button.wallpaper-thumbnail:hover {{
+  border-color: @wallpaper_accent;
+}}
+button.wallpaper-thumbnail.current {{
+  border: 2px solid @wallpaper_accent;
+}}
+button.wallpaper-primary {{
+  padding: 9px 18px;
+  border-radius: 11px;
+  background-color: @wallpaper_accent;
+  color: @wallpaper_accent_foreground;
+  font-weight: 700;
+}}
+.wallpaper-status {{
+  padding: 12px;
+  border-radius: 11px;
+  background-color: alpha(@wallpaper_accent, 0.14);
+}}
+"""
+        self.css_provider.load_from_data(css.encode("utf-8"))
+
+    def ensure_palette_monitor(self):
+        if self.palette_monitor is not None:
+            return
+        try:
+            palette_path = Path(engine.palette_path())
+            if not palette_path.parent.is_dir():
+                return
+            directory = self.Gio.File.new_for_path(str(palette_path.parent))
+            self.palette_monitor = directory.monitor_directory(
+                self.Gio.FileMonitorFlags.NONE, None
+            )
+            self.palette_monitor.connect("changed", self.palette_file_changed)
+        except Exception:
+            self.palette_monitor = None
+
+    def palette_file_changed(self, _monitor, file, other_file, _event):
+        palette_name = Path(engine.palette_path()).name
+        if not any(
+            candidate is not None and candidate.get_basename() == palette_name
+            for candidate in (file, other_file)
+        ):
+            return
+        self.GLib.idle_add(self.reload_external_wallpaper_state)
+
+    def reload_external_wallpaper_state(self):
+        try:
+            self.prefs = engine.load_preferences()
+            self.apply_accent_css()
+            self.refresh()
+        except (engine.WallpaperError, OSError) as exc:
+            self.status_text(f"Wallpaper state changed but could not be refreshed: {exc}")
+        return False
+
     def status_text(self, text):
         if self.status is not None:
             self.status.set_text(text)
@@ -62,72 +212,99 @@ class WallpaperApplication:
     def activate(self, _app):
         Gtk = self.Gtk
         self.window = Gtk.ApplicationWindow(application=self.app)
-        self.window.set_title("Arch Hyprland Wallpaper")
-        self.window.set_default_size(980, 900)
-        self.window.set_size_request(700, 600)
+        self.window.set_title("Wallpaper Studio — Arch Hyprland Desktop")
+        self.window.set_default_size(1080, 920)
+        self.window.set_size_request(720, 640)
+        self.window.add_css_class("wallpaper-studio")
+        self.install_visual_identity()
 
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        root.set_margin_top(22)
-        root.set_margin_bottom(22)
-        root.set_margin_start(26)
-        root.set_margin_end(26)
-        root.append(self.label("WALLPAPER", True))
-        root.append(self.label(
-            "Choose a local folder to preview and rotate your images. Selecting a folder applies "
-            "its first usable image; automatic rotation starts only when you press Start."
-        ))
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        root.add_css_class("wallpaper-root")
 
-        source = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        source.append(self.label("Image folder", True))
+        hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        hero.add_css_class("wallpaper-hero")
+        kicker = self.label("ARCH HYPRLAND DESKTOP")
+        kicker.add_css_class("wallpaper-kicker")
+        hero.append(kicker)
+        heading = self.label("Wallpaper Studio")
+        heading.add_css_class("wallpaper-hero-title")
+        hero.append(heading)
+        tagline = self.label(
+            "Your collection, your rhythm. Choose a local folder, preview every image, "
+            "and let the desktop palette follow the wallpaper."
+        )
+        tagline.add_css_class("wallpaper-muted")
+        hero.append(tagline)
+        root.append(hero)
+
+        source = self.section(
+            "Your collection",
+            "Choose a folder on a local drive. Images stay where they are; nothing is downloaded or moved.",
+        )
         self.folder_label = self.label("No folder selected")
+        self.folder_label.set_selectable(True)
         source.append(self.folder_label)
         folder_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         folder_actions.append(self.button("Choose folder…", self.choose_folder))
-        folder_actions.append(self.button("Rescan folder", self.rescan))
+        folder_actions.append(self.button("Rescan", self.rescan))
         folder_actions.append(self.button("Clear folder", self.clear_folder))
         source.append(folder_actions)
         self.count_label = self.label("Choose a folder to show image previews.")
+        self.count_label.add_css_class("wallpaper-muted")
         source.append(self.count_label)
         root.append(source)
 
-        root.append(self.label("Current wallpaper preview", True))
+        preview = self.section(
+            "Now on your desktop",
+            "The active wallpaper and its extracted accent palette are shown here.",
+        )
         self.preview_picture = Gtk.Picture()
         self.preview_picture.set_can_shrink(True)
-        self.preview_picture.set_size_request(-1, 280)
+        self.preview_picture.set_size_request(-1, 330)
         self.preview_picture.set_content_fit(Gtk.ContentFit.CONTAIN)
+        self.preview_picture.add_css_class("wallpaper-preview")
         self.preview_caption = self.label("No image selected.")
-        root.append(self.preview_picture)
-        root.append(self.preview_caption)
+        self.preview_caption.add_css_class("wallpaper-muted")
+        preview.append(self.preview_picture)
+        preview.append(self.preview_caption)
         self.palette_label = self.label("Wallpaper palette: not generated yet.")
-        root.append(self.palette_label)
+        preview.append(self.palette_label)
+        root.append(preview)
 
-        root.append(self.label("Browse wallpapers", True))
-        root.append(self.label("Select any thumbnail to apply that image and synchronize its accent colors."))
+        gallery_card = self.section(
+            "Browse your wallpapers",
+            "Select a thumbnail to apply it immediately and synchronize the desktop accent colors.",
+        )
         self.gallery = Gtk.FlowBox()
         self.gallery.set_selection_mode(Gtk.SelectionMode.NONE)
         self.gallery.set_homogeneous(True)
         self.gallery.set_min_children_per_line(2)
         self.gallery.set_max_children_per_line(6)
-        self.gallery.set_row_spacing(9)
-        self.gallery.set_column_spacing(9)
-        root.append(self.gallery)
+        self.gallery.set_row_spacing(10)
+        self.gallery.set_column_spacing(10)
+        gallery_card.append(self.gallery)
         gallery_nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         self.gallery_previous = self.button("Previous previews", self.previous_preview_page)
         self.gallery_page_label = self.label("No previews")
+        self.gallery_page_label.add_css_class("wallpaper-muted")
         self.gallery_next = self.button("More previews", self.next_preview_page)
         gallery_nav.append(self.gallery_previous)
         gallery_nav.append(self.gallery_page_label)
         gallery_nav.append(self.gallery_next)
-        root.append(gallery_nav)
+        gallery_card.append(gallery_nav)
+        root.append(gallery_card)
 
-        root.append(self.label("Automatic rotation", True))
+        rotation = self.section(
+            "Automatic rotation",
+            "Choose how often the wallpaper changes. The desktop accents update with every new image.",
+        )
         self.interval = Gtk.DropDown.new_from_strings(
             ["5 minutes", "10 minutes", "15 minutes", "30 minutes", "1 hour", "Custom"]
         )
         self.custom = Gtk.SpinButton.new_with_range(5, 1440, 5)
         self.interval.connect("notify::selected", self.interval_changed)
         self.order = Gtk.DropDown.new_from_strings(["Sequential", "Random"])
-        grid = Gtk.Grid(column_spacing=14, row_spacing=9)
+        grid = Gtk.Grid(column_spacing=14, row_spacing=10)
         grid.set_hexpand(True)
         for row, (title, control) in enumerate((
             ("Rotation interval", self.interval),
@@ -136,36 +313,42 @@ class WallpaperApplication:
         )):
             grid.attach(self.label(title), 0, row, 1, 1)
             grid.attach(control, 1, row, 1, 1)
-        root.append(grid)
+        rotation.append(grid)
 
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        actions.append(self.button("Save rotation settings", self.save_options))
+        actions.append(self.button("Save settings", self.save_options))
         actions.append(self.button("Previous wallpaper", self.previous))
         actions.append(self.button("Next wallpaper", self.next))
         self.toggle = self.button("Start automatic rotation", self.toggle_rotation)
+        self.toggle.add_css_class("wallpaper-primary")
         actions.append(self.toggle)
-        root.append(actions)
+        rotation.append(actions)
         self.schedule_label = self.label("Automatic rotation is paused.")
-        root.append(self.schedule_label)
+        self.schedule_label.add_css_class("wallpaper-muted")
+        rotation.append(self.schedule_label)
+        root.append(rotation)
 
-        acceptance = Gtk.Expander(label="Live-session acceptance")
+        acceptance = self.section("Live-session checks")
+        acceptance_expander = Gtk.Expander(label="Read-only desktop diagnostics")
         acceptance_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         acceptance_box.append(self.label(
-            "Run read-only checks from this graphical session. They do not change wallpapers, "
+            "These checks inspect the current graphical session. They do not change wallpapers, "
             "reload services, capture the screen or modify settings."
         ))
         acceptance_box.append(self.button("Run live checks", self.run_live_checks))
         self.live_check_label = self.label("Not checked in this desktop session.")
+        self.live_check_label.set_selectable(True)
         acceptance_box.append(self.live_check_label)
         acceptance_box.append(self.label(
-            "After readiness passes, apply another thumbnail or use Next. For timed acceptance, "
-            "select 5 minutes, start rotation and observe one scheduled change."
+            "For timed acceptance, select 5 minutes, start rotation and observe one scheduled change."
         ))
-        acceptance.set_child(acceptance_box)
+        acceptance_expander.set_child(acceptance_box)
+        acceptance.append(acceptance_expander)
         root.append(acceptance)
 
         self.status = self.label("")
         self.status.set_selectable(True)
+        self.status.add_css_class("wallpaper-status")
         root.append(self.status)
 
         scroller = Gtk.ScrolledWindow()
@@ -194,7 +377,7 @@ class WallpaperApplication:
         if self.prefs.get("active") and due:
             when = datetime.fromtimestamp(due).astimezone()
             self.schedule_label.set_text(
-                "Automatic rotation is ON · next wallpaper: " + when.strftime("%a %d %b, %H:%M")
+                "Automatic rotation is ON · Next change: " + when.strftime("%a %d %b, %H:%M")
             )
         elif self.prefs.get("last_error"):
             self.schedule_label.set_text("Rotation paused: " + str(self.prefs["last_error"]))
@@ -243,8 +426,9 @@ class WallpaperApplication:
         button.set_child(tile)
         button.set_size_request(160, -1)
         button.set_tooltip_text(str(path))
+        button.add_css_class("wallpaper-thumbnail")
         if str(path) == str(self.prefs.get("current", "")):
-            button.add_css_class("suggested-action")
+            button.add_css_class("current")
         button.connect("clicked", self.select_image, path)
         self.gallery.append(button)
 
@@ -265,6 +449,8 @@ class WallpaperApplication:
         self.gallery_next.set_sensitive(self.preview_page + 1 < pages)
 
     def refresh(self):
+        self.ensure_palette_monitor()
+        self.apply_accent_css()
         folder = str(self.prefs["folder"])
         self.folder_label.set_text(folder or "No folder selected")
         if not folder:
