@@ -415,7 +415,26 @@ def _write_gtk3_settings(mode: str, palette_mode: str, state: dict[str, object])
             raise AppearanceError("Could not preserve existing GTK3 settings.") from exc
     if not parser.has_section("Settings"):
         parser.add_section("Settings")
-    parser["Settings"]["gtk-theme-name"] = "Adwaita"
+    if mode == "system":
+        original_files = state.get("files", {})
+        original_gtk = original_files.get("gtk3", {}) if isinstance(original_files, dict) else {}
+        original_theme = ""
+        if isinstance(original_gtk, dict) and original_gtk.get("exists"):
+            try:
+                original_data = base64.b64decode(str(original_gtk.get("content", "")), validate=True)
+                original_parser = configparser.ConfigParser(interpolation=None)
+                original_parser.read_string(original_data.decode("utf-8"))
+                if original_parser.has_section("Settings"):
+                    original_theme = original_parser.get("Settings", "gtk-theme-name", fallback="")
+            except (ValueError, UnicodeError, configparser.Error):
+                original_theme = ""
+        if not original_theme:
+            original_values = state.get("original", {})
+            if isinstance(original_values, dict):
+                original_theme = _unquote_gvariant(str(original_values.get("gtk-theme", "'Adwaita'")))
+        parser["Settings"]["gtk-theme-name"] = original_theme or "Adwaita"
+    else:
+        parser["Settings"]["gtk-theme-name"] = "Adwaita"
     parser["Settings"]["gtk-application-prefer-dark-theme"] = "true" if palette_mode == "dark" else "false"
     from io import StringIO
     output = StringIO()
