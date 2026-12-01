@@ -70,7 +70,7 @@ Wallpaper colors control accents and coordinated styling; the global System/Ligh
 - If dominant wallpaper colors are prohibited, choose another eligible color from the same image or derive a safe nearby hue.
 - Avoid low-contrast text and focus indicators.
 - If no eligible chromatic accent exists, derive a neutral grayscale fallback from that same image's average luminance. Do not substitute a fixed blue/purple accent. Keep neutral black/white surfaces and readable foregrounds when no image palette is available.
-- Provide a manual accent override in Settings as a future-compatible option; it must not block automatic updates when set to wallpaper-driven mode.
+- Do not provide a manual accent override or persist a screenshot's accent as a theme choice. The active wallpaper is always the sole source of chromatic accent tokens.
 
 ## Settings and service architecture
 
@@ -137,10 +137,10 @@ Physical CI deliberately remains isolated and is expected to report that it cann
 - [x] Palette extraction is deterministic and independently tested.
 - [x] Prohibited accent hues are excluded; neutral fallback is derived from the same image rather than a predefined chromatic palette.
 - [x] GTK, Qt, Waybar, Fuzzel, SwayNC and Hyprland palette consumers have generated wallpaper-token integrations.
-- [ ] Physical live-session reload and cross-application visual acceptance is complete.
+- [ ] Physical live-session reload and cross-application visual acceptance is complete; owner visual approval currently covers only the active wallpaper and Waybar pairing.
 - [x] The read-only Physical CI probe distinguishes an isolated/headless runner from a live graphical session without modifying desktop state.
 - [x] The Wallpaper app exposes the same read-only live-session check and verifies current image decoding, palette/image consistency and managed consumer files.
-- [ ] Live checks are run from the user's interactive Hyprland session and the visual transition is manually accepted.
+- [ ] Live checks are run from the user's interactive Hyprland session and the visual transition is manually accepted, including a second wallpaper with a visibly different eligible hue.
 - [x] Physical CI reports whether a live Wayland/Hyprland session is available without changing desktop state.
 - [ ] Light/Dark mode stays selected when the wallpaper changes.
 - [x] Wallpaper images are never downloaded or modified by the app.

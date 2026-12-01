@@ -1,10 +1,16 @@
 from pathlib import Path
 import ast
 import json
+import os
 import re
+import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from settings import app as settings_app, appearance  # noqa: E402
 
 
 class SettingsConfigurationTests(unittest.TestCase):
@@ -45,6 +51,45 @@ class SettingsConfigurationTests(unittest.TestCase):
             source = (ROOT / relative).read_text(encoding="utf-8")
             with self.subTest(path=relative):
                 ast.parse(source, filename=relative)
+
+    def test_settings_startup_uses_system_fallback_when_appearance_backend_fails(self):
+        error = appearance.AppearanceError("GSettings is unavailable")
+        with patch.object(settings_app.appearance, "get_mode", side_effect=error):
+            self.assertEqual(settings_app._safe_appearance_mode(), ("system", "GSettings is unavailable"))
+        with patch.object(settings_app.appearance, "get_mode", return_value="light"):
+            self.assertEqual(settings_app._safe_appearance_mode(), ("light", None))
+
+    def test_settings_startup_failure_is_logged_privately(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            state = home / ".local" / "state"
+            with patch.dict(os.environ, {"HOME": str(home), "XDG_STATE_HOME": str(state)}), \
+                 patch.object(settings_app.shutil, "which", return_value=None):
+                settings_app._report_startup_failure(RuntimeError("synthetic failure"), "Traceback: synthetic")
+            log = state / "arch-hyprland-desktop" / "settings-startup.log"
+            self.assertEqual(log.read_text(encoding="utf-8"), "Traceback: synthetic")
+            self.assertEqual(log.stat().st_mode & 0o777, 0o600)
+
+    def test_settings_previews_use_wallpaper_accents_not_preset_hues(self):
+        palette = {"schema": 1, "source": "wallpaper.png", "mode": "dark",
+                   "accent": "#20a080", "secondary": "#36b89a", "fallback_used": False}
+        expected = appearance._wallpaper_palette_for_mode(palette, "dark")
+        with patch.object(settings_app.waybar, "load_wallpaper_palette", return_value=palette):
+            colors = settings_app._settings_preview_palette("dark")
+        self.assertEqual(colors[2], expected["surface_tint"])
+        self.assertEqual(colors[3], expected["focus"])
+        self.assertEqual(colors[4], expected["secondary"])
+
+    def test_settings_and_notification_fallbacks_do_not_define_chromatic_preset_hues(self):
+        app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        notifications = (ROOT / "scripts" / "settings" / "notifications.py").read_text(encoding="utf-8")
+        for forbidden in ("#7567d6", "#8d82e8", "#52618d", "#6257ad", "#4f78c9"):
+            with self.subTest(color=forbidden):
+                self.assertNotIn(forbidden, app)
+                self.assertNotIn(forbidden, notifications)
+        self.assertIn("outline: 2px solid @accent_color", app)
+        self.assertIn("_wallpaper_palette_for_mode(saved, theme)", app)
 
     def test_settings_application_uses_navigation_model_and_stack_sidebar(self):
         app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")

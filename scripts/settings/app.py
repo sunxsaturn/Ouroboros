@@ -2,7 +2,10 @@
 """GTK4 user-level Settings application for the Arch Hyprland desktop."""
 from __future__ import annotations
 
+import shutil
+import subprocess
 import sys
+import traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,13 +23,64 @@ window, .settings-shell { background: @theme_bg_color; color: @theme_fg_color; }
 .settings-status { color: alpha(@theme_fg_color, 0.72); }
 .title-2 { color: @theme_fg_color; font-weight: 750; }
 button { border-radius: 9px; min-height: 36px; padding: 5px 12px; }
-button:focus, row:focus { outline: 2px solid #7567d6; outline-offset: 2px; }
+button:focus, row:focus { outline: 2px solid @accent_color; outline-offset: 2px; }
 dropdown, combobox { border-radius: 8px; }
 separator { background: alpha(@theme_fg_color, 0.18); }
 .dim-label { color: alpha(@theme_fg_color, 0.72); }
 stacksidebar row { border-radius: 9px; margin: 2px 6px; padding: 5px; }
 stacksidebar row:selected { background: alpha(@theme_selected_bg_color, 0.28); }
 """
+
+
+def _safe_appearance_mode() -> tuple[str, str | None]:
+    """Read the global mode without making Settings depend on GSettings being available."""
+    try:
+        mode = appearance.get_mode()
+    except (appearance.AppearanceError, OSError, ValueError) as exc:
+        return "system", str(exc)
+    if mode not in {"system", "light", "dark"}:
+        return "system", "The appearance backend returned an unsupported mode."
+    return mode, None
+
+
+def _settings_preview_palette(theme: str) -> tuple[str, str, str, str, str]:
+    """Use the active wallpaper for chromatic preview tokens; otherwise stay neutral."""
+    if theme == "dark":
+        neutral = ("#0c0c0c", "#f2f2f2", "#242424", "#a0a0a0", "#a8a8a8")
+    else:
+        neutral = ("#f6f6f6", "#121212", "#ececec", "#555555", "#606060")
+    try:
+        saved = waybar.load_wallpaper_palette()
+        if saved is not None:
+            tokens = appearance._wallpaper_palette_for_mode(saved, theme)
+            return (neutral[0], neutral[1], str(tokens["surface_tint"]),
+                    str(tokens["focus"]), str(tokens["secondary"]))
+    except (appearance.AppearanceError, waybar.WaybarSettingsError, OSError, ValueError):
+        pass
+    return neutral
+
+
+def _report_startup_failure(exc: BaseException, detail: str | None = None) -> None:
+    """Print, privately persist and visibly notify about a Settings startup failure."""
+    report = (detail or traceback.format_exc())[-32768:]
+    print(f"Settings could not start: {exc}", file=sys.stderr)
+    print(report, file=sys.stderr)
+    try:
+        path = appearance._state_file().with_name("settings-startup.log")
+        appearance._atomic_write(path, report.encode("utf-8", errors="replace"), 0o600)
+    except Exception:
+        pass
+    notifier = shutil.which("notify-send")
+    if notifier:
+        try:
+            subprocess.run(
+                [notifier, "--app-name=Arch Hyprland Settings", "--urgency=critical",
+                 "Settings could not start", str(exc)[:240]],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, timeout=3, check=False, shell=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
 
 
 def _gtk():
@@ -54,6 +108,7 @@ class SettingsApplication:
         self.output_name_entry = None
         self.input_name_entry = None
         self.appearance_dropdown = None
+        self.appearance_load_error = ""
         self.status = None
         self.css_provider = None
         self.stack = None
@@ -99,7 +154,7 @@ class SettingsApplication:
         except hyprland.HyprlandSettingsError as exc:
             self.hyprland_preferences = hyprland.default_preferences()
             self.hyprland_load_error = str(exc)
-        self.app.connect("activate", self.activate)
+        self.app.connect("activate", self._activate_safely)
 
     def _display(self):
         from gi.repository import Gdk
@@ -157,7 +212,9 @@ class SettingsApplication:
             "System restores the original desktop preference. Light and Dark request a global color scheme.",
         )
         self.appearance_dropdown = Gtk.DropDown.new_from_strings(["System", "Light", "Dark"])
-        current = appearance.get_mode()
+        current, error = _safe_appearance_mode()
+        if error:
+            self.appearance_load_error = error
         self.appearance_dropdown.set_selected({"system": 0, "light": 1, "dark": 2}[current])
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         row.append(self.appearance_dropdown)
@@ -167,6 +224,11 @@ class SettingsApplication:
         page.append(self._label(
             "Compatibility varies by application. GTK and portal-aware programs may update live; some Qt, Electron or independently themed applications need a restart or their own setting."
         ))
+        if self.appearance_load_error:
+            page.append(self._label(
+                f"System appearance could not be read; Settings is using the System fallback. Details: {self.appearance_load_error}",
+                css_class="settings-status",
+            ))
         return page
 
     def _build_audio_page(self):
@@ -627,11 +689,7 @@ class SettingsApplication:
                     label.add_css_class("waybar-preview-nerd")
                 group.append(label)
             self.waybar_preview.append(group)
-        backgrounds = {
-            "dark": ("#0a0e1b", "#edf1ff", "#1a2240", "#8d82e8"),
-            "light": ("#f4f7fd", "#182238", "#e7e9fa", "#6257ad"),
-        }
-        background, foreground, surface, accent = backgrounds[theme]
+        background, foreground, surface, accent, _secondary = _settings_preview_palette(theme)
         font_family = preferences["font_family"]
         font_size = int(preferences["font_size"])
         module_padding = int(preferences["module_padding"])
@@ -902,13 +960,15 @@ class SettingsApplication:
         except (hyprland.HyprlandSettingsError, ValueError) as exc:
             self._update_status(f"Hyprland preview unavailable: {exc}")
             return
+        theme = waybar._resolved_theme("system")
+        _background, _foreground, _surface, active_accent, secondary_accent = _settings_preview_palette(theme)
         css = (
-            f".hyprland-preview-active {{ background: alpha(#7567d6, 0.14); "
-            f"border: {preferences['border_size']}px solid #8d82e8; "
+            f".hyprland-preview-active {{ background: alpha({active_accent}, 0.14); "
+            f"border: {preferences['border_size']}px solid {active_accent}; "
             f"border-radius: {preferences['rounding']}px; "
             f"opacity: {preferences['active_opacity']:.2f}; padding: 18px; }} "
-            f".hyprland-preview-inactive {{ background: alpha(#52618d, 0.10); "
-            f"border: {preferences['border_size']}px solid #52618d; "
+            f".hyprland-preview-inactive {{ background: alpha({secondary_accent}, 0.10); "
+            f"border: {preferences['border_size']}px solid {secondary_accent}; "
             f"border-radius: {preferences['rounding']}px; "
             f"opacity: {preferences['inactive_opacity']:.2f}; padding: 18px; }}"
         )
@@ -1170,6 +1230,38 @@ class SettingsApplication:
         page.append(card)
         return page
 
+    def _activate_safely(self, _app):
+        """Keep the application visible and expose a diagnostic if a page fails to build."""
+        try:
+            self.activate(_app)
+        except Exception as exc:
+            detail = traceback.format_exc()
+            _report_startup_failure(exc, detail)
+            try:
+                Gtk = self.Gtk
+                if self.window is None:
+                    self.window = Gtk.ApplicationWindow(application=self.app)
+                self.window.set_title("Settings could not finish loading")
+                self.window.set_default_size(620, 260)
+                self.window.set_size_request(480, 200)
+                content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+                for edge in ("top", "bottom", "start", "end"):
+                    getattr(content, f"set_margin_{edge}")(28)
+                heading = Gtk.Label(label="Settings encountered a startup error", xalign=0)
+                heading.add_css_class("title-2")
+                detail_label = Gtk.Label(label=f"{type(exc).__name__}: {exc}", xalign=0, wrap=True)
+                detail_label.set_selectable(True)
+                content.append(heading)
+                content.append(detail_label)
+                content.append(Gtk.Label(
+                    label="A private diagnostic is saved under ~/.local/state/arch-hyprland-desktop/settings-startup.log.",
+                    xalign=0, wrap=True,
+                ))
+                self.window.set_child(content)
+                self.window.present()
+            except Exception as fallback_exc:
+                _report_startup_failure(fallback_exc, traceback.format_exc())
+
     def activate(self, _app):
         Gtk = self.Gtk
         self.window = Gtk.ApplicationWindow(application=self.app)
@@ -1254,8 +1346,11 @@ class SettingsApplication:
         self.window.set_child(root)
         self.refresh_audio()
         portal = appearance.get_portal_color_scheme()
+        mode, mode_error = _safe_appearance_mode()
+        if mode_error:
+            self.appearance_load_error = mode_error
         self._update_status(
-            f"Appearance: {appearance.get_mode()}. XDG portal color-scheme: {portal if portal is not None else 'not readable'}."
+            f"Appearance: {mode}. XDG portal color-scheme: {portal if portal is not None else 'not readable'}."
         )
         self.window.present()
 
@@ -1406,8 +1501,8 @@ def main() -> int:
     try:
         app = SettingsApplication()
         return app.run()
-    except RuntimeError as exc:
-        print(f"Settings could not start: {exc}", file=sys.stderr)
+    except Exception as exc:
+        _report_startup_failure(exc, traceback.format_exc())
         return 1
 
 

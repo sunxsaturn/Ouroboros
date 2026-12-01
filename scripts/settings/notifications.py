@@ -80,7 +80,7 @@ def _current_palette() -> dict[str, object]:
         mode=appearance.get_effective_palette_mode()
         palette=appearance._load_wallpaper_palette(mode)
         if palette is not None: return palette
-        return appearance._wallpaper_palette_for_mode({"schema":1,"accent":"#7567d6","secondary":"#4f78c9"},mode)
+        return appearance._wallpaper_palette_for_mode({"schema":1,"source":"no-active-wallpaper","fallback_used":True},mode)
     except appearance.AppearanceError as exc:
         raise NotificationSettingsError(str(exc)) from exc
 

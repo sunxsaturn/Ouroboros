@@ -465,11 +465,18 @@ def load_preferences(
 def _resolved_theme(theme: str) -> str:
     if theme in {"light", "dark"}:
         return theme
-    mode = appearance.get_mode()
+    try:
+        mode = appearance.get_mode()
+    except (appearance.AppearanceError, OSError, ValueError):
+        mode = "system"
     if mode in {"light", "dark"}:
         return mode
-    portal_mode = appearance.get_portal_color_scheme()
-    # XDG Settings portal: 1 = prefer dark, 2 = prefer light.
+    try:
+        portal_mode = appearance.get_portal_color_scheme()
+    except (appearance.AppearanceError, OSError, ValueError):
+        portal_mode = None
+    # XDG Settings portal: 1 = prefer dark, 2 = prefer light. If unavailable,
+    # use a neutral dark preview rather than preventing Settings from opening.
     return "light" if portal_mode == 2 else "dark"
 
 

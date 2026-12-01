@@ -420,6 +420,12 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(len(backups), 4)
         self.assertIn(original_style, [path.read_text(encoding="utf-8") for path in backups])
 
+    def test_system_theme_falls_back_when_appearance_backends_are_unavailable(self):
+        error = waybar.appearance.AppearanceError("GSettings is unavailable")
+        with patch.object(waybar.appearance, "get_mode", side_effect=error), \
+             patch.object(waybar.appearance, "get_portal_color_scheme", return_value=None):
+            self.assertEqual(waybar._resolved_theme("system"), "dark")
+
     def test_system_theme_generates_both_palette_variants_and_active_fallback(self):
         preferences = self.preferences(theme="system", font_size=16)
         with patch.object(waybar, "_resolved_theme", return_value="dark"):

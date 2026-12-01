@@ -32,6 +32,15 @@ class NotificationSettingsTests(unittest.TestCase):
                 notifications.normalize_preferences(dict(defaults,**{key:value}))
         with self.assertRaises(notifications.NotificationSettingsError):
             notifications.normalize_preferences(dict(defaults,shell_command="touch /tmp/no"))
+    def test_missing_wallpaper_palette_uses_neutral_grayscale_not_a_fixed_hue(self):
+        with patch.object(notifications.appearance, "get_effective_palette_mode", return_value="dark"), \
+             patch.object(notifications.appearance, "_load_wallpaper_palette", return_value=None):
+            palette = notifications._current_palette()
+        self.assertTrue(palette["fallback_used"])
+        for field in ("accent", "secondary"):
+            channels = [int(palette[field][index:index + 2], 16) for index in (1, 3, 5)]
+            self.assertLessEqual(max(channels) - min(channels), 5)
+
     def test_generated_css_uses_dynamic_palette_and_selected_style_values(self):
         prefs=dict(notifications.default_preferences(),corner_radius=20,border_width=2,padding=16,
                    font_size=15,spacing=10,background_opacity=.85)

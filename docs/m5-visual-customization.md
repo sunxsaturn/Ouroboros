@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.108.0 moves friendly audio-device name management into Settings → Audio and refreshes the Waybar visual system with original capsule-based light/dark themes. Alpha.107.3 introduced persistent aliases; Alpha.107.2 expanded Waybar Studio to 16 selectable modules. Exact-head Physical CI #46729995104 passed **351 tests** and all remaining checks on the physical Arch runner, including manifest/source validation, shell syntax, installer dry-runs, read-only host package baseline and wallpaper-session readiness. Live Waybar layout/audio popup review remains the final M5.107 acceptance gate; Settings startup confirmation and wallpaper rotation/cross-app visual acceptance remain separate gates.
+**Status:** Alpha.109.1 makes appearance-backend lookup non-fatal at startup, shows a diagnostic window if a page fails during activation, and writes constructor/startup errors to a private user-state log. Settings previews now derive their chromatic accents from the active wallpaper; the Notifications page uses neutral grayscale only when no valid active wallpaper palette exists. The user visually approved the current wallpaper/Waybar pairing, but that does not approve a permanent teal accent. Settings still requires a physical relaunch to verify the startup repair. Remaining M5 work includes the full Waybar gallery, optional audio meters/mute, advanced Hyprland monitor/input/keybinding editing, SwayNC cross-app visual acceptance and update apply/recovery.
 
 ## Product direction
 
