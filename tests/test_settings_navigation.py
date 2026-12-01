@@ -24,6 +24,8 @@ class SettingsNavigationTests(unittest.TestCase):
         self.assertEqual(waybar.state_title, "Core editor available")
         self.assertIn("installed-font selection", waybar.state_description.lower())
         self.assertIn("restore defaults", waybar.state_description.lower())
+        self.assertIn("left/center/right placement", waybar.state_description.lower())
+        self.assertIn("clock formats", waybar.state_description.lower())
         self.assertNotEqual(waybar.state_title, "Available")
         self.assertIn("not implemented", page_by_key("notifications").state_description.lower())
 
