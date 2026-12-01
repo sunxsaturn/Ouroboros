@@ -19,7 +19,7 @@ The Wallpaper application is separate from the central Settings app:
 ### Folder selection
 
 - Provide a graphical folder picker.
-- Store one or more explicitly selected local folders as user preferences.
+- Store one explicitly selected local folder at a time; the user can change that folder whenever they like.
 - Show the selected path, image count, availability and current image.
 - Support add/remove folder and rescan actions.
 - Recognize common image formats (PNG, JPEG, WebP, AVIF where the chosen decoder supports it).
