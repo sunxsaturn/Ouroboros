@@ -1,7 +1,7 @@
 # M2 — Physical Hardware Acceptance Record
 
 **Original record:** 0.1.0-alpha.15; updated 2026-11-30 under Alpha.70  
-**Acceptance state:** In progress; configuration and functional checks are recorded, external wake validation remains open.
+**Acceptance state:** In progress; configuration and functional checks are recorded. User confirmed successful Wake-on-LAN operation on 2026-11-30; dedicated OpenGL evidence and post-reinstall hardware revalidation remain.
 
 ## Verified on the physical workstation
 
@@ -17,20 +17,20 @@
 | Wired network | NetworkManager connected; wired Ethernet active; 1 Gb/s full duplex reported | PASS |
 | Bluetooth persistence | `bluetooth.service` reported enabled | PASS |
 | Wake-on-LAN persistence | `arch-hyprland-desktop-wol.service` reported enabled | PASS |
+| External Wake-on-LAN | User confirmed that wake from another device works on 2026-11-30 | PASS |
 | NIC WOL capability/configuration | `Supports Wake-on: pumbg`; `Wake-on: g` | PASS |
 | Allowlisted data volume | Explicitly allowlisted ext4 volume mounted; fstab verification reported no errors or warnings | PASS |
 
 
 ## Outstanding acceptance gate
 
-- **External magic-packet wake test:** Not yet performed. The NIC supports magic-packet wake and is configured for it, but successful wake from a second device has not been demonstrated. This test may require a deliberate sleep or shutdown transition; no such transition is authorized by this record.
 - **Clean-install validation:** Tracked under M1.1, not waived by this hardware record.
 - **OpenGL:** A dedicated `glxinfo` renderer report was not supplied and remains unverified. **VA-API:** Subsequently confirmed on 2026-11-30 using `vainfo`; the RX 6750 XT exposed the reported H.264/HEVC decode/encode, VP9 decode and AV1 decode profiles. AV1 encode was not reported.
 
 ## Safety and evidence boundaries
 
 - The hardware collector is read-only. It does not install packages, send network packets, change WOL, restart services, alter display/audio settings, or inspect storage.
-- No external WOL packet was sent and no power-state transition was performed.
+- The user confirmed that Wake-on-LAN works. This record does not claim an independently collected packet trace.
 - The protected `/mnt/storage` location was not inspected or modified.
 - Audio playback and microphone capture are user-confirmed functional tests, not inferred from device enumeration.
 - Device identifiers, network addresses and storage UUIDs are intentionally omitted from this public record.
@@ -47,4 +47,4 @@ The protected `/mnt/storage` path remains out of scope. The existing SATA wallpa
 
 ## Exit decision
 
-M2 remains **in progress** until an external magic-packet wake test is completed and recorded. The remaining evidence is narrowly scoped; GPU/Vulkan, display, keyboard, functional audio playback/capture, network link, allowlisted volume mount and WOL configuration/persistence have been confirmed.
+M2 remains **in progress** for a dedicated OpenGL renderer report and post-reinstall hardware revalidation. Wake-on-LAN is confirmed working by the user on 2026-11-30. GPU/Vulkan, display, keyboard, functional audio playback/capture, network link, allowlisted volume mount and WOL configuration/persistence have been confirmed in the recorded evidence.
