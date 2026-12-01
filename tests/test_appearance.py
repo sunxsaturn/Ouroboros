@@ -108,16 +108,18 @@ class AppearanceControllerTests(unittest.TestCase):
         qt_root.mkdir(parents=True)
         config_file = qt_root / "qt6ct.conf"
         config_file.write_text("[Appearance]\nicon_theme=Papirus\n\n[Interface]\nmenus_have_icons=true\n", encoding="utf-8")
+        state = {"files": {"qt6": {"exists": True, "content": "", "mode": 0o600, "last_written_sha256": ""}}}
         with patch.object(appearance.shutil, "which", return_value="/usr/bin/qt6ct"):
-            written = appearance._write_qt_palette("6", "dark", ROOT)
+            written = appearance._write_qt_palette("6", "dark", ROOT, "dark", state)
         self.assertTrue(written)
         value = config_file.read_text(encoding="utf-8")
         self.assertIn("icon_theme = Papirus", value)
         self.assertIn("menus_have_icons = true", value)
         self.assertIn("custom_palette = true", value)
         self.assertIn("arch-hyprland.conf", value)
-        palette = qt_root / "colors" / "arch-hyprland.conf"
+        palette = self.state / "arch-hyprland-desktop" / "generated" / "qt6ct" / "arch-hyprland.conf"
         self.assertTrue(palette.is_file())
+        self.assertEqual(palette.stat().st_mode & 0o777, 0o600)
         self.assertNotIn("#ffffb", palette.read_text(encoding="utf-8").lower())
 
 
