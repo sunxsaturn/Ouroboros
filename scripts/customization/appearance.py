@@ -126,6 +126,7 @@ def _user_files() -> dict[str, Path]:
         "qt5": config / "qt5ct" / "qt5ct.conf",
         "qt6": config / "qt6ct" / "qt6ct.conf",
         "fuzzel": config / "fuzzel" / "fuzzel.ini",
+        "waybar": config / "waybar" / "style.css",
     }
 
 
@@ -387,12 +388,20 @@ def _write_fuzzel_config(palette_mode: str, root: Path, state: dict[str, object]
     record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
 
 
+def _write_waybar_fallback_palette(palette_mode: str, root: Path, state: dict[str, object]) -> None:
+    path = _user_files()["waybar"]
+    record = _file_record(state, "waybar")
+    _ensure_managed_file_unchanged(path, record)
+    source = root / "config" / "waybar" / "themes" / f"{palette_mode}.css"
+    if not source.is_file() or source.is_symlink():
+        raise AppearanceError("The matching Waybar fallback palette is missing or unsafe.")
+    data = source.read_bytes()
+    _atomic_write(path, data, 0o600)
+    record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
+
+
 def _write_gtk3_settings(mode: str, palette_mode: str, state: dict[str, object]) -> None:
-    path = _user_files()["gtk3"]
-    if mode == "system":
-        _restore_user_file(path, state, "gtk3")
-        return
-    path = _safe_user_path(path)
+    path = _safe_user_path(_user_files()["gtk3"])
     record = _file_record(state, "gtk3")
     _ensure_managed_file_unchanged(path, record)
     parser = configparser.ConfigParser(interpolation=None)
@@ -423,21 +432,6 @@ def _write_qt_palette(version: str, palette_mode: str, root: Path, mode: str, st
     qt_root = _config_home() / tool
     config_path = qt_root / f"{tool}.conf"
     record = _file_record(state, f"qt{version}")
-    if mode == "system":
-        _restore_user_file(config_path, state, f"qt{version}")
-        generated = record.get("palette_path")
-        expected_hash = str(record.get("palette_sha256", ""))
-        if isinstance(generated, str) and generated and expected_hash:
-            palette_path = _safe_user_path(Path(generated))
-            if palette_path.is_symlink():
-                raise AppearanceError(f"Refusing a symlinked generated {tool} palette.")
-            if palette_path.exists():
-                current = palette_path.read_bytes()
-                if hashlib.sha256(current).hexdigest() == expected_hash:
-                    palette_path.unlink()
-            record["palette_path"] = ""
-            record["palette_sha256"] = ""
-        return True
 
     source = root / "config" / "qt-colors" / f"{palette_mode}.conf"
     if not source.is_file() or source.is_symlink():
@@ -557,6 +551,7 @@ def set_mode(mode: str, *, runner: RUNNER = subprocess.run, root: Path | None = 
         palette_mode = _apply_gsettings(mode, keys, state, runner)
         _write_gtk3_settings(mode, palette_mode, state)
         _write_fuzzel_config(palette_mode, project_root, state)
+        _write_waybar_fallback_palette(palette_mode, project_root, state)
         qt5 = _write_qt_palette("5", palette_mode, project_root, mode, state)
         qt6 = _write_qt_palette("6", palette_mode, project_root, mode, state)
         state["mode"] = mode
