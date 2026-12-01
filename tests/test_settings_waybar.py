@@ -110,6 +110,7 @@ class WaybarSettingsTests(unittest.TestCase):
 
     def test_modules_can_be_repositioned_or_hidden_without_losing_custom_modules(self):
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["custom/example"] = {"format": "Custom module"}
         config["modules-right"].append("custom/example")
         positions = dict(waybar.default_preferences()["module_positions"])
         positions.update({
@@ -122,6 +123,7 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(result["modules-left"], ["hyprland/workspaces", "memory"])
         self.assertEqual(result["modules-center"], ["clock", "custom/audio"])
         self.assertEqual(result["modules-right"], ["custom/example"])
+        self.assertEqual(result["custom/example"]["format"], "Custom module")
 
     def test_module_placement_reconciles_managed_entries_from_all_original_zones(self):
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
@@ -161,6 +163,17 @@ class WaybarSettingsTests(unittest.TestCase):
                 self.preferences(module_positions=positions),
                 fonts=FONTS, nerd_font=NERD_FONT,
             )
+
+    def test_config_renderer_refuses_invalid_module_placement_mapping(self):
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        for invalid in (
+            {"workspaces": "hidden"},
+            {"workspaces": "left", "clock": "center"},
+        ):
+            preferences = self.preferences()
+            preferences["module_positions"] = invalid
+            with self.assertRaises(waybar.WaybarSettingsError):
+                waybar._update_config(config, preferences)
 
     def test_duplicate_optional_module_is_rejected_without_rewriting(self):
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
