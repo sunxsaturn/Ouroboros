@@ -1,16 +1,16 @@
-# M6 — Local Wallpaper App, Rotation and Dynamic Desktop Palette
+# M6 — Wallpapers, Rotation and Dynamic Desktop Palette
 
-**Status:** Alpha.103 adds a scrollable user interface, paginated image thumbnails, click-to-apply previews and automatic first-image application after choosing a folder. Exact-head validation is pending; interactive live-session and visual acceptance remain separate gates.
+**Status — Alpha.109.4:** The Wallpapers app is deployed and the local-folder rotation/palette foundation is implemented. Exact-head Physical CI #474 passed 372 tests and the read-only host package/source check. The live readiness report supplied by the owner confirms 26 decoded images, a matching active-image palette and generated consumer files; visual acceptance currently covers only the active wallpaper/Waybar pair. A second wallpaper, one manual Next transition, one timed rotation and cross-application acceptance in the logged-in Hyprland session remain required.
 
 ## Product direction
 
-M6 adds one dedicated **Wallpaper** application. It works only with images the user already has and chooses manually.
+M6 adds one dedicated **Wallpapers** application. It works only with images the user already has and chooses manually.
 
 There is deliberately no online search, discovery engine, wallpaper scraper, automatic downloader, curated remote feed or AI-generated collection. The user selects a local folder; the application rotates images found inside that folder.
 
 The Wallpapers application is separate from the central Settings app:
 
-- **Wallpaper** owns folder selection, rotation, current image, interval and palette behavior.
+- **Wallpapers** owns folder selection, rotation, current image, interval and palette behavior.
 - **Settings** owns desktop-wide preferences and may show the selected wallpaper source or link to Wallpaper.
 - The wallpaper service is a user-level service/timer and runs only for the logged-in desktop user.
 
@@ -84,7 +84,7 @@ Wallpaper colors control accents and coordinated styling; the global System/Ligh
 
 ## Alpha.87 — local folder rotation and safe palette foundation
 
-The separate GTK4 Wallpapers application is deployed from the same installer bundle as Settings, but has its own desktop entry and owns only wallpaper behavior.
+The GTK4 Wallpapers application is deployed from the same installer bundle as Settings, but has its own desktop entry and owns only wallpaper behavior.
 
 - Select one existing local folder with a native folder picker. The scanner inspects only direct children; it never crawls home or unrelated disks.
 - Support PNG, JPEG, WebP, AVIF and GIF extensions when decoders are installed. Symlink files are skipped; decode failures are reported and another candidate is tried.
