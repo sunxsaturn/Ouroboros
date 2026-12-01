@@ -79,10 +79,18 @@ This is alpha evidence, not a production-release declaration.
 The operator confirmed that the deployed Hyprland configuration reloaded and the Arch Hyprland Control Center opened correctly from the fresh installation. This verifies the Control Center launch path on the new system. It does not substitute for the 15 individual application launch/integration checks, which remain in progress.
 
 
-## Subsequent M5 base-package follow-up — 2026-11-30
+## Subsequent M5 base-package follow-up — 2026-12-01
 
-The first complete Physical CI run after runner recovery passed manifest validation, all **259 automated tests**, application-source preflight, shell syntax, project-update journal checks, Control Center deployment dry-run and installer dry-runs. The final read-only live-host package check reported two packages from the updated 43-package base manifest missing on the workstation: `qt5ct` and `qt6ct`.
+The first complete Physical CI run after runner recovery passed manifest validation, all **259 automated tests**, application-source preflight, shell syntax, project-update journal checks, Control Center deployment dry-run and installer dry-runs. Its final read-only host check correctly identified two packages from the updated 43-package M5 base manifest that were absent: `qt5ct` and `qt6ct`.
 
-Both are official Arch `extra` repository packages. They provide the Qt 5 and Qt 6 configuration utilities used by the project's supported Qt appearance integration. This is a later M5 baseline extension beyond the 40-package manifest accepted on 2026-11-30; the original clean-install result remains historically accurate for that earlier manifest.
+The owner installed both from the official Arch `extra` repository using Pacman. Pacman also installed the required Qt 5 dependencies: `qt5-base`, `qt5-svg` and `qt5-translations`. No other manual package changes were needed for this acceptance issue.
 
-The CI check did not install packages or modify the workstation. The host package/source acceptance remains open until the owner installs the two declared official packages and the read-only Physical CI check passes. The protected `/mnt/storage` path was not accessed.
+The failed read-only host job was rerun after installation. **Physical CI run #375 passed on rerun**, including:
+- 259/259 automated tests.
+- 43/43 declared base packages installed, with none classified as foreign.
+- 11/11 native application packages installed from their declared official Arch repositories.
+- 4/4 Flathub fallback applications installed from the canonical Flathub source.
+- Base, complete application-set and unified-installer dry-runs remained plan-only.
+- All shell syntax, project journal, Control Center deployment and installer dry-run checks passed.
+
+The M5 43-package host baseline is therefore accepted on this physical Arch workstation. The original 40-package clean-install acceptance record above remains historically accurate for the earlier Alpha.71 manifest. No package, repository, service, mount, boot or desktop configuration changes were made by CI, and the protected `/mnt/storage` path was not accessed.
