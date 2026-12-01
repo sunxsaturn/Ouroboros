@@ -16,7 +16,8 @@ class PhysicalRunnerReconfigurationTests(unittest.TestCase):
         self.assertIn("/actions/runners/registration-token", source)
         self.assertIn("sha256sum --check --status", source)
         self.assertIn("unset REG_TOKEN", source)
-        self.assertIn("gh auth refresh", source)
+        self.assertIn("/proc/sys/kernel/hostname", source)
+        self.assertNotIn('hostname -s', source)
 
     def test_runner_has_restricted_identity_and_systemd_sandbox(self):
         source = SCRIPT.read_text(encoding="utf-8")
