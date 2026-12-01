@@ -11,6 +11,17 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from customization import appearance, audio  # noqa: E402
 
 
+CSS = """
+window, .customization-shell { background: @theme_bg_color; color: @theme_fg_color; }
+.title-2 { color: @theme_fg_color; font-weight: 700; }
+button { border-radius: 9px; min-height: 36px; padding: 5px 12px; }
+button:focus { outline: 2px solid #7567d6; outline-offset: 2px; }
+dropdown, combobox { border-radius: 8px; }
+separator { background: alpha(@theme_fg_color, 0.18); }
+.dim-label { color: alpha(@theme_fg_color, 0.72); }
+"""
+
+
 def _gtk():
     try:
         import gi
@@ -35,7 +46,15 @@ class CustomizationApplication:
         self.input_dropdown = None
         self.appearance_dropdown = None
         self.status = None
+        self.css_provider = None
         self.app.connect("activate", self.activate)
+
+    def Gdk_display(self):
+        from gi.repository import Gdk
+        display = Gdk.Display.get_default()
+        if display is None:
+            raise RuntimeError("No active Wayland display is available.")
+        return display
 
     def _label(self, text: str, title: bool = False):
         label = self.Gtk.Label(label=text, xalign=0, wrap=True)
@@ -60,7 +79,16 @@ class CustomizationApplication:
         self.window.set_title("Arch Hyprland Customization")
         self.window.set_default_size(720, 620)
 
+        display = self.Gdk_display()
+        provider = Gtk.CssProvider()
+        provider.load_from_string(CSS)
+        Gtk.StyleContext.add_provider_for_display(
+            display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        self.css_provider = provider
+
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        root.add_css_class("customization-shell")
         root.set_margin_top(24)
         root.set_margin_bottom(24)
         root.set_margin_start(28)
