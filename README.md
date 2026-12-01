@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Current version:** `0.1.0-alpha.80`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. One fresh physical clean-install and package/source acceptance run passed on 2026-11-30 (40/40 base packages and 15/15 applications); application runtime checks are progressing. M5 is being developed as one central Settings app plus a separate local-folder Wallpaper app in M6. The user confirmed Wake-on-LAN works; M2 still needs a dedicated OpenGL renderer report and post-reinstall hardware revalidation. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
+> **Current version:** `0.1.0-alpha.81`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. One fresh physical clean-install and package/source acceptance run passed on 2026-11-30 (40/40 base packages and 15/15 applications); application runtime checks are progressing. M5 is being developed as one central Settings app plus a separate local-folder Wallpaper app in M6. The user confirmed Wake-on-LAN works; M2 still needs a dedicated OpenGL renderer report and post-reinstall hardware revalidation. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
 
 ## Installation
 
