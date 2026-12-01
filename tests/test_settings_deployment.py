@@ -68,6 +68,8 @@ class SettingsDeploymentTests(unittest.TestCase):
             entry = home / ".local/share/applications/org.archhyprland.Settings.desktop"
             self.assertTrue(entry.is_file())
             self.assertIn("Arch Hyprland Settings", entry.read_text(encoding="utf-8"))
+            bundle = home / ".local/lib/arch-hyprland-desktop/settings/current/scripts/settings"
+            self.assertTrue((bundle / "navigation.py").is_file())
 
 
 if __name__ == "__main__":
