@@ -1,0 +1,32 @@
+import sys
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from settings.navigation import PAGES, page_by_key  # noqa: E402
+
+
+class SettingsNavigationTests(unittest.TestCase):
+    def test_settings_navigation_has_one_central_set_of_sections(self):
+        self.assertEqual(
+            [page.key for page in PAGES],
+            ["appearance", "waybar", "hyprland", "audio", "notifications", "updates"],
+        )
+        self.assertEqual(len({page.key for page in PAGES}), len(PAGES))
+        self.assertNotIn("customization", [page.key for page in PAGES])
+
+    def test_only_implemented_sections_are_marked_available(self):
+        available = {page.key for page in PAGES if page.state_title == "Available"}
+        self.assertEqual(available, {"appearance", "audio"})
+        self.assertIn("starter theme foundation", page_by_key("waybar").state_description.lower())
+        self.assertIn("not implemented", page_by_key("notifications").state_description.lower())
+
+    def test_unknown_settings_page_is_rejected(self):
+        with self.assertRaises(KeyError):
+            page_by_key("shell-command")
+
+
+if __name__ == "__main__":
+    unittest.main()
