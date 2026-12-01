@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shlex
 import shutil
+import signal
 import stat
 import sys
 import tempfile
@@ -108,6 +109,32 @@ def _desktop_quote(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def reload_waybar() -> None:
+    """Ask Waybar to reload its user config without touching PipeWire services."""
+    pgrep = shutil.which("pgrep")
+    if not pgrep:
+        return
+    try:
+        result = subprocess.run(
+            [pgrep, "-x", "waybar"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return
+    if result.returncode not in (0, 1):
+        return
+    for value in result.stdout.splitlines():
+        value = value.strip()
+        if value.isdigit():
+            try:
+                os.kill(int(value), signal.SIGUSR2)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+
 def deploy(project_root: Path, home: Path) -> dict[str, Path]:
     if os.geteuid() == 0:
         raise DeploymentError("Run Customization deployment as the normal desktop user, never as root.")
@@ -204,8 +231,11 @@ def deploy(project_root: Path, home: Path) -> dict[str, Path]:
     print(f"Installed Waybar configuration and theme files: {waybar_root}")
     for name, backup in backups.items():
         print(f"Preserved existing {name}: {backup}")
-    print("Audio switching uses the current PipeWire/WirePlumber session; no service is restarted.")
-    print("Appearance changes are per-user; Qt applications may need to be restarted.")
+    reload_waybar()
+    print("Audio switching uses the current PipeWire/WirePlumber session; no audio service is restarted.")
+    print("Waybar was asked to reload its own configuration; PipeWire streams were not restarted.")
+    print("Appearance changes are per-user; Waybar follows the XDG portal appearance preference.")
+    print("Qt applications may need to be restarted after theme changes.")
     return {"release": release, "desktop": desktop_path, "waybar": waybar_root}
 
 
