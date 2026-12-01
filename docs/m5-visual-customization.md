@@ -1,6 +1,6 @@
 # M5 — Visual Customization and Unified Application Appearance
 
-**Status:** Scope approved; implementation not started  
+**Status:** Alpha.74 implementation in progress; CI and physical acceptance pending  
 **Target:** Arch Linux + Hyprland, one fixed workstation installation  
 **Design principle:** One coherent desktop identity, with the strongest reliable cross-application synchronization the Linux application/toolkit ecosystem permits.
 
@@ -103,8 +103,8 @@ This feature is separate from theme propagation and has its own runtime acceptan
 
 ## Acceptance checklist
 
-- [ ] One persisted System / Light / Dark setting exists and survives a new session.
-- [ ] The XDG portal reports the expected standardized color-scheme value.
+- [x] One persisted System / Light / Dark preference is implemented with private per-user state; physical persistence verification remains pending.
+- [x] The controller reads back the standardized XDG portal color-scheme value; physical portal verification remains pending.
 - [ ] GTK 3 and GTK 4 variants follow the global setting.
 - [ ] Qt 5 and Qt 6 representative apps follow or have documented app-level exceptions.
 - [ ] Electron/Chromium and Flatpak representatives follow or have documented app-level exceptions.
@@ -113,8 +113,24 @@ This feature is separate from theme propagation and has its own runtime acceptan
 - [ ] Light/dark contrast, keyboard focus, text readability and reduced-motion/accessibility behavior are checked.
 - [ ] No yellow/orange/brown is introduced into project-owned palettes.
 - [ ] The Control Center remains read-only.
-- [ ] The Waybar audio input/output selector passes its independent routing tests.
+- [x] Waybar audio input/output selector and isolated routing tests are implemented; physical routing acceptance remains pending.
 - [ ] Unsupported applications and restart requirements are documented honestly.
+
+## Alpha.74 first implementation
+
+The first implementation is now present on the M5 branch:
+
+- A separate GTK4 Customization application provides System / Light / Dark appearance controls and playback-output/microphone selectors. The existing Control Center is unchanged and remains read-only.
+- The appearance controller stores the user's original GSettings and GTK3/Qt configuration snapshots in a private mode-0600 file under XDG state. It changes the GNOME desktop color-scheme preference, configures GTK3 preference files, and writes Qt5/Qt6 custom palettes where the respective official platform-theme tools are available. Switching to System restores only files still matching the hash last written by this controller; if a user edited a managed file independently, the controller refuses to overwrite that edit.
+- Generated Qt palettes live under the private XDG state directory, not in user-owned theme folders. Existing qt5ct/qt6ct configuration sections are preserved. Qt platform themes are selected using the supported `QT_QPA_PLATFORMTHEME=qt5ct:qt6ct` fallback syntax for the Hyprland session.
+- Waybar now has an audio status module and a Fuzzel two-stage device picker. It enumerates current PipeWire/WirePlumber sinks and sources with `wpctl list audio sinks/sources`, validates a selected ID against the live list, calls `wpctl set-default`, and verifies the new default. It does not restart PipeWire/WirePlumber or change defaults during installation.
+- Waybar receives paired `style-light.css` and `style-dark.css` files. It chooses based on the XDG portal appearance preference and watches stylesheet changes. The deployer reloads Waybar's own configuration after installing the new module; no audio service is restarted.
+- The unified installer includes a plan-only deployment preview and deploys the Customization menu entry and Waybar files as the final user-level stage. Existing regular Waybar files and the desktop entry are preserved as timestamped backups.
+- Official Arch base packages added for this layer: `gsettings-desktop-schemas`, `qt5ct` and `qt6ct`. No AUR or third-party repository is used.
+
+The first test layer covers PipeWire list parsing, stale-device rejection, default selection verification, appearance persistence, portal value parsing, rollback on partial theme failure, Qt configuration preservation, protected-path refusal and user-local deployment backups. **These tests have not yet been run on the post-reinstall physical workstation.** The current self-hosted runner must be restored before Physical CI can provide a result.
+
+Limitations remain intentional: applications need to support the portal/toolkit integration, Qt applications generally need a restart, Qt Quick/custom-rendered applications may ignore QPalette, and the selector changes default devices for new routing decisions rather than forcibly moving every already-running stream.
 
 ## Technical references
 
