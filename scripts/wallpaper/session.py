@@ -332,9 +332,6 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
         "SwayNC": shutil.which("swaync-client", path="/usr/bin:/bin") is None,
         "Fuzzel": shutil.which("fuzzel", path="/usr/bin:/bin") is None,
     }
-    markers = {
-        "Waybar": accent[1:] in accent and "wallpaper palette" in " ".join([]),  # set below
-    }
     expected = {
         "Waybar": accent,
         "GTK 3": f"@define-color accent_bg_color {accent};",
