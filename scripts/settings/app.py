@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from settings import appearance, audio, navigation  # noqa: E402
+from settings import appearance, audio, navigation, waybar  # noqa: E402
 
 
 CSS = """
@@ -55,6 +55,24 @@ class SettingsApplication:
         self.status = None
         self.css_provider = None
         self.stack = None
+        self.waybar_fonts = list(waybar.available_fonts())
+        self.waybar_nerd_font = waybar.available_nerd_font()
+        self.waybar_controls = {}
+        self.waybar_preview = None
+        self.waybar_preview_css = None
+        self.waybar_load_error = ""
+        try:
+            if self.waybar_fonts:
+                self.waybar_preferences = waybar.load_preferences(
+                    fonts=self.waybar_fonts,
+                    nerd_font=self.waybar_nerd_font,
+                )
+            else:
+                self.waybar_preferences = waybar.default_preferences()
+                self.waybar_load_error = "Fontconfig did not report a supported installed font; applying Waybar settings is disabled."
+        except waybar.WaybarSettingsError as exc:
+            self.waybar_preferences = waybar.default_preferences()
+            self.waybar_load_error = str(exc)
         self.app.connect("activate", self.activate)
 
     def _display(self):
@@ -157,14 +175,244 @@ class SettingsApplication:
         ))
         return page
 
+    def _build_waybar_page(self):
+        Gtk = self.Gtk
+        page = self._page_shell(
+            "Waybar Studio",
+            "Adjust the panel layout, typography and optional status modules. The preview is local to this window; Apply writes a validated user configuration.",
+        )
+        layout = self._card(
+            "Panel layout",
+            "Choose where the panel sits, its thickness and the space between modules.",
+        )
+        grid = Gtk.Grid(column_spacing=16, row_spacing=10)
+        grid.set_hexpand(True)
+        specs = (
+            ("Theme", "theme", ("Follow system", "Light", "Dark")),
+            ("Position", "position", ("Top", "Bottom", "Left", "Right")),
+        )
+        for row_index, (label, key, values) in enumerate(specs):
+            control = Gtk.DropDown.new_from_strings(list(values))
+            control.set_hexpand(True)
+            grid.attach(self._label(label), 0, row_index, 1, 1)
+            grid.attach(control, 1, row_index, 1, 1)
+            self.waybar_controls[key] = control
+        self.waybar_controls["thickness"] = Gtk.SpinButton.new_with_range(24, 80, 1)
+        self.waybar_controls["spacing"] = Gtk.SpinButton.new_with_range(0, 32, 1)
+        for row_index, (label, key) in enumerate((("Thickness", "thickness"), ("Module spacing", "spacing")), start=2):
+            control = self.waybar_controls[key]
+            control.set_hexpand(True)
+            grid.attach(self._label(label), 0, row_index, 1, 1)
+            grid.attach(control, 1, row_index, 1, 1)
+        layout.append(grid)
+        page.append(layout)
+
+        typography = self._card(
+            "Typography and icons",
+            "Only a short list of fonts reported as installed by fontconfig is offered. Nerd Font glyphs are available only when a Symbols Nerd Font is installed.",
+        )
+        font_grid = Gtk.Grid(column_spacing=16, row_spacing=10)
+        font_grid.set_hexpand(True)
+        self.waybar_controls["font_family"] = Gtk.DropDown.new_from_strings(
+            self.waybar_fonts if self.waybar_fonts else ["No supported installed font"]
+        )
+        self.waybar_controls["font_family"].set_sensitive(bool(self.waybar_fonts))
+        self.waybar_controls["font_size"] = Gtk.SpinButton.new_with_range(9, 24, 1)
+        icon_options = ["Text", "Nerd Font"] if self.waybar_nerd_font else ["Text"]
+        self.waybar_controls["icon_style"] = Gtk.DropDown.new_from_strings(icon_options)
+        for row_index, (label, key) in enumerate((
+            ("Installed font", "font_family"),
+            ("Font size", "font_size"),
+            ("Icon style", "icon_style"),
+        )):
+            control = self.waybar_controls[key]
+            control.set_hexpand(True)
+            font_grid.attach(self._label(label), 0, row_index, 1, 1)
+            font_grid.attach(control, 1, row_index, 1, 1)
+        typography.append(font_grid)
+        page.append(typography)
+
+        modules = self._card(
+            "Optional modules",
+            "CPU, memory and the system tray can be hidden or shown. Workspaces, clock and the project audio selector stay enabled.",
+        )
+        self.waybar_controls["show_cpu"] = Gtk.CheckButton.new_with_label("Show CPU usage")
+        self.waybar_controls["show_memory"] = Gtk.CheckButton.new_with_label("Show memory usage")
+        self.waybar_controls["show_tray"] = Gtk.CheckButton.new_with_label("Show system tray")
+        for key in ("show_cpu", "show_memory", "show_tray"):
+            modules.append(self.waybar_controls[key])
+        page.append(modules)
+
+        preview = self._card(
+            "Preview",
+            "This sample updates in the Settings window. It does not modify the running panel until Apply is selected.",
+        )
+        self.waybar_preview = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.waybar_preview.add_css_class("waybar-preview")
+        self.waybar_preview.set_hexpand(True)
+        preview.append(self.waybar_preview)
+        page.append(preview)
+
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        actions.append(self._button("Preview", self.preview_waybar))
+        apply_button = self._button("Apply", self.apply_waybar)
+        apply_button.set_sensitive(bool(self.waybar_fonts))
+        actions.append(apply_button)
+        actions.append(self._button("Restore defaults", self.restore_waybar_defaults))
+        page.append(actions)
+        page.append(self._label(
+            "Apply preserves dated backups of the existing Waybar config, stylesheet and saved preferences. The app validates its supported JSON config before writing and asks an already-running Waybar to reload; it never restarts PipeWire or moves audio streams.",
+            css_class="settings-status",
+        ))
+        if self.waybar_load_error:
+            page.append(self._label(f"Saved preferences could not be loaded: {self.waybar_load_error}", css_class="settings-status"))
+        self._set_waybar_controls(self.waybar_preferences)
+        self.preview_waybar()
+        return page
+
+    def _set_waybar_controls(self, preferences):
+        controls = self.waybar_controls
+        selections = {
+            "theme": {"system": 0, "light": 1, "dark": 2},
+            "position": {"top": 0, "bottom": 1, "left": 2, "right": 3},
+            "icon_style": {"text": 0, "nerd": 1},
+        }
+        for key, mapping in selections.items():
+            if key in controls:
+                controls[key].set_selected(mapping.get(str(preferences[key]), 0))
+        if "font_family" in controls and self.waybar_fonts:
+            controls["font_family"].set_selected(
+                self.waybar_fonts.index(preferences["font_family"])
+                if preferences["font_family"] in self.waybar_fonts else 0
+            )
+        for key in ("thickness", "spacing", "font_size"):
+            if key in controls:
+                controls[key].set_value(float(preferences[key]))
+        for key in ("show_cpu", "show_memory", "show_tray"):
+            if key in controls:
+                controls[key].set_active(bool(preferences[key]))
+
+    def _read_waybar_controls(self):
+        controls = self.waybar_controls
+        selected = {
+            "theme": ("system", "light", "dark"),
+            "position": ("top", "bottom", "left", "right"),
+            "icon_style": ("text", "nerd") if self.waybar_nerd_font else ("text",),
+        }
+        values = {}
+        for key, choices in selected.items():
+            index = controls[key].get_selected()
+            if index >= len(choices):
+                raise waybar.WaybarSettingsError(f"Choose a valid {key.replace('_', ' ')}.")
+            values[key] = choices[index]
+        font_index = controls["font_family"].get_selected()
+        if not self.waybar_fonts or font_index >= len(self.waybar_fonts):
+            raise waybar.WaybarSettingsError("No supported installed font is available.")
+        values["font_family"] = self.waybar_fonts[font_index]
+        for key in ("thickness", "spacing", "font_size"):
+            values[key] = controls[key].get_value_as_int()
+        for key in ("show_cpu", "show_memory", "show_tray"):
+            values[key] = controls[key].get_active()
+        return waybar.normalize_preferences(
+            values,
+            fonts=self.waybar_fonts,
+            nerd_font=self.waybar_nerd_font,
+        )
+
+    def preview_waybar(self, *_args):
+        if self.waybar_preview is None:
+            return
+        try:
+            preferences = self._read_waybar_controls()
+            theme = waybar._resolved_theme(str(preferences["theme"]))
+        except (waybar.WaybarSettingsError, OSError, ValueError) as exc:
+            self._update_status(f"Waybar preview unavailable: {exc}")
+            return
+        Gtk = self.Gtk
+        vertical = preferences["position"] in {"left", "right"}
+        self.waybar_preview.set_orientation(
+            Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL
+        )
+        self.waybar_preview.set_spacing(int(preferences["spacing"]))
+        child = self.waybar_preview.get_first_child()
+        while child is not None:
+            following = child.get_next_sibling()
+            self.waybar_preview.remove(child)
+            child = following
+        labels = ["1   2   3", "Tue 01 Dec  18:30"]
+        if preferences["show_cpu"]:
+            labels.append(" 24%" if preferences["icon_style"] == "nerd" else "CPU 24%")
+        if preferences["show_memory"]:
+            labels.append(" 41%" if preferences["icon_style"] == "nerd" else "RAM 41%")
+        labels.append("Audio")
+        if preferences["show_tray"]:
+            labels.append("Tray")
+        for index, value in enumerate(labels):
+            label = Gtk.Label(label=value)
+            label.add_css_class("waybar-preview-item")
+            if index == 0:
+                label.add_css_class("waybar-preview-workspaces")
+            if value == "Audio":
+                label.add_css_class("waybar-preview-audio")
+            self.waybar_preview.append(label)
+        backgrounds = {
+            "dark": ("#0a0e1b", "#edf1ff", "#1a2240", "#8d82e8"),
+            "light": ("#f4f7fd", "#182238", "#e7e9fa", "#6257ad"),
+        }
+        background, foreground, surface, accent = backgrounds[theme]
+        font_family = preferences["font_family"]
+        font_size = int(preferences["font_size"])
+        css = (
+            f'.waybar-preview {{ background: {background}; color: {foreground}; '
+            f'border: 1px solid {accent}; border-radius: 8px; padding: 10px; '
+            f'font-family: "{font_family}"; font-size: {font_size}px; }} '
+            f'.waybar-preview-item {{ padding: 4px 8px; }} '
+            f'.waybar-preview-workspaces {{ background: {surface}; border-radius: 6px; }} '
+            f'.waybar-preview-audio {{ color: {accent}; }}'
+        )
+        if self.waybar_preview_css is None:
+            self.waybar_preview_css = Gtk.CssProvider()
+            Gtk.StyleContext.add_provider_for_display(
+                self._display(), self.waybar_preview_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1
+            )
+        self.waybar_preview_css.load_from_string(css)
+        self._update_status(
+            f"Waybar preview: {theme.title()} palette, {preferences['position']} position, "
+            f"{preferences['thickness']} px thickness, {font_family} {font_size} px."
+        )
+
+    def apply_waybar(self, *_args):
+        try:
+            preferences = self._read_waybar_controls()
+            result = waybar.apply_settings(
+                preferences,
+                root=ROOT,
+                fonts=self.waybar_fonts,
+                nerd_font=self.waybar_nerd_font,
+            )
+            self.waybar_preferences = preferences
+            reload_message = "Waybar reloaded." if result["reloaded"] else "Saved; Waybar will use these settings when next started."
+            self._update_status(
+                f"Waybar settings applied ({result['theme']} palette, {result['position']} position). {reload_message}"
+            )
+        except (waybar.WaybarSettingsError, OSError, ValueError) as exc:
+            self._update_status(f"Waybar settings were not applied: {exc}")
+
+    def restore_waybar_defaults(self, *_args):
+        preferences = waybar.default_preferences()
+        if self.waybar_fonts:
+            preferences["font_family"] = self.waybar_fonts[0]
+        if not self.waybar_fonts:
+            self._update_status("Restore defaults is unavailable until fontconfig reports an installed supported font.")
+            return
+        self._set_waybar_controls(preferences)
+        self.preview_waybar()
+        self.apply_waybar()
+
     def _build_placeholder_page(self, spec):
         page = self._page_shell(spec.title, spec.description)
         card = self._card(spec.state_title, spec.state_description)
-        if spec.key == "waybar":
-            card.append(self._label(
-                "The current branch supplies starter light/dark styles and the live audio module. Theme selection, panel layouts, module visibility/order, icon styles, installed-font selection and font size belong to the next Waybar Studio slice."
-            ))
-        elif spec.key == "hyprland":
+        if spec.key == "hyprland":
             card.append(self._label(
                 "The next Hyprland Studio slice will split defaults, themes, hardware settings and user overrides into validated modules. Applying changes must keep a last-known-good configuration and support rollback."
             ))
@@ -220,6 +468,8 @@ class SettingsApplication:
         for spec in navigation.PAGES:
             if spec.key == "appearance":
                 child = self._build_appearance_page()
+            elif spec.key == "waybar":
+                child = self._build_waybar_page()
             elif spec.key == "audio":
                 child = self._build_audio_page()
             else:
