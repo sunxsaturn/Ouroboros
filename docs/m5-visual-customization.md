@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.100 adds four curated Waybar layout presets (Balanced, Compact, Metrics, Minimal) and four managed-module ordering profiles inside Settings, with schema-3 preference migration. Alpha.99 Hyprland animation presets (Balanced, Expressive and Reduced motion) remain part of the same Settings release train. Exact-head Physical CI **#429 passed on commit 265352e061b057ddefd0d1b52866976bb135969b** with **328 automated tests**, application preflight, shell validation, journal/deployment dry-runs and read-only workstation verification. The live-session probe reports no interactive Wayland runtime on the runner, so graphical acceptance remains pending.
+**Status:** Alpha.100 adds four curated Waybar layout presets (Balanced, Compact, Metrics, Minimal) and four managed-module ordering profiles inside Settings, with schema-3 preference migration. The first exact-head run #431 exposed one stale navigation-description assertion; the new order/preset tests all passed. Exact-head CI and live graphical acceptance remain pending.
 
 ## Product direction
 
