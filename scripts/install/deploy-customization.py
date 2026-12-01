@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Safely deploy user-local Waybar and Customization application files."""
+"""Safely deploy user-local Waybar and Settings application files."""
 from __future__ import annotations
 
 import hashlib
@@ -14,10 +14,10 @@ import tempfile
 from datetime import datetime, timezone
 
 SOURCE_FILES = (
-    "scripts/customization/__init__.py",
-    "scripts/customization/audio.py",
-    "scripts/customization/appearance.py",
-    "scripts/customization/app.py",
+    "scripts/settings/__init__.py",
+    "scripts/settings/audio.py",
+    "scripts/settings/appearance.py",
+    "scripts/settings/app.py",
     "config/waybar/config.jsonc",
     "config/waybar/themes/dark.css",
     "config/waybar/themes/light.css",
@@ -26,8 +26,8 @@ SOURCE_FILES = (
     "config/fuzzel/themes/dark.ini",
     "config/fuzzel/themes/light.ini",
 )
-APP_ID = "org.archhyprland.Customization"
-INSTALL_RELATIVE = Path(".local/lib/arch-hyprland-desktop/customization")
+APP_ID = "org.archhyprland.Settings"
+INSTALL_RELATIVE = Path(".local/lib/arch-hyprland-desktop/settings")
 DESKTOP_RELATIVE = Path(".local/share/applications") / f"{APP_ID}.desktop"
 
 
@@ -48,19 +48,19 @@ def _home() -> Path:
 def _safe_path(path: Path, home: Path) -> Path:
     absolute = Path(os.path.abspath(path))
     if absolute == home or home not in absolute.parents:
-        raise DeploymentError("Refusing a customization path outside the user's home.")
+        raise DeploymentError("Refusing a settings path outside the user's home.")
     current = home
     for part in absolute.relative_to(home).parts:
         current = current / part
         if current.is_symlink():
-            raise DeploymentError(f"Refusing a symlink in the customization path: {current}")
+            raise DeploymentError(f"Refusing a symlink in the settings path: {current}")
         if current.exists() and not current.is_dir() and current != absolute:
-            raise DeploymentError(f"A customization path component is not a directory: {current}")
+            raise DeploymentError(f"A settings path component is not a directory: {current}")
     resolved = absolute.resolve(strict=False)
     if resolved == Path("/mnt/storage") or Path("/mnt/storage") in resolved.parents:
         raise DeploymentError("Refusing to access or modify the protected /mnt/storage path.")
     if resolved == home or home not in resolved.parents:
-        raise DeploymentError("Refusing a customization path outside the user's home.")
+        raise DeploymentError("Refusing a settings path outside the user's home.")
     return absolute
 
 
@@ -69,10 +69,10 @@ def _source_bytes(project_root: Path, relative: str) -> bytes:
     try:
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode):
-            raise DeploymentError(f"A customization source is not a regular file: {relative}")
+            raise DeploymentError(f"A settings source is not a regular file: {relative}")
         return path.read_bytes()
     except OSError as exc:
-        raise DeploymentError(f"A required customization source is unavailable: {relative}") from exc
+        raise DeploymentError(f"A required settings source is unavailable: {relative}") from exc
 
 
 def _atomic_write(path: Path, data: bytes, home: Path, mode: int = 0o644) -> Path | None:
@@ -139,7 +139,7 @@ def reload_waybar() -> None:
 
 def deploy(project_root: Path, home: Path) -> dict[str, Path]:
     if os.geteuid() == 0:
-        raise DeploymentError("Run Customization deployment as the normal desktop user, never as root.")
+        raise DeploymentError("Run Settings deployment as the normal desktop user, never as root.")
     home = home.resolve(strict=True)
     config_home_value = os.environ.get("XDG_CONFIG_HOME")
     config_home = Path(config_home_value) if config_home_value else home / ".config"
@@ -163,7 +163,7 @@ def deploy(project_root: Path, home: Path) -> dict[str, Path]:
     release = releases / version
     _safe_path(release, home)
     if not release.exists():
-        staging = Path(tempfile.mkdtemp(prefix=".customization-", dir=releases))
+        staging = Path(tempfile.mkdtemp(prefix=".settings-", dir=releases))
         try:
             for relative, data in payload.items():
                 target = staging / relative
@@ -178,15 +178,15 @@ def deploy(project_root: Path, home: Path) -> dict[str, Path]:
             shutil.rmtree(staging, ignore_errors=True)
             raise
     elif not release.is_dir() or release.is_symlink():
-        raise DeploymentError("The versioned Customization release path is unsafe.")
+        raise DeploymentError("The versioned Settings release path is unsafe.")
 
     current = install_root / "current"
     if current.is_symlink():
         target = current.resolve(strict=False)
         if target.parent != releases.resolve(strict=True):
-            raise DeploymentError("The existing Customization pointer targets an unexpected location.")
+            raise DeploymentError("The existing Settings pointer targets an unexpected location.")
     elif current.exists():
-        raise DeploymentError("The existing Customization pointer is not a symlink.")
+        raise DeploymentError("The existing Settings pointer is not a symlink.")
     temporary_link = install_root / f".current-{os.getpid()}"
     try:
         temporary_link.symlink_to(Path("releases") / version)
@@ -212,24 +212,24 @@ def deploy(project_root: Path, home: Path) -> dict[str, Path]:
         if backup:
             backups[name] = backup
 
-    app_path = current / "scripts/customization/app.py"
+    app_path = current / "scripts/settings/app.py"
     desktop = (
         "[Desktop Entry]\n"
         "Version=1.0\n"
         "Type=Application\n"
-        "Name=Arch Hyprland Customization\n"
-        "Comment=Global appearance and audio device settings\n"
+        "Name=Arch Hyprland Settings\n"
+        "Comment=Desktop, appearance, Waybar and audio settings\n"
         f"Exec={_desktop_quote(sys.executable)} {_desktop_quote(str(app_path))}\n"
         "Terminal=false\n"
         "StartupNotify=true\n"
         "Categories=Settings;DesktopSettings;\n"
-        "Icon=preferences-desktop-theme\n"
+        "Icon=preferences-system\n"
         f"StartupWMClass={APP_ID}\n"
     )
     backup = _atomic_write(desktop_path, desktop.encode("utf-8"), home)
     if backup:
         backups["desktop-entry"] = backup
-    print(f"Installed Customization application menu entry: {desktop_path}")
+    print(f"Installed Settings application menu entry: {desktop_path}")
     print(f"Installed Waybar configuration and theme files: {waybar_root}")
     for name, backup in backups.items():
         print(f"Preserved existing {name}: {backup}")
@@ -243,11 +243,11 @@ def deploy(project_root: Path, home: Path) -> dict[str, Path]:
 
 def main() -> int:
     if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] != "--dry-run"):
-        print("Usage: deploy-customization.py [--dry-run]", file=sys.stderr)
+        print("Usage: deploy-settings.py [--dry-run]", file=sys.stderr)
         return 2
     try:
         if os.geteuid() == 0:
-            raise DeploymentError("Run Customization deployment as the normal desktop user.")
+            raise DeploymentError("Run Settings deployment as the normal desktop user.")
         root = Path(__file__).resolve().parents[2]
         for relative in SOURCE_FILES:
             _source_bytes(root, relative)
@@ -258,7 +258,7 @@ def main() -> int:
             raise DeploymentError("XDG_CONFIG_HOME must be an absolute path.")
         config_home = _safe_path(config_home, home)
         if len(sys.argv) == 2:
-            print("PLAN ONLY — deploy the user-level Customization interface and Waybar audio selector.")
+            print("PLAN ONLY — deploy the user-level Settings interface and Waybar audio selector.")
             print(f"Application bundle: {home / INSTALL_RELATIVE}")
             print(f"Waybar files: {config_home / 'waybar'}")
             print(f"Desktop entry: {home / DESKTOP_RELATIVE}")
@@ -268,7 +268,7 @@ def main() -> int:
         deploy(root, home)
         return 0
     except (OSError, DeploymentError, UnicodeError) as exc:
-        print(f"Customization deployment failed: {exc}", file=sys.stderr)
+        print(f"Settings deployment failed: {exc}", file=sys.stderr)
         return 1
 
 
