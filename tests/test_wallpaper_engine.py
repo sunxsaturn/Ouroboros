@@ -53,6 +53,8 @@ class WallpaperEngineTests(unittest.TestCase):
         self.assertEqual(calls[0][:4],["systemctl","--user","start","arch-hyprland-awww.service"])
         self.assertEqual(calls[1][:2],["awww","img"]); self.assertFalse(engine.preferences_path(self.home).exists())
     def test_due_timer_changes_wallpaper_and_its_accent_palette_together(self):
+        import json
+
         first = self.folder / "01-red.png"
         second = self.folder / "02-blue.png"
         first.write_bytes(b"red image placeholder")
@@ -73,11 +75,14 @@ class WallpaperEngineTests(unittest.TestCase):
         )
         next_palette = engine.palette_from_pixels([(30, 80, 220)] * 10, "dark", str(second))
         calls = []
+
         def runner(argv):
             calls.append(argv)
-        with patch.object(engine, "extract_palette", return_value=next_palette), \\
-             patch.object(engine.waybar_settings, "apply_wallpaper_palette") as apply_palette:
-            changed = engine.tick(self.home, now=900, runner=runner)
+
+        with patch.object(engine, "extract_palette", return_value=next_palette):
+            with patch.object(engine.waybar_settings, "apply_wallpaper_palette") as apply_palette:
+                changed = engine.tick(self.home, now=900, runner=runner)
+
         self.assertTrue(changed)
         saved = engine.load_preferences(self.home)
         self.assertEqual(saved["current"], str(second))
