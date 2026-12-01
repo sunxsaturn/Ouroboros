@@ -18,6 +18,33 @@ class PhysicalRunnerReconfigurationTests(unittest.TestCase):
         self.assertIn("unset REG_TOKEN", source)
         self.assertIn("/proc/sys/kernel/hostname", source)
         self.assertNotIn('hostname -s', source)
+        self.assertGreaterEqual(source.count('cd "$RUNNER_DIR"'), 2)
+
+    def test_runner_service_recovery_is_resume_only_and_sandboxed(self):
+        helper = ROOT / "scripts" / "ci" / "complete-physical-runner-service.sh"
+        result = subprocess.run(["bash", "-n", str(helper)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        source = helper.read_text(encoding="utf-8")
+        for setting in (
+            'RUNNER_USER="arch-hyprland-ci"',
+            'RUNNER_DIR="/opt/arch-hyprland-desktop-runner"',
+            '[[ -f "$RUNNER_DIR/.runner" && -f "$RUNNER_DIR/.credentials" ]]',
+            'cd "$RUNNER_DIR"',
+            './svc.sh install "$RUNNER_USER"',
+            'NoNewPrivileges=true',
+            'PrivateDevices=true',
+            'PrivateTmp=true',
+            'ProtectSystem=strict',
+            'ProtectHome=true',
+            'CapabilityBoundingSet=',
+            'InaccessiblePaths=-/mnt/storage',
+            'registration token',
+        ):
+            with self.subTest(setting=setting):
+                self.assertIn(setting, source)
+        self.assertNotIn('/actions/runners/registration-token', source)
+        self.assertNotIn('config.sh --unattended', source)
+        self.assertNotIn('rm -rf', source)
 
     def test_runner_has_restricted_identity_and_systemd_sandbox(self):
         source = SCRIPT.read_text(encoding="utf-8")
