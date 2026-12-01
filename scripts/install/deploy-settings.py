@@ -48,6 +48,9 @@ def _home() -> Path:
 
 def _safe_path(path: Path, home: Path) -> Path:
     absolute = Path(os.path.abspath(path))
+    protected = Path("/mnt/storage")
+    if absolute == protected or protected in absolute.parents:
+        raise DeploymentError("Refusing to access or modify the protected /mnt/storage path.")
     if absolute == home or home not in absolute.parents:
         raise DeploymentError("Refusing a settings path outside the user's home.")
     current = home
