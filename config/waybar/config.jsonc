@@ -3,6 +3,7 @@
   "position": "top",
   "height": 36,
   "spacing": 8,
+  "reload_style_on_change": true,
   "modules-left": ["hyprland/workspaces"],
   "modules-center": ["clock"],
   "modules-right": ["cpu", "memory", "custom/audio", "tray"],
