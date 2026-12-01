@@ -13,7 +13,6 @@ ADDITIONAL_PACKAGES = {
 }
 CUSTOMIZATION_PACKAGES = {
     "gsettings-desktop-schemas",
-    "gnome-themes-extra",
     "qt5ct",
     "qt6ct",
 }
