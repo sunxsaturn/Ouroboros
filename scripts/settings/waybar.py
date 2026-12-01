@@ -346,11 +346,16 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
             raise WaybarSettingsError(f"The existing Waybar {section} contains duplicate modules.")
         original_sections[section] = list(values)
     all_modules = [module for section in sections for module in original_sections[section]]
-    for key in ("workspaces", "clock", "audio"):
+    for key in MODULE_KEYS:
         module = MODULE_IDS[key]
-        if all_modules.count(module) != 1:
+        count = all_modules.count(module)
+        if key in {"workspaces", "clock", "audio"} and count != 1:
             raise WaybarSettingsError(
                 f"The existing Waybar config must retain exactly one {module} module; it was left unchanged."
+            )
+        if key in OPTIONAL_MODULES and count > 1:
+            raise WaybarSettingsError(
+                f"The existing Waybar config contains duplicate {module} modules; it was left unchanged."
             )
     positions = preferences["module_positions"]
     assert isinstance(positions, dict)
