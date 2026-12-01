@@ -69,7 +69,7 @@ class WallpaperEngineTests(unittest.TestCase):
         old_palette = engine.palette_from_pixels([(200, 30, 50)] * 10, "dark", str(first))
         engine._write(
             engine.palette_path(self.home),
-            (json.dumps(old_palette, sort_keys=True) + "\\n").encode(),
+            (json.dumps(old_palette, sort_keys=True) + "\n").encode(),
         )
         next_palette = engine.palette_from_pixels([(30, 80, 220)] * 10, "dark", str(second))
         calls = []
