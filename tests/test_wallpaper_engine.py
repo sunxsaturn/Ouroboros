@@ -1,0 +1,61 @@
+from pathlib import Path
+import os, random, sys, tempfile, unittest
+from unittest.mock import patch
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"scripts"))
+from wallpaper import engine  # noqa: E402
+
+class WallpaperEngineTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(); self.home=Path(self.tmp.name)/"home"; self.home.mkdir()
+        self.config=self.home/".config"; self.folder=self.home/"Wallpapers"; self.folder.mkdir()
+        self.env=patch.dict(os.environ,{"HOME":str(self.home),"XDG_CONFIG_HOME":str(self.config),
+             "WAYLAND_DISPLAY":"wayland-1","XDG_RUNTIME_DIR":str(self.home/"runtime")})
+        self.env.start(); self.addCleanup(self.env.stop)
+    def tearDown(self): self.tmp.cleanup()
+    def test_scan_direct_regular_images_only(self):
+        (self.folder/"one.png").write_bytes(b"x"); (self.folder/"two.JPG").write_bytes(b"x")
+        (self.folder/"note.txt").write_text("x"); nested=self.folder/"nested"; nested.mkdir()
+        (nested/"hidden.png").write_bytes(b"x"); (self.folder/"link.png").symlink_to(self.folder/"one.png")
+        self.assertEqual([p.name for p in engine.scan_folder(self.folder)],["one.png","two.JPG"])
+    def test_protected_storage_rejected_before_scan(self):
+        with self.assertRaises(engine.WallpaperError): engine.scan_folder("/mnt/storage/Wallpapers")
+    def test_invalid_interval_or_unknown_field_rejected(self):
+        for n in (60,299,86401,True):
+            with self.subTest(interval=n),self.assertRaises(engine.WallpaperError):
+                engine.normalize(dict(engine.defaults(),interval_seconds=n))
+        with self.assertRaises(engine.WallpaperError):
+            engine.normalize(dict(engine.defaults(),shell_command="touch /tmp/no"))
+    def test_prohibited_hues_use_safe_fallback(self):
+        pixels=[(255,220,0),(255,110,0),(139,69,19)]*20
+        a=engine.palette_from_pixels(pixels,"dark"); self.assertEqual(a,engine.palette_from_pixels(pixels,"dark"))
+        self.assertEqual(a["accent"],engine.DEFAULT_ACCENT); self.assertTrue(a["fallback_used"])
+    def test_eligible_hues_produce_readable_foreground(self):
+        for color in ((200,30,50),(30,80,220),(120,60,190),(30,170,80)):
+            with self.subTest(color=color):
+                p=engine.palette_from_pixels([color]*10,"dark"); self.assertFalse(p["fallback_used"])
+                self.assertGreaterEqual(engine._contrast(engine._rgb(p["accent"]),engine._rgb(p["accent_foreground"])),4.5)
+    def test_save_load_round_trip(self):
+        engine.save_preferences(dict(engine.defaults(),folder=str(self.folder)),self.home)
+        self.assertEqual(engine.load_preferences(self.home)["folder"],str(self.folder))
+    def test_random_does_not_repeat_current(self):
+        images=[self.folder/x for x in ("a.png","b.png","c.png")]
+        chosen=engine.choose_next(images,str(images[0]),"random",rng=random.Random(2))
+        self.assertNotEqual(str(chosen),str(images[0]))
+    def test_awww_failure_does_not_commit_current_image(self):
+        image=self.folder/"one.png"; image.write_bytes(b"x"); prefs=dict(engine.defaults(),folder=str(self.folder)); calls=[]
+        def runner(argv):
+            calls.append(argv)
+            if argv[0]=="awww": raise engine.WallpaperError("daemon failed")
+        with patch.object(engine,"extract_palette",return_value=engine.palette_from_pixels([(30,80,220)]*10)), \
+             patch.object(engine.waybar_settings,"apply_wallpaper_palette",return_value=False):
+            with self.assertRaises(engine.WallpaperError): engine._apply_one(image,prefs,self.home,now=1000,runner=runner)
+        self.assertEqual(calls[0][:4],["systemctl","--user","start","arch-hyprland-awww.service"])
+        self.assertEqual(calls[1][:2],["awww","img"]); self.assertFalse(engine.preferences_path(self.home).exists())
+    def test_paused_or_not_due_timer_is_noop(self):
+        prefs=dict(engine.defaults(),folder=str(self.folder),active=False,next_change=100)
+        engine.save_preferences(prefs,self.home); self.assertFalse(engine.tick(self.home,now=200))
+        prefs["active"]=True; prefs["next_change"]=300; engine.save_preferences(prefs,self.home)
+        self.assertFalse(engine.tick(self.home,now=200))
+
+if __name__=="__main__": unittest.main()

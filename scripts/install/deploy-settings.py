@@ -22,6 +22,12 @@ SOURCE_FILES = (
     "scripts/settings/app.py",
     "scripts/settings/waybar.py",
     "scripts/settings/hyprland.py",
+    "scripts/wallpaper/__init__.py",
+    "scripts/wallpaper/engine.py",
+    "scripts/wallpaper/app.py",
+    "systemd/user/arch-hyprland-awww.service",
+    "systemd/user/arch-hyprland-wallpaper.service",
+    "systemd/user/arch-hyprland-wallpaper.timer",
     "config/waybar/config.jsonc",
     "config/waybar/themes/dark.css",
     "config/waybar/themes/light.css",
@@ -236,6 +242,38 @@ def deploy(project_root: Path, home: Path) -> dict[str, Path]:
     backup = _atomic_write(desktop_path, desktop.encode("utf-8"), home)
     if backup:
         backups["desktop-entry"] = backup
+
+    wallpaper_app = current / "scripts/wallpaper/app.py"
+    wallpaper_entry = _safe_path(home / Path(".local/share/applications/org.archhyprland.Wallpaper.desktop"), home)
+    wallpaper_desktop = (
+        "[Desktop Entry]\\n"
+        "Version=1.0\\n"
+        "Type=Application\\n"
+        "Name=Arch Hyprland Wallpaper\\n"
+        "Comment=Local wallpaper folders, rotation and dynamic accents\\n"
+        f"Exec={_desktop_quote(sys.executable)} {_desktop_quote(str(wallpaper_app))}\\n"
+        "Terminal=false\\nStartupNotify=true\\nCategories=Settings;DesktopSettings;\\n"
+        "Icon=preferences-desktop-wallpaper\\nStartupWMClass=org.archhyprland.Wallpaper\\n"
+    )
+    backup = _atomic_write(wallpaper_entry, wallpaper_desktop.encode("utf-8"), home)
+    if backup:
+        backups["wallpaper-desktop-entry"] = backup
+
+    systemd_root = _safe_path(config_home / "systemd" / "user", home)
+    systemd_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    for name in ("arch-hyprland-awww.service", "arch-hyprland-wallpaper.service", "arch-hyprland-wallpaper.timer"):
+        unit = payload[f"systemd/user/{name}"].decode("utf-8")
+        unit = unit.replace("@PYTHON@", sys.executable).replace("@WALLPAPER_ROOT@", str(current))
+        backup = _atomic_write(systemd_root / name, unit.encode("utf-8"), home)
+        if backup:
+            backups[f"systemd-{name}"] = backup
+    systemctl = shutil.which("systemctl")
+    if systemctl:
+        try:
+            subprocess.run([systemctl, "--user", "daemon-reload"], stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, timeout=5, check=False, shell=False)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
     print(f"Installed Settings application menu entry: {desktop_path}")
     print(f"Installed Waybar configuration and theme files: {waybar_root}")
     for name, backup in backups.items():
@@ -265,10 +303,12 @@ def main() -> int:
             raise DeploymentError("XDG_CONFIG_HOME must be an absolute path.")
         config_home = _safe_path(config_home, home)
         if len(sys.argv) == 2:
-            print("PLAN ONLY — deploy the user-level Settings interface, Waybar Studio and audio selector.")
+            print("PLAN ONLY — deploy the Settings and Wallpaper apps, Waybar Studio, local rotation units and audio selector.")
             print(f"Application bundle: {home / INSTALL_RELATIVE}")
             print(f"Waybar files: {config_home / 'waybar'}")
             print(f"Desktop entry: {home / DESKTOP_RELATIVE}")
+            print(f"Wallpaper entry: {home / '.local/share/applications/org.archhyprland.Wallpaper.desktop'}")
+            print(f"User services: {config_home / 'systemd/user'}")
             print("Existing regular Waybar files and desktop entry will be backed up before replacement.")
             print("No files, directories, settings, services or devices were changed.")
             return 0

@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""Local-folder wallpaper rotation and deterministic safe accent palette."""
+from __future__ import annotations
+import argparse, colorsys, json, os, random, re, shutil, stat, subprocess, sys, tempfile, time
+from pathlib import Path
+
+SCRIPT_ROOT=Path(__file__).resolve().parents[1]
+if str(SCRIPT_ROOT) not in sys.path: sys.path.insert(0,str(SCRIPT_ROOT))
+from settings import waybar as waybar_settings  # noqa: E402
+PROTECTED=Path("/mnt/storage")
+EXTENSIONS={".png",".jpg",".jpeg",".webp",".avif",".gif"}
+DEFAULT_ACCENT="#7567d6"; DEFAULT_SECONDARY="#4f78c9"
+FIELDS={"folder","interval_seconds","order","active","current","next_change","history","last_error"}
+
+class WallpaperError(RuntimeError): pass
+
+def defaults():
+    return {"schema":1,"folder":"","interval_seconds":900,"order":"sequential","active":False,
+            "current":"","next_change":0,"history":[],"last_error":""}
+
+def normalize(value):
+    if not isinstance(value,dict) or value.get("schema")!=1 or set(value)-{"schema"}!=FIELDS:
+        raise WallpaperError("Wallpaper preferences contain missing or unknown fields.")
+    out=defaults(); out.update(value); n=out["interval_seconds"]
+    if isinstance(n,bool) or not isinstance(n,int) or not 300<=n<=86400:
+        raise WallpaperError("Rotation interval must be between 5 minutes and 24 hours.")
+    if out["order"] not in {"sequential","random"}: raise WallpaperError("Choose Sequential or Random.")
+    if not isinstance(out["active"],bool) or not isinstance(out["folder"],str): raise WallpaperError("Wallpaper state is invalid.")
+    if not isinstance(out["current"],str) or not isinstance(out["last_error"],str): raise WallpaperError("Wallpaper state is invalid.")
+    if isinstance(out["next_change"],bool) or not isinstance(out["next_change"],(int,float)) or out["next_change"]<0: raise WallpaperError("Next-change timestamp is invalid.")
+    if not isinstance(out["history"],list) or len(out["history"])>50 or any(not isinstance(x,str) for x in out["history"]): raise WallpaperError("Wallpaper history is invalid.")
+    out["next_change"]=int(out["next_change"]); return out
+
+def _home(home=None):
+    try: return (Path(home) if home is not None else Path.home()).resolve(strict=True)
+    except OSError as exc: raise WallpaperError("User home is unavailable.") from exc
+
+def _config_dir(home=None):
+    root=_home(home); cfg=Path(os.environ.get("XDG_CONFIG_HOME",root/".config"))
+    if not cfg.is_absolute(): raise WallpaperError("XDG_CONFIG_HOME must be absolute.")
+    cfg=Path(os.path.abspath(cfg))
+    if cfg==PROTECTED or PROTECTED in cfg.parents: raise WallpaperError("The protected /mnt/storage path is unavailable.")
+    if cfg==root or root not in cfg.parents: raise WallpaperError("Wallpaper state must stay inside the user's home.")
+    current=root
+    for part in cfg.relative_to(root).parts:
+        current=current/part
+        if current.is_symlink(): raise WallpaperError("Symlinks in the Wallpaper state path are refused.")
+    return cfg/"arch-hyprland-desktop"
+
+def preferences_path(home=None): return _config_dir(home)/"wallpaper.json"
+def palette_path(home=None): return _config_dir(home)/"wallpaper-palette.json"
+
+def _read(path):
+    try: info=path.lstat()
+    except FileNotFoundError: return None
+    except OSError as exc: raise WallpaperError(f"Could not inspect {path.name}.") from exc
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode): raise WallpaperError(f"Unsafe state file: {path.name}.")
+    try: return path.read_bytes()
+    except OSError as exc: raise WallpaperError(f"Could not read {path.name}.") from exc
+
+def _write(path,data,mode=0o600):
+    root=_home(); absolute=Path(os.path.abspath(path))
+    if absolute==PROTECTED or PROTECTED in absolute.parents: raise WallpaperError("Refusing /mnt/storage.")
+    if absolute==root or root not in absolute.parents: raise WallpaperError("State path is outside the user's home.")
+    current=root
+    for part in absolute.relative_to(root).parts[:-1]:
+        current=current/part
+        if current.is_symlink(): raise WallpaperError("Symlink in wallpaper state path.")
+    path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+    if path.is_symlink() or (path.exists() and not path.is_file()): raise WallpaperError("Refusing unsafe state-file replacement.")
+    fd,tmp=tempfile.mkstemp(prefix=f".{path.name}.",dir=path.parent)
+    try:
+        with os.fdopen(fd,"wb") as stream: stream.write(data); stream.flush(); os.fsync(stream.fileno())
+        os.chmod(tmp,mode); os.replace(tmp,path)
+        dfd=os.open(path.parent,os.O_RDONLY|getattr(os,"O_DIRECTORY",0))
+        try: os.fsync(dfd)
+        finally: os.close(dfd)
+    finally:
+        try: os.unlink(tmp)
+        except FileNotFoundError: pass
+
+def save_preferences(value,home=None):
+    p=normalize(value)
+    if p["folder"]: validate_folder(p["folder"])
+    _write(preferences_path(home),(json.dumps(p,indent=2,sort_keys=True)+"\n").encode()); return p
+
+def load_preferences(home=None):
+    raw=_read(preferences_path(home))
+    if raw is None: return defaults()
+    try: p=normalize(json.loads(raw.decode("utf-8")))
+    except (UnicodeError,json.JSONDecodeError) as exc: raise WallpaperError("Saved Wallpaper preferences are invalid.") from exc
+    if p["folder"]:
+        try: validate_folder(p["folder"])
+        except WallpaperError as exc: p["active"]=False; p["last_error"]=str(exc)
+    return p
+
+def validate_folder(value):
+    p=Path(value).expanduser()
+    if not p.is_absolute(): raise WallpaperError("Choose an absolute local folder.")
+    if p==PROTECTED or PROTECTED in p.parents: raise WallpaperError("The protected /mnt/storage path is unavailable.")
+    current=Path(p.anchor)
+    for part in p.parts[1:]:
+        current=current/part
+        if current.is_symlink(): raise WallpaperError("Wallpaper folders reached through symlinks are refused.")
+    try: resolved=p.resolve(strict=True)
+    except OSError as exc: raise WallpaperError("The selected wallpaper folder is unavailable or unmounted.") from exc
+    if resolved==PROTECTED or PROTECTED in resolved.parents: raise WallpaperError("The protected /mnt/storage path is unavailable.")
+    if not resolved.is_dir(): raise WallpaperError("Select an existing directory.")
+    return resolved
+
+def scan_folder(value):
+    folder=validate_folder(value); images=[]
+    try:
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                try:
+                    if entry.is_symlink() or not entry.is_file(follow_symlinks=False): continue
+                    p=Path(entry.path)
+                    if p.suffix.lower() in EXTENSIONS and p.resolve(strict=True).parent==folder: images.append(p)
+                except OSError: continue
+    except OSError as exc: raise WallpaperError("Could not read the selected folder.") from exc
+    return sorted(images,key=lambda p:p.name.casefold())
+
+def _rgb(value):
+    if not isinstance(value,str) or not re.fullmatch(r"#[0-9a-fA-F]{6}",value): raise WallpaperError("Invalid palette color.")
+    return tuple(int(value[i:i+2],16) for i in (1,3,5))
+def _hex(rgb): return "#{:02x}{:02x}{:02x}".format(*rgb)
+def _lum(rgb):
+    c=[]
+    for x in rgb:
+        x=x/255; c.append(x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4)
+    return .2126*c[0]+.7152*c[1]+.0722*c[2]
+def _contrast(a,b):
+    hi,lo=sorted((_lum(a),_lum(b)),reverse=True); return (hi+.05)/(lo+.05)
+def _blend(a,b,t): return tuple(round(x*(1-t)+y*t) for x,y in zip(a,b))
+def _family(h):
+    if h<15 or h>=345: return "red"
+    if 75<=h<170: return "green"
+    if 170<=h<255: return "blue"
+    if 255<=h<345: return "purple"
+    return None
+
+def palette_from_pixels(pixels,mode="dark",source=""):
+    if mode not in {"dark","light"}: mode="dark"
+    hist={}
+    for pixel in pixels:
+        if len(pixel)!=3: continue
+        rgb=tuple(max(0,min(255,int(c))) for c in pixel)
+        h,s,v=colorsys.rgb_to_hsv(*(c/255 for c in rgb))
+        # Hues from 15° to 75° (orange/yellow/brown) are prohibited.
+        if s<.24 or v<.22 or v>.96 or _family(h*360) is None: continue
+        key=tuple(round(c/17)*17 for c in rgb); b=hist.setdefault(key,[0,0,0,0])
+        b[0]+=1; b[1]+=rgb[0]; b[2]+=rgb[1]; b[3]+=rgb[2]
+    ranked=sorted(hist.items(),key=lambda pair:(-pair[1][0],pair[0])); colors=[]
+    for _key,b in ranked[:2]: colors.append(tuple(round(b[i]/b[0]) for i in (1,2,3)))
+    fallback=not colors; accent=colors[0] if colors else _rgb(DEFAULT_ACCENT)
+    secondary=colors[1] if len(colors)>1 else _rgb(DEFAULT_SECONDARY)
+    bg=(10,14,27) if mode=="dark" else (244,247,253); fg=(237,241,255) if mode=="dark" else (24,34,56)
+    white=(255,255,255); nearblack=(11,16,32)
+    text=white if _contrast(accent,white)>=_contrast(accent,nearblack) else nearblack
+    focus=accent if _contrast(accent,bg)>=3 else _blend(accent,fg,.3)
+    return {"schema":1,"source":source,"mode":mode,"accent":_hex(accent),"secondary":_hex(secondary),
+            "surface_tint":_hex(_blend(bg,accent,.12)),"border":_hex(_blend(bg,accent,.48)),
+            "focus":_hex(focus),"foreground":_hex(fg),"accent_foreground":_hex(text),"fallback_used":fallback}
+
+def _mode():
+    g=shutil.which("gsettings",path="/usr/bin:/bin")
+    if g:
+        try:
+            r=subprocess.run([g,"get","org.gnome.desktop.interface","color-scheme"],capture_output=True,text=True,timeout=3,check=False,shell=False)
+            if r.returncode==0:
+                if "prefer-light" in r.stdout: return "light"
+                if "prefer-dark" in r.stdout: return "dark"
+        except (OSError,subprocess.TimeoutExpired): pass
+    return "dark"
+
+def extract_palette(path,mode=None):
+    p=Path(path)
+    if p.is_symlink() or not p.is_file(): raise WallpaperError("The selected image is no longer a regular file.")
+    try:
+        import gi
+        gi.require_version("GdkPixbuf","2.0")
+        from gi.repository import GdkPixbuf
+        pix=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(p),64,64,True)
+    except Exception as exc: raise WallpaperError(f"Could not decode {p.name} with installed image loaders.") from exc
+    w,h,ch,row=pix.get_width(),pix.get_height(),pix.get_n_channels(),pix.get_rowstride()
+    data=pix.get_pixels(); pixels=[]
+    for y in range(0,h,max(1,h//48)):
+        for x in range(0,w,max(1,w//48)):
+            i=y*row+x*ch
+            if ch>=4 and data[i+3]<128: continue
+            pixels.append((data[i],data[i+1],data[i+2]))
+    return palette_from_pixels(pixels,mode or _mode(),str(p.resolve()))
+
+def load_palette(home=None):
+    raw=_read(palette_path(home))
+    if raw is None: return None
+    try: value=json.loads(raw.decode("utf-8"))
+    except (UnicodeError,json.JSONDecodeError) as exc: raise WallpaperError("Saved palette is invalid.") from exc
+    if not isinstance(value,dict) or value.get("schema")!=1: raise WallpaperError("Saved palette schema is invalid.")
+    return value
+
+def _run(argv,timeout=20):
+    exe=shutil.which(argv[0],path="/usr/bin:/bin")
+    if not exe: raise WallpaperError(f"Required command unavailable: {argv[0]}.")
+    env={"PATH":"/usr/bin:/bin"}
+    for key in ("HOME","XDG_CONFIG_HOME","XDG_RUNTIME_DIR","WAYLAND_DISPLAY","DBUS_SESSION_BUS_ADDRESS"):
+        if key in os.environ: env[key]=os.environ[key]
+    try: r=subprocess.run([exe,*argv[1:]],stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=timeout,check=False,shell=False,env=env)
+    except (OSError,subprocess.TimeoutExpired) as exc: raise WallpaperError(f"{argv[0]} did not complete.") from exc
+    if r.returncode: raise WallpaperError(f"{argv[0]} failed: {(r.stderr or r.stdout).strip()[:220]}")
+
+def _apply_one(path,prefs,home=None,now=None,runner=None):
+    folder=validate_folder(prefs["folder"])
+    if path.parent!=folder or path.is_symlink() or not path.is_file(): raise WallpaperError("Image is outside selected folder or unavailable.")
+    palette=extract_palette(path); run=runner or _run
+    run(["systemctl","--user","start","arch-hyprland-awww.service"])
+    run(["awww","img","--transition-type","fade","--transition-duration","1.0","--resize","crop","--",str(path)])
+    _write(palette_path(home),(json.dumps(palette,indent=2,sort_keys=True)+"\n").encode())
+    waybar_settings.apply_wallpaper_palette(palette,home=home)
+    updated=dict(prefs); history=list(prefs["history"]); current=str(prefs["current"])
+    if current and current!=str(path): history=[current]+[x for x in history if x!=current]
+    updated.update({"current":str(path),"history":history[:50],
+                    "next_change":int(time.time() if now is None else now)+int(prefs["interval_seconds"]),
+                    "last_error":""})
+    return save_preferences(updated,home)
+
+def choose_next(images,current,order,rng=None):
+    if not images: raise WallpaperError("No supported images in selected folder.")
+    if len(images)==1: return images[0]
+    if order=="random": return (rng or random).choice([p for p in images if str(p)!=current])
+    names=[str(p) for p in images]
+    return images[(names.index(current)+1)%len(images)] if current in names else images[0]
+
+def rotate(direction="next",home=None,now=None,runner=None):
+    if direction not in {"next","previous"}: raise WallpaperError("Choose Next or Previous.")
+    prefs=load_preferences(home)
+    if not prefs["folder"]: raise WallpaperError("Choose a wallpaper folder first.")
+    images=scan_folder(prefs["folder"])
+    if not images: raise WallpaperError("The selected folder contains no supported images.")
+    current=prefs["current"]; history=list(prefs["history"])
+    if direction=="previous" and history:
+        target=next((p for p in images if str(p)==history[0]),None)
+        if target:
+            stack=([current]+history[1:])[:50] if current else history[1:]
+            changed=_apply_one(target,{**prefs,"history":history[1:]},home,now,runner)
+            changed["history"]=stack
+            return save_preferences(changed,home)
+    target=choose_next(images,current,prefs["order"])
+    errors=[]
+    for candidate in [target]+[p for p in images if p!=target]:
+        try: return _apply_one(candidate,prefs,home,now,runner)
+        except WallpaperError as exc: errors.append(f"{candidate.name}: {exc}")
+    raise WallpaperError("No image could be applied. "+" | ".join(errors[:3]))
+
+def set_rotation_active(active,home=None):
+    prefs=load_preferences(home)
+    if active:
+        if not prefs["folder"] or not scan_folder(prefs["folder"]): raise WallpaperError("Choose a folder containing images before starting rotation.")
+        if not prefs["current"]: rotate("next",home)
+        prefs=load_preferences(home); prefs["active"]=True
+        if not prefs["next_change"]: prefs["next_change"]=int(time.time())+prefs["interval_seconds"]
+        prefs["last_error"]=""; save_preferences(prefs,home)
+        try:
+            _run(["systemctl","--user","import-environment","WAYLAND_DISPLAY","XDG_RUNTIME_DIR","HYPRLAND_INSTANCE_SIGNATURE"])
+            _run(["systemctl","--user","daemon-reload"])
+            _run(["systemctl","--user","start","arch-hyprland-awww.service"])
+            _run(["systemctl","--user","enable","--now","arch-hyprland-wallpaper.timer"])
+        except WallpaperError:
+            prefs["active"]=False; save_preferences(prefs,home); raise
+    else:
+        prefs["active"]=False; prefs["next_change"]=0; save_preferences(prefs,home)
+        _run(["systemctl","--user","disable","--now","arch-hyprland-wallpaper.timer"])
+    return prefs
+
+def tick(home=None,now=None,runner=None):
+    prefs=load_preferences(home)
+    if not prefs["active"]: return False
+    ts=int(time.time() if now is None else now)
+    if ts<int(prefs["next_change"]) or not os.environ.get("WAYLAND_DISPLAY") or not os.environ.get("XDG_RUNTIME_DIR"): return False
+    try:
+        if not prefs["folder"]: raise WallpaperError("No wallpaper folder selected.")
+        rotate("next",home,ts,runner); return True
+    except WallpaperError as exc:
+        prefs["last_error"]=str(exc); prefs["next_change"]=ts+300
+        if not prefs["folder"]: prefs["active"]=False
+        save_preferences(prefs,home); return False
+
+def main():
+    parser=argparse.ArgumentParser(description="Local wallpaper rotation")
+    group=parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--tick",action="store_true"); group.add_argument("--next",action="store_true"); group.add_argument("--previous",action="store_true")
+    args=parser.parse_args()
+    try:
+        if args.tick: tick()
+        else: rotate("next" if args.next else "previous")
+        return 0
+    except WallpaperError as exc:
+        print(f"Wallpaper: {exc}",file=sys.stderr); return 1
+if __name__=="__main__": raise SystemExit(main())

@@ -299,6 +299,57 @@ def _resolved_theme(theme: str) -> str:
     return "light" if portal_mode == 2 else "dark"
 
 
+def _wallpaper_palette_css(palette: object) -> str:
+    if not isinstance(palette, dict) or palette.get("schema") != 1:
+        return ""
+    fields = ("accent", "secondary", "surface_tint", "border", "focus", "foreground")
+    colors = {}
+    for field in fields:
+        value = palette.get(field)
+        if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+            return ""
+        colors[field] = value
+    return (
+        "\n/* Wallpaper-derived accents; the active light/dark surfaces remain authoritative. */\n"
+        f"#workspaces button.focused {{ background: {colors['surface_tint']}; border-bottom-color: {colors['focus']}; }}\n"
+        f"#workspaces button:hover {{ background: {colors['surface_tint']}; }}\n"
+        f"#clock, #custom-audio {{ color: {colors['accent']}; }}\n"
+        f"#cpu, #memory {{ color: {colors['secondary']}; }}\n"
+        f"#custom-audio {{ border: 1px solid {colors['border']}; }}\n"
+        f"tooltip {{ border-color: {colors['border']}; }}\n"
+    )
+
+
+def load_wallpaper_palette(home: Path | None = None) -> dict[str, object] | None:
+    current_home = _home_path(home)
+    _config, _style, state_path = _paths(current_home)
+    raw = _read_regular(state_path.with_name("wallpaper-palette.json"))
+    if raw is None:
+        return None
+    try:
+        palette = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise WaybarSettingsError("Saved wallpaper palette is invalid.") from exc
+    if not _wallpaper_palette_css(palette):
+        raise WaybarSettingsError("Saved wallpaper palette has invalid color tokens.")
+    return palette
+
+
+def apply_wallpaper_palette(palette: object, home: Path | None = None, reload: bool = True) -> bool:
+    css = _wallpaper_palette_css(palette)
+    if not css:
+        raise WaybarSettingsError("The supplied wallpaper palette is invalid.")
+    current_home = _home_path(home)
+    _config, style_path, _state = _paths(current_home)
+    original = _read_regular(style_path) or b""
+    marker = b"\n/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */"
+    base = original.split(marker, 1)[0].rstrip()
+    updated = base + marker + b"\n" + css.encode("utf-8") + b"/* END ARCH HYPRLAND WALLPAPER PALETTE */\n"
+    mode = stat.S_IMODE(style_path.stat().st_mode) if style_path.exists() else 0o644
+    _atomic_write(style_path, updated, mode)
+    return request_reload() if reload else False
+
+
 def render_style(
     preferences: dict[str, object],
     theme_mode: str,
@@ -344,6 +395,9 @@ def render_style(
         f"border-radius: {corner_radius}px; }}\n"
         f"tooltip {{ border-radius: {corner_radius}px; }}\n"
     )
+    palette = load_wallpaper_palette()
+    if palette is not None:
+        css += _wallpaper_palette_css(palette)
     if preferences["icon_style"] == "nerd":
         if not nerd_font:
             raise WaybarSettingsError("Nerd Font icons are unavailable.")

@@ -1,0 +1,7 @@
+[Unit]
+Description=Advance the selected local wallpaper when due
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=@PYTHON@ @WALLPAPER_ROOT@/scripts/wallpaper/engine.py --tick

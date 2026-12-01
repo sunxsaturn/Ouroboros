@@ -1,6 +1,6 @@
 # M6 — Local Wallpaper App, Rotation and Dynamic Desktop Palette
 
-**Status:** Planned. No wallpaper application or rotation service is claimed as implemented by this milestone yet.
+**Status:** Alpha.87 implements the first local Wallpaper application and rotation slice: manual folder selection, interval/order controls, pause/resume, previous/next, a user-level timer, awww application and deterministic safe accent extraction. Exact-head Physical CI and live Wayland/GTK acceptance remain pending; synchronization beyond Waybar remains open.
 
 ## Product direction
 
@@ -82,21 +82,38 @@ Wallpaper colors control accents and coordinated styling; the global System/Ligh
 - Use a last-known-good wallpaper and palette when a rotation fails.
 - A crash, logout or missing mount must not cause a busy loop or repeated notifications.
 
+## Alpha.87 — local folder rotation and safe palette foundation
+
+The separate GTK4 Wallpaper application is deployed from the same installer bundle as Settings, but has its own desktop entry and owns only wallpaper behavior.
+
+- Select one existing local folder with a native folder picker. The scanner inspects only direct children; it never crawls home or unrelated disks.
+- Support PNG, JPEG, WebP, AVIF and GIF extensions when decoders are installed. Symlink files are skipped; decode failures are reported and another candidate is tried.
+- Choose 5, 10, 15, 30 or 60-minute presets, or a custom interval from 5 minutes to 24 hours.
+- Choose sequential or random order. Random mode avoids immediately repeating the current image when more than one image exists.
+- Start/pause rotation; apply Next and Previous manually; show the current image, selected folder and image count.
+- A user-level systemd timer checks the schedule once per minute. The one-shot service rotates only when active and due. The awww daemon is a separate user service started when a wallpaper is applied.
+- The engine uses the installed awww CLI with a bounded fade transition and crop scaling. It does not restart Waybar, Hyprland or audio services.
+- Palette extraction uses GdkPixbuf downsampling and deterministic RGB/HSV ranking. Yellow, orange and brown hues are rejected; the violet/blue fallback is used when the image has no eligible accent.
+- Palette tokens are saved in user-local state. Waybar consumes validated tokens and reloads its own stylesheet; subsequent Waybar Apply operations preserve those accents.
+- Images are never copied, renamed, modified or downloaded. An unavailable folder is paused safely; no alternate folder is selected. The protected `/mnt/storage` path is rejected before scanning.
+
+This is the M6 foundation, not complete palette synchronization. GTK/Qt/Fuzzel/SwayNC/Hyprland consumers, visual accessibility and live rotation acceptance on the physical Wayland session remain open.
+
 ## Acceptance checklist
 
-- [ ] Folder picker selects an existing directory and reports its image count.
-- [ ] Only explicitly selected folders are scanned.
-- [ ] Protected /mnt/storage paths are rejected without traversal.
-- [ ] Interval presets and custom interval persist across login/reboot.
-- [ ] Pause/resume, next/previous and random/sequential modes work.
+- [x] Folder picker selects an existing directory and reports its image count.
+- [x] Only direct image files inside the explicitly selected folder are scanned.
+- [x] Protected /mnt/storage paths are rejected before traversal.
+- [x] Interval presets and custom interval persist in user-local preferences.
+- [x] Pause/resume, next/previous and random/sequential modes are implemented.
 - [ ] Random mode avoids immediately repeating the same image when possible.
 - [ ] Wallpaper changes work on the physical Wayland session.
 - [ ] Folder unmount/missing file/decode failure is handled safely.
-- [ ] Palette extraction is deterministic and independently tested.
-- [ ] Prohibited accent hues are excluded/fallback logic works.
+- [x] Palette extraction is deterministic and independently tested.
+- [x] Prohibited accent hues are excluded/fallback logic works.
 - [ ] GTK, Qt, Waybar, Fuzzel, SwayNC and Hyprland consumers update from shared tokens where supported.
 - [ ] Light/Dark mode stays selected when the wallpaper changes.
-- [ ] Wallpaper images are never downloaded or modified by the app.
+- [x] Wallpaper images are never downloaded or modified by the app.
 
 ## Explicitly out of scope
 

@@ -43,7 +43,7 @@ See [Control Center design, behavior and safety boundaries](docs/m4-control-cent
 
 The project is moving toward one comprehensive **Settings** application for global appearance, Waybar themes/layouts/icons/fonts, Hyprland configuration, audio, notification styling and updates. Customization is a section inside Settings, not a separate application. The M5 branch contains one GTK4 Settings app with six navigation sections. Appearance, audio device selection and Waybar Studio controls for panel geometry, left/center/right module placement, optional CPU/memory/tray visibility, curated clock formats, installed fonts, font size and transactional apply/restore are implemented; Hyprland, advanced Waybar controls, Notifications and Updates remain in development. CI and physical acceptance are still pending.
 
-A separate **Wallpaper** application belongs to M6. It will let the user choose local folders and rotate images on a configurable interval, then derive desktop accent colors from each selected wallpaper. There will be no online wallpaper search, discovery or automatic acquisition.
+A separate **Wallpaper** application now provides a local folder picker, configurable rotation interval/order, pause/resume, next/previous controls and deterministic wallpaper-derived safe accents through a user-level systemd timer and awww. It scans only the selected folder; there is no online search, discovery or automatic acquisition. Palette-to-Waybar integration is included; synchronization to additional GTK/Qt/Fuzzel/SwayNC/Hyprland consumers remains in progress.
 
 The existing Control Center remains read-only. See [M5 Settings and desktop customization](docs/m5-visual-customization.md) and [M6 Wallpaper system](docs/m6-wallpaper-system.md).
 
