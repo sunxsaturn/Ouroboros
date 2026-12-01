@@ -26,10 +26,10 @@
     "format": "RAM {}%"
   },
   "custom/audio": {
-    "exec": "@PYTHON@ @SETTINGS_ROOT@/scripts/customization/audio.py --status",
+    "exec": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --status",
     "return-type": "json",
     "interval": 3,
-    "on-click": "@PYTHON@ @SETTINGS_ROOT@/scripts/customization/audio.py --menu",
+    "on-click": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --menu",
     "tooltip": true,
     "escape": true
   },
