@@ -77,3 +77,12 @@ This is alpha evidence, not a production-release declaration.
 ## GUI smoke-test update — 2026-11-30
 
 The operator confirmed that the deployed Hyprland configuration reloaded and the Arch Hyprland Control Center opened correctly from the fresh installation. This verifies the Control Center launch path on the new system. It does not substitute for the 15 individual application launch/integration checks, which remain in progress.
+
+
+## Subsequent M5 base-package follow-up — 2026-11-30
+
+The first complete Physical CI run after runner recovery passed manifest validation, all **259 automated tests**, application-source preflight, shell syntax, project-update journal checks, Control Center deployment dry-run and installer dry-runs. The final read-only live-host package check reported two packages from the updated 43-package base manifest missing on the workstation: `qt5ct` and `qt6ct`.
+
+Both are official Arch `extra` repository packages. They provide the Qt 5 and Qt 6 configuration utilities used by the project's supported Qt appearance integration. This is a later M5 baseline extension beyond the 40-package manifest accepted on 2026-11-30; the original clean-install result remains historically accurate for that earlier manifest.
+
+The CI check did not install packages or modify the workstation. The host package/source acceptance remains open until the owner installs the two declared official packages and the read-only Physical CI check passes. The protected `/mnt/storage` path was not accessed.
