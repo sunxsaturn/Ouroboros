@@ -22,7 +22,7 @@ class CustomizationConfigurationTests(unittest.TestCase):
         dark = (themes / "dark.css").read_text(encoding="utf-8").lower()
         for stylesheet in (light, dark):
             self.assertIn("#waybar", stylesheet)
-            css = re.sub(r"/\\*.*?\\*/", "", stylesheet, flags=re.DOTALL)
+            css = re.sub(r"/[*].*?[*]/", "", stylesheet, flags=re.DOTALL)
             forbidden = {"#ffff00", "#ffa500", "#a52a2a", "yellow", "orange", "brown"}
             self.assertFalse(forbidden.intersection(css.split()))
 
