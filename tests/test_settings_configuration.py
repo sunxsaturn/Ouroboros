@@ -20,6 +20,13 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertEqual(audio["return-type"], "json")
         self.assertTrue(config["reload_style_on_change"])
 
+    def test_settings_application_uses_navigation_model_and_stack_sidebar(self):
+        app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        self.assertIn("navigation.PAGES", app)
+        self.assertIn("Gtk.StackSidebar()", app)
+        self.assertIn("stack_sidebar.set_stack(self.stack)", app)
+        self.assertIn("self.stack.add_titled(child, spec.key, spec.title)", app)
+
     def test_waybar_has_light_and_dark_portal_stylesheets(self):
         themes = ROOT / "config" / "waybar" / "themes"
         light = (themes / "light.css").read_text(encoding="utf-8").lower()
