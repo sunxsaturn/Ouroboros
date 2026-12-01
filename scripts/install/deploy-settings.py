@@ -17,6 +17,7 @@ SOURCE_FILES = (
     "scripts/settings/__init__.py",
     "scripts/settings/audio.py",
     "scripts/settings/appearance.py",
+    "scripts/settings/navigation.py",
     "scripts/settings/app.py",
     "config/waybar/config.jsonc",
     "config/waybar/themes/dark.css",
