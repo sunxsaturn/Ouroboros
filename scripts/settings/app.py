@@ -219,7 +219,7 @@ def main() -> int:
         app = SettingsApplication()
         return app.run()
     except RuntimeError as exc:
-        print(f"Customization could not start: {exc}", file=sys.stderr)
+        print(f"Settings could not start: {exc}", file=sys.stderr)
         return 1
 
 
