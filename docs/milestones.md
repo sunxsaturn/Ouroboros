@@ -50,7 +50,7 @@ This is a major project priority and a strict project rule:
 6. Use one fixed Flathub remote and explicit app IDs/branches.
 7. No sandbox permissions are broadened automatically. Every required permission must be justified and tested.
 
-The application manifest contains one fixed complete-workstation set that references every declared application. There are no alternate profiles, optional application groups or profile-selection arguments. All 15 applications are always selected. The manifest permits only `official` and `flatpak` sources. Unknown sources, including `aur`, are rejected. If an official package is unavailable and no Flathub fallback is declared, preflight blocks rather than searching for an AUR package.
+The application manifest contains one fixed complete-workstation set that references every declared application. There are no alternate profiles, optional application groups or profile-selection arguments. All 16 applications are always selected. The manifest permits only `official` and `flatpak` sources. Unknown sources, including `aur`, are rejected. If an official package is unavailable and no Flathub fallback is declared, preflight blocks rather than searching for an AUR package.
 
 Acceptance requires deterministic manifest validation, clean-install bootstrap, official package availability checks, app/branch verification, update behavior, explicit user approval, reproducible CI coverage and physical testing of audio, GPU, gamepad, external library and desktop integration. Green unit-test and preflight runs validate automation, not complete application compatibility.
 
@@ -330,3 +330,8 @@ The Alpha.107.1 run exposed a missing standard-library `os` import in the safe W
 ### Alpha.107.2 physical CI — passed
 
 Exact-head Physical CI run #46729995104 passed on the self-hosted Arch workstation. **351 unit tests passed**. Manifest and safety validation, complete application source preflight, shell syntax, project-update journal CLI checks, Control Center deployment dry-run, installer dry-runs, read-only physical host package/source baseline and wallpaper session-readiness check all passed. This validates automation and the host baseline, not interactive Waybar rendering or actual audio-menu selection; those remain owner-operated Wayland acceptance checks.
+
+
+## Alpha.109 — Hyprshot screenshot integration
+
+Hyprshot is now part of the one required workstation application set as official `extra/hyprshot` (12 official native applications plus the existing four Flathub fallbacks). The tracked Hyprland profile binds **Print Screen** to the active monitor, **Super + Print Screen** to the active window, and **Super + Shift + Print Screen** to an interactively selected region. The Settings shortcut reference validates and displays all 32 shipped shortcuts. Grim remains an automatic Hyprshot runtime dependency; it is not installed as a separate user-facing application. Package/source preflight, full automated tests and exact-head Physical CI are required before this milestone is accepted.

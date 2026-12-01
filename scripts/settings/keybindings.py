@@ -115,6 +115,26 @@ def load_keybindings(root: Path | None = None) -> tuple[Keybinding, ...]:
             "Focus navigation",
         ))
 
+    screenshot_bindings = (
+        (
+            r'^\s*hl\.bind\("PRINT",\s*hl\.dsp\.exec_cmd\("hyprshot -m output -m active"\)\)\s*$',
+            "PRINT", "Capture active monitor", "Screenshots",
+        ),
+        (
+            r'^\s*hl\.bind\(mainMod\s*\.\.\s*" \+ PRINT",\s*'
+            r'hl\.dsp\.exec_cmd\("hyprshot -m window -m active"\)\)\s*$',
+            f"{modifier} + PRINT", "Capture active window", "Screenshots",
+        ),
+        (
+            r'^\s*hl\.bind\(mainMod\s*\.\.\s*" \+ SHIFT \+ PRINT",\s*'
+            r'hl\.dsp\.exec_cmd\("hyprshot -m region"\)\)\s*$',
+            f"{modifier} + SHIFT + PRINT", "Select screenshot region", "Screenshots",
+        ),
+    )
+    for pattern, shortcut, action, category in screenshot_bindings:
+        _one(pattern, source, f"{action.lower()} binding")
+        result.append(Keybinding(shortcut, action, category))
+
     loop = (
         r'^\s*for\s+i\s*=\s*1\s*,\s*10\s+do\s*\n'
         r'\s*local\s+key\s*=\s*i\s*%\s*10\s*\n'
@@ -138,7 +158,7 @@ def load_keybindings(root: Path | None = None) -> tuple[Keybinding, ...]:
             "Workspaces",
         ))
 
-    if len(result) != 29 or len({item.shortcut for item in result}) != 29:
+    if len(result) != 32 or len({item.shortcut for item in result}) != 32:
         raise KeybindingError("The supported shortcut set is incomplete or contains duplicates.")
     return tuple(result)
 

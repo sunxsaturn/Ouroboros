@@ -31,6 +31,7 @@ Complete these checks in the graphical session after the read-only package accep
 
 | Application | Runtime check |
 |---|---|
+| Hyprshot | **PENDING — verify Print Screen active-monitor capture, Super + Print Screen active-window capture, and Super + Shift + Print Screen region selection; confirm save and clipboard behavior** |
 | Firefox | **PASS — operator confirmed it runs normally on 2026-11-30** |
 | EasyEffects | **PASS — operator confirmed it opens and works with the active audio setup on 2026-11-30** |
 | qpwgraph | **PASS — operator confirmed it opens and displays the audio graph on 2026-11-30** |
@@ -53,4 +54,4 @@ Record each result and date in the physical acceptance evidence. A failed launch
 
 **Clean physical installation and package/source acceptance: PASS.** The owner reinstalled Arch on the reference physical workstation, ran the complete unified installer, and the read-only checker reported all 40 base packages and all 15 applications installed from approved sources. The operator-supplied evidence is recorded in [Fresh Physical Clean-Install Package Acceptance](clean-install-package-acceptance-2026-11-30.md).
 
-**Application runtime acceptance: IN PROGRESS.** The checker does not launch applications. Complete the graphical launch and integration checklist above before closing M1/M1.1. The self-hosted runner must also be safely re-enrolled after the OS reinstall; this is separate from the package/source result.
+**Application runtime acceptance: IN PROGRESS.** The checker does not launch applications. The historical Alpha.71 package record covers 15 applications; Alpha.109 adds Hyprshot to the current 16-application set, and its launch/keybinding behavior must be verified separately. Complete the graphical launch and integration checklist above before closing M1/M1.1. The self-hosted runner must also be safely re-enrolled after the OS reinstall; this is separate from the package/source result.

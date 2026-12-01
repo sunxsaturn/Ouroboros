@@ -21,7 +21,7 @@ class ApplicationManifestTests(unittest.TestCase):
         fallback = {name for name, item in packages.items() if item["source"] == "flatpak"}
         self.assertEqual(native, {
             "firefox", "easyeffects", "qpwgraph", "guitarix", "calf-plugins",
-            "steam", "steam-32bit-mesa", "steam-32bit-vulkan-radeon", "prismlauncher", "reaper", "spotify",
+            "steam", "steam-32bit-mesa", "steam-32bit-vulkan-radeon", "prismlauncher", "reaper", "spotify", "hyprshot",
         })
         self.assertEqual(fallback, {"heroic-games-launcher", "discord", "whatsie", "rpcs3"})
 
@@ -31,7 +31,7 @@ class ApplicationManifestTests(unittest.TestCase):
         names = {item["name"] for item in selected}
         self.assertEqual(names, set(self.manifest["packages"]))
         self.assertEqual(len(selected), len(self.manifest["packages"]))
-        self.assertEqual(len(names), 15)
+        self.assertEqual(len(names), 16)
 
     def test_complete_set_includes_native_amd_gaming_support_and_all_fallbacks(self):
         selected = install_applications.resolve_applications(self.manifest)
@@ -42,6 +42,13 @@ class ApplicationManifestTests(unittest.TestCase):
                             for name in ("steam-32bit-mesa", "steam-32bit-vulkan-radeon", "steam")))
         fallbacks = {name for name, item in by_name.items() if item["source"] == "flatpak"}
         self.assertEqual(fallbacks, {"rpcs3", "heroic-games-launcher", "discord", "whatsie"})
+
+    def test_hyprshot_is_a_required_official_extra_application(self):
+        self.assertIn("hyprshot", self.manifest["workstation"]["packages"])
+        self.assertEqual(
+            self.manifest["packages"]["hyprshot"],
+            {"source": "official", "package": "hyprshot", "repository": "extra"},
+        )
 
     def test_firefox_is_stable_native_package(self):
         package = self.manifest["packages"]["firefox"]

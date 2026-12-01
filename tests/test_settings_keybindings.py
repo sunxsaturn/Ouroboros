@@ -23,7 +23,19 @@ class KeybindingReferenceTests(unittest.TestCase):
 
     def test_parses_the_complete_read_only_shortcut_reference(self):
         items = keybindings.load_keybindings(self.root)
-        self.assertEqual(len(items), 29)
+        self.assertEqual(len(items), 32)
+        self.assertEqual(
+            next(item for item in items if item.shortcut == "PRINT").action,
+            "Capture active monitor",
+        )
+        self.assertEqual(
+            next(item for item in items if item.shortcut == "SUPER + PRINT").action,
+            "Capture active window",
+        )
+        self.assertEqual(
+            next(item for item in items if item.shortcut == "SUPER + SHIFT + PRINT").action,
+            "Select screenshot region",
+        )
         self.assertEqual(
             next(item for item in items if item.shortcut == "SUPER + 0").action,
             "Switch to workspace 10",
@@ -60,6 +72,13 @@ class KeybindingReferenceTests(unittest.TestCase):
             keybindings.load_keybindings(self.root)
         changed_loop = SOURCE.replace("for i = 1, 10 do", "for i = 1, 9 do")
         self.path.write_text(changed_loop, encoding="utf-8")
+        with self.assertRaises(keybindings.KeybindingError):
+            keybindings.load_keybindings(self.root)
+
+    def test_rejects_modified_screenshot_binding(self):
+        source = SOURCE.replace('hl.bind("PRINT", hl.dsp.exec_cmd("hyprshot -m output -m active"))',
+                                'hl.bind("PRINT", hl.dsp.exec_cmd("grim"))')
+        self.path.write_text(source, encoding="utf-8")
         with self.assertRaises(keybindings.KeybindingError):
             keybindings.load_keybindings(self.root)
 
