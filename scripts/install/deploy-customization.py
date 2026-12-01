@@ -23,6 +23,8 @@ SOURCE_FILES = (
     "config/waybar/themes/light.css",
     "config/qt-colors/dark.conf",
     "config/qt-colors/light.conf",
+    "config/fuzzel/themes/dark.ini",
+    "config/fuzzel/themes/light.ini",
 )
 APP_ID = "org.archhyprland.Customization"
 INSTALL_RELATIVE = Path(".local/lib/arch-hyprland-desktop/customization")
