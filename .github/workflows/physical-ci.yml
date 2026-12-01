@@ -11,6 +11,7 @@ on:
       - m1/native-first-acceptance-alpha.60-stack
       - m3/recovery-drills-alpha.17
       - m4/control-center-alpha.62
+      - qa/clean-install-package-acceptance-alpha.72
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
