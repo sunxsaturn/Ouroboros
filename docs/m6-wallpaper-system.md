@@ -8,7 +8,7 @@ M6 adds one dedicated **Wallpaper** application. It works only with images the u
 
 There is deliberately no online search, discovery engine, wallpaper scraper, automatic downloader, curated remote feed or AI-generated collection. The user selects a local folder; the application rotates images found inside that folder.
 
-The Wallpaper application is separate from the central Settings app:
+The Wallpapers application is separate from the central Settings app:
 
 - **Wallpaper** owns folder selection, rotation, current image, interval and palette behavior.
 - **Settings** owns desktop-wide preferences and may show the selected wallpaper source or link to Wallpaper.
@@ -84,7 +84,7 @@ Wallpaper colors control accents and coordinated styling; the global System/Ligh
 
 ## Alpha.87 — local folder rotation and safe palette foundation
 
-The separate GTK4 Wallpaper application is deployed from the same installer bundle as Settings, but has its own desktop entry and owns only wallpaper behavior.
+The separate GTK4 Wallpapers application is deployed from the same installer bundle as Settings, but has its own desktop entry and owns only wallpaper behavior.
 
 - Select one existing local folder with a native folder picker. The scanner inspects only direct children; it never crawls home or unrelated disks.
 - Support PNG, JPEG, WebP, AVIF and GIF extensions when decoders are installed. Symlink files are skipped; decode failures are reported and another candidate is tried.
@@ -106,7 +106,7 @@ This is the M6 foundation, not complete palette synchronization. GTK/Qt/Fuzzel/S
 
 Wallpaper now includes a collapsed **Live-session acceptance** section with a **Run live checks** action. It runs as the normal desktop user, unlike the isolated self-hosted CI account.
 
-- The same shared session module is used by the CI command and Wallpaper app; there is no duplicate probe implementation.
+- The same shared session module is used by the CI command and Wallpapers app; there is no duplicate probe implementation.
 - It verifies the user-owned runtime directory, Wayland and Hyprland control sockets, active monitor query, required command availability and user-systemd unit states.
 - A separate read-only state inspection validates the selected folder, direct-child image count, current image path, successful image decode, stored palette source and freshly extracted accent pair.
 - It checks that GTK3/GTK4, Qt 5/6 (when installed), Fuzzel, SwayNC, Hyprland and Waybar managed files contain the current wallpaper accent.
@@ -139,7 +139,7 @@ Physical CI deliberately remains isolated and is expected to report that it cann
 - [x] GTK, Qt, Waybar, Fuzzel, SwayNC and Hyprland palette consumers have generated wallpaper-token integrations.
 - [ ] Physical live-session reload and cross-application visual acceptance is complete; owner visual approval currently covers only the active wallpaper and Waybar pairing.
 - [x] The read-only Physical CI probe distinguishes an isolated/headless runner from a live graphical session without modifying desktop state.
-- [x] The Wallpaper app exposes the same read-only live-session check and verifies current image decoding, palette/image consistency and managed consumer files.
+- [x] The Wallpapers app exposes the same read-only live-session check and verifies current image decoding, palette/image consistency and managed consumer files.
 - [ ] Live checks are run from the user's interactive Hyprland session and the visual transition is manually accepted, including a second wallpaper with a visibly different eligible hue.
 - [x] Physical CI reports whether a live Wayland/Hyprland session is available without changing desktop state.
 - [ ] Light/Dark mode stays selected when the wallpaper changes.

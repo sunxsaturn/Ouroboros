@@ -249,7 +249,7 @@ button.wallpaper-primary {{
     def activate(self, _app):
         Gtk = self.Gtk
         self.window = Gtk.ApplicationWindow(application=self.app)
-        self.window.set_title("Wallpaper Studio — Arch Hyprland Desktop")
+        self.window.set_title("Wallpapers")
         self.window.set_default_size(1080, 920)
         self.window.set_size_request(720, 640)
         self.window.add_css_class("wallpaper-studio")
@@ -260,10 +260,10 @@ button.wallpaper-primary {{
 
         hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         hero.add_css_class("wallpaper-hero")
-        kicker = self.label("ARCH HYPRLAND DESKTOP")
+        kicker = self.label("WALLPAPERS")
         kicker.add_css_class("wallpaper-kicker")
         hero.append(kicker)
-        heading = self.label("Wallpaper Studio")
+        heading = self.label("Wallpapers")
         heading.add_css_class("wallpaper-hero-title")
         hero.append(heading)
         tagline = self.label(

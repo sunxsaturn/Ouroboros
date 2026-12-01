@@ -74,7 +74,7 @@ def _report_startup_failure(exc: BaseException, detail: str | None = None) -> No
     if notifier:
         try:
             subprocess.run(
-                [notifier, "--app-name=Arch Hyprland Settings", "--urgency=critical",
+                [notifier, "--app-name=Settings", "--urgency=critical",
                  "Settings could not start", str(exc)[:240]],
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL, timeout=3, check=False, shell=False,
@@ -1265,7 +1265,7 @@ class SettingsApplication:
     def activate(self, _app):
         Gtk = self.Gtk
         self.window = Gtk.ApplicationWindow(application=self.app)
-        self.window.set_title("Arch Hyprland Settings")
+        self.window.set_title("Settings")
         self.window.set_default_size(1040, 720)
         self.window.set_size_request(760, 560)
 
@@ -1290,7 +1290,7 @@ class SettingsApplication:
         brand = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         brand.set_margin_start(12)
         brand.set_margin_bottom(8)
-        brand.append(self._label("ARCH HYPRLAND", css_class="settings-brand"))
+        brand.append(self._label("SETTINGS", css_class="settings-brand"))
         brand.append(self._label("Desktop settings", css_class="settings-subtitle"))
         sidebar.append(brand)
 

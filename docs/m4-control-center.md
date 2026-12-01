@@ -1,4 +1,4 @@
-# Arch Hyprland Control Center — Alpha.68
+# Control Center — Alpha.68
 
 ## Scope
 

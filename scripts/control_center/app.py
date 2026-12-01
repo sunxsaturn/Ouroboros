@@ -289,7 +289,7 @@ class ControlCenterApplication:
     def _activate(self, application):
         Gtk = self.Gtk
         self.window = Gtk.ApplicationWindow(application=application)
-        self.window.set_title("Arch Hyprland Control Center")
+        self.window.set_title("Control Center")
         self.window.set_default_size(1040, 720)
 
         display = self.Gdk.Display.get_default()
@@ -317,7 +317,7 @@ class ControlCenterApplication:
         shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         shell.add_css_class("app-shell")
         header = Gtk.HeaderBar()
-        title = Gtk.Label(label="Arch Hyprland Control Center")
+        title = Gtk.Label(label="Control Center")
         title.add_css_class("app-title")
         shortcut_hint = Gtk.Label(label="Ctrl+1–5: switch pages  ·  Ctrl+R: refresh")
         shortcut_hint.add_css_class("app-subtitle")

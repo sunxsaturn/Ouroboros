@@ -345,3 +345,8 @@ Settings now treats GSettings/portal appearance lookup as optional during startu
 ## Alpha.109.2 — neutral Qt and Fuzzel starter palettes
 
 The source Qt 5/6 color schemes and Fuzzel Light/Dark themes previously contained fixed blue/purple accents. Their RGB channels are now grayscale in the shipped templates. When an active wallpaper palette is available, the appearance bridge replaces the documented Qt accent roles and Fuzzel color fields with tokens extracted from that image. This prevents first-launch or pre-sync surfaces from showing a preset hue and preserves the strict rule: the active wallpaper is the only source of chromatic accent colors. New regression tests parse the Qt/Fuzzel starter files and verify their colors are neutral.
+
+
+## Alpha.109.3 — concise desktop application names
+
+The desktop menu labels and visible window headings are now **Settings**, **Wallpapers** and **Control Center**. Previous branded names and the wallpaper-studio label are removed from user-facing desktop UI. Existing application IDs, desktop-entry filenames, install directories, settings/state paths and service identifiers remain unchanged, preserving existing launchers and saved preferences. Regression tests assert the concise menu names and live window headings.

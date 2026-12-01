@@ -14,6 +14,15 @@ from settings import app as settings_app, appearance  # noqa: E402
 
 
 class SettingsConfigurationTests(unittest.TestCase):
+    def test_desktop_app_names_are_short_and_unbranded(self):
+        settings_deployer = (ROOT / "scripts" / "install" / "deploy-settings.py").read_text(encoding="utf-8")
+        control_deployer = (ROOT / "scripts" / "install" / "deploy-control-center.py").read_text(encoding="utf-8")
+        self.assertIn('"Name=Settings\\n"', settings_deployer)
+        self.assertIn('"Name=Wallpapers\\n"', settings_deployer)
+        self.assertIn('"Name=Control Center\\n"', control_deployer)
+        for source in (settings_deployer, control_deployer):
+            self.assertNotIn("Name=Arch Hyprland", source)
+
     def test_waybar_audio_selector_is_in_the_fixed_panel(self):
         config = json.loads((ROOT / "config" / "waybar" / "config.jsonc").read_text(encoding="utf-8"))
         self.assertIn("custom/audio", config["modules-right"])
@@ -140,7 +149,11 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn('"scripts/wallpaper/engine.py"', (ROOT / "scripts/install/deploy-settings.py").read_text(encoding="utf-8"))
         wallpaper_app = (ROOT / "scripts" / "wallpaper" / "app.py").read_text(encoding="utf-8")
         self.assertIn("Next change:", wallpaper_app)
-        self.assertIn("Wallpaper Studio", wallpaper_app)
+        self.assertIn('self.window.set_title("Wallpapers")', wallpaper_app)
+        self.assertIn('heading = self.label("Wallpapers")', wallpaper_app)
+        settings_app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        self.assertIn('self.window.set_title("Settings")', settings_app)
+        self.assertIn('brand.append(self._label("SETTINGS", css_class="settings-brand"))', settings_app)
         self.assertIn("#090c14", wallpaper_app)
         self.assertIn("#f5f7fb", wallpaper_app)
         self.assertIn("changed::color-scheme", wallpaper_app)

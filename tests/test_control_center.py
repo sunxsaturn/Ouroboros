@@ -267,7 +267,12 @@ class SystemManagerBoundaryTests(unittest.TestCase):
                 target.write_text("test payload: " + relative, encoding="utf-8")
             menu = module.deploy(source, home)
             self.assertTrue(menu.is_file())
-            self.assertIn("Arch Hyprland Control Center", menu.read_text(encoding="utf-8"))
+            entry = menu.read_text(encoding="utf-8")
+            self.assertIn("Name=Control Center", entry)
+            self.assertNotIn("Name=Arch Hyprland", entry)
+            app_source = (ROOT / "scripts" / "control_center" / "app.py").read_text(encoding="utf-8")
+            self.assertIn('self.window.set_title("Control Center")', app_source)
+            self.assertIn('title = Gtk.Label(label="Control Center")', app_source)
             current = home / module.INSTALL_RELATIVE / "current"
             self.assertTrue(current.is_symlink())
             self.assertTrue((current / "scripts/control_center/app.py").is_file())

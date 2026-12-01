@@ -364,7 +364,7 @@ Waybar no longer contains a predefined blue/purple accent theme. Both Light and 
 - Light uses neutral white/gray/black surfaces.
 - Neither base stylesheet defines a chromatic accent color.
 
-When Wallpaper Studio applies an image, its extracted palette becomes the sole source of chromatic Waybar colors. The accent layer recolors the focused workspace, hover state, launcher, active window, clock, media, audio, notification/session indicators, metric/connectivity modules, tray borders and tooltips. Secondary eligible colors are taken from the same image when available.
+When Wallpapers applies an image, its extracted palette becomes the sole source of chromatic Waybar colors. The accent layer recolors the focused workspace, hover state, launcher, active window, clock, media, audio, notification/session indicators, metric/connectivity modules, tray borders and tooltips. Secondary eligible colors are taken from the same image when available.
 
 The wallpaper engine no longer injects a fixed blue/purple pair when no eligible image hue exists. Instead, it derives a neutral grayscale fallback from that image's average luminance; if the image has only one eligible accent, that same image color fills both accent roles. Yellow, orange and brown remain excluded.
 
@@ -375,6 +375,6 @@ Regression tests verify monochrome base themes, wallpaper-dependent color change
 
 ## Alpha.108.2 — live acceptance of neutral wallpaper palettes
 
-The read-only Wallpaper live-session checker now recognizes grayscale palette values only when the palette explicitly marks \`fallback_used: true\`. The shared appearance bridge preserves these image-derived neutral tokens exactly instead of deriving a second, different grayscale pair. A neutral fallback therefore remains consistent between Wallpaper Studio, Waybar, GTK, Fuzzel, SwayNC and Hyprland.
+The read-only Wallpaper live-session checker now recognizes grayscale palette values only when the palette explicitly marks \`fallback_used: true\`. The shared appearance bridge preserves these image-derived neutral tokens exactly instead of deriving a second, different grayscale pair. A neutral fallback therefore remains consistent between Wallpapers, Waybar, GTK, Fuzzel, SwayNC and Hyprland.
 
 Regression coverage now includes a complete read-only Wallpaper acceptance run using a wallpaper without eligible chromatic hues.
