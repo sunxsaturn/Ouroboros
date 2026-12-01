@@ -29,8 +29,8 @@ PAGES = (
         "waybar",
         "Waybar",
         "Panel themes, layouts, modules, icon styles, fonts and typography.",
-        "Starter theme foundation available",
-        "Initial light/dark styles and the live audio status module exist; the visual editor is the next implementation slice.",
+        "Core editor available",
+        "Panel position and thickness, spacing, installed-font selection, font size, optional CPU/memory/tray modules, icon style, preview, apply and restore defaults are available. Advanced layout presets and custom module ordering remain in development.",
     ),
     SettingsPage(
         "hyprland",
