@@ -372,6 +372,13 @@ class WaybarSettingsTests(unittest.TestCase):
                 self.assertNotIn("#ffff00", css.lower())
                 self.assertNotIn("#ffa500", css.lower())
                 self.assertNotIn("#a52a2a", css.lower())
+        for theme in ("light", "dark"):
+            for style in waybar.SURFACE_STYLES:
+                with self.subTest(theme=theme, style=style):
+                    css = waybar._surface_style_css(style, theme)
+                    self.assertNotRegex(css.lower(), r"#[0-9a-f]{6}")
+                    for prohibited in ("yellow", "orange", "brown"):
+                        self.assertNotIn(prohibited, css.lower())
         with self.assertRaises(waybar.WaybarSettingsError):
             waybar._surface_style_css("neon", "dark")
 
