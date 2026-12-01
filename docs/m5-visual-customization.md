@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.106 adds a read-only searchable reference for all 29 shipped Hyprland shortcuts. Alpha.105.3 exact-head Physical CI #46715298410 passed 341 tests; Alpha.106 awaits its own exact-head CI and the remaining interactive desktop acceptance. The reference is parsed from the tracked Lua profile and does not change compositor state.
+**Status:** Alpha.106 adds a read-only searchable reference for all 29 shipped Hyprland shortcuts. Alpha.105.3 exact-head Physical CI #46715298410 passed 341 tests. Alpha.106 exact-head Physical CI #46722492803 passed; the remaining interactive desktop acceptance is still open. The reference is parsed from the tracked Lua profile and does not change compositor state.
 
 ## Product direction
 
@@ -250,4 +250,4 @@ Hyprland Studio now includes a searchable **Keyboard shortcuts** reference gener
 - The feature is strictly read-only: it does not register keyboard hooks, capture input, write configuration, execute commands or reload Hyprland.
 - The parser is bundled into the content-addressed user-level Settings deployment and covered by tests for completeness, dynamic labels, search, malformed config and symlink refusal.
 
-This is reference and discoverability work only. Safe keybinding editing, preset-based customization and monitor/input editors remain future work. Alpha.106 still requires exact-head CI and physical GUI acceptance; automated coverage does not prove Wayland visual behavior.
+This is reference and discoverability work only. Safe keybinding editing, preset-based customization and monitor/input editors remain future work. Alpha.106 exact-head Physical CI #46722492803 passed; physical GUI acceptance remains open because automated coverage does not prove Wayland visual behavior.
