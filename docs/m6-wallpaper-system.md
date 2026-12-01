@@ -117,6 +117,7 @@ This is the M6 foundation, not complete palette synchronization. GTK/Qt/Fuzzel/S
 - [x] Prohibited accent hues are excluded/fallback logic works.
 - [x] GTK, Qt, Waybar, Fuzzel, SwayNC and Hyprland palette consumers have generated wallpaper-token integrations.
 - [ ] Physical live-session reload and cross-application visual acceptance is complete.
+- [x] The read-only Physical CI probe distinguishes a headless runner from a live graphical session without modifying desktop state.
 - [x] Physical CI reports whether a live Wayland/Hyprland session is available without changing desktop state.
 - [ ] Light/Dark mode stays selected when the wallpaper changes.
 - [x] Wallpaper images are never downloaded or modified by the app.

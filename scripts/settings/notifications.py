@@ -16,7 +16,7 @@ class NotificationSettingsError(RuntimeError):
 
 def default_preferences() -> dict[str, object]:
     return {"schema":SCHEMA,"corner_radius":14,"border_width":1,"padding":12,
-            "font_size":13,"spacing":8,"background_opacity":0.92}
+            "font_size":13,"spacing":8,"background_opacity":0.90}
 
 def normalize_preferences(value: object) -> dict[str, object]:
     if not isinstance(value,dict) or value.get("schema")!=SCHEMA:

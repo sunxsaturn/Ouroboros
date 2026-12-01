@@ -24,6 +24,7 @@ class NotificationSettingsTests(unittest.TestCase):
     def test_defaults_and_bounded_ranges(self):
         defaults=notifications.default_preferences()
         self.assertEqual(defaults["corner_radius"],14)
+        self.assertEqual(defaults["background_opacity"],0.90)
         self.assertEqual(notifications.normalize_preferences(defaults),defaults)
         for key,value in (("corner_radius",25),("border_width",-1),("padding",3),("font_size",9),
                           ("spacing",17),("background_opacity",.83),("background_opacity",1.1)):
