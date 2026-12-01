@@ -2,12 +2,12 @@
 
 ## Current state — 2026-12-01
 
-The repository's Physical CI runner was removed during the Arch workstation reinstall. The first re-enrollment attempt registered the host successfully, but the systemd service step was invoked from the wrong working directory and did not complete. The runner is therefore registered in GitHub but remains offline until its local service is installed and started. The repository retains the dedicated, unprivileged self-hosted runner design; this is a temporary availability gap, not a reason to substitute a hosted runner or weaken workflow requirements.
+The dedicated, unprivileged self-hosted Physical CI runner is **online** after the 2026-11-30 Arch workstation reinstall. Exact-head Physical CI run **#470** validated Alpha.109.3 (372 tests); exact-head run **#474** validated Alpha.109.4 (372 tests). Both completed the package/source checks on the physical Arch host. Run #474 confirmed all 43 declared base packages, all 12 official native application packages and all 4 official Flathub fallbacks. The runner remains an isolated system service; it cannot access the interactive user's home or graphical Wayland session. The Wallpapers app's own live-session check must therefore be run from the logged-in Hyprland session.
 
 The Physical CI workflow is deliberately restricted:
 
-- Push events are limited to `main` and the M4 integration branch.
-- Pull-request events are limited to the explicitly listed integration bases.
+- Push events are limited to `main` and `m4/control-center-alpha.62`.
+- Pull-request events are limited to `main`, `m1/native-first-acceptance-alpha.60-stack`, `m3/recovery-drills-alpha.17`, `m4/control-center-alpha.62` and `qa/clean-install-package-acceptance-alpha.72`.
 - A pull-request job runs only when the head repository is this repository and the author is the project owner (`sunxsaturn`).
 - Forks, untrusted authors, `pull_request_target`, issue-comment commands and manual dispatch are not accepted.
 - The workflow checks out source with credential persistence disabled.
@@ -15,9 +15,9 @@ The Physical CI workflow is deliberately restricted:
 
 Runner labels are `self-hosted`, `linux`, `x64`, `arch-desktop`.
 
-## Re-enrollment after reinstall
+## Re-enrollment procedure — only if the runner is retired
 
-Run the checked-in recovery script from the normal desktop account after the Arch reinstall:
+Only use the following procedure if the dedicated runner has been deliberately retired or its registration has been removed. **Do not rerun it while the current runner is online.** Run it from the normal desktop account after a future OS reinstall:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/m5/unified-appearance-audio-alpha.74/scripts/ci/reconfigure-physical-runner.sh -o /tmp/reconfigure-physical-runner.sh && sudo bash /tmp/reconfigure-physical-runner.sh
