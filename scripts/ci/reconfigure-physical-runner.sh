@@ -90,7 +90,12 @@ curl --fail --location --retry 3 --silent --show-error --output "$ARCHIVE" "$RUN
 printf '%s  %s\n' "$RUNNER_SHA256" "$ARCHIVE" | sha256sum --check --status \
   || fail "runner archive SHA-256 did not match GitHub's published digest."
 
-HOST_LABEL="$(hostname -s | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9-' | cut -c1-30)"
+HOSTNAME_VALUE=""
+if [[ -r /proc/sys/kernel/hostname ]]; then
+  IFS= read -r HOSTNAME_VALUE < /proc/sys/kernel/hostname || true
+fi
+[[ -n "$HOSTNAME_VALUE" ]] || HOSTNAME_VALUE="${HOSTNAME:-workstation}"
+HOST_LABEL="$(printf '%s' "$HOSTNAME_VALUE" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9-' | cut -c1-30)"
 [[ -n "$HOST_LABEL" ]] || HOST_LABEL="workstation"
 RUNNER_NAME="arch-desktop-${HOST_LABEL}"
 
