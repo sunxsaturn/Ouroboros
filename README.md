@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Current version:** `0.1.0-alpha.82`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. One fresh physical clean-install and package/source acceptance run passed on 2026-11-30 (40/40 base packages and 15/15 applications); application runtime checks are progressing. M5 is being developed as one central Settings app plus a separate local-folder Wallpaper app in M6. The user confirmed Wake-on-LAN works; M2 still needs a dedicated OpenGL renderer report and post-reinstall hardware revalidation. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
+> **Current version:** `0.1.0-alpha.83`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. One fresh physical clean-install and package/source acceptance run passed on 2026-11-30 (40/40 base packages and 15/15 applications); application runtime checks are progressing. M5 is being developed as one central Settings app plus a separate local-folder Wallpaper app in M6. The user confirmed Wake-on-LAN works; M2 still needs a dedicated OpenGL renderer report and post-reinstall hardware revalidation. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
 
 ## Installation
 
@@ -41,7 +41,7 @@ See [Control Center design, behavior and safety boundaries](docs/m4-control-cent
 
 ## Settings and Wallpaper
 
-The project is moving toward one comprehensive **Settings** application for global appearance, Waybar themes/layouts/icons/fonts, Hyprland configuration, audio, notification styling and updates. Customization is a section inside Settings, not a separate application. The Alpha.75 M5 branch contains a GTK4 Settings shell with six navigation sections. Appearance and audio device selection are functional; Waybar, Hyprland, Notifications and Updates are clearly marked as further implementation work. CI and physical acceptance are still pending.
+The project is moving toward one comprehensive **Settings** application for global appearance, Waybar themes/layouts/icons/fonts, Hyprland configuration, audio, notification styling and updates. Customization is a section inside Settings, not a separate application. The M5 branch contains one GTK4 Settings app with six navigation sections. Appearance, audio device selection and core Waybar Studio controls (placement, thickness, spacing, installed fonts, font size, optional modules and safe apply/restore) are implemented; Hyprland, advanced Waybar controls, Notifications and Updates remain in development. CI and physical acceptance are still pending.
 
 A separate **Wallpaper** application belongs to M6. It will let the user choose local folders and rotate images on a configurable interval, then derive desktop accent colors from each selected wallpaper. There will be no online wallpaper search, discovery or automatic acquisition.
 
