@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.96 adds SwayNC Notifications Studio to the central Settings app: bounded layout/typography controls, local preview, apply, restore defaults and managed-CSS rollback. Wallpaper-derived accents remain synchronized with the saved SwayNC preferences. Exact-head Physical CI **#424 passed on commit 8ba4b6b616beb2a99b4198b3393d1763cb27dfde** with **319 automated tests**, installer/preflight and read-only workstation checks. Live GTK/SwayNC graphical acceptance remains pending; the read-only session probe reports that the runner does not export an interactive Wayland session.
+**Status:** Alpha.98 adds read-only project, Arch and Flathub update checks to Settings. The checks run independently, include published GitHub prereleases, use checkupdates rather than a live Pacman database refresh, and never apply changes. Notifications Studio remains available with bounded styling and wallpaper-derived palette integration. Exact-head Physical CI **#427 passed on commit 81ea46bf7f12c80065a3be3e08ecb20aa817fa46** with **326 automated tests**, application preflight, shell validation, journal/deployment dry-runs and read-only workstation verification. Live GTK/Wayland acceptance remains pending; the session probe reports no interactive Wayland session exported by the runner.
 
 ## Product direction
 
