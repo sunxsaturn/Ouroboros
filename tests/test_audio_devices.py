@@ -182,7 +182,7 @@ class AudioDeviceSwitchTests(unittest.TestCase):
 
     def test_alias_validation_rejects_control_characters_and_empty_names(self):
         from settings.audio import _normalize_alias
-        for invalid in ("", "   ", "bad\\nname", "bad\\tname"):
+        for invalid in ("", "   ", "bad\nname", "bad\tname"):
             with self.assertRaises(ValueError):
                 _normalize_alias(invalid)
 
@@ -190,7 +190,7 @@ class AudioDeviceSwitchTests(unittest.TestCase):
         captured = {}
         def runner(argv, **kwargs):
             captured["argv"] = argv
-            return subprocess.CompletedProcess(argv, 0, stdout="Desk Speakers\\n", stderr="")
+            return subprocess.CompletedProcess(argv, 0, stdout="Desk Speakers\n", stderr="")
         with patch("settings.audio._fuzzel_position", return_value=("top-right", ["--y-margin", "44", "--x-margin", "12"])):
             self.assertEqual(_prompt_fuzzel_text("Old name", runner=runner), "Desk Speakers")
         self.assertIn("--anchor", captured["argv"])
@@ -226,7 +226,7 @@ class AudioDeviceSwitchTests(unittest.TestCase):
         captured = {}
         def runner(argv, **kwargs):
             captured["input"] = kwargs["input"]
-            return subprocess.CompletedProcess(argv, 0, stdout="Rename speaker\\n", stderr="")
+            return subprocess.CompletedProcess(argv, 0, stdout="Rename speaker\n", stderr="")
         with patch("settings.audio._fuzzel_position", return_value=("top-right", [])):
             selected = _choose_fuzzel_option(
                 [("Set default speaker", "use:output:52"), ("Rename speaker", "rename:output:52")],

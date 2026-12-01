@@ -1253,7 +1253,7 @@ class SettingsApplication:
             dropdown.set_selected(0)
             return
         dropdown.set_model(Gtk.StringList.new([
-            f"{'Default · ' if device.is_default else ''}{device.name}  (#{device.object_id})"
+            f"{'Default · ' if device.is_default else ''}{audio.display_device_name(device)}  (#{device.object_id})"
             for device in devices
         ]))
         selected = next((i for i, device in enumerate(devices) if device.is_default), 0)
