@@ -239,24 +239,100 @@ def _run(argv,timeout=20):
     except (OSError,subprocess.TimeoutExpired) as exc: raise WallpaperError(f"{argv[0]} did not complete.") from exc
     if r.returncode: raise WallpaperError(f"{argv[0]} failed: {(r.stderr or r.stdout).strip()[:220]}")
 
-def _apply_one(path,prefs,home=None,now=None,runner=None):
-    folder=validate_folder(prefs["folder"])
-    if path.parent!=folder or path.is_symlink() or not path.is_file(): raise WallpaperError("Image is outside selected folder or unavailable.")
-    palette=extract_palette(path); run=runner or _run
-    run(["systemctl","--user","start","arch-hyprland-awww.service"])
-    run(["awww","img","--transition-type","fade","--transition-duration","1.0","--resize","crop","--",str(path)])
-    _write(palette_path(home),(json.dumps(palette,indent=2,sort_keys=True)+"\n").encode())
-    waybar_settings.apply_wallpaper_palette(palette,home=home)
+def _restore_file_snapshot(path: Path, original: bytes | None) -> None:
+    if original is None:
+        try:
+            if path.is_symlink():
+                raise WallpaperError(f"Refusing to remove a symlink during rollback: {path.name}.")
+            path.unlink()
+        except FileNotFoundError:
+            pass
+    else:
+        _write(path, original)
+
+
+def _restore_palette_consumers(palette: dict[str, object], home: Path | None) -> list[str]:
+    failures = []
+    try:
+        waybar_settings.apply_wallpaper_palette(palette, home=home)
+    except Exception as exc:
+        failures.append(f"Waybar rollback: {exc}")
     try:
         appearance.apply_wallpaper_palette(palette, root=SCRIPT_ROOT.parent)
-    except appearance.AppearanceError as exc:
-        raise WallpaperError(f"Wallpaper applied, but desktop accent synchronization failed: {exc}") from exc
-    updated=dict(prefs); history=list(prefs["history"]); current=str(prefs["current"])
-    if current and current!=str(path): history=[current]+[x for x in history if x!=current]
-    updated.update({"current":str(path),"history":history[:50],
-                    "next_change":int(time.time() if now is None else now)+int(prefs["interval_seconds"]),
-                    "last_error":""})
-    return save_preferences(updated,home)
+    except Exception as exc:
+        failures.append(f"desktop palette rollback: {exc}")
+    return failures
+
+
+def _apply_one(path,prefs,home=None,now=None,runner=None):
+    folder=validate_folder(prefs["folder"])
+    if path.parent!=folder or path.is_symlink() or not path.is_file():
+        raise WallpaperError("Image is outside selected folder or unavailable.")
+    palette=extract_palette(path)
+    run=runner or _run
+    old_current=str(prefs.get("current",""))
+    old_image=Path(old_current) if old_current else None
+    if old_image is not None and (
+        old_image.is_symlink() or not old_image.is_file() or old_image.parent!=folder
+    ):
+        old_image=None
+    old_palette=load_palette(home)
+    old_palette_bytes=_read(palette_path(home))
+    old_preferences_bytes=_read(preferences_path(home))
+
+    updated=dict(prefs)
+    history=list(prefs["history"])
+    if old_current and old_current!=str(path):
+        history=[old_current]+[x for x in history if x!=old_current]
+    timestamp=int(time.time() if now is None else now)
+    updated.update({
+        "current":str(path),
+        "history":history[:50],
+        "next_change":timestamp+int(prefs["interval_seconds"]),
+        "last_error":"",
+    })
+
+    wallpaper_attempted=False
+    palette_attempted=False
+    try:
+        run(["systemctl","--user","start","arch-hyprland-awww.service"])
+        wallpaper_attempted=True
+        run(["awww","img","--transition-type","fade","--transition-duration","1.0","--resize","crop","--",str(path)])
+
+        # Publish semantic colors only after the wallpaper backend accepts the image.
+        palette_attempted=True
+        waybar_settings.apply_wallpaper_palette(palette,home=home)
+        appearance.apply_wallpaper_palette(palette, root=SCRIPT_ROOT.parent)
+
+        # Commit state last; a failed state write rolls consumers and wallpaper back.
+        _write(palette_path(home),(json.dumps(palette,indent=2,sort_keys=True)+"\n").encode())
+        return save_preferences(updated,home)
+    except Exception as exc:
+        rollback_failures=[]
+        try:
+            _restore_file_snapshot(palette_path(home),old_palette_bytes)
+        except Exception as rollback_exc:
+            rollback_failures.append(f"palette state rollback: {rollback_exc}")
+        try:
+            _restore_file_snapshot(preferences_path(home),old_preferences_bytes)
+        except Exception as rollback_exc:
+            rollback_failures.append(f"rotation state rollback: {rollback_exc}")
+
+        if palette_attempted:
+            rollback_palette=old_palette or palette_from_pixels([],str(palette.get("mode","dark")))
+            rollback_failures.extend(_restore_palette_consumers(rollback_palette,home))
+
+        if wallpaper_attempted and old_image is not None:
+            try:
+                run(["systemctl","--user","start","arch-hyprland-awww.service"])
+                run(["awww","img","--transition-type","fade","--transition-duration","1.0","--resize","crop","--",str(old_image)])
+            except Exception as rollback_exc:
+                rollback_failures.append(f"wallpaper rollback: {rollback_exc}")
+
+        detail=f"Wallpaper change was not committed: {exc}"
+        if rollback_failures:
+            detail += " Rollback requires attention: " + "; ".join(rollback_failures)
+        raise WallpaperError(detail) from exc
 
 def choose_next(images,current,order,rng=None):
     if not images: raise WallpaperError("No supported images in selected folder.")
