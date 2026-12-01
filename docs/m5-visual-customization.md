@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.99 adds Hyprland animation presets inside Settings: Balanced, Expressive and Reduced motion, with a fixed easing curve, bounded 300–1500 ms duration, schema-1 preference migration and the existing backup/reload/rollback path. Exact-head Physical CI and live graphical acceptance for Alpha.99 are pending. Alpha.98 passed Physical CI #427 (326 tests); live-session diagnostics still report no interactive Wayland runtime on the runner.
+**Status:** Alpha.99 adds Hyprland animation presets inside Settings: Balanced, Expressive and Reduced motion, with a fixed easing curve, bounded 300–1500 ms duration, schema-1 preference migration and the existing backup/reload/rollback path. Exact-head Physical CI **#429 passed on commit 265352e061b057ddefd0d1b52866976bb135969b** with **328 automated tests**, application preflight, shell validation, journal/deployment dry-runs and read-only workstation verification. The live-session probe reports no interactive Wayland runtime on the runner, so graphical acceptance remains pending.
 
 ## Product direction
 
