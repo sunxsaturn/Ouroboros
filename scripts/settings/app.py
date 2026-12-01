@@ -315,6 +315,7 @@ class SettingsApplication:
         specs = (
             ("Theme", "theme", ("Follow system", "Light", "Dark")),
             ("Position", "position", ("Top", "Bottom", "Left", "Right")),
+            ("Surface style", "surface_style", ("Capsule", "Minimal", "Flat", "Translucent")),
         )
         for row_index, (label, key, values) in enumerate(specs):
             control = Gtk.DropDown.new_from_strings(list(values))
@@ -498,6 +499,7 @@ class SettingsApplication:
             "theme": {"system": 0, "light": 1, "dark": 2},
             "position": {"top": 0, "bottom": 1, "left": 2, "right": 3},
             "icon_style": {"text": 0, "nerd": 1},
+            "surface_style": {name: index for index, name in enumerate(waybar.SURFACE_STYLES)},
             "clock_format": {"standard_24": 0, "standard_12": 1, "compact_24": 2, "long_24": 3},
         }
         for key, mapping in selections.items():
@@ -527,6 +529,7 @@ class SettingsApplication:
             "theme": ("system", "light", "dark"),
             "position": ("top", "bottom", "left", "right"),
             "icon_style": ("text", "nerd") if self.waybar_nerd_font else ("text",),
+            "surface_style": waybar.SURFACE_STYLES,
             "clock_format": ("standard_24", "standard_12", "compact_24", "long_24"),
         }
         values = {}
@@ -694,13 +697,34 @@ class SettingsApplication:
         font_size = int(preferences["font_size"])
         module_padding = int(preferences["module_padding"])
         corner_radius = int(preferences["corner_radius"])
+        surface_style = preferences["surface_style"]
+        group_background = "transparent"
+        group_border = "transparent"
+        item_background = "transparent"
+        preview_radius = corner_radius
+        if surface_style == "capsule":
+            group_background = surface
+            group_border = accent
+            item_background = surface
+        elif surface_style == "flat":
+            group_background = "rgba(255,255,255,0.08)" if theme == "dark" else "rgba(0,0,0,0.04)"
+            group_border = "rgba(255,255,255,0.18)" if theme == "dark" else "rgba(0,0,0,0.14)"
+            item_background = group_background
+            preview_radius = 4
+        elif surface_style == "translucent":
+            group_background = "rgba(255,255,255,0.14)" if theme == "dark" else "rgba(255,255,255,0.82)"
+            group_border = "rgba(255,255,255,0.22)" if theme == "dark" else "rgba(0,0,0,0.14)"
+            item_background = group_background
+            preview_radius = 14
         css = (
             f'.waybar-preview {{ background: {background}; color: {foreground}; '
-            f'border: 1px solid {accent}; border-radius: {corner_radius}px; padding: 10px; '
+            f'border: 1px solid {accent}; border-radius: {preview_radius}px; padding: 10px; '
             f'font-family: "{font_family}"; font-size: {font_size}px; }} '
-            f'.waybar-preview-group {{ border: 1px solid {accent}; border-radius: {corner_radius}px; padding: 5px; }} '
+            f'.waybar-preview-group {{ background: {group_background}; border: 1px solid {group_border}; '
+            f'border-radius: {preview_radius}px; padding: 5px; }} '
             f'.waybar-preview-zone-title {{ font-size: 10px; opacity: 0.7; }} '
-            f'.waybar-preview-item {{ padding: 4px {module_padding}px; border-radius: {corner_radius}px; }} '
+            f'.waybar-preview-item {{ background: {item_background}; padding: 4px {module_padding}px; '
+            f'border-radius: {preview_radius}px; }} '
             f'.waybar-preview-workspaces {{ background: {surface}; }} '
             f'.waybar-preview-audio {{ color: {accent}; }} '
             f'.waybar-preview-nerd {{ font-family: "{self.waybar_nerd_font}", "{font_family}", sans-serif; }}'
