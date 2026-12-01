@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.74 foundation in progress. The initial appearance/audio code exists; the broader Settings and Waybar/Hyprland customization surfaces remain to be implemented and physically accepted.
+**Status:** Alpha.75 Settings-shell slice implemented; automated and physical acceptance pending. The central GTK4 window now has one navigation shell for Appearance, Waybar, Hyprland, Audio, Notifications and Updates. Appearance and audio controls are active; the other sections clearly identify their implementation state and do not offer nonfunctional controls.
 
 ## Product direction
 
@@ -93,6 +93,14 @@ A Settings Updates page is a desired feature:
 - Require explicit user confirmation before system package changes; use the system's normal authorization path rather than embedding credentials or running the Settings app as root.
 - Present a clear summary of changes, failure state and recovery options.
 - Preserve the existing private package inventory and project-update journal. The tool must not claim whole-system rollback.
+
+## Alpha.75 — central Settings navigation shell
+
+The GTK4 application now opens as one central Settings window with a persistent sidebar and six named sections: Appearance, Waybar, Hyprland, Audio, Notifications and Updates. Existing functional appearance and audio controls live on their own pages. The Waybar page identifies the starter theme/audio foundation and the next editor work; Hyprland, notification synchronization and the graphical Updates center are explicitly informational placeholders rather than pretend controls.
+
+The navigation model is toolkit-independent and tested independently. It is included in the content-addressed user-level deployment bundle. The shell does not execute arbitrary commands, change privileged system state or apply any of the not-yet-implemented sections. The M4 Control Center remains read-only and separate.
+
+This is the first M5 delivery slice, not completion of M5. CI and physical GUI acceptance are still required.
 
 ## Initial Alpha.74 implementation
 
