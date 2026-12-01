@@ -1,0 +1,253 @@
+from pathlib import Path
+import json
+import os
+import stat
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from settings import waybar  # noqa: E402
+
+
+FONTS = ("Noto Sans", "DejaVu Sans")
+NERD_FONT = "Symbols Nerd Font"
+
+
+class WaybarSettingsTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.home = Path(self.temporary.name) / "home"
+        self.home.mkdir()
+        self.config_home = self.home / ".config"
+        self.waybar_home = self.config_home / "waybar"
+        self.waybar_home.mkdir(parents=True)
+        self.config_path = self.waybar_home / "config.jsonc"
+        self.style_path = self.waybar_home / "style.css"
+        self.config_path.write_bytes((ROOT / "config/waybar/config.jsonc").read_bytes())
+        self.style_path.write_text("/* user stylesheet */\n", encoding="utf-8")
+        self.env = patch.dict(os.environ, {
+            "HOME": str(self.home),
+            "XDG_CONFIG_HOME": str(self.config_home),
+        })
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def preferences(self, **updates):
+        values = waybar.default_preferences()
+        values.update({
+            "theme": "dark",
+            "font_family": "DejaVu Sans",
+        })
+        values.update(updates)
+        return values
+
+    def apply(self, preferences):
+        with patch.object(waybar.os, "geteuid", return_value=1000), patch.object(
+            waybar, "request_reload", return_value=True
+        ):
+            return waybar.apply_settings(
+                preferences,
+                root=ROOT,
+                home=self.home,
+                fonts=FONTS,
+                nerd_font=NERD_FONT,
+            )
+
+    def test_default_preferences_are_bounded_and_safe(self):
+        value = waybar.normalize_preferences(
+            waybar.default_preferences(), fonts=FONTS, nerd_font=NERD_FONT
+        )
+        self.assertEqual(value["position"], "top")
+        self.assertEqual(value["theme"], "system")
+        self.assertEqual(value["font_family"], "Noto Sans")
+        self.assertTrue(value["show_cpu"])
+        self.assertTrue(value["show_memory"])
+        self.assertTrue(value["show_tray"])
+
+    def test_rejects_arbitrary_values_and_out_of_range_numbers(self):
+        value = self.preferences()
+        value["position"] = "exec"
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.normalize_preferences(value, fonts=FONTS, nerd_font=NERD_FONT)
+        value = self.preferences(font_size=72)
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.normalize_preferences(value, fonts=FONTS, nerd_font=NERD_FONT)
+        value = self.preferences(extra_command="touch /tmp/not-allowed")
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.normalize_preferences(value, fonts=FONTS, nerd_font=NERD_FONT)
+
+    def test_nerd_icons_require_an_installed_symbols_font(self):
+        value = self.preferences(icon_style="nerd")
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.normalize_preferences(value, fonts=FONTS, nerd_font=None)
+        normalized = waybar.normalize_preferences(value, fonts=FONTS, nerd_font=NERD_FONT)
+        self.assertEqual(normalized["icon_style"], "nerd")
+
+    def test_left_position_uses_width_instead_of_height(self):
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        result = waybar._update_config(config, self.preferences(position="left", thickness=40))
+        self.assertEqual(result["position"], "left")
+        self.assertEqual(result["width"], 40)
+        self.assertNotIn("height", result)
+
+    def test_bottom_position_uses_height_instead_of_width(self):
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["width"] = 1600
+        result = waybar._update_config(config, self.preferences(position="bottom", thickness=42))
+        self.assertEqual(result["position"], "bottom")
+        self.assertEqual(result["height"], 42)
+        self.assertNotIn("width", result)
+
+    def test_optional_modules_are_toggled_without_losing_other_modules(self):
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["modules-right"].insert(3, "custom/example")
+        result = waybar._update_config(config, self.preferences(
+            show_cpu=False, show_memory=True, show_tray=False
+        ))
+        self.assertEqual(
+            result["modules-right"],
+            ["memory", "custom/audio", "custom/example"],
+        )
+        self.assertIn("custom/example", result["modules-right"])
+        self.assertIn("custom/audio", result["modules-right"])
+
+    def test_optional_modules_removed_from_other_sections_are_added_once_to_right(self):
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["modules-left"].append("cpu")
+        config["modules-right"].remove("cpu")
+        result = waybar._update_config(config, self.preferences(show_cpu=True))
+        self.assertEqual(result["modules-left"], ["hyprland/workspaces"])
+        self.assertEqual(result["modules-right"].count("cpu"), 1)
+        self.assertLess(result["modules-right"].index("cpu"), result["modules-right"].index("memory"))
+
+    def test_required_workspaces_clock_and_audio_modules_cannot_be_removed(self):
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["modules-right"].remove("custom/audio")
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar._update_config(config, self.preferences())
+
+    def test_theme_system_follows_global_palette_mode(self):
+        with patch.object(waybar.appearance, "get_mode", return_value="system"), patch.object(
+            waybar.appearance, "get_portal_color_scheme", return_value=2
+        ):
+            self.assertEqual(waybar._resolved_theme("system"), "light")
+        with patch.object(waybar.appearance, "get_mode", return_value="dark"):
+            self.assertEqual(waybar._resolved_theme("system"), "dark")
+
+    def test_style_renderer_changes_only_curated_typography_and_icon_family(self):
+        prefs = self.preferences(font_family="DejaVu Sans", font_size=17, icon_style="nerd")
+        css = waybar.render_style(prefs, "dark", ROOT, NERD_FONT).decode("utf-8")
+        self.assertIn('font-family: "DejaVu Sans", sans-serif;', css)
+        self.assertIn("font-size: 17px;", css)
+        self.assertIn('#cpu, #memory { font-family: "Symbols Nerd Font"', css)
+        self.assertNotIn("#ffb000", css)
+
+    def test_apply_preserves_unmanaged_config_and_creates_dated_backups(self):
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["custom/example"] = {"format": "Safe status"}
+        config["modules-right"].append("custom/example")
+        self.config_path.write_text(json.dumps(config, indent=2), encoding="utf-8")
+        original_style = self.style_path.read_text(encoding="utf-8")
+        result = self.apply(self.preferences(
+            position="bottom",
+            thickness=40,
+            spacing=5,
+            font_size=15,
+            show_cpu=False,
+            show_tray=False,
+        ))
+        saved = json.loads(self.config_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved["position"], "bottom")
+        self.assertEqual(saved["height"], 40)
+        self.assertEqual(saved["spacing"], 5)
+        self.assertEqual(saved["modules-right"], ["memory", "custom/audio", "custom/example"])
+        self.assertEqual(saved["custom/example"]["format"], "Safe status")
+        css = self.style_path.read_text(encoding="utf-8")
+        self.assertIn('font-family: "DejaVu Sans", sans-serif;', css)
+        self.assertIn("font-size: 15px;", css)
+        state = self.config_home / "arch-hyprland-desktop" / "waybar.json"
+        self.assertEqual(json.loads(state.read_text(encoding="utf-8"))["font_size"], 15)
+        self.assertEqual(stat.S_IMODE(state.stat().st_mode), 0o600)
+        self.assertTrue(result["reloaded"])
+        backups = list(self.waybar_home.glob("*.backup.*"))
+        self.assertEqual(len(backups), 2)
+        self.assertIn(original_style, [path.read_text(encoding="utf-8") for path in backups])
+
+    def test_apply_side_position_persists_and_requests_reload(self):
+        self.apply(self.preferences(position="right", thickness=32))
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        self.assertEqual(config["position"], "right")
+        self.assertEqual(config["width"], 32)
+        self.assertNotIn("height", config)
+
+    def test_apply_rejects_jsonc_comments_without_changing_user_files(self):
+        self.config_path.write_text("// personal comment\n" + self.config_path.read_text(encoding="utf-8"), encoding="utf-8")
+        before_style = self.style_path.read_bytes()
+        with self.assertRaises(waybar.WaybarSettingsError):
+            self.apply(self.preferences())
+        self.assertTrue(self.config_path.read_text(encoding="utf-8").startswith("// personal comment"))
+        self.assertEqual(self.style_path.read_bytes(), before_style)
+        self.assertFalse((self.config_home / "arch-hyprland-desktop" / "waybar.json").exists())
+
+    def test_symlinked_waybar_config_is_refused(self):
+        target = self.home / "outside-config.json"
+        target.write_text(self.config_path.read_text(encoding="utf-8"), encoding="utf-8")
+        self.config_path.unlink()
+        self.config_path.symlink_to(target)
+        with self.assertRaises(waybar.WaybarSettingsError):
+            self.apply(self.preferences())
+        self.assertTrue(target.is_file())
+
+    def test_protected_storage_config_home_is_refused(self):
+        with patch.dict(os.environ, {"XDG_CONFIG_HOME": "/mnt/storage/forbidden"}), patch.object(
+            waybar.os, "geteuid", return_value=1000
+        ):
+            with self.assertRaises(waybar.WaybarSettingsError):
+                waybar.apply_settings(
+                    self.preferences(), root=ROOT, home=self.home,
+                    fonts=FONTS, nerd_font=NERD_FONT, reload=False,
+                )
+
+    def test_failed_multi_file_publish_restores_already_replaced_content(self):
+        first = self.waybar_home / "first.conf"
+        second = self.waybar_home / "second.conf"
+        first.write_text("first-original", encoding="utf-8")
+        second.write_text("second-original", encoding="utf-8")
+        real_replace = os.replace
+
+        def fail_second(source, destination):
+            if Path(destination) == second:
+                raise OSError("simulated second-file replacement failure")
+            return real_replace(source, destination)
+
+        with patch.object(waybar.os, "replace", side_effect=fail_second):
+            with self.assertRaises(OSError):
+                waybar._publish(
+                    {first: (b"first-new", 0o644), second: (b"second-new", 0o644)},
+                    self.home,
+                )
+        self.assertEqual(first.read_text(encoding="utf-8"), "first-original")
+        self.assertEqual(second.read_text(encoding="utf-8"), "second-original")
+
+    def test_saved_preferences_load_and_corrupt_state_fails_closed(self):
+        state_dir = self.config_home / "arch-hyprland-desktop"
+        state_dir.mkdir(parents=True)
+        state = {"schema": 1, **self.preferences(font_size=18)}
+        state_file = state_dir / "waybar.json"
+        state_file.write_text(json.dumps(state), encoding="utf-8")
+        loaded = waybar.load_preferences(home=self.home, fonts=FONTS, nerd_font=NERD_FONT)
+        self.assertEqual(loaded["font_size"], 18)
+        state_file.write_text("{broken", encoding="utf-8")
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.load_preferences(home=self.home, fonts=FONTS, nerd_font=NERD_FONT)
+
+
+if __name__ == "__main__":
+    unittest.main()
