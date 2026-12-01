@@ -328,7 +328,7 @@ button.wallpaper-primary {{
         rotation.append(self.schedule_label)
         root.append(rotation)
 
-        acceptance = self.section("Live-session checks")
+        acceptance = self.section("Live-session acceptance")
         acceptance_expander = Gtk.Expander(label="Read-only desktop diagnostics")
         acceptance_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         acceptance_box.append(self.label(
