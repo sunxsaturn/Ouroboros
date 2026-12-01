@@ -84,7 +84,7 @@ These packages were observed on the workstation and are included in the Alpha.70
 - NetworkManager reported connected with full connectivity; wired Ethernet was active.
 - `ethtool` reported NIC Wake-on-LAN support `pumbg` and current mode `g` (magic packet).
 - `arch-hyprland-desktop-wol.service` was enabled.
-- External wake from another device has not been demonstrated by this session.
+- At the time of this original inventory, external wake had not yet been demonstrated. The user subsequently confirmed successful Wake-on-LAN operation on 2026-11-30; see the updated M2 hardware acceptance record.
 - System time was synchronized with NTP in Brazil/East; RTC was configured in UTC.
 
 ## Remaining acceptance work
@@ -94,7 +94,7 @@ These packages were observed on the workstation and are included in the Alpha.70
 3. Complete a separate clean-install rehearsal and verify that the Alpha.70 base manifest reproduces the five additional packages.
 4. Validate wallpaper engine behavior and integration without touching `/mnt/storage`.
 5. Retain the no-auto-lock/no-screen-off policy; do not enable Hypridle or another idle daemon by default.
-6. Complete external magic-packet wake testing separately.
+6. Revalidate the hardware report after the OS reinstall; external Wake-on-LAN was subsequently confirmed working by the user.
 
 ## Evidence and privacy
 
@@ -115,6 +115,10 @@ Regression tests assert that all five remain in the fixed base set, that `hyprid
 
 This is source integration, not yet clean-install proof. Official repository availability, full automated tests and the next live-host acceptance must pass before claiming that a fresh installation reproduces the additions. No idle daemon is enabled by this change. The existing no-screen-off/no-inactivity-lock policy remains mandatory.
 
+
+## Wake-on-LAN confirmation — 2026-11-30
+
+After the original inventory above, the user confirmed that Wake-on-LAN successfully wakes the workstation from another device. The earlier open WOL item is therefore closed in the current M2 acceptance record. This update is operator-reported evidence; it does not add a packet trace or independently collected power-state telemetry.
 
 ## Follow-up inventory reconciliation — 2026-11-30
 
