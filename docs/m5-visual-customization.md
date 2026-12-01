@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.107.3 adds persistent per-device friendly names to the Waybar-anchored audio dropdown. Alpha.107.2 expanded Waybar Studio to 16 selectable module types and added the combined playback/microphone dropdown. Exact-head Physical CI #46729995104 passed **351 tests** and all remaining checks on the physical Arch runner, including manifest/source validation, shell syntax, installer dry-runs, read-only host package baseline and wallpaper-session readiness. Live Waybar layout/audio popup review remains the final M5.107 acceptance gate; Settings startup confirmation and wallpaper rotation/cross-app visual acceptance remain separate gates.
+**Status:** Alpha.108.0 moves friendly audio-device name management into Settings → Audio and refreshes the Waybar visual system with original capsule-based light/dark themes. Alpha.107.3 introduced persistent aliases; Alpha.107.2 expanded Waybar Studio to 16 selectable modules. Exact-head Physical CI #46729995104 passed **351 tests** and all remaining checks on the physical Arch runner, including manifest/source validation, shell syntax, installer dry-runs, read-only host package baseline and wallpaper-session readiness. Live Waybar layout/audio popup review remains the final M5.107 acceptance gate; Settings startup confirmation and wallpaper rotation/cross-app visual acceptance remain separate gates.
 
 ## Product direction
 
@@ -315,15 +315,42 @@ The Alpha.107.1 physical CI run exposed a missing standard-library `os` import i
 
 ## Alpha.107.3 — persistent audio device names
 
-The Waybar audio dropdown now supports friendly names for individual playback outputs and microphone inputs.
+Persistent friendly names for playback outputs and microphone inputs were introduced. Alpha.108.0 relocates their editing controls from Waybar into Settings → Audio.
 
-- The combined anchored menu exposes **Set default**, **Rename** and (when an alias exists) **Restore hardware name** actions for each current device.
-- Rename opens a compact one-line Fuzzel text prompt anchored to the same Waybar edge; no separate settings or mixer window is opened.
+- Friendly names were initially introduced in the Waybar menu; Alpha.108 moves all editing into Settings → Audio. The bar is now switch-only.
 - Names are stored per user in the XDG config folder at $XDG_CONFIG_HOME/arch-hyprland-desktop/audio-device-aliases.json (or ~/.config/arch-hyprland-desktop/audio-device-aliases.json) with mode 0600.
 - Aliases are keyed by device direction and the stable PipeWire node name, not the ephemeral numeric object ID. The object ID is revalidated before a menu action.
-- Friendly names appear in the Waybar indicator, its tooltip and the combined dropdown. The hardware name remains available in tooltips when an alias is active.
+- Friendly names appear in Settings device lists, the compact Waybar dropdown and the status tooltip. The hardware name remains available in Settings as secondary context when an alias is active.
 - Restoring the hardware name deletes only that alias. Neither renaming nor resetting modifies PipeWire/WirePlumber node properties, defaults, active streams or services.
 - Input is bounded to 48 printable characters. Alias storage rejects symlinks, non-user-owned directories/files, non-regular files, oversized JSON, out-of-home XDG paths and /mnt/storage; writes use a private temporary file and atomic replacement.
 - Tests cover alias persistence/permissions, stable identity, rename/reset actions, input validation and anchored prompts.
 
 This remains user-level configuration. It does not add dependencies, services, privileged operations or access to the data drive.
+
+
+## Alpha.108.0 — Settings-owned audio names and visual Waybar refresh
+
+### Audio names belong in Settings
+
+Friendly-name management is now presented only in **Settings → Audio**:
+
+- Each playback output and microphone has its own friendly-name field, **Save name** action and **Restore hardware name** action.
+- Changing the selected device updates the matching name field. Device lists show the friendly name first and the hardware name as secondary context when an alias exists.
+- Aliases remain private per-user values keyed by direction and stable PipeWire node name; safe storage, atomic writes and path restrictions are retained.
+- The underlying PipeWire/WirePlumber node properties are never renamed.
+
+The Waybar popup is intentionally a small switcher. It contains only concise **OUT** and **MIC** rows, marks current defaults and changes the selected default. It has no rename/reset actions or text-entry prompts.
+
+### Waybar visual refresh
+
+The shipped light and dark styles now use an original grouped-capsule treatment inspired by the layout flexibility and refined module styling demonstrated by HyDE and JaKooLit:
+
+- Dark **Obsidian Glass** uses deep near-black/navy surfaces, subtle blue borders, purple focus accents and readable foreground contrast.
+- Light **Porcelain Glass** uses cool porcelain surfaces, soft blue borders and restrained violet accents.
+- Workspaces use a rounded container with a clear focused state; launcher, clock, media, system indicators, audio and tray use coordinated compact surfaces.
+- Module labels are shorter and more icon-led while tooltips retain detailed information.
+- Audio is reduced to a discrete musical-note indicator; the tooltip still shows active friendly output and microphone names.
+- Wallpaper-derived accents continue to modify eligible accent tokens only. Light/Dark surfaces and text readability remain authoritative.
+- No yellow, orange or brown has been introduced.
+
+The visual files are original project styling, not copied JaKooLit or HyDE assets. Existing module visibility/order controls, user configuration preservation, backups and rollback remain in place.
