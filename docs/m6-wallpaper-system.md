@@ -1,6 +1,6 @@
 # M6 — Local Wallpaper App, Rotation and Dynamic Desktop Palette
 
-**Status:** Alpha.87 implements the first local Wallpaper application and rotation slice: manual folder selection, interval/order controls, pause/resume, previous/next, a user-level timer, awww application and deterministic safe accent extraction. Exact-head Physical CI and live Wayland/GTK acceptance remain pending; synchronization beyond Waybar remains open.
+**Status:** Alpha.88 implements the first local Wallpaper application and rotation slice: manual folder selection, interval/order controls, pause/resume, previous/next, a user-level timer, awww application and deterministic safe accent extraction. The interval selector now activates the custom-minute field when selected, saves visible controls before starting/pausing, and clears the preview safely when no current image exists. Exact-head Physical CI and live Wayland/GTK acceptance remain pending; synchronization beyond Waybar remains open.
 
 ## Product direction
 

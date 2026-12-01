@@ -49,6 +49,7 @@ class WallpaperApplication:
         grid=Gtk.Grid(column_spacing=14,row_spacing=9); grid.set_hexpand(True)
         self.interval=Gtk.DropDown.new_from_strings(["5 minutes","10 minutes","15 minutes","30 minutes","1 hour","Custom"])
         self.custom=Gtk.SpinButton.new_with_range(5,1440,5)
+        self.interval.connect("notify::selected", self.interval_changed)
         self.order=Gtk.DropDown.new_from_strings(["Sequential","Random"])
         for row,(title,control) in enumerate((("Rotation interval",self.interval),("Custom interval (minutes)",self.custom),("Order",self.order))):
             grid.attach(self.label(title),0,row,1,1); grid.attach(control,1,row,1,1)
@@ -59,6 +60,9 @@ class WallpaperApplication:
         self.toggle=self.button("Start rotation",self.toggle_rotation); actions.append(self.toggle); root.append(actions)
         self.status=self.label(""); root.append(self.status); self.window.set_child(root)
         self.load_controls(); self.refresh(); self.window.present()
+    def interval_changed(self,*_args):
+        if self.custom is not None and self.interval is not None:
+            self.custom.set_sensitive(self.interval.get_selected()==5)
     def load_controls(self):
         seconds=int(self.prefs["interval_seconds"]); standard={300:0,600:1,900:2,1800:3,3600:4}
         self.interval.set_selected(standard.get(seconds,5)); self.custom.set_value(max(5,seconds//60))
@@ -70,7 +74,9 @@ class WallpaperApplication:
         if not folder: self.images=[]; self.count_label.set_text("Choose a folder to scan local images."); return
         try:
             self.images=engine.scan_folder(folder); self.count_label.set_text(f"{len(self.images)} supported image file(s) in this folder.")
-            current=str(self.prefs["current"]); self.picture.set_filename(current if current and Path(current).is_file() else None)
+            current=str(self.prefs["current"])
+            if current and Path(current).is_file(): self.picture.set_filename(current)
+            else: self.picture.set_file(None)
             palette=engine.load_palette()
             self.palette_label.set_text(
                 f"Accent {palette['accent']} · Secondary {palette['secondary']} · {palette['mode'].title()}"
@@ -91,14 +97,16 @@ class WallpaperApplication:
         chooser.destroy(); self.chooser=None
     def rescan(self,*_args):
         self.refresh(); self.status_text(f"Folder scan complete: {len(self.images)} image file(s).")
-    def save_options(self,*_args):
+    def _control_preferences(self):
         values=(300,600,900,1800,3600); index=self.interval.get_selected()
         seconds=values[index] if index<len(values) else self.custom.get_value_as_int()*60
-        prefs=dict(self.prefs,interval_seconds=seconds,order="sequential" if self.order.get_selected()==0 else "random")
+        return {"interval_seconds":seconds,"order":"sequential" if self.order.get_selected()==0 else "random"}
+    def save_options(self,*_args):
+        prefs=dict(self.prefs,**self._control_preferences())
         if prefs["active"]: prefs["next_change"]=0
         try:
             self.prefs=engine.save_preferences(prefs)
-            if self.prefs["active"]: engine.set_rotation_active(True)
+            if self.prefs["active"]: self.prefs=engine.set_rotation_active(True)
             self.status_text("Wallpaper settings saved.")
         except (engine.WallpaperError,OSError) as exc: self.status_text(f"Could not save: {exc}")
     def rotate(self,direction):
@@ -109,7 +117,9 @@ class WallpaperApplication:
     def previous(self,*_args): self.rotate("previous")
     def toggle_rotation(self,*_args):
         try:
-            self.prefs=engine.set_rotation_active(not self.prefs["active"]); self.load_controls()
+            was_active=bool(self.prefs["active"])
+            self.prefs=engine.save_preferences(dict(self.prefs,**self._control_preferences()))
+            self.prefs=engine.set_rotation_active(not was_active); self.load_controls(); self.refresh()
             self.status_text("Rotation started." if self.prefs["active"] else "Rotation paused.")
         except (engine.WallpaperError,OSError) as exc: self.status_text(f"Rotation state unchanged: {exc}")
 
