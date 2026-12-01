@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.99 adds Hyprland animation presets inside Settings: Balanced, Expressive and Reduced motion, with a fixed easing curve, bounded 300–1500 ms duration, schema-1 preference migration and the existing backup/reload/rollback path. Exact-head Physical CI **#429 passed on commit 265352e061b057ddefd0d1b52866976bb135969b** with **328 automated tests**, application preflight, shell validation, journal/deployment dry-runs and read-only workstation verification. The live-session probe reports no interactive Wayland runtime on the runner, so graphical acceptance remains pending.
+**Status:** Alpha.100 adds four curated Waybar layout presets (Balanced, Compact, Metrics, Minimal) and four managed-module ordering profiles inside Settings, with schema-3 preference migration. Alpha.99 Hyprland animation presets (Balanced, Expressive and Reduced motion) remain part of the same Settings release train. Exact-head Physical CI **#429 passed on commit 265352e061b057ddefd0d1b52866976bb135969b** with **328 automated tests**, application preflight, shell validation, journal/deployment dry-runs and read-only workstation verification. The live-session probe reports no interactive Wayland runtime on the runner, so graphical acceptance remains pending.
 
 ## Product direction
 
@@ -31,7 +31,9 @@ A complete Waybar customization page, not just an audio switcher:
 - Configure height, spacing, module padding, corner treatment and typography.
 - Choose icon styles (for example, Nerd Font symbols, Font Awesome where installed, or text/minimal glyph presentation).
 - Choose from a curated list of installed fonts and configure font size.
-- Configure the fixed project's supported modules: visibility, order, grouping and presentation. Preserve the baseline status and safety modules.
+- Configure the fixed project's supported modules: visibility, one of four curated order profiles, grouping and presentation. Preserve the baseline status and safety modules.
+- Apply Balanced, Compact, Metrics-focused or Minimal layout presets as starting points; presets preserve theme, typography, clock format and icon choices.
+- Module order applies within each left/center/right group; unmanaged custom modules retain their original relative order after the managed modules.
 - Configure clock format and useful module details without accepting arbitrary shell commands.
 - Preview the selected style before applying it.
 - Restore the project default Waybar layout with one explicit action.

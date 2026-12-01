@@ -259,6 +259,20 @@ class SettingsApplication:
         typography.append(font_grid)
         page.append(typography)
 
+        presets_card = self._card(
+            "Layout presets",
+            "Choose a curated starting point. Presets change panel geometry, module placement and grouping while preserving theme, typography, clock and icon choices.",
+        )
+        self.waybar_preset_selector = Gtk.DropDown.new_from_strings([
+            "Balanced", "Compact", "Metrics focused", "Minimal"
+        ])
+        self.waybar_preset_selector.set_hexpand(True)
+        preset_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        preset_row.append(self.waybar_preset_selector)
+        preset_row.append(self._button("Apply preset", self.apply_waybar_layout_preset))
+        presets_card.append(preset_row)
+        page.append(presets_card)
+
         modules = self._card(
             "Module layout",
             "Place supported modules in the left, center or right group. CPU, memory and the tray can also be hidden. Workspaces, clock and the project audio selector always remain present.",
@@ -286,6 +300,14 @@ class SettingsApplication:
                 "tray": "System tray",
             }[key]), 0, row_index, 1, 1)
             module_grid.attach(control, 1, row_index, 1, 1)
+        self.waybar_controls["module_order"] = Gtk.DropDown.new_from_strings([
+            "Project order", "Audio first", "Metrics first", "Tray first"
+        ])
+        self.waybar_controls["module_order"].set_hexpand(True)
+        order_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        order_row.append(self._label("Order within each group"))
+        order_row.append(self.waybar_controls["module_order"])
+        module_grid.attach(order_row, 0, len(module_options), 2, 1)
         modules.append(module_grid)
         page.append(modules)
 
@@ -341,6 +363,9 @@ class SettingsApplication:
         for key, mapping in selections.items():
             if key in controls:
                 controls[key].set_selected(mapping.get(str(preferences[key]), 0))
+        order_choices = ("project", "audio_first", "metrics_first", "tray_first")
+        if "module_order" in controls:
+            controls["module_order"].set_selected(order_choices.index(preferences["module_order"]))
         placement_choices = {
             "workspaces": ("left", "center", "right"),
             "clock": ("left", "center", "right"),
@@ -390,6 +415,11 @@ class SettingsApplication:
             "audio": ("left", "center", "right"),
             "tray": ("left", "center", "right", "hidden"),
         }
+        order_index = controls["module_order"].get_selected()
+        order_choices = ("project", "audio_first", "metrics_first", "tray_first")
+        if order_index < 0 or order_index >= len(order_choices):
+            raise waybar.WaybarSettingsError("Choose a valid order for the supported modules.")
+        values["module_order"] = order_choices[order_index]
         values["module_positions"] = {}
         for key, options in choices.items():
             index = controls[f"module_{key}"].get_selected()
@@ -401,6 +431,23 @@ class SettingsApplication:
             fonts=self.waybar_fonts,
             nerd_font=self.waybar_nerd_font,
         )
+
+    def apply_waybar_layout_preset(self, *_args):
+        preset_names = ("balanced", "compact", "metrics", "minimal")
+        index = self.waybar_preset_selector.get_selected()
+        if index < 0 or index >= len(preset_names):
+            self._update_status("Choose a valid Waybar layout preset.")
+            return
+        try:
+            current = self._read_waybar_controls()
+            selected = waybar.apply_layout_preset(preset_names[index], current)
+            self._set_waybar_controls(selected)
+            self.preview_waybar()
+            self._update_status(
+                f"{preset_names[index].title()} layout loaded. Review the preview, then Apply to save it."
+            )
+        except (waybar.WaybarSettingsError, OSError, ValueError) as exc:
+            self._update_status(f"Could not load the Waybar layout preset: {exc}")
 
     def preview_waybar(self, *_args):
         if self.waybar_preview is None:
@@ -437,7 +484,7 @@ class SettingsApplication:
             "tray": ("Tray", "tray"),
         }
         groups = {"left": [], "center": [], "right": []}
-        for key in ("workspaces", "clock", "cpu", "memory", "audio", "tray"):
+        for key in waybar.MODULE_ORDER_PRESETS[preferences["module_order"]]:
             zone = preferences["module_positions"][key]
             if zone != "hidden":
                 groups[zone].append(module_labels[key])

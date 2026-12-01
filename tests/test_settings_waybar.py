@@ -75,6 +75,7 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(value["clock_format"], "standard_24")
         self.assertEqual(value["module_padding"], 10)
         self.assertEqual(value["corner_radius"], 8)
+        self.assertEqual(value["module_order"], "project")
 
     def test_rejects_arbitrary_values_and_out_of_range_numbers(self):
         value = self.preferences()
@@ -89,6 +90,9 @@ class WaybarSettingsTests(unittest.TestCase):
             with self.subTest(key=key):
                 with self.assertRaises(waybar.WaybarSettingsError):
                     waybar.normalize_preferences(value, fonts=FONTS, nerd_font=NERD_FONT)
+        value = self.preferences(module_order="exec /tmp/no")
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.normalize_preferences(value, fonts=FONTS, nerd_font=NERD_FONT)
         value = self.preferences(extra_command="touch /tmp/not-allowed")
         with self.assertRaises(waybar.WaybarSettingsError):
             waybar.normalize_preferences(value, fonts=FONTS, nerd_font=NERD_FONT)
@@ -143,6 +147,33 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(result["modules-left"], ["hyprland/workspaces"])
         self.assertEqual(result["modules-center"], ["cpu"])
         self.assertEqual(result["modules-right"], ["clock", "memory", "custom/audio", "tray"])
+
+    def test_order_profiles_reorder_managed_modules_without_moving_custom_modules(self):
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["modules-right"].append("custom/example")
+        positions = dict(waybar.default_preferences()["module_positions"])
+        audio_first = waybar._update_config(
+            config, self.preferences(module_positions=positions, module_order="audio_first")
+        )
+        self.assertEqual(audio_first["modules-right"], ["custom/audio", "cpu", "memory", "tray", "custom/example"])
+        metrics_first = waybar._update_config(
+            config, self.preferences(module_positions=positions, module_order="metrics_first")
+        )
+        self.assertEqual(metrics_first["modules-right"], ["cpu", "memory", "custom/audio", "tray", "custom/example"])
+
+    def test_layout_presets_are_curated_and_preserve_non_layout_preferences(self):
+        original = self.preferences(theme="dark", font_family="DejaVu Sans", font_size=17, clock_format="long_24")
+        compact = waybar.apply_layout_preset("compact", original)
+        self.assertEqual(compact["thickness"], 30)
+        self.assertEqual(compact["module_order"], "audio_first")
+        self.assertEqual(compact["module_positions"]["cpu"], "hidden")
+        self.assertEqual(compact["module_positions"]["memory"], "hidden")
+        self.assertEqual(compact["theme"], "dark")
+        self.assertEqual(compact["font_family"], "DejaVu Sans")
+        self.assertEqual(compact["font_size"], 17)
+        self.assertEqual(compact["clock_format"], "long_24")
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.apply_layout_preset("shell", original)
 
     def test_clock_format_uses_only_curated_format_strings(self):
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
@@ -250,11 +281,12 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertIn("font-size: 15px;", css)
         state = self.config_home / "arch-hyprland-desktop" / "waybar.json"
         saved_state = json.loads(state.read_text(encoding="utf-8"))
-        self.assertEqual(saved_state["schema"], 3)
+        self.assertEqual(saved_state["schema"], 4)
         self.assertEqual(saved_state["font_size"], 15)
         self.assertEqual(saved_state["clock_format"], "compact_24")
         self.assertEqual(saved_state["module_padding"], 12)
         self.assertEqual(saved_state["corner_radius"], 6)
+        self.assertEqual(saved_state["module_order"], "project")
         self.assertEqual(saved_state["module_positions"]["cpu"], "hidden")
         self.assertEqual(stat.S_IMODE(state.stat().st_mode), 0o600)
         self.assertTrue(result["reloaded"])
@@ -373,6 +405,17 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(loaded["clock_format"], "standard_24")
         self.assertEqual(loaded["module_padding"], 10)
         self.assertEqual(loaded["corner_radius"], 8)
+
+    def test_schema_three_preferences_migrate_module_order_without_losing_layout(self):
+        state_dir = self.config_home / "arch-hyprland-desktop"
+        state_dir.mkdir(parents=True, exist_ok=True)
+        legacy = self.preferences(font_size=18)
+        legacy.pop("module_order")
+        (state_dir / "waybar.json").write_text(json.dumps({"schema": 3, **legacy}), encoding="utf-8")
+        loaded = waybar.load_preferences(home=self.home, fonts=FONTS, nerd_font=NERD_FONT)
+        self.assertEqual(loaded["font_size"], 18)
+        self.assertEqual(loaded["module_order"], "project")
+        self.assertEqual(loaded["module_positions"]["clock"], "center")
 
     def test_wallpaper_surface_tokens_follow_the_selected_waybar_theme(self):
         state_dir = self.config_home / "arch-hyprland-desktop"

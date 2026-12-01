@@ -30,6 +30,13 @@ MODULE_IDS = {
     "tray": "tray",
 }
 MODULE_ZONES = ("left", "center", "right")
+MODULE_ORDER_PRESETS = {
+    "project": ("workspaces", "clock", "cpu", "memory", "audio", "tray"),
+    "audio_first": ("workspaces", "clock", "audio", "cpu", "memory", "tray"),
+    "metrics_first": ("workspaces", "cpu", "memory", "clock", "audio", "tray"),
+    "tray_first": ("workspaces", "clock", "tray", "audio", "cpu", "memory"),
+}
+LAYOUT_PRESETS = ("balanced", "compact", "metrics", "minimal")
 OPTIONAL_MODULES = ("cpu", "memory", "tray")
 FONT_CANDIDATES = (
     "Noto Sans",
@@ -61,6 +68,7 @@ def default_preferences() -> dict[str, object]:
         "clock_format": "standard_24",
         "module_padding": 10,
         "corner_radius": 8,
+        "module_order": "project",
         "module_positions": {
             "workspaces": "left",
             "clock": "center",
@@ -70,6 +78,44 @@ def default_preferences() -> dict[str, object]:
             "tray": "right",
         },
     }
+
+
+def apply_layout_preset(name: str, current: object | None = None) -> dict[str, object]:
+    """Apply a curated layout while preserving theme, typography, icons and clock choices."""
+    if name not in LAYOUT_PRESETS:
+        raise WaybarSettingsError("Choose Balanced, Compact, Metrics or Minimal.")
+    value = default_preferences() if current is None else dict(current)
+    if not isinstance(value, dict):
+        raise WaybarSettingsError("Current Waybar preferences are invalid.")
+    positions = dict(value.get("module_positions", default_preferences()["module_positions"]))
+    presets = {
+        "balanced": {
+            "thickness": 36, "spacing": 8, "module_padding": 10, "corner_radius": 8,
+            "module_order": "project",
+            "positions": {"workspaces": "left", "clock": "center", "cpu": "right", "memory": "right", "audio": "right", "tray": "right"},
+        },
+        "compact": {
+            "thickness": 30, "spacing": 4, "module_padding": 6, "corner_radius": 5,
+            "module_order": "audio_first",
+            "positions": {"workspaces": "left", "clock": "center", "cpu": "hidden", "memory": "hidden", "audio": "right", "tray": "right"},
+        },
+        "metrics": {
+            "thickness": 40, "spacing": 10, "module_padding": 12, "corner_radius": 10,
+            "module_order": "metrics_first",
+            "positions": {"workspaces": "left", "clock": "center", "cpu": "right", "memory": "right", "audio": "right", "tray": "hidden"},
+        },
+        "minimal": {
+            "thickness": 32, "spacing": 6, "module_padding": 8, "corner_radius": 6,
+            "module_order": "audio_first",
+            "positions": {"workspaces": "left", "clock": "center", "cpu": "hidden", "memory": "hidden", "audio": "right", "tray": "hidden"},
+        },
+    }
+    selected = presets[name]
+    for key in ("thickness", "spacing", "module_padding", "corner_radius", "module_order"):
+        value[key] = selected[key]
+    positions.update(selected["positions"])
+    value["module_positions"] = positions
+    return value
 
 
 def available_fonts() -> tuple[str, ...]:
@@ -154,6 +200,8 @@ def normalize_preferences(
     icon_style = value.get("icon_style")
     clock_format = value.get("clock_format")
     module_positions = value.get("module_positions")
+    if value.get("module_order") not in MODULE_ORDER_PRESETS:
+        raise WaybarSettingsError("Choose a supported module order preset.")
     if theme not in THEMES:
         raise WaybarSettingsError("Theme must be System, Light or Dark.")
     if position not in POSITIONS:
@@ -265,7 +313,7 @@ def load_preferences(
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise WaybarSettingsError("Saved Waybar preferences are invalid; no settings were changed.") from exc
-    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3}:
+    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3, 4}:
         raise WaybarSettingsError("Saved Waybar preferences use an unsupported schema.")
     payload = {key: item for key, item in value.items() if key != "schema"}
     if value.get("schema") == 1:
@@ -282,7 +330,7 @@ def load_preferences(
             "tray": "right" if payload.get("show_tray", True) else "hidden",
         }
         payload = legacy
-    elif value.get("schema") == 2:
+    elif value.get("schema") in {2, 3}:
         migrated = default_preferences()
         migrated.update(payload)
         payload = migrated
@@ -477,8 +525,11 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
             item for item in original_sections[section]
             if item not in managed_ids
         ]
+        order = preferences.get("module_order", "project")
+        if order not in MODULE_ORDER_PRESETS:
+            raise WaybarSettingsError("Choose a supported module order preset.")
         managed = [
-            MODULE_IDS[key] for key in MODULE_KEYS
+            MODULE_IDS[key] for key in MODULE_ORDER_PRESETS[str(order)]
             if positions[key] == zone
         ]
         result[section] = managed + unmanaged
@@ -689,7 +740,7 @@ def apply_settings(
         raise WaybarSettingsError("Waybar settings could not be rendered safely.") from exc
     style_light_path = style_path.with_name("style-light.css")
     style_dark_path = style_path.with_name("style-dark.css")
-    state = {"schema": 3, **preferences}
+    state = {"schema": 4, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups = _publish(
         {
