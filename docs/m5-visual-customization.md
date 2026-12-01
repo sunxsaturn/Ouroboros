@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.107 expands Waybar Studio from six to 16 selectable module types and adds a single Waybar-anchored audio device dropdown for playback and microphone selection. The audio popup is a compact Fuzzel layer-shell surface positioned at the active bar edge, not a separate audio-control window. Alpha.106.1 also corrects GTK Settings startup argument handling (exact-head Physical CI #46725733380 passed; live GUI launch confirmation remains pending); Alpha.106 provides the searchable, read-only 29-shortcut Hyprland reference. Alpha.107.1 preserves the previous module-padding default and wallpaper accent selector compatibility and hardens popup configuration-path validation. Alpha.107.2 adds the missing `os` import required by that helper. The Alpha.107.1 exact-head CI exposed one remaining import error; a fresh exact-head CI and live Waybar visual/audio acceptance are required.
+**Status:** Alpha.107.2 expands Waybar Studio to 16 selectable module types and adds one Waybar-anchored combined playback/microphone dropdown. Exact-head Physical CI #46729995104 passed **351 tests** and all remaining checks on the physical Arch runner, including manifest/source validation, shell syntax, installer dry-runs, read-only host package baseline and wallpaper-session readiness. Live Waybar layout/audio popup review remains the final M5.107 acceptance gate; Settings startup confirmation and wallpaper rotation/cross-app visual acceptance remain separate gates.
 
 ## Product direction
 
@@ -305,9 +305,9 @@ The first Alpha.107 CI run reported six test failures. Alpha.107.1 addresses all
 - Align the Fuzzel anchoring test with the two-space visual separator before the numeric PipeWire device ID.
 - Harden Waybar popup positioning: use only an absolute user-owned XDG config path, reject symlinks and paths outside the home directory, and fall back safely to the top edge when no valid Waybar config is available.
 
-The code correction awaits a fresh exact-head Physical CI result.
+The follow-up Alpha.107.2 exact-head Physical CI run #46729995104 passed all 351 tests and the full validation workflow.
 
 
 ## Alpha.107.2 — audio popup import correction
 
-The Alpha.107.1 physical CI run exposed a missing standard-library `os` import in the safe Waybar popup-position helper. The import is now present; no behavior or path policy changes. A fresh exact-head Physical CI run is required.
+The Alpha.107.1 physical CI run exposed a missing standard-library `os` import in the safe Waybar popup-position helper. The import is now present; no behavior or path policy changes. Exact-head Physical CI run #46729995104 passed **351 tests**, manifest and source checks, shell syntax, installer dry-runs, read-only host package verification and wallpaper live-session readiness.
