@@ -96,7 +96,7 @@ def default_preferences() -> dict[str, object]:
         "font_size": 13,
         "icon_style": "text",
         "clock_format": "standard_24",
-        "module_padding": 8,
+        "module_padding": 10,
         "corner_radius": 8,
         "module_order": "project",
         "module_sequence": list(MODULE_ORDER_PRESETS["project"]),
@@ -517,6 +517,7 @@ def _wallpaper_palette_css(palette: object, theme_mode: str | None = None) -> st
         "\n/* Wallpaper-derived accents; the active light/dark surfaces remain authoritative. */\n"
         f"#workspaces button.focused {{ background: {colors['surface_tint']}; border-bottom-color: {colors['focus']}; }}\n"
         f"#workspaces button:hover {{ background: {colors['surface_tint']}; }}\n"
+        f"#clock, #custom-audio {{ color: {colors['accent']}; }}\n"
         f"#clock, #mpris, #custom-audio, #custom-notifications, #network, #bluetooth {{ color: {colors['accent']}; }}\n"
         f"#cpu, #memory, #temperature, #disk {{ color: {colors['secondary']}; }}\n"
         f"#custom-audio {{ border: 1px solid {colors['border']}; }}\n"

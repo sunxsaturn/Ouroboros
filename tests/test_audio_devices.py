@@ -126,7 +126,7 @@ class AudioDeviceSwitchTests(unittest.TestCase):
         self.assertIn("--anchor", captured["argv"])
         self.assertIn("top-right", captured["argv"])
         self.assertIn("--y-margin", captured["argv"])
-        self.assertIn("Speaker (#52)", captured["input"])
+        self.assertIn("Speaker  (#52)", captured["input"])
 
     def test_run_menu_uses_one_combined_dropdown_for_outputs_and_inputs(self):
         outputs = [

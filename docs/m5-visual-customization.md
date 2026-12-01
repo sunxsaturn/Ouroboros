@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.107 expands Waybar Studio from six to 16 selectable module types and adds a single Waybar-anchored audio device dropdown for playback and microphone selection. The audio popup is a compact Fuzzel layer-shell surface positioned at the active bar edge, not a separate audio-control window. Alpha.106.1 also corrects GTK Settings startup argument handling (exact-head Physical CI #46725733380 passed; live GUI launch confirmation remains pending); Alpha.106 provides the searchable, read-only 29-shortcut Hyprland reference. Alpha.107 requires exact-head Physical CI and live Waybar visual/audio acceptance.
+**Status:** Alpha.107 expands Waybar Studio from six to 16 selectable module types and adds a single Waybar-anchored audio device dropdown for playback and microphone selection. The audio popup is a compact Fuzzel layer-shell surface positioned at the active bar edge, not a separate audio-control window. Alpha.106.1 also corrects GTK Settings startup argument handling (exact-head Physical CI #46725733380 passed; live GUI launch confirmation remains pending); Alpha.106 provides the searchable, read-only 29-shortcut Hyprland reference. Alpha.107.1 preserves the previous module-padding default and wallpaper accent selector compatibility, fixes the associated regression expectations, and hardens popup configuration-path validation. Alpha.107 exact-head CI exposed six regressions, all corrected in this patch; Alpha.107.1 requires a fresh exact-head CI and live Waybar visual/audio acceptance.
 
 ## Product direction
 
@@ -294,3 +294,15 @@ The popup uses Fuzzel's documented screen anchors and edge margins, derived from
 - Tests cover the 16-module catalogue, preferences/migration, placement, reordering, deployment, audio dropdown anchoring and single-stage output/input selection.
 
 Alpha.107 exact-head automated Physical CI and live-session acceptance are required before this milestone is declared accepted.
+
+
+## Alpha.107.1 — compatibility and popup-path correction
+
+The first Alpha.107 CI run reported six test failures. Alpha.107.1 addresses all six without reducing the feature scope:
+
+- Restore the established 10 px default module padding; curated compact/metrics presets can still choose tighter or roomier spacing.
+- Keep the original wallpaper accent selector for clock/audio while also styling the new MPRIS, notification and network indicators.
+- Align the Fuzzel anchoring test with the two-space visual separator before the numeric PipeWire device ID.
+- Harden Waybar popup positioning: use only an absolute user-owned XDG config path, reject symlinks and paths outside the home directory, and fall back safely to the top edge when no valid Waybar config is available.
+
+The code correction awaits a fresh exact-head Physical CI result.
