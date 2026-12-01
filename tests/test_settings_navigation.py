@@ -21,8 +21,9 @@ class SettingsNavigationTests(unittest.TestCase):
         available = {page.key for page in PAGES if page.state_title == "Available"}
         self.assertEqual(available, {"appearance", "audio"})
         waybar = page_by_key("waybar")
-        self.assertEqual(waybar.state_title, "Starter theme foundation available")
-        self.assertIn("visual editor is the next implementation slice", waybar.state_description.lower())
+        self.assertEqual(waybar.state_title, "Core editor available")
+        self.assertIn("installed-font selection", waybar.state_description.lower())
+        self.assertIn("restore defaults", waybar.state_description.lower())
         self.assertNotEqual(waybar.state_title, "Available")
         self.assertIn("not implemented", page_by_key("notifications").state_description.lower())
 
