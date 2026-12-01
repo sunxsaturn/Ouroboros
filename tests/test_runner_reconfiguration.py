@@ -33,7 +33,6 @@ class PhysicalRunnerReconfigurationTests(unittest.TestCase):
             './svc.sh install "$RUNNER_USER"',
             'encoding="utf-8-sig"',
             'data.get("gitHubUrl", "")',
-            'data.get("serverUrl", "")',
             'NoNewPrivileges=true',
             'PrivateDevices=true',
             'PrivateTmp=true',
@@ -45,6 +44,7 @@ class PhysicalRunnerReconfigurationTests(unittest.TestCase):
         ):
             with self.subTest(setting=setting):
                 self.assertIn(setting, source)
+        self.assertNotIn('data.get("serverUrl", "")', source)
         self.assertNotIn('/actions/runners/registration-token', source)
         self.assertNotIn('config.sh --unattended', source)
         self.assertNotIn('rm -rf', source)
