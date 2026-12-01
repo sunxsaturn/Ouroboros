@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.100 adds four curated Waybar layout presets (Balanced, Compact, Metrics, Minimal) and four managed-module ordering profiles inside Settings, with schema-3 preference migration. The first exact-head run #431 exposed one stale navigation-description assertion; the new order/preset tests all passed. Exact-head CI and live graphical acceptance remain pending.
+**Status:** Alpha.100 adds four curated Waybar layout presets (Balanced, Compact, Metrics, Minimal) and four managed-module ordering profiles inside Settings, with schema-3 preference migration. Exact-head Physical CI **#432 passed on commit 22f75fe1ab6dc20f38a8cfe1d90409000783c5fa** with **331 automated tests**, application preflight, shell validation, disposable-home journal checks, installer dry-runs and read-only workstation verification. The live-session probe reports `session_not_exported`; graphical acceptance remains pending.
 
 ## Product direction
 
