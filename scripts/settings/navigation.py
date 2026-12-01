@@ -30,7 +30,7 @@ PAGES = (
         "Waybar",
         "Panel themes, layouts, modules, icon styles, fonts and typography.",
         "Core editor available",
-        "Panel position and thickness, spacing, installed-font selection, font size, optional CPU/memory/tray modules, icon style, preview, apply and restore defaults are available. Advanced layout presets and custom module ordering remain in development.",
+        "Panel position and thickness, spacing, left/center/right placement for supported modules, optional CPU/memory/tray hiding, curated clock formats, installed-font selection, font size, icon style, preview, apply and restore defaults are available. Advanced layout presets and drag-to-reorder remain in development.",
     ),
     SettingsPage(
         "hyprland",
