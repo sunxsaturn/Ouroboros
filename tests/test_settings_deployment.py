@@ -80,7 +80,8 @@ class SettingsDeploymentTests(unittest.TestCase):
             wallpaper_entry = home / ".local/share/applications/org.archhyprland.Wallpaper.desktop"
             self.assertTrue(wallpaper_entry.is_file())
             wallpaper_text = wallpaper_entry.read_text(encoding="utf-8")
-            self.assertIn("Arch Hyprland Wallpaper", wallpaper_text)
+            self.assertIn("Name=Wallpaper Studio", wallpaper_text)
+            self.assertNotIn("Name=Arch Hyprland Wallpaper", wallpaper_text)
             self.assertEqual(wallpaper_text.splitlines()[0], "[Desktop Entry]")
             self.assertIn("Exec=", wallpaper_text)
             self.assertIn("Categories=Settings;DesktopSettings;", wallpaper_text)
