@@ -2,7 +2,7 @@
 
 ## Current state — 2026-12-01
 
-The repository's Physical CI runner is currently unavailable after the Arch workstation reinstall. GitHub Actions jobs remain queued until the runner is re-enrolled. The repository retains the dedicated, unprivileged self-hosted runner design; this is a temporary availability gap, not a reason to substitute a hosted runner or weaken workflow requirements.
+The repository's Physical CI runner was removed during the Arch workstation reinstall. The first re-enrollment attempt registered the host successfully, but the systemd service step was invoked from the wrong working directory and did not complete. The runner is therefore registered in GitHub but remains offline until its local service is installed and started. The repository retains the dedicated, unprivileged self-hosted runner design; this is a temporary availability gap, not a reason to substitute a hosted runner or weaken workflow requirements.
 
 The Physical CI workflow is deliberately restricted:
 
@@ -33,7 +33,17 @@ The script:
 6. Installs a systemd service and hardening drop-in: `NoNewPrivileges`, `PrivateDevices`, `PrivateTmp`, `ProtectSystem=strict`, `ProtectHome`, empty capability sets and an inaccessible `/mnt/storage`.
 7. Enables the service and verifies the important systemd properties before reporting its GitHub status.
 
-The script refuses to overwrite an existing runner directory or reuse an existing service account. This is deliberate: an unexpected prior installation must be reviewed instead of being silently replaced. If the GitHub account cannot create a registration token, it needs repository **Administration: write** permission. The token itself must never be copied into chat, saved in Git, or placed in shell history.
+The script refuses to overwrite an existing runner directory or reuse an existing service account. Configuration and service commands run from inside the runner root because the upstream scripts use relative paths. The registration token is held only in memory and must never be copied into chat, saved in Git, or placed in shell history.
+
+### Resume after registration but before service installation
+
+If the setup output says **Runner successfully added** and then reports `Must run from runner root or install is corrupt`, do not rerun the full re-enrollment script. The account, runner directory and GitHub registration already exist. Complete the service setup with the resume-only helper:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/m5/unified-appearance-audio-alpha.74/scripts/ci/complete-physical-runner-service.sh -o /tmp/complete-physical-runner-service.sh && sudo bash /tmp/complete-physical-runner-service.sh
+```
+
+This helper validates the existing local account, runner metadata, repository URL, host name and GitHub registration. It does not request a registration token, register a replacement, delete files or overwrite the runner. It installs the service from the runner root only when the `.service` marker is absent, then applies and verifies the same restricted systemd sandbox. If an unexpected partial service installation is detected, it stops and preserves the existing state for inspection.
 
 The runner's writable paths are limited to its own installation/work directory and service home. It is not granted `sudo`, the interactive user's home, block devices, `/dev/kvm`, or `/mnt/storage`. The runner remains a restricted physical-host service, not a disposable VM; workflow checks must continue to be owner-only, read-only and plan-only.
 
