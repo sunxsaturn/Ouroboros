@@ -125,6 +125,7 @@ def _user_files() -> dict[str, Path]:
         "gtk3": config / "gtk-3.0" / "settings.ini",
         "qt5": config / "qt5ct" / "qt5ct.conf",
         "qt6": config / "qt6ct" / "qt6ct.conf",
+        "fuzzel": config / "fuzzel" / "fuzzel.ini",
     }
 
 
@@ -319,12 +320,81 @@ def _restore_captured_file(path: Path, snapshot: dict[str, object]) -> None:
         path.unlink()
 
 
+def _ensure_managed_file_unchanged(path: Path, record: dict[str, object]) -> None:
+    expected = str(record.get("last_written_sha256", ""))
+    if not expected:
+        return
+    if path.is_symlink():
+        raise AppearanceError(f"Refusing a symlinked managed appearance file: {path.name}")
+    if not path.exists() or not path.is_file():
+        raise AppearanceError(f"The managed appearance file disappeared: {path.name}")
+    try:
+        current = path.read_bytes()
+    except OSError as exc:
+        raise AppearanceError(f"Could not inspect the managed appearance file: {path.name}") from exc
+    if hashlib.sha256(current).hexdigest() != expected:
+        raise AppearanceError(
+            f"{path.name} changed outside Customization. It was left untouched; review it before changing themes."
+        )
+
+
+def _write_fuzzel_config(palette_mode: str, root: Path, state: dict[str, object]) -> None:
+    path = _user_files()["fuzzel"]
+    record = _file_record(state, "fuzzel")
+    _ensure_managed_file_unchanged(path, record)
+    source = root / "config" / "fuzzel" / "themes" / f"{palette_mode}.ini"
+    if not source.is_file() or source.is_symlink():
+        raise AppearanceError("The matching Fuzzel palette is missing or unsafe.")
+
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.optionxform = str
+    if path.is_symlink():
+        raise AppearanceError("Refusing a symlinked Fuzzel configuration.")
+    if path.exists():
+        try:
+            parser.read(path, encoding="utf-8")
+        except (OSError, configparser.Error) as exc:
+            raise AppearanceError("Could not preserve existing Fuzzel settings.") from exc
+
+    # Fuzzel accepts [main] as an explicit form of its unnamed main section.
+    defaults = dict(parser.defaults())
+    if defaults:
+        parser.defaults().clear()
+        if not parser.has_section("main"):
+            parser.add_section("main")
+        for key, value in defaults.items():
+            parser["main"].setdefault(key, value)
+
+    theme = configparser.ConfigParser(interpolation=None)
+    theme.optionxform = str
+    try:
+        theme.read(source, encoding="utf-8")
+    except (OSError, configparser.Error) as exc:
+        raise AppearanceError("The selected Fuzzel palette is invalid.") from exc
+    for section in ("colors", "border"):
+        if not theme.has_section(section):
+            raise AppearanceError(f"The selected Fuzzel palette is missing [{section}].")
+        if not parser.has_section(section):
+            parser.add_section(section)
+        for key, value in theme.items(section):
+            parser[section][key] = value
+
+    from io import StringIO
+    output = StringIO()
+    parser.write(output)
+    data = output.getvalue().encode("utf-8")
+    _atomic_write(path, data, 0o600)
+    record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
+
+
 def _write_gtk3_settings(mode: str, palette_mode: str, state: dict[str, object]) -> None:
     path = _user_files()["gtk3"]
     if mode == "system":
         _restore_user_file(path, state, "gtk3")
         return
     path = _safe_user_path(path)
+    record = _file_record(state, "gtk3")
+    _ensure_managed_file_unchanged(path, record)
     parser = configparser.ConfigParser(interpolation=None)
     parser.optionxform = str
     if path.is_symlink():
@@ -343,7 +413,7 @@ def _write_gtk3_settings(mode: str, palette_mode: str, state: dict[str, object])
     parser.write(output)
     data = output.getvalue().encode("utf-8")
     _atomic_write(path, data, 0o600)
-    _file_record(state, "gtk3")["last_written_sha256"] = hashlib.sha256(data).hexdigest()
+    record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
 
 
 def _write_qt_palette(version: str, palette_mode: str, root: Path, mode: str, state: dict[str, object]) -> bool:
@@ -379,6 +449,7 @@ def _write_qt_palette(version: str, palette_mode: str, root: Path, mode: str, st
     record["palette_path"] = str(palette_path)
     record["palette_sha256"] = hashlib.sha256(palette_data).hexdigest()
 
+    _ensure_managed_file_unchanged(config_path, record)
     if config_path.is_symlink():
         raise AppearanceError(f"Refusing a symlinked {tool} configuration.")
     parser = configparser.ConfigParser(interpolation=None)
@@ -485,6 +556,7 @@ def set_mode(mode: str, *, runner: RUNNER = subprocess.run, root: Path | None = 
     try:
         palette_mode = _apply_gsettings(mode, keys, state, runner)
         _write_gtk3_settings(mode, palette_mode, state)
+        _write_fuzzel_config(palette_mode, project_root, state)
         qt5 = _write_qt_palette("5", palette_mode, project_root, mode, state)
         qt6 = _write_qt_palette("6", palette_mode, project_root, mode, state)
         state["mode"] = mode
