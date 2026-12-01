@@ -11,6 +11,8 @@ hl.monitor({
 
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
+-- Native Qt5/Qt6 platform themes for the shared desktop appearance.
+hl.env("QT_QPA_PLATFORMTHEME", "qt5ct:qt6ct")
 
 hl.config({
     input = {
