@@ -66,10 +66,10 @@ Wallpaper colors control accents and coordinated styling; the global System/Ligh
 ### Palette safeguards
 
 - Yellow, orange and brown remain prohibited project accent colors.
-- Prefer eligible blue, purple, red, black, white and green hues.
+- Use eligible hues present in the selected wallpaper itself; do not inject a predefined accent palette.
 - If dominant wallpaper colors are prohibited, choose another eligible color from the same image or derive a safe nearby hue.
 - Avoid low-contrast text and focus indicators.
-- Keep a safe default palette when the image cannot be decoded or no suitable color is available.
+- If no eligible chromatic accent exists, derive a neutral grayscale fallback from that same image's average luminance. Do not substitute a fixed blue/purple accent. Keep neutral black/white surfaces and readable foregrounds when no image palette is available.
 - Provide a manual accent override in Settings as a future-compatible option; it must not block automatic updates when set to wallpaper-driven mode.
 
 ## Settings and service architecture
@@ -93,7 +93,7 @@ The separate GTK4 Wallpaper application is deployed from the same installer bund
 - Start/pause rotation; apply Next and Previous manually; show the current image, selected folder and image count.
 - A user-level systemd timer checks the persisted due time every 15 seconds (1-second timer accuracy). The one-shot service rotates only when active and when the selected interval has elapsed, so the schedule is not reset by the polling frequency. A due change is applied within at most one timer polling interval under a healthy user session. The awww daemon is a separate user service started when a wallpaper is applied.
 - The engine uses the installed awww CLI with a bounded fade transition and crop scaling. It does not restart Waybar, Hyprland or audio services.
-- Palette extraction uses GdkPixbuf downsampling and deterministic RGB/HSV ranking. Yellow, orange and brown hues are rejected; the violet/blue fallback is used when the image has no eligible accent.
+- Palette extraction uses GdkPixbuf downsampling and deterministic RGB/HSV ranking. Yellow, orange and brown hues are rejected; when no eligible accent exists, a neutral grayscale pair is derived from the selected image's average luminance rather than injecting a fixed chromatic fallback.
 - Every scheduled or manual wallpaper change extracts a new palette from the incoming image and applies it to GTK3/GTK4 accent CSS, Qt 5/6 selection/link roles, Fuzzel prompt/selection/border colors, SwayNC CSS, Hyprland active/inactive window borders and Waybar.
 - User-owned GTK/SwayNC CSS outside a clearly marked generated block is preserved. All managed files use symlink/path guards, content hashes and rollback snapshots.
 - SwayNC reloads CSS when running; Hyprland reloads its generated palette module when a compositor session is available. GTK applications read their CSS at startup; Qt applications may need restarting; Fuzzel reads the updated file on next launch.
@@ -135,7 +135,7 @@ Physical CI deliberately remains isolated and is expected to report that it cann
 - [x] Palette/state publication failures attempt to restore the previous wallpaper and palette; rollback errors are surfaced.
 - [x] Missing/unmounted folders persistently pause rotation without silently resuming; missing image files are skipped during candidate selection.
 - [x] Palette extraction is deterministic and independently tested.
-- [x] Prohibited accent hues are excluded/fallback logic works.
+- [x] Prohibited accent hues are excluded; neutral fallback is derived from the same image rather than a predefined chromatic palette.
 - [x] GTK, Qt, Waybar, Fuzzel, SwayNC and Hyprland palette consumers have generated wallpaper-token integrations.
 - [ ] Physical live-session reload and cross-application visual acceptance is complete.
 - [x] The read-only Physical CI probe distinguishes an isolated/headless runner from a live graphical session without modifying desktop state.

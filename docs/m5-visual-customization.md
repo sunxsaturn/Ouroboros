@@ -345,12 +345,29 @@ The Waybar popup is intentionally a small switcher. It contains only concise **O
 
 The shipped light and dark styles now use an original grouped-capsule treatment inspired by the layout flexibility and refined module styling demonstrated by HyDE and JaKooLit:
 
-- Dark **Obsidian Glass** uses deep near-black/navy surfaces, subtle blue borders, purple focus accents and readable foreground contrast.
-- Light **Porcelain Glass** uses cool porcelain surfaces, soft blue borders and restrained violet accents.
+- Dark and Light themes now define monochrome black/gray/white surfaces only. They contain no preset blue, purple or other chromatic accent hues.
+- The current wallpaper supplies every chromatic highlight: focused workspace, launcher, clock, media, audio, status modules, borders and tooltips.
 - Workspaces use a rounded container with a clear focused state; launcher, clock, media, system indicators, audio and tray use coordinated compact surfaces.
 - Module labels are shorter and more icon-led while tooltips retain detailed information.
 - Audio is reduced to a discrete musical-note indicator; the tooltip still shows active friendly output and microphone names.
-- Wallpaper-derived accents continue to modify eligible accent tokens only. Light/Dark surfaces and text readability remain authoritative.
+- Wallpaper-derived accents are the only source of Waybar chromatic color. System/Light/Dark mode controls only neutral surfaces and readable foregrounds; changing wallpaper changes the entire accent layer.
 - No yellow, orange or brown has been introduced.
 
 The visual files are original project styling, not copied JaKooLit or HyDE assets. Existing module visibility/order controls, user configuration preservation, backups and rollback remain in place.
+
+
+## Alpha.108.1 — wallpaper-only Waybar accent colors
+
+Waybar no longer contains a predefined blue/purple accent theme. Both Light and Dark base styles are monochrome:
+
+- Dark uses neutral charcoal/gray/white surfaces.
+- Light uses neutral white/gray/black surfaces.
+- Neither base stylesheet defines a chromatic accent color.
+
+When Wallpaper Studio applies an image, its extracted palette becomes the sole source of chromatic Waybar colors. The accent layer recolors the focused workspace, hover state, launcher, active window, clock, media, audio, notification/session indicators, metric/connectivity modules, tray borders and tooltips. Secondary eligible colors are taken from the same image when available.
+
+The wallpaper engine no longer injects a fixed blue/purple pair when no eligible image hue exists. Instead, it derives a neutral grayscale fallback from that image's average luminance; if the image has only one eligible accent, that same image color fills both accent roles. Yellow, orange and brown remain excluded.
+
+The current System/Light/Dark selection still owns surface polarity and readable foregrounds. Wallpaper changes update accents without changing that mode. Contrast-safe text shades and neutral surfaces are computed from the wallpaper tokens at render time.
+
+Regression tests verify monochrome base themes, wallpaper-dependent color changes, image-derived neutral fallback behavior, one-color wallpapers and prohibited-hue rejection.

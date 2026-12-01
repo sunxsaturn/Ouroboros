@@ -535,7 +535,7 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(loaded["module_sequence"], list(waybar.MODULE_ORDER_PRESETS["project"]))
         self.assertEqual(loaded["module_positions"]["clock"], "center")
 
-    def test_wallpaper_surface_tokens_follow_the_selected_waybar_theme(self):
+    def test_wallpaper_accent_drives_all_waybar_highlights_in_both_modes(self):
         state_dir = self.config_home / "arch-hyprland-desktop"
         state_dir.mkdir(parents=True, exist_ok=True)
         palette = {
@@ -548,31 +548,60 @@ class WaybarSettingsTests(unittest.TestCase):
             "border": "#1c315a",
             "focus": "#285ec7",
             "foreground": "#edf1ff",
+            "fallback_used": False,
         }
         (state_dir / "wallpaper-palette.json").write_text(json.dumps(palette), encoding="utf-8")
         dark = waybar.render_style(self.preferences(), "dark", ROOT).decode("utf-8")
         light = waybar.render_style(self.preferences(), "light", ROOT).decode("utf-8")
-        self.assertIn("background: #0e1830;", dark)
-        self.assertIn("background: #dce5f7;", light)
-        self.assertIn("#clock, #custom-audio { color: #285ec7; }", dark)
-        self.assertIn("#clock, #custom-audio { color: #285ec7; }", light)
+        self.assertIn("Active wallpaper palette", dark)
+        self.assertIn("Active wallpaper palette", light)
+        self.assertIn("#custom-launcher", dark)
+        self.assertIn("#workspaces button.focused", dark)
+        self.assertIn("#custom-audio", dark)
+        self.assertIn("border-bottom-color:", dark)
+        self.assertIn("background: rgba(12, 12, 12", dark)
+        self.assertIn("background: rgba(246, 246, 246", light)
+        self.assertNotIn("#6257ad", dark)
+        self.assertNotIn("#5147a8", light)
 
-    def test_wallpaper_palette_tokens_are_rendered_and_invalid_tokens_are_ignored(self):
-        import json
-        state_dir = self.config_home / "arch-hyprland-desktop"
-        state_dir.mkdir(parents=True, exist_ok=True)
+    def test_waybar_base_themes_are_monochrome_until_a_wallpaper_is_active(self):
+        import re
+        for filename in ("dark.css", "light.css"):
+            css = (ROOT / "config" / "waybar" / "themes" / filename).read_text(encoding="utf-8")
+            hex_colors = re.findall(r"#[0-9a-fA-F]{6}", css)
+            self.assertTrue(hex_colors)
+            for value in hex_colors:
+                self.assertEqual(len({value[index:index + 2].lower() for index in (1, 3, 5)}), 1)
+            self.assertIn("Wallpaper supplies all accent color", css)
+
+    def test_neutral_wallpaper_fallback_is_accepted_and_still_drives_waybar(self):
         palette = {
-            "schema": 1, "accent": "#4a70cc", "secondary": "#7c62c8",
-            "surface_tint": "#202b46", "border": "#374b7c",
-            "focus": "#4a70cc", "foreground": "#edf1ff",
+            "schema": 1, "source": "monochrome-image", "mode": "dark",
+            "accent": "#a0a0a0", "secondary": "#a8a8a8",
+            "fallback_used": True,
         }
-        (state_dir / "wallpaper-palette.json").write_text(json.dumps(palette), encoding="utf-8")
-        css = waybar.render_style(self.preferences(), "dark", ROOT).decode("utf-8")
-        self.assertIn("#clock, #custom-audio { color: #4a70cc; }", css)
+        css = waybar._wallpaper_palette_css(palette, "dark")
+        self.assertIn("Active wallpaper palette", css)
+        self.assertIn("#workspaces button.focused", css)
+        self.assertNotEqual(css, "")
+
+    def test_different_wallpaper_accents_produce_different_waybar_styles(self):
+        first = {"schema": 1, "mode": "dark", "accent": "#285ec7", "secondary": "#7556b5"}
+        second = {"schema": 1, "mode": "dark", "accent": "#c83250", "secondary": "#31a66b"}
+        first_css = waybar._wallpaper_palette_css(first, "dark")
+        second_css = waybar._wallpaper_palette_css(second, "dark")
+        self.assertNotEqual(first_css, second_css)
+        self.assertIn("border-color:", first_css)
+        self.assertIn("border-color:", second_css)
+
+    def test_wallpaper_palette_tokens_are_rejected_for_prohibited_hues(self):
+        palette = {
+            "schema": 1, "mode": "dark", "accent": "#4a70cc",
+            "secondary": "#7c62c8", "fallback_used": False,
+        }
+        self.assertTrue(waybar._wallpaper_palette_css(palette, "dark"))
         palette["accent"] = "#e0a020"
-        (state_dir / "wallpaper-palette.json").write_text(json.dumps(palette), encoding="utf-8")
-        with self.assertRaises(waybar.WaybarSettingsError):
-            waybar.load_wallpaper_palette(home=self.home)
+        self.assertEqual(waybar._wallpaper_palette_css(palette, "dark"), "")
 
     def test_saved_preferences_load_and_corrupt_state_fails_closed(self):
         state_dir = self.config_home / "arch-hyprland-desktop"

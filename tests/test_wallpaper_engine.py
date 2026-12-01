@@ -26,10 +26,27 @@ class WallpaperEngineTests(unittest.TestCase):
                 engine.normalize(dict(engine.defaults(),interval_seconds=n))
         with self.assertRaises(engine.WallpaperError):
             engine.normalize(dict(engine.defaults(),shell_command="touch /tmp/no"))
-    def test_prohibited_hues_use_safe_fallback(self):
+    def test_prohibited_hues_use_image_derived_neutral_fallback(self):
         pixels=[(255,220,0),(255,110,0),(139,69,19)]*20
-        a=engine.palette_from_pixels(pixels,"dark"); self.assertEqual(a,engine.palette_from_pixels(pixels,"dark"))
-        self.assertEqual(a["accent"],engine.DEFAULT_ACCENT); self.assertTrue(a["fallback_used"])
+        palette=engine.palette_from_pixels(pixels,"dark")
+        self.assertEqual(palette,engine.palette_from_pixels(pixels,"dark"))
+        self.assertTrue(palette["fallback_used"])
+        accent=engine._rgb(palette["accent"])
+        secondary=engine._rgb(palette["secondary"])
+        self.assertEqual(accent[0],accent[1])
+        self.assertEqual(accent[1],accent[2])
+        self.assertEqual(secondary[0],secondary[1])
+        self.assertEqual(secondary[1],secondary[2])
+        brighter=engine.palette_from_pixels([(255,220,0)]*20,"dark")
+        darker=engine.palette_from_pixels([(139,69,19)]*20,"dark")
+        self.assertNotEqual(brighter["accent"],darker["accent"])
+        self.assertNotIn("#7567d6",palette.values())
+        self.assertNotIn("#4f78c9",palette.values())
+
+    def test_single_eligible_wallpaper_color_is_not_paired_with_a_fixed_hue(self):
+        palette=engine.palette_from_pixels([(200,30,50)]*20,"dark")
+        self.assertFalse(palette["fallback_used"])
+        self.assertEqual(palette["accent"],palette["secondary"])
     def test_eligible_hues_produce_readable_foreground(self):
         for color in ((200,30,50),(30,80,220),(120,60,190),(30,170,80)):
             with self.subTest(color=color):
