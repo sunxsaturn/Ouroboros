@@ -357,8 +357,13 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
             raise WaybarSettingsError(
                 f"The existing Waybar config contains duplicate {module} modules; it was left unchanged."
             )
-    positions = preferences["module_positions"]
-    assert isinstance(positions, dict)
+    positions = preferences.get("module_positions")
+    if not isinstance(positions, dict) or set(positions) != set(MODULE_KEYS):
+        raise WaybarSettingsError("Module placement must define each supported module exactly once.")
+    for key in MODULE_KEYS:
+        allowed = (*MODULE_ZONES, "hidden") if key in OPTIONAL_MODULES else MODULE_ZONES
+        if positions[key] not in allowed:
+            raise WaybarSettingsError(f"Choose a valid location for the {key} module.")
     managed_ids = set(MODULE_IDS.values())
     # Keep project-supported modules in the requested zones. Unmanaged modules
     # retain their original zone and relative order, and follow managed entries.
