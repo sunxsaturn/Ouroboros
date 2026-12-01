@@ -27,6 +27,10 @@ class SettingsNavigationTests(unittest.TestCase):
         self.assertNotEqual(waybar.state_title, "Available")
         self.assertIn("not implemented", page_by_key("notifications").state_description.lower())
 
+    def test_settings_application_source_compiles(self):
+        source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        compile(source, "scripts/settings/app.py", "exec")
+
     def test_unknown_settings_page_is_rejected(self):
         with self.assertRaises(KeyError):
             page_by_key("shell-command")
