@@ -117,15 +117,19 @@ tar -xzf "$ARCHIVE" -C "$RUNNER_DIR"
 chown -R "$RUNNER_USER:$RUNNER_USER" "$RUNNER_DIR"
 
 info "Registering '${RUNNER_NAME}' with the required arch-desktop label."
-runuser -u "$RUNNER_USER" -- env HOME="$RUNNER_HOME" \
-  "$RUNNER_DIR/config.sh" --unattended --url "$REPO_URL" --token "$REG_TOKEN" \
-  --name "$RUNNER_NAME" --labels arch-desktop --work _work \
-  || fail "runner registration failed. The short-lived registration token has been discarded."
+(
+  cd "$RUNNER_DIR"
+  runuser -u "$RUNNER_USER" -- env HOME="$RUNNER_HOME" \
+    ./config.sh --unattended --url "$REPO_URL" --token "$REG_TOKEN" \
+    --name "$RUNNER_NAME" --labels arch-desktop --work _work
+) || fail "runner registration failed. The short-lived registration token has been discarded."
 unset REG_TOKEN
 
 BEFORE_UNITS="$(find "$SYSTEMD_DIR" -maxdepth 1 \( -type f -o -type l \) -name 'actions.runner.*.service' -printf '%f\n' | sort)"
-"$RUNNER_DIR/svc.sh" install "$RUNNER_USER" \
-  || fail "the GitHub runner systemd service could not be installed."
+(
+  cd "$RUNNER_DIR"
+  ./svc.sh install "$RUNNER_USER"
+) || fail "the GitHub runner systemd service could not be installed."
 AFTER_UNITS="$(find "$SYSTEMD_DIR" -maxdepth 1 \( -type f -o -type l \) -name 'actions.runner.*.service' -printf '%f\n' | sort)"
 mapfile -t NEW_UNITS < <(comm -13 <(printf '%s\n' "$BEFORE_UNITS") <(printf '%s\n' "$AFTER_UNITS"))
 [[ ${#NEW_UNITS[@]} -eq 1 ]] || fail "could not identify exactly one newly installed runner service."
