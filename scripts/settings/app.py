@@ -233,15 +233,48 @@ class SettingsApplication:
         page.append(typography)
 
         modules = self._card(
-            "Optional modules",
-            "CPU, memory and the system tray can be hidden or shown. Workspaces, clock and the project audio selector stay enabled.",
+            "Module layout",
+            "Place supported modules in the left, center or right group. CPU, memory and the tray can also be hidden. Workspaces, clock and the project audio selector always remain present.",
         )
-        self.waybar_controls["show_cpu"] = Gtk.CheckButton.new_with_label("Show CPU usage")
-        self.waybar_controls["show_memory"] = Gtk.CheckButton.new_with_label("Show memory usage")
-        self.waybar_controls["show_tray"] = Gtk.CheckButton.new_with_label("Show system tray")
-        for key in ("show_cpu", "show_memory", "show_tray"):
-            modules.append(self.waybar_controls[key])
+        module_grid = Gtk.Grid(column_spacing=16, row_spacing=10)
+        module_grid.set_hexpand(True)
+        module_options = {
+            "workspaces": ("Left", "Center", "Right"),
+            "clock": ("Left", "Center", "Right"),
+            "cpu": ("Left", "Center", "Right", "Hidden"),
+            "memory": ("Left", "Center", "Right", "Hidden"),
+            "audio": ("Left", "Center", "Right"),
+            "tray": ("Left", "Center", "Right", "Hidden"),
+        }
+        for row_index, key in enumerate(("workspaces", "clock", "cpu", "memory", "audio", "tray")):
+            control = Gtk.DropDown.new_from_strings(list(module_options[key]))
+            control.set_hexpand(True)
+            self.waybar_controls[f"module_{key}"] = control
+            module_grid.attach(self._label({
+                "workspaces": "Workspaces",
+                "clock": "Clock",
+                "cpu": "CPU usage",
+                "memory": "Memory usage",
+                "audio": "Audio selector",
+                "tray": "System tray",
+            }[key]), 0, row_index, 1, 1)
+            module_grid.attach(control, 1, row_index, 1, 1)
+        modules.append(module_grid)
         page.append(modules)
+
+        clock_card = self._card(
+            "Clock format",
+            "Choose a predefined 12-hour or 24-hour display. Arbitrary format strings are not accepted.",
+        )
+        self.waybar_controls["clock_format"] = Gtk.DropDown.new_from_strings([
+            "24-hour · Tue 01 Dec  18:30",
+            "12-hour · Tue 01 Dec  06:30 PM",
+            "Compact · 18:30",
+            "Long · Tuesday, 01 December 2026  18:30",
+        ])
+        self.waybar_controls["clock_format"].set_hexpand(True)
+        clock_card.append(self.waybar_controls["clock_format"])
+        page.append(clock_card)
 
         preview = self._card(
             "Preview",
@@ -276,10 +309,23 @@ class SettingsApplication:
             "theme": {"system": 0, "light": 1, "dark": 2},
             "position": {"top": 0, "bottom": 1, "left": 2, "right": 3},
             "icon_style": {"text": 0, "nerd": 1},
+            "clock_format": {"standard_24": 0, "standard_12": 1, "compact_24": 2, "long_24": 3},
         }
         for key, mapping in selections.items():
             if key in controls:
                 controls[key].set_selected(mapping.get(str(preferences[key]), 0))
+        placement_choices = {
+            "workspaces": ("left", "center", "right"),
+            "clock": ("left", "center", "right"),
+            "cpu": ("left", "center", "right", "hidden"),
+            "memory": ("left", "center", "right", "hidden"),
+            "audio": ("left", "center", "right"),
+            "tray": ("left", "center", "right", "hidden"),
+        }
+        for key, choices in placement_choices.items():
+            controls[f"module_{key}"].set_selected(
+                choices.index(preferences["module_positions"][key])
+            )
         if "font_family" in controls and self.waybar_fonts:
             controls["font_family"].set_selected(
                 self.waybar_fonts.index(preferences["font_family"])
@@ -298,6 +344,7 @@ class SettingsApplication:
             "theme": ("system", "light", "dark"),
             "position": ("top", "bottom", "left", "right"),
             "icon_style": ("text", "nerd") if self.waybar_nerd_font else ("text",),
+            "clock_format": ("standard_24", "standard_12", "compact_24", "long_24"),
         }
         values = {}
         for key, choices in selected.items():
@@ -311,8 +358,20 @@ class SettingsApplication:
         values["font_family"] = self.waybar_fonts[font_index]
         for key in ("thickness", "spacing", "font_size"):
             values[key] = controls[key].get_value_as_int()
-        for key in ("show_cpu", "show_memory", "show_tray"):
-            values[key] = controls[key].get_active()
+        choices = {
+            "workspaces": ("left", "center", "right"),
+            "clock": ("left", "center", "right"),
+            "cpu": ("left", "center", "right", "hidden"),
+            "memory": ("left", "center", "right", "hidden"),
+            "audio": ("left", "center", "right"),
+            "tray": ("left", "center", "right", "hidden"),
+        }
+        values["module_positions"] = {}
+        for key, options in choices.items():
+            index = controls[f"module_{key}"].get_selected()
+            if index >= len(options):
+                raise waybar.WaybarSettingsError(f"Choose a valid location for the {key} module.")
+            values["module_positions"][key] = options[index]
         return waybar.normalize_preferences(
             values,
             fonts=self.waybar_fonts,
@@ -339,20 +398,32 @@ class SettingsApplication:
             following = child.get_next_sibling()
             self.waybar_preview.remove(child)
             child = following
-        labels = ["1   2   3", "Tue 01 Dec  18:30"]
-        if preferences["show_cpu"]:
-            labels.append(" 24%" if preferences["icon_style"] == "nerd" else "CPU 24%")
-        if preferences["show_memory"]:
-            labels.append(" 41%" if preferences["icon_style"] == "nerd" else "RAM 41%")
-        labels.append("Audio")
-        if preferences["show_tray"]:
-            labels.append("Tray")
-        for index, value in enumerate(labels):
+        clock_labels = {
+            "standard_24": "Tue 01 Dec  18:30",
+            "standard_12": "Tue 01 Dec  06:30 PM",
+            "compact_24": "18:30",
+            "long_24": "Tuesday, 01 December 2026  18:30",
+        }
+        module_labels = {
+            "workspaces": ("1   2   3", "hyprland/workspaces"),
+            "clock": (clock_labels[preferences["clock_format"]], "clock"),
+            "cpu": (" 24%" if preferences["icon_style"] == "nerd" else "CPU 24%", "cpu"),
+            "memory": (" 41%" if preferences["icon_style"] == "nerd" else "RAM 41%", "memory"),
+            "audio": ("Audio", "audio"),
+            "tray": ("Tray", "tray"),
+        }
+        groups = {"left": [], "center": [], "right": []}
+        for key in ("workspaces", "clock", "cpu", "memory", "audio", "tray"):
+            zone = preferences["module_positions"][key]
+            if zone != "hidden":
+                groups[zone].append(module_labels[key])
+        labels = [item for zone in ("left", "center", "right") for item in groups[zone]]
+        for index, (value, module_key) in enumerate(labels):
             label = Gtk.Label(label=value)
             label.add_css_class("waybar-preview-item")
-            if index == 0:
+            if module_key == "workspaces":
                 label.add_css_class("waybar-preview-workspaces")
-            if value == "Audio":
+            if module_key == "audio":
                 label.add_css_class("waybar-preview-audio")
             if preferences["icon_style"] == "nerd" and value.startswith(("", "")):
                 label.add_css_class("waybar-preview-nerd")
