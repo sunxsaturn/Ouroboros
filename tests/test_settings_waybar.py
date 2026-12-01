@@ -185,6 +185,15 @@ class WaybarSettingsTests(unittest.TestCase):
         with self.assertRaises(waybar.WaybarSettingsError):
             waybar.apply_layout_preset("shell", original)
 
+    def test_named_order_profile_requires_its_matching_sequence(self):
+        sequence = list(waybar.MODULE_ORDER_PRESETS["project"])
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.normalize_preferences(
+                self.preferences(module_order="audio_first", module_sequence=sequence),
+                fonts=FONTS,
+                nerd_font=NERD_FONT,
+            )
+
     def test_custom_module_order_is_rendered_within_each_group(self):
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
         config["custom/example"] = {"format": "Safe status"}

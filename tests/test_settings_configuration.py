@@ -84,6 +84,8 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn("move_waybar_module", settings_app)
         self.assertIn("Custom module order", settings_app)
         self.assertIn("module_sequence", settings_app)
+        self.assertIn('notify::selected", self.waybar_module_order_changed', settings_app)
+        self.assertIn("def waybar_module_order_changed(", settings_app)
         self.assertIn("def move_module(", (ROOT / "scripts/settings/waybar.py").read_text(encoding="utf-8"))
         self.assertIn("MODULE_ORDER_PRESETS", (ROOT / "scripts/settings/waybar.py").read_text(encoding="utf-8"))
         self.assertIn('pcall(require, "arch-hyprland-desktop.palette")', config)

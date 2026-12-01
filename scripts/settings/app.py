@@ -305,6 +305,9 @@ class SettingsApplication:
         self.waybar_controls["module_order"] = Gtk.DropDown.new_from_strings([
             "Project order", "Audio first", "Metrics first", "Tray first", "Custom order"
         ])
+        self.waybar_controls["module_order"].connect(
+            "notify::selected", self.waybar_module_order_changed
+        )
         self.waybar_controls["module_order"].set_hexpand(True)
         order_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         order_row.append(self._label("Order within each group"))
@@ -463,6 +466,12 @@ class SettingsApplication:
             fonts=self.waybar_fonts,
             nerd_font=self.waybar_nerd_font,
         )
+
+    def waybar_module_order_changed(self, *_args):
+        selected = self.waybar_controls["module_order"].get_selected()
+        profiles = ("project", "audio_first", "metrics_first", "tray_first")
+        if 0 <= selected < len(profiles):
+            self.waybar_module_sequence = list(waybar.MODULE_ORDER_PRESETS[profiles[selected]])
 
     def move_waybar_module(self, direction):
         try:

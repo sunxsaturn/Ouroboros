@@ -212,6 +212,8 @@ def normalize_preferences(
         or set(module_sequence) != set(MODULE_KEYS)
     ):
         raise WaybarSettingsError("Custom module order must contain every supported module exactly once.")
+    if value["module_order"] != "custom" and module_sequence != list(MODULE_ORDER_PRESETS[value["module_order"]]):
+        raise WaybarSettingsError("The selected ordering profile and module sequence do not match.")
     if theme not in THEMES:
         raise WaybarSettingsError("Theme must be System, Light or Dark.")
     if position not in POSITIONS:
