@@ -1,6 +1,7 @@
 """Validated, user-local Waybar preferences and transactional rendering."""
 from __future__ import annotations
 
+import colorsys
 import json
 import os
 from pathlib import Path
@@ -327,6 +328,12 @@ def _wallpaper_palette_css(palette: object, theme_mode: str | None = None) -> st
     def hex_color(value: tuple[int, int, int]) -> str:
         return "#{:02x}{:02x}{:02x}".format(*value)
     accent = rgb(colors["accent"])
+    secondary = rgb(colors["secondary"])
+    for candidate in (accent, secondary):
+        hue, saturation, brightness = colorsys.rgb_to_hsv(*(channel / 255 for channel in candidate))
+        degrees = hue * 360
+        if 15 <= degrees < 75 or saturation < 0.24 or brightness < 0.22 or brightness > 0.96:
+            return ""
     background = (10, 14, 27) if theme_mode == "dark" else (244, 247, 253)
     foreground = (237, 241, 255) if theme_mode == "dark" else (24, 34, 56)
     surface = blend(background, accent, 0.12)

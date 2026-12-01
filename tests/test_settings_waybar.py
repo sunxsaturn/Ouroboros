@@ -391,7 +391,7 @@ class WaybarSettingsTests(unittest.TestCase):
         (state_dir / "wallpaper-palette.json").write_text(json.dumps(palette), encoding="utf-8")
         dark = waybar.render_style(self.preferences(), "dark", ROOT).decode("utf-8")
         light = waybar.render_style(self.preferences(), "light", ROOT).decode("utf-8")
-        self.assertIn("background: #0e182f;", dark)
+        self.assertIn("background: #0e1830;", dark)
         self.assertIn("background: #dce5f7;", light)
         self.assertIn("#clock, #custom-audio { color: #285ec7; }", dark)
         self.assertIn("#clock, #custom-audio { color: #285ec7; }", light)
@@ -408,7 +408,7 @@ class WaybarSettingsTests(unittest.TestCase):
         (state_dir / "wallpaper-palette.json").write_text(json.dumps(palette), encoding="utf-8")
         css = waybar.render_style(self.preferences(), "dark", ROOT).decode("utf-8")
         self.assertIn("#clock, #custom-audio { color: #4a70cc; }", css)
-        palette["accent"] = "yellow"
+        palette["accent"] = "#e0a020"
         (state_dir / "wallpaper-palette.json").write_text(json.dumps(palette), encoding="utf-8")
         with self.assertRaises(waybar.WaybarSettingsError):
             waybar.load_wallpaper_palette(home=self.home)

@@ -483,6 +483,7 @@ def _managed_css(path: Path, name: str, css: str, state: dict[str, object]) -> N
 
 
 def _gtk_accent_css(palette: dict[str, object]) -> str:
+    palette = _wallpaper_palette_for_mode(palette, str(palette.get("mode", "dark")))
     accent = str(palette["accent"])
     secondary = str(palette["secondary"])
     surface = str(palette["surface_tint"])
