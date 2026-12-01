@@ -37,7 +37,7 @@ PAGES = (
         "Hyprland",
         "Desktop layout, windows, animations, workspaces, input, monitors and keybindings.",
         "Core Studio available",
-        "Dwindle/Master layout, inner/outer gaps, border width, corner radius, active/inactive opacity, schematic preview, transactional apply, live-value verification and restore defaults are available. Animation, monitor, input and keybinding editors remain in development.",
+        "Dwindle/Master layout, inner/outer gaps, border width, corner radius, active/inactive opacity, Balanced/Expressive/Reduced motion presets, bounded animation duration, schematic preview, transactional apply, live-value verification and restore defaults are available. Monitor, input and keybinding editors remain in development.",
     ),
     SettingsPage(
         "audio",

@@ -66,6 +66,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn("def clear_folder(", wallpaper_app)
         self.assertIn("datetime.fromtimestamp", wallpaper_app)
         self.assertIn('pcall(require, "arch-hyprland-desktop.studio")', config)
+        self.assertIn("animation_preset", (ROOT / "scripts/settings/hyprland.py").read_text(encoding="utf-8"))
         self.assertIn('pcall(require, "arch-hyprland-desktop.palette")', config)
         deployer = (ROOT / "scripts/install/deploy-settings.py").read_text(encoding="utf-8")
         self.assertIn('"scripts/settings/hyprland.py"', deployer)

@@ -38,6 +38,8 @@ class HyprlandStudioTests(unittest.TestCase):
         self.assertEqual(value["rounding"], 10)
         self.assertEqual(value["active_opacity"], 1.0)
         self.assertEqual(value["inactive_opacity"], 1.0)
+        self.assertEqual(value["animation_preset"], "balanced")
+        self.assertEqual(value["animation_speed"], 8)
 
     def test_rejects_unknown_layout_ranges_and_arbitrary_fields(self):
         defaults = hyprland.default_preferences()
@@ -49,6 +51,9 @@ class HyprlandStudioTests(unittest.TestCase):
             {**defaults, "active_opacity": 0.83},
             {**defaults, "inactive_opacity": 1.2},
             {**defaults, "command": "touch /tmp/not-allowed"},
+            {**defaults, "animation_preset": "exec"},
+            {**defaults, "animation_speed": 16},
+            {**defaults, "animation_speed": True},
         )
         for value in invalid:
             with self.subTest(value=value):
@@ -65,6 +70,8 @@ class HyprlandStudioTests(unittest.TestCase):
             "rounding": 14,
             "active_opacity": 0.95,
             "inactive_opacity": 0.80,
+            "animation_preset": "expressive",
+            "animation_speed": 12,
         }
         rendered = hyprland.render_lua(preferences).decode("utf-8")
         self.assertIn('layout = "master"', rendered)
@@ -76,6 +83,41 @@ class HyprlandStudioTests(unittest.TestCase):
         self.assertIn("inactive_opacity = 0.80", rendered)
         self.assertNotIn("exec", rendered)
         self.assertNotIn("monitor", rendered)
+        self.assertIn('hl.curve("studioEase"', rendered)
+        self.assertIn("speed = 12", rendered)
+        self.assertIn('style = "popin 85%"', rendered)
+        self.assertIn('style = "slidefade 12%"', rendered)
+
+    def test_reduced_motion_disables_the_global_animation_tree(self):
+        preferences = {
+            **hyprland.default_preferences(),
+            "animation_preset": "reduced_motion",
+        }
+        rendered = hyprland.render_lua(preferences).decode("utf-8")
+        self.assertIn('leaf = "global", enabled = false', rendered)
+        self.assertNotIn('hl.curve("studioEase"', rendered)
+        self.assertNotIn('style = "popin', rendered)
+
+    def test_schema_one_preferences_migrate_to_schema_two_animation_defaults(self):
+        old = {
+            "schema": 1,
+            "layout": "master",
+            "gaps_in": 7,
+            "gaps_out": 21,
+            "border_size": 3,
+            "rounding": 12,
+            "active_opacity": 0.95,
+            "inactive_opacity": 0.90,
+        }
+        state_path = self.config / "arch-hyprland-desktop" / "hyprland-studio.json"
+        state_path.parent.mkdir(parents=True)
+        state_path.write_text(json.dumps(old), encoding="utf-8")
+        migrated = hyprland.load_preferences(self.home)
+        self.assertEqual(migrated["layout"], "master")
+        self.assertEqual(migrated["gaps_in"], 7)
+        self.assertEqual(migrated["rounding"], 12)
+        self.assertEqual(migrated["animation_preset"], "balanced")
+        self.assertEqual(migrated["animation_speed"], 8)
 
     def test_apply_writes_private_module_state_and_dated_backups(self):
         module_dir = self.config / "hypr" / "arch-hyprland-desktop"
@@ -91,7 +133,7 @@ class HyprlandStudioTests(unittest.TestCase):
         self.assertIn("rounding = 16", module.read_text(encoding="utf-8"))
         state = self.config / "arch-hyprland-desktop" / "hyprland-studio.json"
         saved = json.loads(state.read_text(encoding="utf-8"))
-        self.assertEqual(saved["schema"], 1)
+        self.assertEqual(saved["schema"], 2)
         self.assertEqual(saved["rounding"], 16)
         self.assertEqual(stat.S_IMODE(state.stat().st_mode), 0o600)
         self.assertEqual(stat.S_IMODE(module.stat().st_mode), 0o600)

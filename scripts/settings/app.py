@@ -523,7 +523,7 @@ class SettingsApplication:
         Gtk = self.Gtk
         page = self._page_shell(
             "Hyprland Studio",
-            "Adjust core window layout and appearance using bounded settings. Preview is local to this window; Apply writes a managed Lua module and verifies the active values after reload.",
+            "Adjust layout, window appearance and animation behavior using bounded settings. Preview is local to this window; Apply writes a managed Lua module, reloads Hyprland and verifies the core live values.",
         )
         layout = self._card(
             "Window layout",
@@ -572,6 +572,26 @@ class SettingsApplication:
         appearance_card.append(appearance_grid)
         page.append(appearance_card)
 
+        animation_card = self._card(
+            "Animation behavior",
+            "Balanced keeps motion subtle. Expressive adds curated window and workspace transitions. Reduced motion disables the global animation tree. Duration is measured in 100 ms units.",
+        )
+        animation_grid = Gtk.Grid(column_spacing=16, row_spacing=10)
+        animation_grid.set_hexpand(True)
+        self.hyprland_controls["animation_preset"] = Gtk.DropDown.new_from_strings([
+            "Balanced", "Expressive", "Reduced motion"
+        ])
+        self.hyprland_controls["animation_speed"] = Gtk.SpinButton.new_with_range(3, 15, 1)
+        animation_grid.attach(self._label("Preset"), 0, 0, 1, 1)
+        animation_grid.attach(self.hyprland_controls["animation_preset"], 1, 0, 1, 1)
+        animation_grid.attach(self._label("Duration (×100 ms)"), 0, 1, 1, 1)
+        animation_grid.attach(self.hyprland_controls["animation_speed"], 1, 1, 1, 1)
+        self.hyprland_controls["animation_preset"].connect(
+            "notify::selected", self.animation_preset_changed
+        )
+        animation_card.append(animation_grid)
+        page.append(animation_card)
+
         preview_card = self._card(
             "Window preview",
             "A schematic preview of active and inactive windows. It does not change the running compositor.",
@@ -596,7 +616,7 @@ class SettingsApplication:
         actions.append(self._button("Restore defaults", self.restore_hyprland_defaults))
         page.append(actions)
         page.append(self._label(
-            "Apply creates dated backups, reloads Hyprland and checks the active values. If reload or verification fails, the previous managed module and preference file are restored. No monitor, input, keybinding, startup, lock or idle settings are changed.",
+            "Apply creates dated backups, reloads Hyprland and verifies the core live values. Animation presets use fixed Hyprland Lua APIs; Reduced motion disables the global animation tree. If reload or verification fails, the previous module and preference file are restored. Monitor, input, keybinding, startup, lock and idle settings are not changed.",
             css_class="settings-status",
         ))
         if self.hyprland_load_error:
@@ -613,6 +633,10 @@ class SettingsApplication:
         controls["layout"].set_selected(0 if preferences["layout"] == "dwindle" else 1)
         for key in ("gaps_in", "gaps_out", "border_size", "rounding", "active_opacity", "inactive_opacity"):
             controls[key].set_value(float(preferences[key]))
+        presets = {"balanced": 0, "expressive": 1, "reduced_motion": 2}
+        controls["animation_preset"].set_selected(presets[preferences["animation_preset"]])
+        controls["animation_speed"].set_value(float(preferences["animation_speed"]))
+        self.animation_preset_changed()
 
     def _read_hyprland_controls(self):
         selected = self.hyprland_controls["layout"].get_selected()
@@ -626,8 +650,19 @@ class SettingsApplication:
             "rounding": self.hyprland_controls["rounding"].get_value_as_int(),
             "active_opacity": round(self.hyprland_controls["active_opacity"].get_value(), 2),
             "inactive_opacity": round(self.hyprland_controls["inactive_opacity"].get_value(), 2),
+            "animation_preset": ("balanced", "expressive", "reduced_motion")[
+                self.hyprland_controls["animation_preset"].get_selected()
+                if self.hyprland_controls["animation_preset"].get_selected() in (0, 1, 2) else 0
+            ],
+            "animation_speed": self.hyprland_controls["animation_speed"].get_value_as_int(),
         }
         return hyprland.normalize_preferences(values)
+
+    def animation_preset_changed(self, *_args):
+        preset = self.hyprland_controls["animation_preset"].get_selected()
+        speed_control = self.hyprland_controls.get("animation_speed")
+        if speed_control is not None:
+            speed_control.set_sensitive(preset != 2)
 
     def preview_hyprland(self, *_args):
         if self.hyprland_preview is None:
@@ -658,7 +693,13 @@ class SettingsApplication:
         self._update_status(
             f"Hyprland preview: {preferences['layout'].title()}, inner/outer gaps "
             f"{preferences['gaps_in']}/{preferences['gaps_out']} px, border "
-            f"{preferences['border_size']} px, rounding {preferences['rounding']} px."
+            f"{preferences['border_size']} px, rounding {preferences['rounding']} px. "
+            f"Animation: {preferences['animation_preset'].replace('_', ' ').title()}"
+            + (
+                ". Motion disabled."
+                if preferences["animation_preset"] == "reduced_motion"
+                else f", {preferences['animation_speed'] * 100} ms base duration."
+            )
         )
 
     def apply_hyprland(self, *_args):

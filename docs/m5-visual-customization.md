@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.98 adds read-only project, Arch and Flathub update checks to Settings. The checks run independently, include published GitHub prereleases, use checkupdates rather than a live Pacman database refresh, and never apply changes. Notifications Studio remains available with bounded styling and wallpaper-derived palette integration. Exact-head Physical CI **#427 passed on commit 81ea46bf7f12c80065a3be3e08ecb20aa817fa46** with **326 automated tests**, application preflight, shell validation, journal/deployment dry-runs and read-only workstation verification. Live GTK/Wayland acceptance remains pending; the session probe reports no interactive Wayland session exported by the runner.
+**Status:** Alpha.99 adds Hyprland animation presets inside Settings: Balanced, Expressive and Reduced motion, with a fixed easing curve, bounded 300–1500 ms duration, schema-1 preference migration and the existing backup/reload/rollback path. Exact-head Physical CI and live graphical acceptance for Alpha.99 are pending. Alpha.98 passed Physical CI #427 (326 tests); live-session diagnostics still report no interactive Wayland runtime on the runner.
 
 ## Product direction
 
@@ -199,7 +199,8 @@ The system should use shared tokens rather than separately hardcoding each app's
 - [ ] Audio input/output selector is tested on the physical H510-PRO and any other available devices.
 - [ ] Optional audio level meter and output/microphone mute controls are implemented and tested.
 - [x] Hyprland Studio core editor provides bounded Dwindle/Master, gaps, border, rounding and opacity controls with preview, transactional module deployment and active-value verification.
-- [ ] Expanded Hyprland modular configuration for animations, monitor/input profiles and keybinding editing/reference passes physical testing.
+- [x] Hyprland Studio provides Balanced, Expressive and Reduced motion presets, a fixed easing curve, bounded 300–1500 ms duration and schema-1 preference migration with safe apply/rollback.
+- [ ] Expanded Hyprland modular configuration for monitor/input profiles and keybinding editing/reference passes physical testing.
 - [x] SwayNC bounded styling controls (radius, border, padding, font, spacing and opacity) are available in Settings with preview, apply and restore defaults.
 - [ ] SwayNC light/dark and wallpaper accent synchronization passes live-session visual acceptance without duplicate notification services.
 - [x] Updates page checks GitHub releases, Arch packages and Flathub applications separately without making changes.

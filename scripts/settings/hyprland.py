@@ -13,6 +13,13 @@ from datetime import datetime, timezone
 
 PROTECTED = Path("/mnt/storage")
 LAYOUTS = ("dwindle", "master")
+ANIMATION_PRESETS = ("balanced", "expressive", "reduced_motion")
+ANIMATION_SPEED_MIN = 3
+ANIMATION_SPEED_MAX = 15
+LEGACY_FIELDS = {
+    "layout", "gaps_in", "gaps_out", "border_size",
+    "rounding", "active_opacity", "inactive_opacity",
+}
 
 
 class HyprlandSettingsError(RuntimeError):
@@ -28,6 +35,8 @@ def default_preferences() -> dict[str, object]:
         "rounding": 10,
         "active_opacity": 1.0,
         "inactive_opacity": 1.0,
+        "animation_preset": "balanced",
+        "animation_speed": 8,
     }
 
 
@@ -50,6 +59,13 @@ def normalize_preferences(value: object) -> dict[str, object]:
             raise HyprlandSettingsError(
                 f"{name.replace('_', ' ').title()} must be an integer between {minimum} and {maximum}."
             )
+    if result["animation_preset"] not in ANIMATION_PRESETS:
+        raise HyprlandSettingsError("Choose Balanced, Expressive or Reduced motion.")
+    speed = result["animation_speed"]
+    if isinstance(speed, bool) or not isinstance(speed, int) or not ANIMATION_SPEED_MIN <= speed <= ANIMATION_SPEED_MAX:
+        raise HyprlandSettingsError(
+            f"Animation duration must be between {ANIMATION_SPEED_MIN} and {ANIMATION_SPEED_MAX} (100 ms units)."
+        )
     for name in ("active_opacity", "inactive_opacity"):
         number = result[name]
         if isinstance(number, bool) or not isinstance(number, (int, float)):
@@ -85,6 +101,44 @@ hl.config({{
     }},
 }})
 '''
+    preset = preferences["animation_preset"]
+    if preset == "reduced_motion":
+        source += """
+-- Reduced Motion disables the global animation tree.
+hl.animation({ leaf = "global", enabled = false })
+"""
+    else:
+        source += f"""
+-- Shared, fixed easing curve. Speed is measured in 100 ms units.
+hl.curve("studioEase", {{
+    type = "bezier",
+    points = {{{{0.25, 0.1}}, {{0.25, 1.0}}}},
+}})
+hl.animation({{
+    leaf = "global",
+    enabled = true,
+    speed = {preferences["animation_speed"]},
+    bezier = "studioEase",
+}})
+"""
+        if preset == "expressive":
+            source += f"""
+-- Curated expressive styles; arbitrary style strings are never accepted.
+hl.animation({{
+    leaf = "windows",
+    enabled = true,
+    speed = {preferences["animation_speed"]},
+    bezier = "studioEase",
+    style = "popin 85%",
+}})
+hl.animation({{
+    leaf = "workspaces",
+    enabled = true,
+    speed = {preferences["animation_speed"]},
+    bezier = "studioEase",
+    style = "slidefade 12%",
+}})
+"""
     return source.encode("utf-8")
 
 
@@ -160,9 +214,14 @@ def load_preferences(home: Path | None = None) -> dict[str, object]:
         state = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise HyprlandSettingsError("Saved Hyprland preferences are invalid; no settings were changed.") from exc
-    if not isinstance(state, dict) or state.get("schema") != 1:
+    if not isinstance(state, dict) or state.get("schema") not in {1, 2}:
         raise HyprlandSettingsError("Saved Hyprland preferences use an unsupported schema.")
+    schema = state["schema"]
     payload = {key: item for key, item in state.items() if key != "schema"}
+    if schema == 1 and set(payload) == LEGACY_FIELDS:
+        migrated = default_preferences()
+        migrated.update(payload)
+        payload = migrated
     return normalize_preferences(payload)
 
 
@@ -348,7 +407,7 @@ def apply_settings(
     current_home = _home_path(home)
     preferences = normalize_preferences(value)
     module_path, state_path = _paths(current_home)
-    state = {"schema": 1, **preferences}
+    state = {"schema": 2, **preferences}
     state_bytes = (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups, snapshots = _publish(
         {
