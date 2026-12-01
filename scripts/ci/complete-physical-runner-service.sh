@@ -58,7 +58,7 @@ CONFIG_INFO="$(python3 - "$RUNNER_DIR/.runner" <<'PY'
 import json
 import sys
 
-with open(sys.argv[1], encoding="utf-8") as stream:
+with open(sys.argv[1], encoding="utf-8-sig") as stream:
     data = json.load(stream)
 print(str(data.get("serverUrl", "")) + "\t" + str(data.get("agentName", "")))
 PY
