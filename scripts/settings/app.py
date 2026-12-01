@@ -354,6 +354,8 @@ class SettingsApplication:
                 label.add_css_class("waybar-preview-workspaces")
             if value == "Audio":
                 label.add_css_class("waybar-preview-audio")
+            if preferences["icon_style"] == "nerd" and value.startswith(("", "")):
+                label.add_css_class("waybar-preview-nerd")
             self.waybar_preview.append(label)
         backgrounds = {
             "dark": ("#0a0e1b", "#edf1ff", "#1a2240", "#8d82e8"),
@@ -368,7 +370,8 @@ class SettingsApplication:
             f'font-family: "{font_family}"; font-size: {font_size}px; }} '
             f'.waybar-preview-item {{ padding: 4px 8px; }} '
             f'.waybar-preview-workspaces {{ background: {surface}; border-radius: 6px; }} '
-            f'.waybar-preview-audio {{ color: {accent}; }}'
+            f'.waybar-preview-audio {{ color: {accent}; }} '
+            f'.waybar-preview-nerd {{ font-family: "{self.waybar_nerd_font}", "{font_family}", sans-serif; }}'
         )
         if self.waybar_preview_css is None:
             self.waybar_preview_css = Gtk.CssProvider()
