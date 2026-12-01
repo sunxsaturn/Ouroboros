@@ -492,7 +492,7 @@ class SettingsApplication:
         except (waybar.WaybarSettingsError, OSError, ValueError) as exc:
             self._update_status(f"Could not reorder the Waybar module: {exc}")
 
-    def apply_waybar_layout_preset(self, *_args):    def apply_waybar_layout_preset(self, *_args):
+    def apply_waybar_layout_preset(self, *_args):
         preset_names = ("balanced", "compact", "metrics", "minimal")
         index = self.waybar_preset_selector.get_selected()
         if index < 0 or index >= len(preset_names):

@@ -287,7 +287,6 @@ def move_module(
     return result
 
 
-def _home_path(home: Path | None = None):
 def _home_path(home: Path | None = None) -> Path:
     try:
         value = home if home is not None else Path.home()

@@ -248,7 +248,7 @@ class WaybarSettingsTests(unittest.TestCase):
         loaded = waybar.load_preferences(home=self.home, fonts=FONTS, nerd_font=NERD_FONT)
         self.assertEqual(loaded["module_sequence"], list(waybar.MODULE_ORDER_PRESETS["metrics_first"]))
 
-    def test_clock_format_uses_only_curated_format_strings(self):    def test_clock_format_uses_only_curated_format_strings(self):
+    def test_clock_format_uses_only_curated_format_strings(self):
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
         result = waybar._update_config(config, self.preferences(clock_format="standard_12"))
         self.assertEqual(result["clock"]["format"], "{:%a %d %b  %I:%M %p}")
