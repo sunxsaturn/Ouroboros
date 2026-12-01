@@ -118,6 +118,18 @@ class WallpaperEngineTests(unittest.TestCase):
         self.assertFalse(saved["active"])
         self.assertEqual(saved["next_change"], 0)
 
+    def test_missing_folder_disables_the_rotation_timer_after_persistent_pause(self):
+        preferences = dict(engine.defaults(), folder=str(self.folder), active=True, next_change=900)
+        engine.save_preferences(preferences, self.home)
+        unavailable = self.home / "Wallpapers-offline"
+        self.folder.rename(unavailable)
+        with patch.object(engine, "_run") as run:
+            self.assertFalse(engine.tick(self.home, now=1000))
+        run.assert_called_once_with(["systemctl", "--user", "disable", "--now", "arch-hyprland-wallpaper.timer"])
+        saved = engine.load_preferences(self.home)
+        self.assertFalse(saved["active"])
+        self.assertEqual(saved["next_change"], 0)
+
     def test_clear_folder_removes_source_and_pauses_timer(self):
         preferences = dict(
             engine.defaults(),

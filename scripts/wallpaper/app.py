@@ -104,6 +104,7 @@ class WallpaperApplication:
             self.palette_label.set_text(
                 f"Accent {palette['accent']} · Secondary {palette['secondary']} · {palette['mode'].title()}"
                 if palette else "Wallpaper palette: not generated yet.")
+            self.update_schedule_label()
         except (engine.WallpaperError,OSError) as exc:
             self.images=[]; self.count_label.set_text(str(exc)); self.status_text(str(exc))
             self.update_schedule_label()
