@@ -33,6 +33,9 @@ class SettingsNavigationTests(unittest.TestCase):
         notifications_page = page_by_key("notifications")
         self.assertEqual(notifications_page.state_title, "Core styling available")
         self.assertIn("restore defaults", notifications_page.state_description.lower())
+        updates_page=page_by_key("updates")
+        self.assertEqual(updates_page.state_title,"Read-only checks available")
+        self.assertIn("does not install",updates_page.state_description.lower())
 
     def test_settings_application_source_compiles(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")

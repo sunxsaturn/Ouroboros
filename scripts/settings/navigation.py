@@ -57,8 +57,8 @@ PAGES = (
         "updates",
         "Updates",
         "Project releases, Arch package updates and Flathub application updates.",
-        "Update center planned",
-        "The existing project-update journal is a safety foundation, not a graphical update center.",
+        "Read-only checks available",
+        "Check the latest published project release, Arch package updates through checkupdates and Flathub application updates separately. This page does not install, remove, refresh the live Pacman database or reboot; a complete-upgrade apply flow remains future work.",
     ),
 )
 

@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from settings import appearance, audio, hyprland, navigation, notifications, waybar  # noqa: E402
+from settings import appearance, audio, hyprland, navigation, notifications, updates, waybar  # noqa: E402
 
 
 CSS = """
@@ -69,6 +69,10 @@ class SettingsApplication:
         self.notification_preview = None
         self.notification_preview_css = None
         self.notification_load_error = ""
+        self.updates_button = None
+        self.updates_busy = False
+        self.updates_results = {}
+        self.updates_checked_label = None
         try:
             self.notification_preferences = notifications.load_preferences()
         except notifications.NotificationSettingsError as exc:
@@ -798,6 +802,82 @@ class SettingsApplication:
         self.preview_notifications()
         self.apply_notifications()
 
+    def _build_updates_page(self):
+        Gtk = self.Gtk
+        page = self._page_shell(
+            "Updates",
+            "Check project releases, Arch packages and Flathub applications separately. This slice is read-only: it never installs, removes, refreshes the live Pacman database or reboots.",
+        )
+        card = self._card(
+            "Update status",
+            "Each source is checked independently. A missing source or network error is reported without hiding the other results.",
+        )
+        self.updates_button = self._button("Check for updates", self.check_updates)
+        card.append(self.updates_button)
+        self.updates_checked_label = self._label("Not checked yet.")
+        card.append(self.updates_checked_label)
+        page.append(card)
+        for key,title,description in (
+            ("project","Project release","Installed version and the latest published GitHub release."),
+            ("arch","Arch Linux packages","Pending package updates through checkupdates, when pacman-contrib is installed."),
+            ("flatpak","Flathub applications","Installed Flatpak application refs with available remote updates."),
+        ):
+            result_card=self._card(title,description)
+            result=self._label("Not checked yet.")
+            result_card.append(result)
+            self.updates_results[key]=result
+            page.append(result_card)
+        page.append(self._label(
+            "Applying updates is deliberately separate and is not available in this release. A future apply flow must use a complete Arch upgrade with explicit authorization, keep Flathub separate from Pacman, and show recovery boundaries. No AUR source is supported.",
+            css_class="settings-status",
+        ))
+        return page
+
+    def check_updates(self,*_args):
+        if self.updates_busy: return
+        self.updates_busy=True
+        self.updates_button.set_sensitive(False)
+        self.updates_checked_label.set_text("Checking GitHub, Arch and Flatpak sources…")
+        for label in self.updates_results.values(): label.set_text("Checking…")
+        import threading
+        from gi.repository import GLib
+        def worker():
+            try: report=updates.check_updates(ROOT)
+            except Exception as exc:
+                report={
+                    "checked_at":"",
+                    "project":{"status":"error","message":f"Project check failed: {type(exc).__name__}.","items":[]},
+                    "arch":{"status":"error","message":"Arch check did not complete.","items":[]},
+                    "flatpak":{"status":"error","message":"Flatpak check did not complete.","items":[]},
+                }
+            GLib.idle_add(self._render_updates_report,report)
+        threading.Thread(target=worker,name="settings-update-check",daemon=True).start()
+
+    def _render_updates_report(self,report):
+        self.updates_busy=False
+        self.updates_button.set_sensitive(True)
+        checked=str(report.get("checked_at",""))[:25]
+        self.updates_checked_label.set_text(f"Last checked (UTC): {checked}" if checked else "Check completed with errors.")
+        for key in ("project","arch","flatpak"):
+            source=report.get(key,{})
+            lines=[str(source.get("message",source.get("status","unknown")))]
+            if key=="project":
+                if source.get("current_version"): lines.append(f"Installed: {source['current_version']}")
+                if source.get("latest_version"): lines.append(f"Latest: {source['latest_version']}")
+                if source.get("release_name"): lines.append(str(source["release_name"]))
+                if source.get("url"): lines.append(str(source["url"]))
+                notes=" ".join(str(source.get("release_notes","")).split())
+                if notes: lines.append("Release notes: "+notes[:500])
+            else:
+                items=source.get("items",[])
+                for item in items[:20]:
+                    if key=="arch": lines.append(f"• {item.get('name','package')}: {item.get('versions','')}")
+                    else: lines.append(f"• {item.get('name',item.get('application','application'))} ({item.get('application','')}) {item.get('version','')} [{item.get('origin','')}]")
+                if len(items)>20: lines.append(f"…and {len(items)-20} more.")
+            self.updates_results[key].set_text("\n".join(lines))
+        self._update_status("Read-only update checks finished. Nothing was installed or changed.")
+        return False
+
     def _build_placeholder_page(self, spec):
         page = self._page_shell(spec.title, spec.description)
         card = self._card(spec.state_title, spec.state_description)
@@ -865,6 +945,8 @@ class SettingsApplication:
                 child = self._build_hyprland_page()
             elif spec.key == "notifications":
                 child = self._build_notifications_page()
+            elif spec.key == "updates":
+                child = self._build_updates_page()
             else:
                 child = self._build_placeholder_page(spec)
             self.stack.add_titled(child, spec.key, spec.title)

@@ -29,6 +29,7 @@ class SettingsConfigurationTests(unittest.TestCase):
             "scripts/settings/audio.py",
             "scripts/settings/hyprland.py",
             "scripts/settings/notifications.py",
+            "scripts/settings/updates.py",
             "scripts/wallpaper/engine.py",
             "scripts/wallpaper/app.py",
             "scripts/settings/appearance.py",
@@ -41,6 +42,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         self.assertIn("navigation.PAGES", app)
         self.assertIn("self._build_notifications_page()", app)
+        self.assertIn("self._build_updates_page()", app)
         self.assertIn("Gtk.StackSidebar()", app)
         self.assertIn("stack_sidebar.set_stack(self.stack)", app)
         self.assertIn("self.stack.add_titled(child, spec.key, spec.title)", app)
@@ -68,6 +70,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         deployer = (ROOT / "scripts/install/deploy-settings.py").read_text(encoding="utf-8")
         self.assertIn('"scripts/settings/hyprland.py"', deployer)
         self.assertIn('"scripts/settings/notifications.py"', deployer)
+        self.assertIn('"scripts/settings/updates.py"', deployer)
 
     def test_unified_installer_previews_and_deploys_settings(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")

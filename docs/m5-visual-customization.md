@@ -92,6 +92,7 @@ A Settings Updates page is a desired feature:
 - Provide a safe project update path with pre-update configuration snapshot, transactional deployment, validation and recovery information.
 - Show Arch package updates and Flathub application updates as distinct sources; preserve the native-first policy and never introduce AUR.
 - Separate checking from applying. Never silently update, reboot or restart the desktop.
+- The current Updates page performs read-only checks for project releases, Arch packages and Flatpak applications. Applying updates remains unavailable until the explicit-authorization and recovery workflow is complete.
 - Require explicit user confirmation before system package changes; use the system's normal authorization path rather than embedding credentials or running the Settings app as root.
 - Present a clear summary of changes, failure state and recovery options.
 - Preserve the existing private package inventory and project-update journal. The tool must not claim whole-system rollback.
@@ -201,7 +202,8 @@ The system should use shared tokens rather than separately hardcoding each app's
 - [ ] Expanded Hyprland modular configuration for animations, monitor/input profiles and keybinding editing/reference passes physical testing.
 - [x] SwayNC bounded styling controls (radius, border, padding, font, spacing and opacity) are available in Settings with preview, apply and restore defaults.
 - [ ] SwayNC light/dark and wallpaper accent synchronization passes live-session visual acceptance without duplicate notification services.
-- [ ] Updates page separates project, Pacman and Flatpak updates and requires explicit approval.
+- [x] Updates page checks GitHub releases, Arch packages and Flathub applications separately without making changes.
+- [ ] Explicit update apply uses pre-change inventory, full Arch upgrade, normal authorization and documented recovery boundaries.
 - [ ] No yellow/orange/brown is introduced to project-owned colors.
 - [ ] No screen-off or inactivity-lock behavior is added.
 - [ ] Control Center remains read-only.
