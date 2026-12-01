@@ -147,6 +147,27 @@ class WaybarSettingsTests(unittest.TestCase):
                 fonts=FONTS, nerd_font=NERD_FONT,
             )
 
+    def test_required_modules_cannot_be_hidden_or_given_an_invalid_zone(self):
+        positions = dict(waybar.default_preferences()["module_positions"])
+        positions["audio"] = "hidden"
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.normalize_preferences(
+                self.preferences(module_positions=positions),
+                fonts=FONTS, nerd_font=NERD_FONT,
+            )
+        positions["audio"] = "sideways"
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.normalize_preferences(
+                self.preferences(module_positions=positions),
+                fonts=FONTS, nerd_font=NERD_FONT,
+            )
+
+    def test_duplicate_optional_module_is_rejected_without_rewriting(self):
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["modules-left"].append("cpu")
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar._update_config(config, self.preferences())
+
     def test_required_workspaces_clock_and_audio_modules_cannot_be_removed(self):
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
         config["modules-right"].remove("custom/audio")
@@ -321,11 +342,12 @@ class WaybarSettingsTests(unittest.TestCase):
     def test_saved_preferences_load_and_corrupt_state_fails_closed(self):
         state_dir = self.config_home / "arch-hyprland-desktop"
         state_dir.mkdir(parents=True)
-        state = {"schema": 1, **self.preferences(font_size=18)}
+        state = {"schema": 2, **self.preferences(font_size=18)}
         state_file = state_dir / "waybar.json"
         state_file.write_text(json.dumps(state), encoding="utf-8")
         loaded = waybar.load_preferences(home=self.home, fonts=FONTS, nerd_font=NERD_FONT)
         self.assertEqual(loaded["font_size"], 18)
+        self.assertEqual(loaded["module_positions"]["clock"], "center")
         state_file.write_text("{broken", encoding="utf-8")
         with self.assertRaises(waybar.WaybarSettingsError):
             waybar.load_preferences(home=self.home, fonts=FONTS, nerd_font=NERD_FONT)
