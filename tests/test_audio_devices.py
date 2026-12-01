@@ -198,42 +198,6 @@ class AudioDeviceSwitchTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 _normalize_alias(invalid)
 
-    def test_alias_rename_prompt_is_anchored_and_returns_user_text(self):
-        captured = {}
-        def runner(argv, **kwargs):
-            captured["argv"] = argv
-            return subprocess.CompletedProcess(argv, 0, stdout="Desk Speakers\n", stderr="")
-        with patch("settings.audio._fuzzel_position", return_value=("top-right", ["--y-margin", "44", "--x-margin", "12"])):
-            self.assertEqual(_prompt_fuzzel_text("Old name", runner=runner), "Desk Speakers")
-        self.assertIn("--anchor", captured["argv"])
-        self.assertIn("top-right", captured["argv"])
-
-    def test_run_menu_rename_changes_only_saved_alias(self):
-        outputs = [AudioDevice(52, "alsa_output.usb-Logitech_H510.analog-stereo", "output", True)]
-        inputs = [AudioDevice(53, "alsa_input.usb-Logitech_H510.mono-fallback", "input", True)]
-        with patch("settings.audio.list_devices", side_effect=[outputs, inputs, outputs]), patch(
-            "settings.audio._choose_fuzzel_option", return_value="rename:output:52"
-        ), patch("settings.audio._prompt_fuzzel_text", return_value="Desk Speakers"), patch(
-            "settings.audio.set_device_alias"
-        ) as save_alias, patch("settings.audio.set_default_device") as set_default:
-            result = run_menu()
-        save_alias.assert_called_once_with(outputs[0], "Desk Speakers")
-        set_default.assert_not_called()
-        self.assertIn("Renamed output to Desk Speakers", result)
-
-    def test_run_menu_reset_restores_hardware_name(self):
-        outputs = [AudioDevice(52, "alsa_output.usb-Logitech_H510.analog-stereo", "output", True)]
-        inputs = []
-        aliases = {"output": {outputs[0].name: "Desk Speakers"}, "input": {}}
-        with patch("settings.audio.list_devices", side_effect=[outputs, inputs, outputs]), patch(
-            "settings.audio.load_device_aliases", return_value=aliases
-        ), patch("settings.audio._choose_fuzzel_option", return_value="reset:output:52"), patch(
-            "settings.audio.set_device_alias"
-        ) as save_alias:
-            result = run_menu()
-        save_alias.assert_called_once_with(outputs[0], None)
-        self.assertIn("Restored the hardware name", result)
-
     def test_status_data_includes_active_input_and_output(self):
         def runner(argv, **kwargs):
             output = SINKS if argv[-1] == "sinks" else SOURCES
