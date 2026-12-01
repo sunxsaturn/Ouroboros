@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from settings import app as settings_app, appearance  # noqa: E402
+from settings import app as settings_app, appearance, waybar  # noqa: E402
 
 
 class SettingsConfigurationTests(unittest.TestCase):
