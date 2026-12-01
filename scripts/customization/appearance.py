@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import base64
 import configparser
 import hashlib
@@ -301,6 +302,23 @@ def _restore_user_file(path: Path, state: dict[str, object], name: str) -> None:
     record["last_written_sha256"] = ""
 
 
+def _restore_captured_file(path: Path, snapshot: dict[str, object]) -> None:
+    """Restore a current-operation snapshot during an incomplete appearance change."""
+    path = _safe_user_path(path)
+    if path.is_symlink():
+        raise AppearanceError(f"Refusing to restore a symlinked user file: {path.name}")
+    if snapshot.get("exists"):
+        try:
+            data = base64.b64decode(str(snapshot.get("content", "")), validate=True)
+        except ValueError as exc:
+            raise AppearanceError(f"The saved rollback data for {path.name} is invalid.") from exc
+        _atomic_write(path, data, int(snapshot.get("mode", 0o600)))
+    elif path.exists():
+        if not path.is_file():
+            raise AppearanceError(f"Refusing to remove a non-regular rollback target: {path.name}")
+        path.unlink()
+
+
 def _write_gtk3_settings(mode: str, palette_mode: str, state: dict[str, object]) -> None:
     path = _user_files()["gtk3"]
     if mode == "system":
@@ -318,7 +336,7 @@ def _write_gtk3_settings(mode: str, palette_mode: str, state: dict[str, object])
             raise AppearanceError("Could not preserve existing GTK3 settings.") from exc
     if not parser.has_section("Settings"):
         parser.add_section("Settings")
-    parser["Settings"]["gtk-theme-name"] = "Adwaita-dark" if palette_mode == "dark" else "Adwaita"
+    parser["Settings"]["gtk-theme-name"] = "Adwaita"
     parser["Settings"]["gtk-application-prefer-dark-theme"] = "true" if palette_mode == "dark" else "false"
     from io import StringIO
     output = StringIO()
@@ -442,12 +460,55 @@ def set_mode(mode: str, *, runner: RUNNER = subprocess.run, root: Path | None = 
     keys = _schema_keys(runner)
     state = _ensure_state(keys, runner)
     project_root = root or Path(__file__).resolve().parents[2]
-    palette_mode = _apply_gsettings(mode, keys, state, runner)
-    _write_gtk3_settings(mode, palette_mode, state)
-    qt5 = _write_qt_palette("5", palette_mode, project_root, mode, state)
-    qt6 = _write_qt_palette("6", palette_mode, project_root, mode, state)
-    state["mode"] = mode
-    _atomic_write(_state_file(), (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+
+    # Snapshot the current state, not just the first-run baseline, so a failed
+    # partial update can restore the exact mode the user was already viewing.
+    current_gsettings = {
+        key: _gsettings_get(key, runner)
+        for key in (COLOR_KEY, "gtk-theme")
+        if key in keys
+    }
+    current_files = {
+        name: _capture_user_file(path)
+        for name, path in _user_files().items()
+    }
+    palette_paths = {
+        version: _state_file().parent / "generated" / f"qt{version}ct" / "arch-hyprland.conf"
+        for version in ("5", "6")
+    }
+    current_palettes = {
+        version: _capture_user_file(path)
+        for version, path in palette_paths.items()
+    }
+    state_before = copy.deepcopy(state)
+
+    try:
+        palette_mode = _apply_gsettings(mode, keys, state, runner)
+        _write_gtk3_settings(mode, palette_mode, state)
+        qt5 = _write_qt_palette("5", palette_mode, project_root, mode, state)
+        qt6 = _write_qt_palette("6", palette_mode, project_root, mode, state)
+        state["mode"] = mode
+        _atomic_write(_state_file(), (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+    except Exception:
+        for key, value in current_gsettings.items():
+            try:
+                _gsettings_set(key, value, runner)
+            except AppearanceError:
+                pass
+        for name, path in _user_files().items():
+            try:
+                _restore_captured_file(path, current_files[name])
+            except (AppearanceError, OSError):
+                pass
+        for version, path in palette_paths.items():
+            try:
+                _restore_captured_file(path, current_palettes[version])
+            except (AppearanceError, OSError):
+                pass
+        state.clear()
+        state.update(state_before)
+        raise
+
     _reload_waybar()
     portal = get_portal_color_scheme(runner)
     return {
