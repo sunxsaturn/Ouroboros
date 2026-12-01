@@ -10,7 +10,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from settings import appearance  # noqa: E402
+from settings import appearance, waybar  # noqa: E402
 
 
 class AppearanceControllerTests(unittest.TestCase):
@@ -86,6 +86,34 @@ class AppearanceControllerTests(unittest.TestCase):
         self.assertEqual(self.values["gtk-theme"], "'Adwaita'")
         gtk3 = self.config / "gtk-3.0" / "settings.ini"
         self.assertFalse(gtk3.exists())
+
+    def test_saved_waybar_theme_and_typography_survive_global_appearance_changes(self):
+        waybar_root = self.config / "waybar"
+        waybar_root.mkdir(parents=True)
+        state_root = self.config / "arch-hyprland-desktop"
+        state_root.mkdir(parents=True)
+        preferences = waybar.default_preferences()
+        preferences.update({"theme": "light", "font_family": "DejaVu Sans", "font_size": 17})
+        state_file = state_root / "waybar.json"
+        state_file.write_text(json.dumps({"schema": 1, **preferences}), encoding="utf-8")
+        managed_state = {
+            "files": {
+                "waybar": {
+                    "exists": True,
+                    "content": "",
+                    "mode": 0o600,
+                    "last_written_sha256": "",
+                }
+            }
+        }
+        with patch.object(waybar, "available_fonts", return_value=("Noto Sans", "DejaVu Sans")), patch.object(
+            waybar, "available_nerd_font", return_value=None
+        ):
+            appearance._write_waybar_fallback_palette("dark", ROOT, managed_state)
+        stylesheet = (waybar_root / "style.css").read_text(encoding="utf-8")
+        self.assertIn("rgba(244, 247, 253", stylesheet)
+        self.assertIn('font-family: "DejaVu Sans", sans-serif;', stylesheet)
+        self.assertIn("font-size: 17px;", stylesheet)
 
     def test_appearance_state_is_private(self):
         appearance.set_mode("light", runner=self.runner, root=ROOT)
