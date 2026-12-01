@@ -1,0 +1,41 @@
+from pathlib import Path
+import json
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class SettingsConfigurationTests(unittest.TestCase):
+    def test_waybar_audio_selector_is_in_the_fixed_panel(self):
+        config = json.loads((ROOT / "config" / "waybar" / "config.jsonc").read_text(encoding="utf-8"))
+        self.assertIn("custom/audio", config["modules-right"])
+        audio = config["custom/audio"]
+        self.assertIn("--status", audio["exec"])
+        self.assertIn("--menu", audio["on-click"])
+        self.assertEqual(audio["return-type"], "json")
+        self.assertTrue(config["reload_style_on_change"])
+
+    def test_waybar_has_light_and_dark_portal_stylesheets(self):
+        themes = ROOT / "config" / "waybar" / "themes"
+        light = (themes / "light.css").read_text(encoding="utf-8").lower()
+        dark = (themes / "dark.css").read_text(encoding="utf-8").lower()
+        for stylesheet in (light, dark):
+            self.assertIn("#waybar", stylesheet)
+            css = re.sub(r"/[*].*?[*]/", "", stylesheet, flags=re.DOTALL)
+            forbidden = {"#ffff00", "#ffa500", "#a52a2a", "yellow", "orange", "brown"}
+            self.assertFalse(forbidden.intersection(css.split()))
+
+    def test_hyprland_exports_qt_platform_theme_fallbacks(self):
+        config = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
+        self.assertIn('hl.env("QT_QPA_PLATFORMTHEME", "qt5ct:qt6ct")', config)
+
+    def test_unified_installer_previews_and_deploys_settings(self):
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn('python "$ROOT/scripts/install/deploy-settings.py" --dry-run', installer)
+        self.assertIn('python "$ROOT/scripts/install/deploy-settings.py"', installer)
+        self.assertIn("scripts/install/deploy-settings.py", installer.split("for required in", 1)[1].split("; do", 1)[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
