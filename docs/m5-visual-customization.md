@@ -212,7 +212,8 @@ The system should use shared tokens rather than separately hardcoding each app's
 - [ ] GTK3/4, Qt5/6, Electron/Chromium, Flatpak and browser representatives are tested in both modes.
 - [x] Core Waybar Studio controls support panel position/thickness/spacing, module placement (left/center/right), optional CPU/memory/tray visibility, curated 12h/24h clock formats, installed-font selection, font size, text/Nerd Font mode when available, module padding, corner radius, in-app preview, apply and restore defaults.
 - [x] Waybar module order can be customized within each visible group through accessible Move earlier/Move later controls; presets remain available and unmanaged custom modules are preserved.
-- [ ] Full Waybar theme gallery, expanded icon/font catalog and additional curated layout templates can be changed and restored.
+- [x] Four neutral Waybar surface styles (Capsule, Minimal, Flat and Translucent) can be previewed, applied and restored; they never provide chromatic accent colors.
+- [ ] Expanded icon/font catalog and additional curated layout templates can be changed and restored.
 - [ ] Audio input/output selector is tested on the physical H510-PRO and any other available devices.
 - [ ] Optional audio level meter and output/microphone mute controls are implemented and tested.
 - [x] Hyprland Studio core editor provides bounded Dwindle/Master, gaps, border, rounding and opacity controls with preview, transactional module deployment and active-value verification.
@@ -378,3 +379,8 @@ Regression tests verify monochrome base themes, wallpaper-dependent color change
 The read-only Wallpaper live-session checker now recognizes grayscale palette values only when the palette explicitly marks \`fallback_used: true\`. The shared appearance bridge preserves these image-derived neutral tokens exactly instead of deriving a second, different grayscale pair. A neutral fallback therefore remains consistent between Wallpapers, Waybar, GTK, Fuzzel, SwayNC and Hyprland.
 
 Regression coverage now includes a complete read-only Wallpaper acceptance run using a wallpaper without eligible chromatic hues.
+
+
+## Alpha.109.5 — neutral Waybar surface-style gallery
+
+Settings now offers four previewable surface treatments for the Waybar: Capsule (the existing default), Minimal, Flat and Translucent. These change only surface opacity, border and corner treatment; they do not add or replace accent colors. The active wallpaper remains the sole source of chromatic tokens, with neutral grayscale fallback when appropriate. The preference store advances to schema 7 and migrates schema 1–6 without losing existing layout, typography, module or wallpaper-related preferences. Rendering remains bounded and part of the existing multi-file backup/rollback transaction. Exact-head Physical CI and interactive Wayland visual acceptance are required before this slice is accepted.
