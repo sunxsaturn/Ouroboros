@@ -62,7 +62,7 @@ class AppearanceControllerTests(unittest.TestCase):
     def test_set_dark_sets_gsettings_and_portal_value(self):
         result = appearance.set_mode("dark", runner=self.runner, root=ROOT)
         self.assertEqual(self.values["color-scheme"], "'prefer-dark'")
-        self.assertEqual(self.values["gtk-theme"], "'Adwaita-dark'")
+        self.assertEqual(self.values["gtk-theme"], "'Adwaita'")
         self.assertEqual(result["portal"], 1)
         self.assertEqual(appearance.get_mode(runner=self.runner), "dark")
 
@@ -73,6 +73,19 @@ class AppearanceControllerTests(unittest.TestCase):
         self.assertEqual(self.values["gtk-theme"], "'Adwaita'")
         self.assertEqual(result["palette"], "light")
         self.assertEqual(appearance.get_mode(runner=self.runner), "system")
+
+    def test_failed_qt_update_rolls_back_gtk_and_settings(self):
+        with patch.object(
+            appearance,
+            "_write_qt_palette",
+            side_effect=appearance.AppearanceError("simulated Qt write failure"),
+        ):
+            with self.assertRaises(appearance.AppearanceError):
+                appearance.set_mode("dark", runner=self.runner, root=ROOT)
+        self.assertEqual(self.values["color-scheme"], "'default'")
+        self.assertEqual(self.values["gtk-theme"], "'Adwaita'")
+        gtk3 = self.config / "gtk-3.0" / "settings.ini"
+        self.assertFalse(gtk3.exists())
 
     def test_appearance_state_is_private(self):
         appearance.set_mode("light", runner=self.runner, root=ROOT)
