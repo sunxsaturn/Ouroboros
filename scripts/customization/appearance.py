@@ -11,7 +11,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -238,8 +237,10 @@ def _apply_gsettings(mode: str, keys: set[str], state: dict[str, object], runner
     else:
         desired = {COLOR_KEY: f"'{MODE_TO_GSETTINGS[mode]}'"}
         palette_mode = mode
+        # GTK3 dark preference is handled in its settings.ini; GTK4 consumes
+        # color-scheme through the desktop settings portal.
         if "gtk-theme" in keys:
-            desired["gtk-theme"] = "'Adwaita-dark'" if mode == "dark" else "'Adwaita'"
+            desired["gtk-theme"] = "'Adwaita'"
 
     old_values: dict[str, str] = {}
     for key in desired:
@@ -331,20 +332,34 @@ def _write_qt_palette(version: str, palette_mode: str, root: Path, mode: str, st
     tool = f"qt{version}ct"
     if shutil.which(tool) is None:
         return False
-    config_home = _config_home()
-    qt_root = config_home / tool
-    colors_dir = _safe_user_path(qt_root / "colors")
+    qt_root = _config_home() / tool
     config_path = qt_root / f"{tool}.conf"
+    record = _file_record(state, f"qt{version}")
     if mode == "system":
         _restore_user_file(config_path, state, f"qt{version}")
+        generated = record.get("palette_path")
+        expected_hash = str(record.get("palette_sha256", ""))
+        if isinstance(generated, str) and generated and expected_hash:
+            palette_path = _safe_user_path(Path(generated))
+            if palette_path.is_symlink():
+                raise AppearanceError(f"Refusing a symlinked generated {tool} palette.")
+            if palette_path.exists():
+                current = palette_path.read_bytes()
+                if hashlib.sha256(current).hexdigest() == expected_hash:
+                    palette_path.unlink()
+            record["palette_path"] = ""
+            record["palette_sha256"] = ""
         return True
 
     source = root / "config" / "qt-colors" / f"{palette_mode}.conf"
     if not source.is_file() or source.is_symlink():
         raise AppearanceError(f"The {tool} color palette is missing or unsafe.")
-    colors_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-    palette_path = colors_dir / "arch-hyprland.conf"
-    _atomic_write(palette_path, source.read_bytes(), 0o600)
+    # Keep generated palettes in private state, away from user-owned Qt files.
+    palette_path = _safe_user_path(_state_file().parent / "generated" / tool / "arch-hyprland.conf")
+    palette_data = source.read_bytes()
+    _atomic_write(palette_path, palette_data, 0o600)
+    record["palette_path"] = str(palette_path)
+    record["palette_sha256"] = hashlib.sha256(palette_data).hexdigest()
 
     if config_path.is_symlink():
         raise AppearanceError(f"Refusing a symlinked {tool} configuration.")
@@ -365,33 +380,13 @@ def _write_qt_palette(version: str, palette_mode: str, root: Path, mode: str, st
     parser.write(output)
     data = output.getvalue().encode("utf-8")
     _atomic_write(config_path, data, 0o600)
-    _file_record(state, f"qt{version}")["last_written_sha256"] = hashlib.sha256(data).hexdigest()
+    record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
     return True
 
 
 def _reload_waybar() -> None:
-    config_home = _config_home()
-    if not (config_home / "waybar" / "config.jsonc").is_file():
-        return
-    pgrep = shutil.which("pgrep")
-    if not pgrep:
-        return
-    try:
-        result = subprocess.run(
-            [pgrep, "-x", "waybar"],
-            capture_output=True,
-            text=True,
-            timeout=2,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return
-    for value in result.stdout.splitlines():
-        if value.strip().isdigit():
-            try:
-                os.kill(int(value.strip()), signal.SIGUSR2)
-            except (ProcessLookupError, PermissionError):
-                pass
+    """Waybar follows the XDG Settings portal; avoid signalling or restarting it."""
+    return
 
 
 def get_portal_color_scheme(runner: RUNNER = subprocess.run) -> int | None:
