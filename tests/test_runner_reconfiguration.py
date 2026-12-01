@@ -38,7 +38,7 @@ class PhysicalRunnerReconfigurationTests(unittest.TestCase):
             'ProtectHome=true',
             'CapabilityBoundingSet=',
             'InaccessiblePaths=-/mnt/storage',
-            'registration token',
+            'without creating a new token',
         ):
             with self.subTest(setting=setting):
                 self.assertIn(setting, source)
