@@ -8,12 +8,12 @@ Run the check only after the complete installer has finished on a freshly instal
 
     python scripts/ci/host_m1_complete_acceptance.py
 
-The check requires a normal, non-root Arch desktop user and verifies:
+The check requires a normal, non-root Arch desktop user and verifies the current fixed application set:
 
 1. Every package in the declared base manifest is installed and is not classified as foreign.
 2. Only official Pacman repositories (core, extra and multilib) are enabled.
-3. The application manifest still contains exactly 15 entries: 11 native official-repository packages and 4 Flathub fallbacks.
-4. All 11 native application packages are installed, available from their declared official repositories, and not classified as foreign.
+3. The current application manifest contains exactly 16 entries: 12 official native packages and 4 Flathub fallbacks.
+4. All 12 native application packages are installed, available from their declared official repositories, and not classified as foreign.
 5. All 4 fallback applications are installed system-wide from the canonical Flathub remote, with Flathub reported as each application's origin.
 6. The base, application and unified-installer dry-runs still succeed without applying changes.
 
@@ -54,4 +54,4 @@ Record each result and date in the physical acceptance evidence. A failed launch
 
 **Clean physical installation and package/source acceptance: PASS.** The owner reinstalled Arch on the reference physical workstation, ran the complete unified installer, and the read-only checker reported all 40 base packages and all 15 applications installed from approved sources. The operator-supplied evidence is recorded in [Fresh Physical Clean-Install Package Acceptance](clean-install-package-acceptance-2026-11-30.md).
 
-**Application runtime acceptance: IN PROGRESS.** The checker does not launch applications. The historical Alpha.71 package record covers 15 applications; Alpha.109 adds Hyprshot to the current 16-application set, and its launch/keybinding behavior must be verified separately. Complete the graphical launch and integration checklist above before closing M1/M1.1. The self-hosted runner must also be safely re-enrolled after the OS reinstall; this is separate from the package/source result.
+**Application runtime acceptance: IN PROGRESS.** The checker does not launch applications. The historical Alpha.71 clean-install record covers the original 15 application records. The current Alpha.109.3 set contains 16 manifest entries (12 native plus 4 Flathub), and exact-head Physical CI #470 confirmed all 16 on the physical Arch host alongside all 43 declared base packages. Hyprshot launch and its three screenshot shortcuts remain pending operator confirmation; the other application-level GUI/integration checks remain tracked in the table above. Complete the graphical launch and integration checklist before closing M1/M1.1.
