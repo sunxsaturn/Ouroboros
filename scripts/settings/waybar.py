@@ -618,11 +618,11 @@ def _surface_style_css(surface_style: str, theme_mode: str) -> str:
     )
     if surface_style == "minimal":
         return (
-            "\\n/* Minimal neutral Waybar surfaces. */\\n"
+            "\n/* Minimal neutral Waybar surfaces. */\n"
             f"{module_selectors} {{ background: transparent; border-color: transparent; "
-            "box-shadow: none; }\\n"
-            "#workspaces button { background: transparent; border-color: transparent; }\\n"
-            "#custom-launcher { background: transparent; border-color: transparent; }\\n"
+            "box-shadow: none; }\n"
+            "#workspaces button { background: transparent; border-color: transparent; }\n"
+            "#custom-launcher { background: transparent; border-color: transparent; }\n"
         )
     if surface_style == "flat":
         surface = "rgba(255, 255, 255, 0.075)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.04)"
@@ -633,9 +633,9 @@ def _surface_style_css(surface_style: str, theme_mode: str) -> str:
         border = "rgba(255, 255, 255, 0.20)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.13)"
         radius = 14
     return (
-        f"\\n/* {surface_style.title()} neutral Waybar surfaces. */\\n"
-        f"{module_selectors} {{ background: {surface}; border-color: {border}; border-radius: {radius}px; }}\\n"
-        f"#workspaces button, #custom-launcher {{ border-radius: {radius}px; }}\\n"
+        f"\n/* {surface_style.title()} neutral Waybar surfaces. */\n"
+        f"{module_selectors} {{ background: {surface}; border-color: {border}; border-radius: {radius}px; }}\n"
+        f"#workspaces button, #custom-launcher {{ border-radius: {radius}px; }}\n"
     )
 
 
