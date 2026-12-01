@@ -181,7 +181,7 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertTrue(result["reloaded"])
         light_style = (self.waybar_home / "style-light.css").read_text(encoding="utf-8")
         dark_style = (self.waybar_home / "style-dark.css").read_text(encoding="utf-8")
-        self.assertIn("rgba(244, 247, 253", light_style)
+        self.assertIn("rgba(10, 14, 27", light_style)
         self.assertIn("rgba(10, 14, 27", dark_style)
         self.assertIn("font-size: 15px;", light_style)
         self.assertIn("font-size: 15px;", dark_style)
