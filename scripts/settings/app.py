@@ -396,10 +396,10 @@ class SettingsApplication:
             self.waybar_preview.remove(child)
             child = following
         clock_labels = {
-            "standard_24": "Tue 01 Dec  18:30",
-            "standard_12": "Tue 01 Dec  06:30 PM",
+            "standard_24": "Tue 18:30",
+            "standard_12": "Tue 06:30 PM",
             "compact_24": "18:30",
-            "long_24": "Tuesday, 01 December 2026  18:30",
+            "long_24": "Tuesday 18:30",
         }
         module_labels = {
             "workspaces": ("1   2   3", "hyprland/workspaces"),
@@ -414,17 +414,24 @@ class SettingsApplication:
             zone = preferences["module_positions"][key]
             if zone != "hidden":
                 groups[zone].append(module_labels[key])
-        labels = [item for zone in ("left", "center", "right") for item in groups[zone]]
-        for index, (value, module_key) in enumerate(labels):
-            label = Gtk.Label(label=value)
-            label.add_css_class("waybar-preview-item")
-            if module_key == "workspaces":
-                label.add_css_class("waybar-preview-workspaces")
-            if module_key == "audio":
-                label.add_css_class("waybar-preview-audio")
-            if preferences["icon_style"] == "nerd" and value.startswith(("", "")):
-                label.add_css_class("waybar-preview-nerd")
-            self.waybar_preview.append(label)
+        group_orientation = Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL
+        for zone in ("left", "center", "right"):
+            group = Gtk.Box(orientation=group_orientation, spacing=4)
+            group.add_css_class("waybar-preview-group")
+            zone_title = Gtk.Label(label=zone.title())
+            zone_title.add_css_class("waybar-preview-zone-title")
+            group.append(zone_title)
+            for value, module_key in groups[zone]:
+                label = Gtk.Label(label=value)
+                label.add_css_class("waybar-preview-item")
+                if module_key == "workspaces":
+                    label.add_css_class("waybar-preview-workspaces")
+                if module_key == "audio":
+                    label.add_css_class("waybar-preview-audio")
+                if preferences["icon_style"] == "nerd" and module_key in {"cpu", "memory"}:
+                    label.add_css_class("waybar-preview-nerd")
+                group.append(label)
+            self.waybar_preview.append(group)
         backgrounds = {
             "dark": ("#0a0e1b", "#edf1ff", "#1a2240", "#8d82e8"),
             "light": ("#f4f7fd", "#182238", "#e7e9fa", "#6257ad"),
@@ -436,6 +443,8 @@ class SettingsApplication:
             f'.waybar-preview {{ background: {background}; color: {foreground}; '
             f'border: 1px solid {accent}; border-radius: 8px; padding: 10px; '
             f'font-family: "{font_family}"; font-size: {font_size}px; }} '
+            f'.waybar-preview-group {{ border: 1px solid {accent}; border-radius: 6px; padding: 5px; }} '
+            f'.waybar-preview-zone-title {{ font-size: 10px; opacity: 0.7; }} '
             f'.waybar-preview-item {{ padding: 4px 8px; }} '
             f'.waybar-preview-workspaces {{ background: {surface}; border-radius: 6px; }} '
             f'.waybar-preview-audio {{ color: {accent}; }} '
