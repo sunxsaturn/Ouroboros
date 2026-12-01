@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.106.1 fixes GTK application startup by passing the process argument vector to Gtk.Application.run; a regression test covers this launch contract. Alpha.106 adds a read-only searchable reference for all 29 shipped Hyprland shortcuts. Alpha.105.3 exact-head Physical CI #46715298410 passed 341 tests. Alpha.106 exact-head Physical CI #46722492803 passed; the remaining interactive desktop acceptance is still open. The reference is parsed from the tracked Lua profile and does not change compositor state.
+**Status:** Alpha.107 expands Waybar Studio from six to 16 selectable module types and adds a single Waybar-anchored audio device dropdown for playback and microphone selection. The audio popup is a compact Fuzzel layer-shell surface positioned at the active bar edge, not a separate audio-control window. Alpha.106.1 also corrects GTK Settings startup argument handling (exact-head Physical CI #46725733380 passed; live GUI launch confirmation remains pending); Alpha.106 provides the searchable, read-only 29-shortcut Hyprland reference. Alpha.107 requires exact-head Physical CI and live Waybar visual/audio acceptance.
 
 ## Product direction
 
@@ -255,4 +255,42 @@ This is reference and discoverability work only. Safe keybinding editing, preset
 
 ## Alpha.106.1 — GTK application startup correction
 
-The Settings application now passes its real process argument vector to `Gtk.Application.run` instead of an empty list. The prior empty argument list could cause the process to exit immediately without presenting the Settings window. A source-level regression assertion guards the GTK startup call. Exact-head Physical CI and the owner's GUI launch confirmation are required before this correction is accepted.
+The Settings application now passes its real process argument vector to `Gtk.Application.run` instead of an empty list. The prior empty argument list caused the process to exit immediately without presenting the Settings window. A source-level regression assertion guards the GTK startup call. Exact-head Physical CI #46725733380 passed; the owner still needs to confirm the Settings window opens in the active session.
+
+
+## Alpha.107 — expanded Waybar and anchored audio device dropdown
+
+Waybar Studio now offers a substantially richer desktop panel using native Waybar modules and the project's own safe customization model.
+
+### Module catalogue
+
+The 16 selectable elements are:
+
+- **Desktop:** application launcher, Hyprland workspaces, active-window title and MPRIS media player
+- **System:** CPU utilization, memory use, thermal-zone temperature and root-filesystem usage
+- **Connectivity:** network status/throughput and Bluetooth state
+- **Session:** audio devices, SwayNC notifications/Do Not Disturb, keyboard layout, manual idle inhibitor and system tray
+
+Every element has an understandable label in Settings. Optional elements can be hidden; remaining elements can be placed in the left, center or right group. Four curated ordering/layout presets remain, while Custom order can move any visible managed item within its existing group. The preview uses the expanded module catalogue before Apply.
+
+The disk module is intentionally pinned to `/`; it never scans or displays `/mnt/storage`. No battery or backlight module is enabled by default on this desktop workstation. The idle inhibitor is a manual presentation/keep-awake toggle only; this change does not add an idle lock, screen-off action or `hypridle`.
+
+The default arrangement puts launcher/workspaces/window title on the left, media/clock in the center and system/connectivity/audio/notification/tray indicators on the right. Users can change all optional visibility, zone placement and ordering from Waybar Studio.
+
+### Audio device dropdown
+
+The audio indicator continues to show the active playback output and microphone. Clicking it opens one compact device list anchored to the active Waybar edge. Playback rows are labelled `OUTPUT`, microphone rows `MIC`, and current defaults are marked. Selecting an item immediately validates the current PipeWire/WirePlumber device list and changes only that device kind's default; it does not move existing application streams or restart audio services.
+
+The popup uses Fuzzel's documented screen anchors and edge margins, derived from the installed Waybar position and thickness. It is a small layer-shell popup attached visually to the bar—not a separate Settings, pavucontrol or audio mixer window. Selecting a device uses one menu invocation instead of the previous category-then-device two-stage flow.
+
+### Migration and safety
+
+- Preference schema 6 expands the managed sequence from six to 16 module keys and migrates saved preference schemas 1–5.
+- Earlier layout, appearance, font, clock and module choices are retained where they map to the new catalogue; new elements receive safe project defaults.
+- Existing user-defined Waybar modules/configuration remain unmanaged and are preserved during the config merge and transactional Apply.
+- Waybar theme generation and wallpaper-derived accents cover the new module selectors, while the global Light/Dark preference remains authoritative.
+- All new modules use Waybar's installed native feature set; the fixed native-first package policy and AUR prohibition are unchanged.
+- Network/system metrics are display-only. The disk module monitors only `/`; no new service or storage access is introduced.
+- Tests cover the 16-module catalogue, preferences/migration, placement, reordering, deployment, audio dropdown anchoring and single-stage output/input selection.
+
+Alpha.107 exact-head automated Physical CI and live-session acceptance are required before this milestone is declared accepted.

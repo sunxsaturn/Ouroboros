@@ -14,6 +14,12 @@ class SettingsConfigurationTests(unittest.TestCase):
         audio = config["custom/audio"]
         self.assertIn("--status", audio["exec"])
         self.assertIn("--menu", audio["on-click"])
+        self.assertIn("custom/notifications", config["modules-right"])
+        self.assertIn("mpris", config["modules-center"])
+        self.assertIn("network", config["modules-right"])
+        self.assertIn("bluetooth", config["modules-right"])
+        self.assertIn("temperature", config["modules-right"])
+        self.assertIn("disk", config["modules-right"])
         self.assertIn("/scripts/settings/audio.py", audio["exec"])
         self.assertIn("/scripts/settings/audio.py", audio["on-click"])
         self.assertNotIn("/scripts/customization/", audio["exec"] + audio["on-click"])
@@ -90,6 +96,9 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn('"Keyboard shortcuts"', settings_app)
         self.assertIn("Gtk.SearchEntry()", settings_app)
         self.assertIn("filter_rows", settings_app)
+        self.assertIn("Network / transfer speed", settings_app)
+        self.assertIn("System temperature", settings_app)
+        self.assertIn("self.waybar_module_labels[key] for key in waybar.MODULE_KEYS", settings_app)
         self.assertIn("return self.app.run(sys.argv)", settings_app)
         self.assertIn("def move_module(", (ROOT / "scripts/settings/waybar.py").read_text(encoding="utf-8"))
         self.assertIn("MODULE_ORDER_PRESETS", (ROOT / "scripts/settings/waybar.py").read_text(encoding="utf-8"))
@@ -99,6 +108,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn('"scripts/settings/notifications.py"', deployer)
         self.assertIn('"scripts/settings/updates.py"', deployer)
         self.assertIn('"scripts/settings/keybindings.py"', deployer)
+        self.assertIn('"scripts/settings/audio.py"', deployer)
 
     def test_unified_installer_previews_and_deploys_settings(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")

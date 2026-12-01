@@ -20,24 +20,54 @@ THEMES = ("system", "light", "dark")
 POSITIONS = ("top", "bottom", "left", "right")
 ICON_STYLES = ("text", "nerd")
 CLOCK_FORMATS = ("compact_24", "standard_24", "standard_12", "long_24")
-MODULE_KEYS = ("workspaces", "clock", "cpu", "memory", "audio", "tray")
+MODULE_KEYS = (
+    "launcher", "workspaces", "window", "clock", "media", "cpu", "memory",
+    "temperature", "disk", "network", "bluetooth", "audio", "notifications",
+    "language", "idle", "tray",
+)
 MODULE_IDS = {
+    "launcher": "custom/launcher",
     "workspaces": "hyprland/workspaces",
+    "window": "hyprland/window",
     "clock": "clock",
+    "media": "mpris",
     "cpu": "cpu",
     "memory": "memory",
+    "temperature": "temperature",
+    "disk": "disk",
+    "network": "network",
+    "bluetooth": "bluetooth",
     "audio": "custom/audio",
+    "notifications": "custom/notifications",
+    "language": "hyprland/language",
+    "idle": "idle_inhibitor",
     "tray": "tray",
 }
 MODULE_ZONES = ("left", "center", "right")
 MODULE_ORDER_PRESETS = {
-    "project": ("workspaces", "clock", "cpu", "memory", "audio", "tray"),
-    "audio_first": ("workspaces", "clock", "audio", "cpu", "memory", "tray"),
-    "metrics_first": ("workspaces", "cpu", "memory", "clock", "audio", "tray"),
-    "tray_first": ("workspaces", "clock", "tray", "audio", "cpu", "memory"),
+    "project": (
+        "launcher", "workspaces", "window", "clock", "media",
+        "cpu", "memory", "temperature", "disk", "network", "bluetooth",
+        "audio", "notifications", "language", "idle", "tray",
+    ),
+    "audio_first": (
+        "launcher", "workspaces", "window", "clock", "audio", "network",
+        "bluetooth", "media", "cpu", "memory", "temperature", "disk",
+        "notifications", "language", "idle", "tray",
+    ),
+    "metrics_first": (
+        "launcher", "workspaces", "window", "cpu", "memory", "temperature",
+        "disk", "clock", "network", "bluetooth", "media", "audio",
+        "notifications", "language", "idle", "tray",
+    ),
+    "tray_first": (
+        "launcher", "workspaces", "window", "clock", "tray", "audio",
+        "network", "bluetooth", "cpu", "memory", "temperature", "disk",
+        "media", "notifications", "language", "idle",
+    ),
 }
 LAYOUT_PRESETS = ("balanced", "compact", "metrics", "minimal")
-OPTIONAL_MODULES = ("cpu", "memory", "tray")
+OPTIONAL_MODULES = tuple(key for key in MODULE_KEYS if key not in {"workspaces", "clock", "audio"})
 FONT_CANDIDATES = (
     "Noto Sans",
     "Noto Sans Mono",
@@ -61,62 +91,91 @@ def default_preferences() -> dict[str, object]:
         "theme": "system",
         "position": "top",
         "thickness": 36,
-        "spacing": 8,
+        "spacing": 6,
         "font_family": "Noto Sans",
         "font_size": 13,
         "icon_style": "text",
         "clock_format": "standard_24",
-        "module_padding": 10,
+        "module_padding": 8,
         "corner_radius": 8,
         "module_order": "project",
         "module_sequence": list(MODULE_ORDER_PRESETS["project"]),
         "module_positions": {
+            "launcher": "left",
             "workspaces": "left",
+            "window": "left",
             "clock": "center",
+            "media": "center",
             "cpu": "right",
             "memory": "right",
+            "temperature": "right",
+            "disk": "right",
+            "network": "right",
+            "bluetooth": "right",
             "audio": "right",
+            "notifications": "right",
+            "language": "right",
+            "idle": "right",
             "tray": "right",
         },
     }
 
 
 def apply_layout_preset(name: str, current: object | None = None) -> dict[str, object]:
-    """Apply a curated layout while preserving theme, typography, icons and clock choices."""
+    """Load a curated, hardware-aware module layout without losing user styling."""
     if name not in LAYOUT_PRESETS:
         raise WaybarSettingsError("Choose Balanced, Compact, Metrics or Minimal.")
     value = default_preferences() if current is None else dict(current)
     if not isinstance(value, dict):
         raise WaybarSettingsError("Current Waybar preferences are invalid.")
-    positions = dict(value.get("module_positions", default_preferences()["module_positions"]))
     presets = {
         "balanced": {
-            "thickness": 36, "spacing": 8, "module_padding": 10, "corner_radius": 8,
+            "thickness": 36, "spacing": 6, "module_padding": 8, "corner_radius": 8,
             "module_order": "project",
-            "positions": {"workspaces": "left", "clock": "center", "cpu": "right", "memory": "right", "audio": "right", "tray": "right"},
+            "positions": default_preferences()["module_positions"],
         },
         "compact": {
-            "thickness": 30, "spacing": 4, "module_padding": 6, "corner_radius": 5,
+            "thickness": 32, "spacing": 3, "module_padding": 5, "corner_radius": 6,
             "module_order": "audio_first",
-            "positions": {"workspaces": "left", "clock": "center", "cpu": "hidden", "memory": "hidden", "audio": "right", "tray": "right"},
+            "positions": {
+                "launcher": "left", "workspaces": "left", "window": "hidden",
+                "clock": "center", "media": "hidden", "cpu": "hidden",
+                "memory": "hidden", "temperature": "hidden", "disk": "hidden",
+                "network": "right", "bluetooth": "hidden", "audio": "right",
+                "notifications": "right", "language": "hidden", "idle": "hidden",
+                "tray": "right",
+            },
         },
         "metrics": {
-            "thickness": 40, "spacing": 10, "module_padding": 12, "corner_radius": 10,
+            "thickness": 40, "spacing": 8, "module_padding": 10, "corner_radius": 10,
             "module_order": "metrics_first",
-            "positions": {"workspaces": "left", "clock": "center", "cpu": "right", "memory": "right", "audio": "right", "tray": "hidden"},
+            "positions": {
+                "launcher": "left", "workspaces": "left", "window": "hidden",
+                "clock": "center", "media": "hidden", "cpu": "right",
+                "memory": "right", "temperature": "right", "disk": "right",
+                "network": "right", "bluetooth": "right", "audio": "right",
+                "notifications": "right", "language": "hidden", "idle": "hidden",
+                "tray": "right",
+            },
         },
         "minimal": {
-            "thickness": 32, "spacing": 6, "module_padding": 8, "corner_radius": 6,
+            "thickness": 32, "spacing": 4, "module_padding": 6, "corner_radius": 6,
             "module_order": "audio_first",
-            "positions": {"workspaces": "left", "clock": "center", "cpu": "hidden", "memory": "hidden", "audio": "right", "tray": "hidden"},
+            "positions": {
+                "launcher": "left", "workspaces": "left", "window": "hidden",
+                "clock": "center", "media": "hidden", "cpu": "hidden",
+                "memory": "hidden", "temperature": "hidden", "disk": "hidden",
+                "network": "hidden", "bluetooth": "hidden", "audio": "right",
+                "notifications": "hidden", "language": "hidden", "idle": "hidden",
+                "tray": "hidden",
+            },
         },
     }
     selected = presets[name]
     for key in ("thickness", "spacing", "module_padding", "corner_radius", "module_order"):
         value[key] = selected[key]
     value["module_sequence"] = list(MODULE_ORDER_PRESETS[selected["module_order"]])
-    positions.update(selected["positions"])
-    value["module_positions"] = positions
+    value["module_positions"] = dict(selected["positions"])
     return value
 
 
@@ -354,6 +413,7 @@ def load_preferences(
     fonts: Iterable[str] | None = None,
     nerd_font: str | None = None,
 ) -> dict[str, object]:
+    """Load schema 6 preferences and migrate earlier six-module layouts safely."""
     current_home = _home_path(home)
     _config, _style, state_path = _paths(current_home)
     raw = _read_regular(state_path)
@@ -363,33 +423,43 @@ def load_preferences(
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise WaybarSettingsError("Saved Waybar preferences are invalid; no settings were changed.") from exc
-    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3, 4, 5}:
+    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3, 4, 5, 6}:
         raise WaybarSettingsError("Saved Waybar preferences use an unsupported schema.")
+    schema = value["schema"]
     payload = {key: item for key, item in value.items() if key != "schema"}
-    if value.get("schema") == 1:
-        legacy = default_preferences()
-        for key in ("theme", "position", "thickness", "spacing", "font_family", "font_size", "icon_style"):
-            if key in payload:
-                legacy[key] = payload[key]
-        legacy["module_positions"] = {
-            "workspaces": "left",
-            "clock": "center",
-            "cpu": "right" if payload.get("show_cpu", True) else "hidden",
-            "memory": "right" if payload.get("show_memory", True) else "hidden",
-            "audio": "right",
-            "tray": "right" if payload.get("show_tray", True) else "hidden",
-        }
-        payload = legacy
-    elif value.get("schema") in {2, 3, 4}:
-        migrated = default_preferences()
-        migrated.update(payload)
-        if "module_sequence" not in payload:
-            previous_order = str(payload.get("module_order", "project"))
-            migrated["module_sequence"] = list(
-                MODULE_ORDER_PRESETS.get(previous_order, MODULE_ORDER_PRESETS["project"])
-            )
-        payload = migrated
-    return normalize_preferences(payload, fonts, nerd_font)
+    if schema == 6:
+        return normalize_preferences(payload, fonts, nerd_font)
+
+    migrated = default_preferences()
+    for key in (
+        "theme", "position", "thickness", "spacing", "font_family", "font_size",
+        "icon_style", "clock_format", "module_padding", "corner_radius",
+    ):
+        if key in payload:
+            migrated[key] = payload[key]
+
+    old_positions = payload.get("module_positions")
+    if isinstance(old_positions, dict):
+        for key in MODULE_KEYS:
+            if key in old_positions:
+                migrated["module_positions"][key] = old_positions[key]
+    elif schema == 1:
+        migrated["module_positions"]["cpu"] = "right" if payload.get("show_cpu", True) else "hidden"
+        migrated["module_positions"]["memory"] = "right" if payload.get("show_memory", True) else "hidden"
+        migrated["module_positions"]["tray"] = "right" if payload.get("show_tray", True) else "hidden"
+
+    old_order = payload.get("module_order", "project")
+    if old_order in MODULE_ORDER_PRESETS:
+        migrated["module_order"] = old_order
+        migrated["module_sequence"] = list(MODULE_ORDER_PRESETS[old_order])
+    elif old_order == "custom" and isinstance(payload.get("module_sequence"), list):
+        prior = [key for key in payload["module_sequence"] if isinstance(key, str) and key in MODULE_KEYS]
+        sequence = list(dict.fromkeys(prior))
+        sequence.extend(key for key in MODULE_ORDER_PRESETS["project"] if key not in sequence)
+        migrated["module_order"] = "custom"
+        migrated["module_sequence"] = sequence
+
+    return normalize_preferences(migrated, fonts, nerd_font)
 
 
 def _resolved_theme(theme: str) -> str:
@@ -447,8 +517,8 @@ def _wallpaper_palette_css(palette: object, theme_mode: str | None = None) -> st
         "\n/* Wallpaper-derived accents; the active light/dark surfaces remain authoritative. */\n"
         f"#workspaces button.focused {{ background: {colors['surface_tint']}; border-bottom-color: {colors['focus']}; }}\n"
         f"#workspaces button:hover {{ background: {colors['surface_tint']}; }}\n"
-        f"#clock, #custom-audio {{ color: {colors['accent']}; }}\n"
-        f"#cpu, #memory {{ color: {colors['secondary']}; }}\n"
+        f"#clock, #mpris, #custom-audio, #custom-notifications, #network, #bluetooth {{ color: {colors['accent']}; }}\n"
+        f"#cpu, #memory, #temperature, #disk {{ color: {colors['secondary']}; }}\n"
         f"#custom-audio {{ border: 1px solid {colors['border']}; }}\n"
         f"tooltip {{ border-color: {colors['border']}; }}\n"
     )
@@ -524,9 +594,14 @@ def render_style(
             raise WaybarSettingsError(f"{name.title()} must be between 0 and 24.")
     css += (
         "\n/* Bounded Waybar Studio spacing and shape controls. */\n"
-        f"#workspaces button, #clock, #cpu, #memory, #custom-audio, #tray {{ "
+        f"#workspaces button, #window, #clock, #mpris, #cpu, #memory, #temperature, #disk, "
+        f"#network, #bluetooth, #custom-audio, #custom-notifications, #language, "
+        f"#idle_inhibitor, #custom-launcher, #tray {{ "
         f"padding-left: {module_padding}px; padding-right: {module_padding}px; "
         f"border-radius: {corner_radius}px; }}\n"
+        f"#workspaces button, #window, #clock, #mpris, #cpu, #memory, #temperature, #disk, "
+        f"#network, #bluetooth, #custom-audio, #custom-notifications, #language, "
+        f"#idle_inhibitor, #custom-launcher, #tray {{ margin: 3px 1px; }}\n"
         f"tooltip {{ border-radius: {corner_radius}px; }}\n"
     )
     palette = load_wallpaper_palette()
@@ -544,6 +619,17 @@ def render_style(
 
 def _update_config(config: dict[str, object], preferences: dict[str, object]) -> dict[str, object]:
     result = dict(config)
+    # Merge new shipped modules into older user configs without replacing user customizations.
+    defaults_path = Path(__file__).resolve().parents[2] / "config" / "waybar" / "config.jsonc"
+    try:
+        defaults = json.loads(defaults_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise WaybarSettingsError("The project Waybar module catalogue is unavailable.") from exc
+    structural = {"layer", "position", "height", "width", "spacing", "fixed-center",
+                  "reload_style_on_change", "modules-left", "modules-center", "modules-right"}
+    for key, value in defaults.items():
+        if key not in structural:
+            result.setdefault(key, value)
     sections = ("modules-left", "modules-center", "modules-right")
     original_sections: dict[str, list[str]] = {}
     for section in sections:
@@ -803,7 +889,7 @@ def apply_settings(
         raise WaybarSettingsError("Waybar settings could not be rendered safely.") from exc
     style_light_path = style_path.with_name("style-light.css")
     style_dark_path = style_path.with_name("style-dark.css")
-    state = {"schema": 5, **preferences}
+    state = {"schema": 6, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups = _publish(
         {

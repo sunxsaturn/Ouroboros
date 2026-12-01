@@ -277,30 +277,40 @@ class SettingsApplication:
 
         modules = self._card(
             "Module layout",
-            "Place supported modules in the left, center or right group. CPU, memory and the tray can also be hidden. Workspaces, clock and the project audio selector always remain present.",
+            "Choose which launcher, workspace, window, media, system, connectivity, audio and notification modules appear in each panel group. Hide any optional module and reorder items inside each group.",
         )
         module_grid = Gtk.Grid(column_spacing=16, row_spacing=10)
         module_grid.set_hexpand(True)
-        module_options = {
-            "workspaces": ("Left", "Center", "Right"),
-            "clock": ("Left", "Center", "Right"),
-            "cpu": ("Left", "Center", "Right", "Hidden"),
-            "memory": ("Left", "Center", "Right", "Hidden"),
-            "audio": ("Left", "Center", "Right"),
-            "tray": ("Left", "Center", "Right", "Hidden"),
+        self.waybar_module_labels = {
+            "launcher": "App launcher",
+            "workspaces": "Workspaces",
+            "window": "Active window title",
+            "clock": "Clock",
+            "media": "Media player",
+            "cpu": "CPU usage",
+            "memory": "Memory usage",
+            "temperature": "System temperature",
+            "disk": "Root disk usage",
+            "network": "Network / transfer speed",
+            "bluetooth": "Bluetooth",
+            "audio": "Audio devices",
+            "notifications": "Notifications / DND",
+            "language": "Keyboard layout",
+            "idle": "Idle inhibitor",
+            "tray": "System tray",
         }
-        for row_index, key in enumerate(("workspaces", "clock", "cpu", "memory", "audio", "tray")):
+        module_options = {
+            key: (("Left", "Center", "Right", "Hidden") if key in waybar.OPTIONAL_MODULES
+                  else ("Left", "Center", "Right"))
+            for key in waybar.MODULE_KEYS
+        }
+        for row_index, key in enumerate(waybar.MODULE_KEYS):
             control = Gtk.DropDown.new_from_strings(list(module_options[key]))
             control.set_hexpand(True)
             self.waybar_controls[f"module_{key}"] = control
-            module_grid.attach(self._label({
-                "workspaces": "Workspaces",
-                "clock": "Clock",
-                "cpu": "CPU usage",
-                "memory": "Memory usage",
-                "audio": "Audio selector",
-                "tray": "System tray",
-            }[key]), 0, row_index, 1, 1)
+            module_grid.attach(
+                self._label(self.waybar_module_labels[key]), 0, row_index, 1, 1
+            )
             module_grid.attach(control, 1, row_index, 1, 1)
         self.waybar_controls["module_order"] = Gtk.DropDown.new_from_strings([
             "Project order", "Audio first", "Metrics first", "Tray first", "Custom order"
@@ -312,7 +322,7 @@ class SettingsApplication:
         order_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         order_row.append(self._label("Order within each group"))
         order_row.append(self.waybar_controls["module_order"])
-        module_grid.attach(order_row, 0, len(module_options), 2, 1)
+        module_grid.attach(order_row, 0, len(waybar.MODULE_KEYS), 2, 1)
         modules.append(module_grid)
         page.append(modules)
 
@@ -322,7 +332,7 @@ class SettingsApplication:
         )
         order_editor = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         self.waybar_controls["sequence_module"] = Gtk.DropDown.new_from_strings([
-            "Workspaces", "Clock", "CPU usage", "Memory usage", "Audio selector", "System tray"
+            self.waybar_module_labels[key] for key in waybar.MODULE_KEYS
         ])
         self.waybar_controls["sequence_module"].set_hexpand(True)
         order_editor.append(self.waybar_controls["sequence_module"])
@@ -396,15 +406,8 @@ class SettingsApplication:
         self.waybar_module_sequence = list(preferences["module_sequence"])
         if "module_order" in controls:
             controls["module_order"].set_selected(order_choices.index(preferences["module_order"]))
-        placement_choices = {
-            "workspaces": ("left", "center", "right"),
-            "clock": ("left", "center", "right"),
-            "cpu": ("left", "center", "right", "hidden"),
-            "memory": ("left", "center", "right", "hidden"),
-            "audio": ("left", "center", "right"),
-            "tray": ("left", "center", "right", "hidden"),
-        }
-        for key, choices in placement_choices.items():
+        for key in waybar.MODULE_KEYS:
+            choices = (*waybar.MODULE_ZONES, "hidden") if key in waybar.OPTIONAL_MODULES else waybar.MODULE_ZONES
             controls[f"module_{key}"].set_selected(
                 choices.index(preferences["module_positions"][key])
             )
@@ -438,12 +441,8 @@ class SettingsApplication:
         for key in ("thickness", "spacing", "font_size", "module_padding", "corner_radius"):
             values[key] = controls[key].get_value_as_int()
         choices = {
-            "workspaces": ("left", "center", "right"),
-            "clock": ("left", "center", "right"),
-            "cpu": ("left", "center", "right", "hidden"),
-            "memory": ("left", "center", "right", "hidden"),
-            "audio": ("left", "center", "right"),
-            "tray": ("left", "center", "right", "hidden"),
+            key: ((*waybar.MODULE_ZONES, "hidden") if key in waybar.OPTIONAL_MODULES else waybar.MODULE_ZONES)
+            for key in waybar.MODULE_KEYS
         }
         order_index = controls["module_order"].get_selected()
         order_choices = ("project", "audio_first", "metrics_first", "tray_first", "custom")
@@ -544,13 +543,27 @@ class SettingsApplication:
             "compact_24": "18:30",
             "long_24": "Tuesday 18:30",
         }
+        preview_samples = {
+            "launcher": "MENU",
+            "workspaces": "1   2   3",
+            "window": "Desktop",
+            "clock": clock_labels[preferences["clock_format"]],
+            "media": "♫ Artist — Track",
+            "cpu": "CPU 24%",
+            "memory": "RAM 41%",
+            "temperature": "TEMP 48°C",
+            "disk": "SSD 37%",
+            "network": "NET ↑12 ↓48",
+            "bluetooth": "BT 1",
+            "audio": "OUT Speakers · MIC",
+            "notifications": "○",
+            "language": "KB us",
+            "idle": "IDLE OFF",
+            "tray": "Tray",
+        }
         module_labels = {
-            "workspaces": ("1   2   3", "hyprland/workspaces"),
-            "clock": (clock_labels[preferences["clock_format"]], "clock"),
-            "cpu": (" 24%" if preferences["icon_style"] == "nerd" else "CPU 24%", "cpu"),
-            "memory": (" 41%" if preferences["icon_style"] == "nerd" else "RAM 41%", "memory"),
-            "audio": ("Audio", "audio"),
-            "tray": ("Tray", "tray"),
+            key: (preview_samples[key], waybar.MODULE_IDS[key])
+            for key in waybar.MODULE_KEYS
         }
         groups = {"left": [], "center": [], "right": []}
         for key in preferences["module_sequence"]:

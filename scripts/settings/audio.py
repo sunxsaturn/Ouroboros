@@ -5,10 +5,13 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 import json
+import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
+from pathlib import Path
 from typing import Callable, Sequence
 
 
@@ -145,17 +148,93 @@ def status_data(runner: Runner = subprocess.run) -> dict[str, str]:
         }
 
 
+def status_data_for_kind(kind: str, runner: Runner = subprocess.run) -> dict[str, str]:
+    if kind not in {"output", "input"}:
+        raise ValueError("kind must be output or input")
+    try:
+        devices = list_devices(kind, runner=runner)
+        current = next((device for device in devices if device.is_default), None)
+        short = _short_name(current.name, 22) if current else "none"
+        prefix = "OUT" if kind == "output" else "MIC"
+        label = "Playback output" if kind == "output" else "Microphone input"
+        return {
+            "text": f"{prefix} {short}",
+            "tooltip": f"{label}: {current.name if current else 'No default device'}\nClick to choose a device",
+            "class": "audio-ok" if current else "audio-warning",
+        }
+    except (AudioControlError, ValueError) as exc:
+        return {
+            "text": "OUT unavailable" if kind == "output" else "MIC unavailable",
+            "tooltip": f"PipeWire/WirePlumber status unavailable: {exc}",
+            "class": "audio-error",
+        }
+
+
+def _fuzzel_position() -> tuple[str, list[str]]:
+    """Place the device picker just below or above the configured Waybar edge."""
+    protected = Path("/mnt/storage")
+    try:
+        home = Path.home().resolve(strict=True)
+        config_home_value = os.environ.get("XDG_CONFIG_HOME")
+        requested = Path(config_home_value) if config_home_value else home / ".config"
+        if not requested.is_absolute():
+            raise OSError("XDG_CONFIG_HOME is not absolute")
+        config_home = Path(os.path.abspath(os.fspath(requested)))
+        if (
+            config_home == protected
+            or protected in config_home.parents
+            or config_home == home
+            or home not in config_home.parents
+        ):
+            raise OSError("Waybar config path is outside the permitted home directory")
+        current = home
+        for component in config_home.relative_to(home).parts:
+            current = current / component
+            if current.is_symlink():
+                raise OSError("Waybar config path contains a symlink")
+        config_path = config_home / "waybar" / "config.jsonc"
+        for candidate in (config_home / "waybar", config_path):
+            if candidate.is_symlink():
+                raise OSError("Waybar config path contains a symlink")
+        position, thickness = "top", 36
+        info = config_path.lstat()
+        if stat.S_ISREG(info.st_mode) and info.st_size <= 128_000:
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            if isinstance(config, dict) and config.get("position") in {"top", "bottom", "left", "right"}:
+                position = config["position"]
+                dimension = "width" if position in {"left", "right"} else "height"
+                size = config.get(dimension, 36)
+                if isinstance(size, int) and not isinstance(size, bool) and 24 <= size <= 120:
+                    thickness = size
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        position, thickness = "top", 36
+    offset = str(thickness + 8)
+    if position == "bottom":
+        return "bottom-right", ["--y-margin", offset, "--x-margin", "12"]
+    if position == "left":
+        return "top-left", ["--x-margin", offset, "--y-margin", "12"]
+    if position == "right":
+        return "top-right", ["--x-margin", offset, "--y-margin", "12"]
+    return "top-right", ["--y-margin", offset, "--x-margin", "12"]
+
+
 def _choose_fuzzel(
     choices: list[tuple[str, int]],
     prompt: str,
     runner: Runner = subprocess.run,
 ) -> int | None:
     if not choices:
-        raise AudioControlError("No devices of this type are currently available.")
+        return None
     labels = [f"{label}  (#{object_id})" for label, object_id in choices]
+    anchor, margins = _fuzzel_position()
     try:
         result = runner(
-            ["fuzzel", "--dmenu", "--prompt", prompt],
+            [
+                "fuzzel", "--dmenu", "--prompt", prompt,
+                "--anchor", anchor, "--width", "52",
+                "--lines", str(min(12, len(labels))), "--minimal-lines",
+                *margins,
+            ],
             input="\n".join(labels) + "\n",
             capture_output=True,
             text=True,
@@ -163,65 +242,72 @@ def _choose_fuzzel(
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise AudioControlError(f"Could not open the audio device menu: {exc}") from exc
+        raise AudioControlError(f"Could not open the audio device dropdown: {exc}") from exc
     if result.returncode != 0 or not result.stdout.strip():
         return None
     selected = result.stdout.strip().splitlines()[0]
     match = _SUFFIX_ID.search(selected)
     if not match:
-        raise AudioControlError("The device menu returned an unrecognized selection.")
+        raise AudioControlError("The device dropdown returned an unrecognized selection.")
     selected_id = int(match.group(1))
     if not any(object_id == selected_id and label in selected for label, object_id in choices):
         raise AudioControlError("The selected audio device was not in the current device list.")
     return selected_id
 
 
-def run_menu(runner: Runner = subprocess.run) -> str | None:
-    """Open an interactive Fuzzel menu, then switch only the chosen default."""
-    outputs = list_devices("output", runner=runner)
-    inputs = list_devices("input", runner=runner)
-    categories: list[tuple[str, str]] = []
-    if outputs:
-        current = next((d.name for d in outputs if d.is_default), "automatic")
-        categories.append((f"Playback output — current: {_short_name(current)}", "output"))
-    if inputs:
-        current = next((d.name for d in inputs if d.is_default), "automatic")
-        categories.append((f"Microphone / input — current: {_short_name(current)}", "input"))
-    selected_kind_id = _choose_fuzzel(
-        [(label, index + 1) for index, (label, _kind) in enumerate(categories)],
-        "Audio device  ",
-        runner,
-    )
-    if selected_kind_id is None:
-        return None
-    kind = categories[selected_kind_id - 1][1]
-    devices = outputs if kind == "output" else inputs
-    selected_id = _choose_fuzzel(
-        [(_short_name(device.name, 54), device.object_id) for device in devices],
-        "Output  " if kind == "output" else "Input  ",
-        runner,
-    )
+def run_menu(kind: str | None = None, runner: Runner = subprocess.run) -> str | None:
+    """Select an input or output from one compact dropdown attached to Waybar."""
+    if kind not in {None, "output", "input"}:
+        raise ValueError("kind must be output, input or None")
+    outputs = list_devices("output", runner=runner) if kind in {None, "output"} else []
+    inputs = list_devices("input", runner=runner) if kind in {None, "input"} else []
+    choices: list[tuple[str, int]] = []
+    by_id: dict[int, tuple[str, AudioDevice]] = {}
+    for device in outputs:
+        label = f"OUTPUT  {'✓ ' if device.is_default else ''}{_short_name(device.name, 38)}"
+        choices.append((label, device.object_id))
+        by_id[device.object_id] = ("output", device)
+    for device in inputs:
+        label = f"MIC  {'✓ ' if device.is_default else ''}{_short_name(device.name, 38)}"
+        choices.append((label, device.object_id))
+        by_id[device.object_id] = ("input", device)
+    if not choices:
+        if kind == "output":
+            raise AudioControlError("No playback outputs are currently available.")
+        if kind == "input":
+            raise AudioControlError("No microphone inputs are currently available.")
+        raise AudioControlError("No audio devices are currently available.")
+    selected_id = _choose_fuzzel(choices, "Audio · choose device  ", runner)
     if selected_id is None:
         return None
-    set_default_device(kind, selected_id, runner=runner)
-    selected = next(device for device in devices if device.object_id == selected_id)
-    return f"Default {kind} changed to {selected.name}"
+    selected_kind, selected = by_id[selected_id]
+    set_default_device(selected_kind, selected_id, runner=runner)
+    return f"Default {selected_kind} changed to {selected.name}"
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--status", action="store_true", help="print Waybar JSON status")
-    group.add_argument("--menu", action="store_true", help="open the Fuzzel device selector")
+    group.add_argument("--status", action="store_true", help="print combined Waybar audio status JSON")
+    group.add_argument("--status-output", action="store_true", help="print playback-only status JSON")
+    group.add_argument("--status-input", action="store_true", help="print microphone-only status JSON")
+    group.add_argument("--menu", action="store_true", help="open a combined Waybar-anchored device dropdown")
+    group.add_argument("--menu-output", action="store_true", help="choose playback output from a Waybar-anchored dropdown")
+    group.add_argument("--menu-input", action="store_true", help="choose microphone input from a Waybar-anchored dropdown")
     group.add_argument("--list", choices=("output", "input"), help="list devices as JSON")
     args = parser.parse_args(argv)
     try:
         if args.status:
             print(json.dumps(status_data(), ensure_ascii=False))
+        elif args.status_output:
+            print(json.dumps(status_data_for_kind("output"), ensure_ascii=False))
+        elif args.status_input:
+            print(json.dumps(status_data_for_kind("input"), ensure_ascii=False))
         elif args.list:
             print(json.dumps([device.__dict__ for device in list_devices(args.list)], ensure_ascii=False))
         else:
-            message = run_menu()
+            selected_kind = "output" if args.menu_output else "input" if args.menu_input else None
+            message = run_menu(selected_kind)
             if message:
                 print(message)
         return 0

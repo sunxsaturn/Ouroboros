@@ -57,6 +57,9 @@ class SettingsDeploymentTests(unittest.TestCase):
 
             config_data = json.loads((waybar / "config.jsonc").read_text(encoding="utf-8"))
             self.assertIn("custom/audio", config_data["modules-right"])
+            self.assertIn("custom/notifications", config_data["modules-right"])
+            self.assertIn("network", config_data["modules-right"])
+            self.assertIn("mpris", config_data["modules-center"])
             self.assertTrue(config_data["reload_style_on_change"])
             self.assertIn("--status", config_data["custom/audio"]["exec"])
             self.assertTrue((waybar / "style-dark.css").is_file())

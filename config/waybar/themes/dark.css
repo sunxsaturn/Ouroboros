@@ -37,6 +37,14 @@ window#waybar {
 #custom-audio.audio-warning { color: #ff8fa5; }
 #custom-audio.audio-error { color: #ff7188; background: #351b31; }
 #tray { background: #151d33; }
+
+#custom-launcher { color: #a79af0; background: transparent; }
+#window { color: #b9c8eb; }
+#mpris { color: #c1b5ff; }
+#temperature, #disk { color: #a9c4ff; }
+#network, #bluetooth, #language { color: #9fc5e8; }
+#custom-notifications, #idle_inhibitor { color: #c5b5ff; }
+
 tooltip {
   background: #111a2d;
   color: #edf1ff;

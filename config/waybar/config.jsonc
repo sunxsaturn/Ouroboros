@@ -2,16 +2,38 @@
   "layer": "top",
   "position": "top",
   "height": 36,
-  "spacing": 8,
+  "spacing": 6,
+  "fixed-center": true,
   "reload_style_on_change": true,
-  "modules-left": ["hyprland/workspaces"],
-  "modules-center": ["clock"],
-  "modules-right": ["cpu", "memory", "custom/audio", "tray"],
+  "modules-left": ["custom/launcher", "hyprland/workspaces", "hyprland/window"],
+  "modules-center": ["mpris", "clock"],
+  "modules-right": [
+    "cpu", "memory", "temperature", "disk", "network", "bluetooth",
+    "custom/audio", "custom/notifications", "hyprland/language", "idle_inhibitor", "tray"
+  ],
+  "custom/launcher": {
+    "format": "MENU",
+    "tooltip": "Application launcher",
+    "on-click": "fuzzel"
+  },
   "hyprland/workspaces": {
     "disable-scroll": true,
     "all-outputs": true,
     "format": "{name}",
     "on-click": "activate"
+  },
+  "hyprland/window": {
+    "format": "{title}",
+    "max-length": 48,
+    "separate-outputs": true
+  },
+  "mpris": {
+    "format": "{player_icon} {artist} — {title}",
+    "format-paused": "{status_icon} {artist} — {title}",
+    "player-icons": {"default": "♫", "spotify": "♫"},
+    "status-icons": {"paused": "Ⅱ"},
+    "max-length": 36,
+    "tooltip": true
   },
   "clock": {
     "format": "{:%a %d %b  %H:%M}",
@@ -19,11 +41,43 @@
   },
   "cpu": {
     "interval": 3,
-    "format": "CPU {usage}%"
+    "format": "CPU {usage}%",
+    "tooltip": true
   },
   "memory": {
     "interval": 5,
-    "format": "RAM {}%"
+    "format": "RAM {}%",
+    "tooltip": true
+  },
+  "temperature": {
+    "interval": 10,
+    "critical-threshold": 82,
+    "format": "TEMP {temperatureC}°C",
+    "format-critical": "TEMP {temperatureC}°C",
+    "tooltip": true
+  },
+  "disk": {
+    "interval": 60,
+    "path": "/",
+    "format": "SSD {percentage_used}%",
+    "tooltip-format": "Root filesystem: {used} / {total} ({percentage_used}%)"
+  },
+  "network": {
+    "interval": 2,
+    "format-wifi": "WIFI {essid} {signalStrength}% ↓{bandwidthDownBytesCompact} ↑{bandwidthUpBytesCompact}",
+    "format-ethernet": "NET {ifname} ↓{bandwidthDownBytesCompact} ↑{bandwidthUpBytesCompact}",
+    "format-disconnected": "NET offline",
+    "tooltip-format-wifi": "{essid} · {ipaddr} · {signalStrength}%",
+    "tooltip-format-ethernet": "{ifname} · {ipaddr} · ↓{bandwidthDownBytesCompact} ↑{bandwidthUpBytesCompact}",
+    "tooltip-format-disconnected": "Network disconnected",
+    "max-length": 32
+  },
+  "bluetooth": {
+    "format": "BT",
+    "format-disabled": "BT off",
+    "format-connected": "BT {num_connections}",
+    "tooltip-format": "{controller_alias}\n{device_enumerate}",
+    "tooltip": true
   },
   "custom/audio": {
     "exec": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --status",
@@ -33,7 +87,37 @@
     "tooltip": true,
     "escape": true
   },
+  "custom/notifications": {
+    "format": "{} {icon}",
+    "format-icons": {
+      "notification": "●",
+      "none": "○",
+      "dnd-notification": "◉",
+      "dnd-none": "◌",
+      "inhibited-notification": "●",
+      "inhibited-none": "○",
+      "dnd-inhibited-notification": "◉",
+      "dnd-inhibited-none": "◌"
+    },
+    "return-type": "json",
+    "exec-if": "which swaync-client",
+    "exec": "swaync-client --subscribe-waybar",
+    "on-click": "swaync-client --toggle-panel --skip-wait",
+    "on-click-right": "swaync-client --toggle-dnd --skip-wait",
+    "escape": true,
+    "tooltip": true
+  },
+  "hyprland/language": {
+    "format": "KB {short}",
+    "tooltip": true
+  },
+  "idle_inhibitor": {
+    "format": "IDLE {icon}",
+    "format-icons": {"activated": "ON", "deactivated": "OFF"},
+    "tooltip": true
+  },
   "tray": {
-    "spacing": 8
+    "spacing": 8,
+    "show-passive-items": true
   }
 }
