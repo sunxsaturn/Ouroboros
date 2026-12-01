@@ -10,6 +10,8 @@ import re
 import shutil
 import stat
 import subprocess
+import tempfile
+import unicodedata
 import sys
 from pathlib import Path
 from typing import Callable, Sequence
@@ -122,18 +124,258 @@ def _short_name(name: str, limit: int = 26) -> str:
     return cleaned
 
 
+
+_ALIAS_SCHEMA = 1
+_ALIAS_MAX_BYTES = 32_768
+_ALIAS_NAME_LIMIT = 48
+
+
+def _alias_config_path(*, create: bool = False) -> Path | None:
+    """Resolve a private alias file strictly below the current user's home."""
+    try:
+        home = Path.home().resolve(strict=True)
+    except OSError as exc:
+        raise AudioControlError(f"Could not resolve the home directory: {exc}") from exc
+    raw_config = os.environ.get("XDG_CONFIG_HOME")
+    requested = Path(raw_config) if raw_config else home / ".config"
+    if not requested.is_absolute():
+        raise AudioControlError("XDG_CONFIG_HOME must be an absolute path.")
+    config_home = Path(os.path.abspath(os.fspath(requested)))
+    protected = Path("/mnt/storage")
+    if (
+        config_home == home
+        or home not in config_home.parents
+        or config_home == protected
+        or protected in config_home.parents
+    ):
+        raise AudioControlError("Audio aliases must be stored in a user-owned config directory, not protected storage.")
+
+    current = home
+    try:
+        for component in config_home.relative_to(home).parts:
+            current = current / component
+            try:
+                info = current.lstat()
+            except FileNotFoundError:
+                if not create:
+                    return None
+                current.mkdir(mode=0o700)
+                info = current.lstat()
+            if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+                raise AudioControlError("Audio alias config path contains a symlink or non-directory.")
+            if info.st_uid != os.getuid():
+                raise AudioControlError("Audio alias config directory is not owned by the current user.")
+
+        directory = config_home / "arch-hyprland-desktop"
+        try:
+            info = directory.lstat()
+        except FileNotFoundError:
+            if not create:
+                return None
+            directory.mkdir(mode=0o700)
+            info = directory.lstat()
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            raise AudioControlError("Audio alias directory is not a regular directory.")
+        if info.st_uid != os.getuid():
+            raise AudioControlError("Audio alias directory is not owned by the current user.")
+        if info.st_mode & 0o077:
+            os.chmod(directory, 0o700)
+        path = directory / "audio-device-aliases.json"
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            return path
+        if (
+            stat.S_ISLNK(info.st_mode)
+            or not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.getuid()
+            or info.st_nlink != 1
+            or info.st_size > _ALIAS_MAX_BYTES
+        ):
+            raise AudioControlError("Audio alias file must be a small, user-owned regular file.")
+        return path
+    except OSError as exc:
+        raise AudioControlError(f"Could not access the audio alias file safely: {exc}") from exc
+
+
+def _normalize_alias(value: str) -> str:
+    if not isinstance(value, str):
+        raise ValueError("Device names must be text.")
+    cleaned = value.strip()
+    if not cleaned or len(cleaned) > _ALIAS_NAME_LIMIT:
+        raise ValueError(f"Choose a name from 1 to {_ALIAS_NAME_LIMIT} characters.")
+    if any(unicodedata.category(character) in {"Cc", "Cf"} for character in cleaned):
+        raise ValueError("Device names cannot contain control or formatting characters.")
+    return cleaned
+
+
+def load_device_aliases() -> dict[str, dict[str, str]]:
+    """Read aliases keyed by device kind and stable PipeWire node name."""
+    path = _alias_config_path()
+    if path is None or not path.exists():
+        return {"output": {}, "input": {}}
+    try:
+        raw = path.read_text(encoding="utf-8")
+        data = json.loads(raw)
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise AudioControlError(f"Could not read saved audio names: {exc}") from exc
+    if (
+        not isinstance(data, dict)
+        or data.get("schema") != _ALIAS_SCHEMA
+        or not isinstance(data.get("aliases"), dict)
+        or set(data["aliases"]) - {"output", "input"}
+    ):
+        raise AudioControlError("Saved audio names have an unsupported format.")
+    result: dict[str, dict[str, str]] = {"output": {}, "input": {}}
+    for kind in ("output", "input"):
+        entries = data["aliases"].get(kind, {})
+        if not isinstance(entries, dict):
+            raise AudioControlError("Saved audio names contain an invalid device map.")
+        for node_name, alias in entries.items():
+            if not isinstance(node_name, str) or not node_name or len(node_name) > 256:
+                raise AudioControlError("Saved audio names contain an invalid device identity.")
+            try:
+                result[kind][node_name] = _normalize_alias(alias)
+            except ValueError as exc:
+                raise AudioControlError(f"Saved audio name is invalid: {exc}") from exc
+    return result
+
+
+def device_alias(device: AudioDevice, aliases: dict[str, dict[str, str]] | None = None) -> str | None:
+    if aliases is None:
+        aliases = load_device_aliases()
+    return aliases.get(device.kind, {}).get(device.name)
+
+
+def display_device_name(device: AudioDevice, aliases: dict[str, dict[str, str]] | None = None) -> str:
+    return device_alias(device, aliases) or device.name
+
+
+def set_device_alias(device: AudioDevice, alias: str | None) -> None:
+    """Persist or clear a friendly name without changing the PipeWire node."""
+    if device.kind not in {"output", "input"} or not device.name:
+        raise ValueError("Invalid audio device identity.")
+    aliases = load_device_aliases()
+    if alias is None:
+        aliases[device.kind].pop(device.name, None)
+    else:
+        aliases[device.kind][device.name] = _normalize_alias(alias)
+    path = _alias_config_path(create=True)
+    if path is None:
+        raise AudioControlError("Could not create the audio alias directory.")
+    payload = json.dumps(
+        {"schema": _ALIAS_SCHEMA, "aliases": aliases},
+        ensure_ascii=False,
+        indent=2,
+        sort_keys=True,
+    ) + "\n"
+    temporary_path = None
+    try:
+        descriptor, temporary_name = tempfile.mkstemp(prefix=".audio-device-aliases.", dir=path.parent)
+        temporary_path = Path(temporary_name)
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary_path, path)
+        temporary_path = None
+        directory_fd = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    except OSError as exc:
+        raise AudioControlError(f"Could not save the audio device name: {exc}") from exc
+    finally:
+        if temporary_path is not None:
+            try:
+                temporary_path.unlink()
+            except OSError:
+                pass
+
+
+def _choose_fuzzel_option(
+    choices: list[tuple[str, str]],
+    prompt: str,
+    runner: Runner = subprocess.run,
+) -> str | None:
+    if not choices:
+        return None
+    labels = [label for label, _value in choices]
+    anchor, margins = _fuzzel_position()
+    try:
+        result = runner(
+            [
+                "fuzzel", "--dmenu", "--prompt", prompt,
+                "--anchor", anchor, "--width", "56",
+                "--lines", str(min(14, len(labels))), "--minimal-lines",
+                *margins,
+            ],
+            input="\n".join(labels) + "\n",
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise AudioControlError(f"Could not open the audio device dropdown: {exc}") from exc
+    if result.returncode != 0 or not result.stdout.strip():
+        return None
+    selected = result.stdout.strip().splitlines()[0]
+    for label, value in choices:
+        if selected == label:
+            return value
+    raise AudioControlError("The audio dropdown returned an unrecognized action.")
+
+
+def _prompt_fuzzel_text(
+    current_name: str,
+    runner: Runner = subprocess.run,
+) -> str | None:
+    """Open a one-line text-entry prompt anchored to the active Waybar edge."""
+    anchor, margins = _fuzzel_position()
+    prompt = f"Device name (current: {_short_name(current_name, 24)}): "
+    try:
+        result = runner(
+            [
+                "fuzzel", "--dmenu", "--prompt", prompt,
+                "--anchor", anchor, "--width", "52",
+                "--lines", "1", "--minimal-lines",
+                *margins,
+            ],
+            input="",
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise AudioControlError(f"Could not open the device-name prompt: {exc}") from exc
+    if result.returncode != 0 or not result.stdout.strip():
+        return None
+    try:
+        return _normalize_alias(result.stdout.strip().splitlines()[0])
+    except ValueError as exc:
+        raise AudioControlError(str(exc)) from exc
+
 def status_data(runner: Runner = subprocess.run) -> dict[str, str]:
     try:
         outputs = list_devices("output", runner=runner)
         inputs = list_devices("input", runner=runner)
         default_output = next((d for d in outputs if d.is_default), None)
         default_input = next((d for d in inputs if d.is_default), None)
-        output_name = _short_name(default_output.name) if default_output else "none"
-        input_name = _short_name(default_input.name) if default_input else "none"
+        aliases = load_device_aliases()
+        output_label = display_device_name(default_output, aliases) if default_output else "none"
+        input_label = display_device_name(default_input, aliases) if default_input else "none"
+        output_name = _short_name(output_label) if default_output else "none"
+        input_name = _short_name(input_label) if default_input else "none"
         tooltip = (
-            f"Playback: {default_output.name if default_output else 'No default output'}\n"
-            f"Input: {default_input.name if default_input else 'No default input'}\n"
-            "Click to switch an audio device"
+            f"Playback: {output_label if default_output else 'No default output'}"
+            + (f" ({default_output.name})" if default_output and device_alias(default_output, aliases) else "")
+            + f"\nInput: {input_label if default_input else 'No default input'}"
+            + (f" ({default_input.name})" if default_input and device_alias(default_input, aliases) else "")
+            + "\nClick to switch or rename an audio device"
         )
         return {
             "text": f"OUT {output_name}  ·  IN {input_name}",
@@ -154,12 +396,15 @@ def status_data_for_kind(kind: str, runner: Runner = subprocess.run) -> dict[str
     try:
         devices = list_devices(kind, runner=runner)
         current = next((device for device in devices if device.is_default), None)
-        short = _short_name(current.name, 22) if current else "none"
+        aliases = load_device_aliases()
+        shown_name = display_device_name(current, aliases) if current else "none"
+        short = _short_name(shown_name, 22) if current else "none"
         prefix = "OUT" if kind == "output" else "MIC"
         label = "Playback output" if kind == "output" else "Microphone input"
+        hardware_note = f" ({current.name})" if current and device_alias(current, aliases) else ""
         return {
             "text": f"{prefix} {short}",
-            "tooltip": f"{label}: {current.name if current else 'No default device'}\nClick to choose a device",
+            "tooltip": f"{label}: {shown_name if current else 'No default device'}{hardware_note}\nClick to choose or rename a device",
             "class": "audio-ok" if current else "audio-warning",
         }
     except (AudioControlError, ValueError) as exc:
@@ -256,34 +501,67 @@ def _choose_fuzzel(
 
 
 def run_menu(kind: str | None = None, runner: Runner = subprocess.run) -> str | None:
-    """Select an input or output from one compact dropdown attached to Waybar."""
+    """Choose, rename or restore a device from one Waybar-anchored audio menu."""
     if kind not in {None, "output", "input"}:
         raise ValueError("kind must be output, input or None")
     outputs = list_devices("output", runner=runner) if kind in {None, "output"} else []
     inputs = list_devices("input", runner=runner) if kind in {None, "input"} else []
-    choices: list[tuple[str, int]] = []
-    by_id: dict[int, tuple[str, AudioDevice]] = {}
-    for device in outputs:
-        label = f"OUTPUT  {'✓ ' if device.is_default else ''}{_short_name(device.name, 38)}"
-        choices.append((label, device.object_id))
-        by_id[device.object_id] = ("output", device)
-    for device in inputs:
-        label = f"MIC  {'✓ ' if device.is_default else ''}{_short_name(device.name, 38)}"
-        choices.append((label, device.object_id))
-        by_id[device.object_id] = ("input", device)
-    if not choices:
+    devices = [("output", device) for device in outputs] + [("input", device) for device in inputs]
+    if not devices:
         if kind == "output":
             raise AudioControlError("No playback outputs are currently available.")
         if kind == "input":
             raise AudioControlError("No microphone inputs are currently available.")
         raise AudioControlError("No audio devices are currently available.")
-    selected_id = _choose_fuzzel(choices, "Audio · choose device  ", runner)
-    if selected_id is None:
-        return None
-    selected_kind, selected = by_id[selected_id]
-    set_default_device(selected_kind, selected_id, runner=runner)
-    return f"Default {selected_kind} changed to {selected.name}"
 
+    aliases = load_device_aliases()
+    choices: list[tuple[str, str]] = []
+    for device_kind, device in devices:
+        prefix = "OUTPUT" if device_kind == "output" else "MIC"
+        shown_name = display_device_name(device, aliases)
+        current = "✓ " if device.is_default else ""
+        choices.append((
+            f"{prefix} {current}{_short_name(shown_name, 32)} · Set default (#{device.object_id})",
+            f"use:{device_kind}:{device.object_id}",
+        ))
+        choices.append((
+            f"RENAME {prefix} · {_short_name(shown_name, 32)} (#{device.object_id})",
+            f"rename:{device_kind}:{device.object_id}",
+        ))
+        if device_alias(device, aliases):
+            choices.append((
+                f"RESTORE {prefix} hardware name · {_short_name(shown_name, 28)} (#{device.object_id})",
+                f"reset:{device_kind}:{device.object_id}",
+            ))
+
+    selected_action = _choose_fuzzel_option(choices, "Audio · choose action  ", runner)
+    if selected_action is None:
+        return None
+    try:
+        action, selected_kind, raw_id = selected_action.split(":")
+        selected_id = int(raw_id)
+    except (ValueError, AttributeError) as exc:
+        raise AudioControlError("The audio dropdown returned an invalid device action.") from exc
+    if action not in {"use", "rename", "reset"} or selected_kind not in {"output", "input"}:
+        raise AudioControlError("The audio dropdown returned an unsupported device action.")
+
+    # Object IDs are ephemeral. Re-enumerate immediately before every action.
+    current_devices = list_devices(selected_kind, runner=runner)
+    selected = next((item for item in current_devices if item.object_id == selected_id), None)
+    if selected is None:
+        raise AudioControlError("That audio device is no longer available. Refresh and try again.")
+    if action == "use":
+        set_default_device(selected_kind, selected_id, runner=runner)
+        return f"Default {selected_kind} changed to {display_device_name(selected)}"
+    if action == "reset":
+        set_device_alias(selected, None)
+        return f"Restored the hardware name for {selected.name}"
+    existing_alias = device_alias(selected)
+    entered_name = _prompt_fuzzel_text(existing_alias or selected.name, runner)
+    if entered_name is None:
+        return None
+    set_device_alias(selected, entered_name)
+    return f"Renamed {selected_kind} to {entered_name}"
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)

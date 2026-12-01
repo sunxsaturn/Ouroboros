@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.107.2 expands Waybar Studio to 16 selectable module types and adds one Waybar-anchored combined playback/microphone dropdown. Exact-head Physical CI #46729995104 passed **351 tests** and all remaining checks on the physical Arch runner, including manifest/source validation, shell syntax, installer dry-runs, read-only host package baseline and wallpaper-session readiness. Live Waybar layout/audio popup review remains the final M5.107 acceptance gate; Settings startup confirmation and wallpaper rotation/cross-app visual acceptance remain separate gates.
+**Status:** Alpha.107.3 adds persistent per-device friendly names to the Waybar-anchored audio dropdown. Alpha.107.2 expanded Waybar Studio to 16 selectable module types and added the combined playback/microphone dropdown. Exact-head Physical CI #46729995104 passed **351 tests** and all remaining checks on the physical Arch runner, including manifest/source validation, shell syntax, installer dry-runs, read-only host package baseline and wallpaper-session readiness. Live Waybar layout/audio popup review remains the final M5.107 acceptance gate; Settings startup confirmation and wallpaper rotation/cross-app visual acceptance remain separate gates.
 
 ## Product direction
 
@@ -311,3 +311,19 @@ The follow-up Alpha.107.2 exact-head Physical CI run #46729995104 passed all 351
 ## Alpha.107.2 — audio popup import correction
 
 The Alpha.107.1 physical CI run exposed a missing standard-library `os` import in the safe Waybar popup-position helper. The import is now present; no behavior or path policy changes. Exact-head Physical CI run #46729995104 passed **351 tests**, manifest and source checks, shell syntax, installer dry-runs, read-only host package verification and wallpaper live-session readiness.
+
+
+## Alpha.107.3 — persistent audio device names
+
+The Waybar audio dropdown now supports friendly names for individual playback outputs and microphone inputs.
+
+- The combined anchored menu exposes **Set default**, **Rename** and (when an alias exists) **Restore hardware name** actions for each current device.
+- Rename opens a compact one-line Fuzzel text prompt anchored to the same Waybar edge; no separate settings or mixer window is opened.
+- Names are stored per user in the XDG config folder at $XDG_CONFIG_HOME/arch-hyprland-desktop/audio-device-aliases.json (or ~/.config/arch-hyprland-desktop/audio-device-aliases.json) with mode 0600.
+- Aliases are keyed by device direction and the stable PipeWire node name, not the ephemeral numeric object ID. The object ID is revalidated before a menu action.
+- Friendly names appear in the Waybar indicator, its tooltip and the combined dropdown. The hardware name remains available in tooltips when an alias is active.
+- Restoring the hardware name deletes only that alias. Neither renaming nor resetting modifies PipeWire/WirePlumber node properties, defaults, active streams or services.
+- Input is bounded to 48 printable characters. Alias storage rejects symlinks, non-user-owned directories/files, non-regular files, oversized JSON, out-of-home XDG paths and /mnt/storage; writes use a private temporary file and atomic replacement.
+- Tests cover alias persistence/permissions, stable identity, rename/reset actions, input validation and anchored prompts.
+
+This remains user-level configuration. It does not add dependencies, services, privileged operations or access to the data drive.
