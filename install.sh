@@ -40,7 +40,7 @@ if [[ "${ID:-}" != "arch" ]]; then
     exit 3
 fi
 
-for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py scripts/maintenance/project-update-transaction.py scripts/install/deploy-control-center.py scripts/maintenance/package-inventory.py manifests/applications.toml systemd/arch-hyprland-desktop-wol.service; do
+for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py scripts/maintenance/project-update-transaction.py scripts/install/deploy-control-center.py scripts/install/deploy-customization.py scripts/maintenance/package-inventory.py manifests/applications.toml systemd/arch-hyprland-desktop-wol.service; do
     if [[ ! -f "$ROOT/$required" ]]; then
         echo "Refusing: missing installer component: $required" >&2
         exit 4
@@ -58,7 +58,8 @@ if [[ "$MODE" == "--dry-run" ]]; then
     bash "$ROOT/scripts/install/install-base.sh" --dry-run
     python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
     python "$ROOT/scripts/maintenance/project-update-transaction.py"
-    echo "The apply run will deploy the read-only Control Center into your local application menu."
+    python "$ROOT/scripts/install/deploy-customization.py" --dry-run
+    echo "The apply run will deploy the read-only Control Center and the user-level Customization application."
     bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
     bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
     bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
@@ -84,6 +85,7 @@ printf '%s\n' \
     "  6. Enable NetworkManager, Bluetooth and SDDM at boot." \
     "  7. Deploy ~/.config/hypr/hyprland.lua through its dedicated transaction." \
     "  8. Install the read-only Control Center in your user application menu." \
+    "  9. Deploy the user-level Customization app, Waybar audio selector and light/dark styles." \
     "" \
     "It will NOT partition or format disks, guess mounts for unknown disks, or access/modify /mnt/storage."
 read -r -p "Continue? [y/N] " answer
@@ -94,6 +96,7 @@ esac
 
 python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
 python "$ROOT/scripts/install/deploy-control-center.py"
+python "$ROOT/scripts/install/deploy-customization.py"
 
 echo
 echo "Installation completed."
