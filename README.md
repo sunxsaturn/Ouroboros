@@ -2,7 +2,7 @@
 
 A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
 
-> **Current version:** `0.1.0-alpha.73`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. One fresh physical clean-install and package/source acceptance run passed on 2026-11-30 (40/40 base packages and 15/15 applications); application runtime checks are progressing. M5 now includes global light/dark appearance and unified application customization. M2 physical hardware integration is substantially validated; an external-device Wake-on-LAN test remains. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
+> **Current version:** `0.1.0-alpha.74`. M0 foundations and the defined M3 backup/recovery scope have passed their recorded acceptance gates. One fresh physical clean-install and package/source acceptance run passed on 2026-11-30 (40/40 base packages and 15/15 applications); application runtime checks are progressing. M5 now includes global light/dark appearance and unified application customization. M2 physical hardware integration is substantially validated; an external-device Wake-on-LAN test remains. M4's read-only Control Center is implemented and visually accepted through Alpha.68. This is an alpha, not a production release.
 
 ## Installation
 
@@ -38,6 +38,12 @@ Arch Hyprland Control Center is a native GTK4, read-only application with five p
 The user has accepted the light palette and both dark/high-contrast and light/high-contrast previews on the physical Arch workstation. Screen-reader functionality is not a project requirement.
 
 See [Control Center design, behavior and safety boundaries](docs/m4-control-center.md).
+
+## Customization
+
+The M5 Customization app is deployed from the unified installer into the user application menu. Its first implementation provides a System / Light / Dark appearance controller, GTK/Qt integration where supported, and a Waybar audio selector for the current PipeWire/WirePlumber playback and microphone devices. Clicking the Waybar audio module opens the device picker; changes affect WirePlumber's defaults without restarting audio services. Application compatibility and live hardware behavior remain under acceptance.
+
+The existing Control Center remains read-only. See [M5 visual customization](docs/m5-visual-customization.md).
 
 ## System and storage safety
 
