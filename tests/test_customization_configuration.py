@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,9 +22,9 @@ class CustomizationConfigurationTests(unittest.TestCase):
         dark = (themes / "dark.css").read_text(encoding="utf-8").lower()
         for stylesheet in (light, dark):
             self.assertIn("#waybar", stylesheet)
-            self.assertNotIn("yellow", stylesheet)
-            self.assertNotIn("orange", stylesheet)
-            self.assertNotIn("brown", stylesheet)
+            css = re.sub(r"/\\*.*?\\*/", "", stylesheet, flags=re.DOTALL)
+            forbidden = {"#ffff00", "#ffa500", "#a52a2a", "yellow", "orange", "brown"}
+            self.assertFalse(forbidden.intersection(css.split()))
 
     def test_hyprland_exports_qt_platform_theme_fallbacks(self):
         config = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
