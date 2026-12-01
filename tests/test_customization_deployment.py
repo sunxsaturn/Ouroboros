@@ -6,10 +6,10 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-DEPLOY = ROOT / "scripts" / "install" / "deploy-customization.py"
+DEPLOY = ROOT / "scripts" / "install" / "deploy-settings.py"
 
 
-class CustomizationDeploymentTests(unittest.TestCase):
+class SettingsDeploymentTests(unittest.TestCase):
     def test_dry_run_does_not_create_user_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / "home"
@@ -37,12 +37,12 @@ class CustomizationDeploymentTests(unittest.TestCase):
             self.assertIn("/mnt/storage", result.stderr)
             self.assertFalse((home / ".local").exists())
 
-    def test_apply_deploys_waybar_and_customization_with_backups(self):
+    def test_apply_deploys_waybar_and_settings_with_backups(self):
         import importlib.util
         from unittest.mock import patch
         import json
 
-        spec = importlib.util.spec_from_file_location("deploy_customization", DEPLOY)
+        spec = importlib.util.spec_from_file_location("deploy_settings", DEPLOY)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         with tempfile.TemporaryDirectory() as temporary:
@@ -65,9 +65,9 @@ class CustomizationDeploymentTests(unittest.TestCase):
             backups = list(waybar.glob("style.css.backup.*"))
             self.assertEqual(len(backups), 1)
             self.assertEqual(backups[0].read_text(encoding="utf-8"), "/* user stylesheet */\n")
-            entry = home / ".local/share/applications/org.archhyprland.Customization.desktop"
+            entry = home / ".local/share/applications/org.archhyprland.Settings.desktop"
             self.assertTrue(entry.is_file())
-            self.assertIn("Arch Hyprland Customization", entry.read_text(encoding="utf-8"))
+            self.assertIn("Arch Hyprland Settings", entry.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
