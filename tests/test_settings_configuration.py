@@ -105,6 +105,25 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn("stack_sidebar.set_stack(self.stack)", app)
         self.assertIn("self.stack.add_titled(child, spec.key, spec.title)", app)
 
+    def test_qt_and_fuzzel_base_palettes_are_neutral_until_wallpaper_accents_apply(self):
+        for relative in (
+            "config/qt-colors/dark.conf", "config/qt-colors/light.conf",
+        ):
+            content = (ROOT / relative).read_text(encoding="utf-8")
+            colors = re.findall(r"#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})", content)
+            self.assertTrue(colors, relative)
+            for _alpha, red, green, blue in colors:
+                with self.subTest(file=relative, color=(red, green, blue)):
+                    self.assertLessEqual(max(int(red, 16), int(green, 16), int(blue, 16)) - min(int(red, 16), int(green, 16), int(blue, 16)), 1)
+        for relative in ("config/fuzzel/themes/dark.ini", "config/fuzzel/themes/light.ini"):
+            content = (ROOT / relative).read_text(encoding="utf-8")
+            colors = re.findall(r"(?m)^[a-z-]+=([0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?)$", content)
+            self.assertTrue(colors, relative)
+            for color in colors:
+                red, green, blue = (int(color[index:index + 2], 16) for index in (0, 2, 4))
+                with self.subTest(file=relative, color=color):
+                    self.assertLessEqual(max(red, green, blue) - min(red, green, blue), 1)
+
     def test_waybar_has_light_and_dark_portal_stylesheets(self):
         themes = ROOT / "config" / "waybar" / "themes"
         light = (themes / "light.css").read_text(encoding="utf-8").lower()
