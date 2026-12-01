@@ -6,7 +6,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-class CustomizationConfigurationTests(unittest.TestCase):
+class SettingsConfigurationTests(unittest.TestCase):
     def test_waybar_audio_selector_is_in_the_fixed_panel(self):
         config = json.loads((ROOT / "config" / "waybar" / "config.jsonc").read_text(encoding="utf-8"))
         self.assertIn("custom/audio", config["modules-right"])
@@ -30,11 +30,11 @@ class CustomizationConfigurationTests(unittest.TestCase):
         config = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
         self.assertIn('hl.env("QT_QPA_PLATFORMTHEME", "qt5ct:qt6ct")', config)
 
-    def test_unified_installer_previews_and_deploys_customization(self):
+    def test_unified_installer_previews_and_deploys_settings(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
-        self.assertIn('python "$ROOT/scripts/install/deploy-customization.py" --dry-run', installer)
-        self.assertIn('python "$ROOT/scripts/install/deploy-customization.py"', installer)
-        self.assertIn("scripts/install/deploy-customization.py", installer.split("for required in", 1)[1].split("; do", 1)[0])
+        self.assertIn('python "$ROOT/scripts/install/deploy-settings.py" --dry-run', installer)
+        self.assertIn('python "$ROOT/scripts/install/deploy-settings.py"', installer)
+        self.assertIn("scripts/install/deploy-settings.py", installer.split("for required in", 1)[1].split("; do", 1)[0])
 
 
 if __name__ == "__main__":
