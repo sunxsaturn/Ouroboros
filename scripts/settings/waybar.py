@@ -58,6 +58,8 @@ def default_preferences() -> dict[str, object]:
         "font_size": 13,
         "icon_style": "text",
         "clock_format": "standard_24",
+        "module_padding": 10,
+        "corner_radius": 8,
         "module_positions": {
             "workspaces": "left",
             "clock": "center",
@@ -177,6 +179,8 @@ def normalize_preferences(
         ("thickness", 24, 80),
         ("spacing", 0, 32),
         ("font_size", 9, 24),
+        ("module_padding", 0, 24),
+        ("corner_radius", 0, 24),
     ):
         number = normalized[name]
         if isinstance(number, bool) or not isinstance(number, int) or not minimum <= number <= maximum:
@@ -260,7 +264,7 @@ def load_preferences(
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise WaybarSettingsError("Saved Waybar preferences are invalid; no settings were changed.") from exc
-    if not isinstance(value, dict) or value.get("schema") not in {1, 2}:
+    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3}:
         raise WaybarSettingsError("Saved Waybar preferences use an unsupported schema.")
     payload = {key: item for key, item in value.items() if key != "schema"}
     if value.get("schema") == 1:
@@ -277,6 +281,10 @@ def load_preferences(
             "tray": "right" if payload.get("show_tray", True) else "hidden",
         }
         payload = legacy
+    elif value.get("schema") == 2:
+        migrated = default_preferences()
+        migrated.update(payload)
+        payload = migrated
     return normalize_preferences(payload, fonts, nerd_font)
 
 
@@ -324,6 +332,18 @@ def render_style(
     )
     if count != 1:
         raise WaybarSettingsError("The project Waybar stylesheet has no supported font-size rule.")
+    module_padding = preferences["module_padding"]
+    corner_radius = preferences["corner_radius"]
+    for name, number in (("module padding", module_padding), ("corner radius", corner_radius)):
+        if isinstance(number, bool) or not isinstance(number, int) or not 0 <= number <= 24:
+            raise WaybarSettingsError(f"{name.title()} must be between 0 and 24.")
+    css += (
+        "\n/* Bounded Waybar Studio spacing and shape controls. */\n"
+        f"#workspaces button, #clock, #cpu, #memory, #custom-audio, #tray {{ "
+        f"padding-left: {module_padding}px; padding-right: {module_padding}px; "
+        f"border-radius: {corner_radius}px; }}\n"
+        f"tooltip {{ border-radius: {corner_radius}px; }}\n"
+    )
     if preferences["icon_style"] == "nerd":
         if not nerd_font:
             raise WaybarSettingsError("Nerd Font icons are unavailable.")
@@ -584,7 +604,7 @@ def apply_settings(
         raise WaybarSettingsError("Waybar settings could not be rendered safely.") from exc
     style_light_path = style_path.with_name("style-light.css")
     style_dark_path = style_path.with_name("style-dark.css")
-    state = {"schema": 2, **preferences}
+    state = {"schema": 3, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups = _publish(
         {

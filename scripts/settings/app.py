@@ -199,7 +199,12 @@ class SettingsApplication:
             self.waybar_controls[key] = control
         self.waybar_controls["thickness"] = Gtk.SpinButton.new_with_range(24, 80, 1)
         self.waybar_controls["spacing"] = Gtk.SpinButton.new_with_range(0, 32, 1)
-        for row_index, (label, key) in enumerate((("Thickness", "thickness"), ("Module spacing", "spacing")), start=2):
+        for row_index, (label, key) in enumerate((
+            ("Thickness", "thickness"),
+            ("Module spacing", "spacing"),
+            ("Module padding", "module_padding"),
+            ("Corner radius", "corner_radius"),
+        ), start=2):
             control = self.waybar_controls[key]
             control.set_hexpand(True)
             grid.attach(self._label(label), 0, row_index, 1, 1)
@@ -331,7 +336,7 @@ class SettingsApplication:
                 self.waybar_fonts.index(preferences["font_family"])
                 if preferences["font_family"] in self.waybar_fonts else 0
             )
-        for key in ("thickness", "spacing", "font_size"):
+        for key in ("thickness", "spacing", "font_size", "module_padding", "corner_radius"):
             if key in controls:
                 controls[key].set_value(float(preferences[key]))
 
@@ -353,7 +358,7 @@ class SettingsApplication:
         if not self.waybar_fonts or font_index >= len(self.waybar_fonts):
             raise waybar.WaybarSettingsError("No supported installed font is available.")
         values["font_family"] = self.waybar_fonts[font_index]
-        for key in ("thickness", "spacing", "font_size"):
+        for key in ("thickness", "spacing", "font_size", "module_padding", "corner_radius"):
             values[key] = controls[key].get_value_as_int()
         choices = {
             "workspaces": ("left", "center", "right"),
@@ -439,14 +444,16 @@ class SettingsApplication:
         background, foreground, surface, accent = backgrounds[theme]
         font_family = preferences["font_family"]
         font_size = int(preferences["font_size"])
+        module_padding = int(preferences["module_padding"])
+        corner_radius = int(preferences["corner_radius"])
         css = (
             f'.waybar-preview {{ background: {background}; color: {foreground}; '
-            f'border: 1px solid {accent}; border-radius: 8px; padding: 10px; '
+            f'border: 1px solid {accent}; border-radius: {corner_radius}px; padding: 10px; '
             f'font-family: "{font_family}"; font-size: {font_size}px; }} '
-            f'.waybar-preview-group {{ border: 1px solid {accent}; border-radius: 6px; padding: 5px; }} '
+            f'.waybar-preview-group {{ border: 1px solid {accent}; border-radius: {corner_radius}px; padding: 5px; }} '
             f'.waybar-preview-zone-title {{ font-size: 10px; opacity: 0.7; }} '
-            f'.waybar-preview-item {{ padding: 4px 8px; }} '
-            f'.waybar-preview-workspaces {{ background: {surface}; border-radius: 6px; }} '
+            f'.waybar-preview-item {{ padding: 4px {module_padding}px; border-radius: {corner_radius}px; }} '
+            f'.waybar-preview-workspaces {{ background: {surface}; }} '
             f'.waybar-preview-audio {{ color: {accent}; }} '
             f'.waybar-preview-nerd {{ font-family: "{self.waybar_nerd_font}", "{font_family}", sans-serif; }}'
         )
@@ -458,7 +465,8 @@ class SettingsApplication:
         self.waybar_preview_css.load_from_string(css)
         self._update_status(
             f"Waybar preview: {theme.title()} palette, {preferences['position']} position, "
-            f"{preferences['thickness']} px thickness, {font_family} {font_size} px."
+            f"{preferences['thickness']} px thickness, {module_padding} px module padding, "
+            f"{corner_radius} px corner radius, {font_family} {font_size} px."
         )
 
     def apply_waybar(self, *_args):

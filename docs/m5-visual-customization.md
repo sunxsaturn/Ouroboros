@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.83 adds the first functional Waybar Studio editor inside the central GTK4 Settings app. Appearance, audio device selection, and core Waybar layout/typography controls are implemented. Advanced Waybar presets/module ordering, modular Hyprland editing, SwayNC synchronization and the graphical Updates center remain in development. Exact-head Physical CI #376 passed; live GTK/Waybar GUI acceptance of Alpha.83 remains pending.
+**Status:** Alpha.85 extends the functional Waybar Studio editor inside the central GTK4 Settings app with configurable module padding and corner radius. Appearance, audio device selection, and core Waybar layout/typography/style controls are implemented. Advanced Waybar presets/module ordering, modular Hyprland editing, SwayNC synchronization and the graphical Updates center remain in development. Alpha.84 exact-head Physical CI #405 passed; Alpha.85 exact-head validation and live GTK/Waybar GUI acceptance remain pending.
 
 ## Product direction
 
@@ -138,6 +138,19 @@ The supported position values and light/dark stylesheet names follow Waybar's co
 
 The Settings deployment bundle now includes `scripts/settings/waybar.py`. Unit coverage validates preference schema/ranges, font and icon availability gates, required module placement, duplicate-module rejection, curated clock formats, schema migration, preservation of unmanaged entries, horizontal/vertical placement, coordinated theme variants, user backups, protected-path rejection, no-overwrite behavior on unsupported JSONC input and rollback after a partial multi-file publication.
 
+## Alpha.85 — Waybar spacing and shape controls
+
+Waybar Studio now exposes two additional bounded appearance controls inside the existing Settings application:
+
+- **Module padding:** horizontal spacing inside workspace buttons, clock, CPU, memory, audio and tray modules (0–24 px).
+- **Corner radius:** consistent corner treatment for managed modules and tooltips (0–24 px).
+- The in-window preview reflects the selected padding and radius before Apply.
+- Both values are stored in preference schema 3. Existing schema-1 and schema-2 settings migrate on read with safe defaults; unrelated saved fields remain rejected.
+- Apply renders the selected values into both light and dark theme variants when Follow system is enabled, and retains the existing staged multi-file publication, dated backups, rollback and Waybar reload boundary.
+- Tests cover range validation, generated CSS, persistence and older preference migration.
+
+This is a focused styling addition. It does not introduce arbitrary CSS, shell commands, new services or privileged operations.
+
 ## Delivery sequence
 
 The Settings application should grow in independently testable slices:
@@ -163,7 +176,7 @@ The system should use shared tokens rather than separately hardcoding each app's
 - [ ] Settings app has a stable sidebar/navigation and sections for Appearance, Waybar, Hyprland, Audio, Notifications and Updates.
 - [ ] System/Light/Dark survives logout/reboot and the portal publishes the selected preference.
 - [ ] GTK3/4, Qt5/6, Electron/Chromium, Flatpak and browser representatives are tested in both modes.
-- [x] Core Waybar Studio controls support panel position/thickness/spacing, module placement (left/center/right), optional CPU/memory/tray visibility, curated 12h/24h clock formats, installed-font selection, font size, text/Nerd Font mode when available, in-app preview, apply and restore defaults.
+- [x] Core Waybar Studio controls support panel position/thickness/spacing, module placement (left/center/right), optional CPU/memory/tray visibility, curated 12h/24h clock formats, installed-font selection, font size, text/Nerd Font mode when available, module padding, corner radius, in-app preview, apply and restore defaults.
 - [ ] Full Waybar theme gallery/layout presets, drag-to-reorder within module groups, additional icon/font catalog, padding and corner controls can be changed and restored.
 - [ ] Audio input/output selector is tested on the physical H510-PRO and any other available devices.
 - [ ] Optional audio level meter and output/microphone mute controls are implemented and tested.

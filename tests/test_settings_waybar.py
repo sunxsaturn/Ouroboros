@@ -73,6 +73,8 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(value["module_positions"]["clock"], "center")
         self.assertEqual(value["module_positions"]["audio"], "right")
         self.assertEqual(value["clock_format"], "standard_24")
+        self.assertEqual(value["module_padding"], 10)
+        self.assertEqual(value["corner_radius"], 8)
 
     def test_rejects_arbitrary_values_and_out_of_range_numbers(self):
         value = self.preferences()
@@ -82,6 +84,11 @@ class WaybarSettingsTests(unittest.TestCase):
         value = self.preferences(font_size=72)
         with self.assertRaises(waybar.WaybarSettingsError):
             waybar.normalize_preferences(value, fonts=FONTS, nerd_font=NERD_FONT)
+        for key, invalid in (("module_padding", 25), ("corner_radius", -1)):
+            value = self.preferences(**{key: invalid})
+            with self.subTest(key=key):
+                with self.assertRaises(waybar.WaybarSettingsError):
+                    waybar.normalize_preferences(value, fonts=FONTS, nerd_font=NERD_FONT)
         value = self.preferences(extra_command="touch /tmp/not-allowed")
         with self.assertRaises(waybar.WaybarSettingsError):
             waybar.normalize_preferences(value, fonts=FONTS, nerd_font=NERD_FONT)
@@ -196,11 +203,16 @@ class WaybarSettingsTests(unittest.TestCase):
             self.assertEqual(waybar._resolved_theme("system"), "dark")
 
     def test_style_renderer_changes_only_curated_typography_and_icon_family(self):
-        prefs = self.preferences(font_family="DejaVu Sans", font_size=17, icon_style="nerd")
+        prefs = self.preferences(
+            font_family="DejaVu Sans", font_size=17, icon_style="nerd",
+            module_padding=14, corner_radius=4,
+        )
         css = waybar.render_style(prefs, "dark", ROOT, NERD_FONT).decode("utf-8")
         self.assertIn('font-family: "DejaVu Sans", sans-serif;', css)
         self.assertIn("font-size: 17px;", css)
         self.assertIn('#cpu, #memory { font-family: "Symbols Nerd Font"', css)
+        self.assertIn("padding-left: 14px;", css)
+        self.assertIn("border-radius: 4px;", css)
         self.assertNotIn("#ffb000", css)
 
     def test_apply_preserves_unmanaged_config_and_creates_dated_backups(self):
@@ -214,6 +226,8 @@ class WaybarSettingsTests(unittest.TestCase):
             thickness=40,
             spacing=5,
             font_size=15,
+            module_padding=12,
+            corner_radius=6,
             module_positions={
                 **waybar.default_preferences()["module_positions"],
                 "cpu": "hidden",
@@ -236,9 +250,11 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertIn("font-size: 15px;", css)
         state = self.config_home / "arch-hyprland-desktop" / "waybar.json"
         saved_state = json.loads(state.read_text(encoding="utf-8"))
-        self.assertEqual(saved_state["schema"], 2)
+        self.assertEqual(saved_state["schema"], 3)
         self.assertEqual(saved_state["font_size"], 15)
         self.assertEqual(saved_state["clock_format"], "compact_24")
+        self.assertEqual(saved_state["module_padding"], 12)
+        self.assertEqual(saved_state["corner_radius"], 6)
         self.assertEqual(saved_state["module_positions"]["cpu"], "hidden")
         self.assertEqual(stat.S_IMODE(state.stat().st_mode), 0o600)
         self.assertTrue(result["reloaded"])
@@ -248,6 +264,10 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertIn("rgba(10, 14, 27", dark_style)
         self.assertIn("font-size: 15px;", light_style)
         self.assertIn("font-size: 15px;", dark_style)
+        self.assertIn("padding-left: 12px;", light_style)
+        self.assertIn("padding-left: 12px;", dark_style)
+        self.assertIn("border-radius: 6px;", light_style)
+        self.assertIn("border-radius: 6px;", dark_style)
         backups = list(self.waybar_home.glob("*.backup.*"))
         self.assertEqual(len(backups), 4)
         self.assertIn(original_style, [path.read_text(encoding="utf-8") for path in backups])
@@ -351,6 +371,8 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(loaded["module_positions"]["memory"], "right")
         self.assertEqual(loaded["module_positions"]["tray"], "hidden")
         self.assertEqual(loaded["clock_format"], "standard_24")
+        self.assertEqual(loaded["module_padding"], 10)
+        self.assertEqual(loaded["corner_radius"], 8)
 
     def test_saved_preferences_load_and_corrupt_state_fails_closed(self):
         state_dir = self.config_home / "arch-hyprland-desktop"
@@ -361,6 +383,8 @@ class WaybarSettingsTests(unittest.TestCase):
         loaded = waybar.load_preferences(home=self.home, fonts=FONTS, nerd_font=NERD_FONT)
         self.assertEqual(loaded["font_size"], 18)
         self.assertEqual(loaded["module_positions"]["clock"], "center")
+        self.assertEqual(loaded["module_padding"], 10)
+        self.assertEqual(loaded["corner_radius"], 8)
         state_file.write_text("{broken", encoding="utf-8")
         with self.assertRaises(waybar.WaybarSettingsError):
             waybar.load_preferences(home=self.home, fonts=FONTS, nerd_font=NERD_FONT)
