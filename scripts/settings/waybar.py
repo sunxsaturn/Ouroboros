@@ -18,6 +18,18 @@ from . import appearance
 THEMES = ("system", "light", "dark")
 POSITIONS = ("top", "bottom", "left", "right")
 ICON_STYLES = ("text", "nerd")
+CLOCK_FORMATS = ("compact_24", "standard_24", "standard_12", "long_24")
+MODULE_KEYS = ("workspaces", "clock", "cpu", "memory", "audio", "tray")
+MODULE_IDS = {
+    "workspaces": "hyprland/workspaces",
+    "clock": "clock",
+    "cpu": "cpu",
+    "memory": "memory",
+    "audio": "custom/audio",
+    "tray": "tray",
+}
+MODULE_ZONES = ("left", "center", "right")
+OPTIONAL_MODULES = ("cpu", "memory", "tray")
 FONT_CANDIDATES = (
     "Noto Sans",
     "Noto Sans Mono",
@@ -45,9 +57,15 @@ def default_preferences() -> dict[str, object]:
         "font_family": "Noto Sans",
         "font_size": 13,
         "icon_style": "text",
-        "show_cpu": True,
-        "show_memory": True,
-        "show_tray": True,
+        "clock_format": "standard_24",
+        "module_positions": {
+            "workspaces": "left",
+            "clock": "center",
+            "cpu": "right",
+            "memory": "right",
+            "audio": "right",
+            "tray": "right",
+        },
     }
 
 
@@ -131,6 +149,8 @@ def normalize_preferences(
     theme = value.get("theme")
     position = value.get("position")
     icon_style = value.get("icon_style")
+    clock_format = value.get("clock_format")
+    module_positions = value.get("module_positions")
     if theme not in THEMES:
         raise WaybarSettingsError("Theme must be System, Light or Dark.")
     if position not in POSITIONS:
@@ -139,8 +159,20 @@ def normalize_preferences(
         raise WaybarSettingsError("Icon style must be Text or Nerd Font.")
     if icon_style == "nerd" and nerd_font is None:
         raise WaybarSettingsError("Nerd Font icons are unavailable; install a Symbols Nerd Font first.")
+    if clock_format not in CLOCK_FORMATS:
+        raise WaybarSettingsError("Choose a supported clock format.")
+    if not isinstance(module_positions, dict) or set(module_positions) != set(MODULE_KEYS):
+        raise WaybarSettingsError("Module placement must define each supported module exactly once.")
     normalized: dict[str, object] = dict(defaults)
     normalized.update(value)
+    normalized_positions = {}
+    for key in MODULE_KEYS:
+        zone = module_positions.get(key)
+        allowed = (*MODULE_ZONES, "hidden") if key in OPTIONAL_MODULES else MODULE_ZONES
+        if zone not in allowed:
+            raise WaybarSettingsError(f"Choose a valid location for the {key} module.")
+        normalized_positions[key] = zone
+    normalized["module_positions"] = normalized_positions
     for name, minimum, maximum in (
         ("thickness", 24, 80),
         ("spacing", 0, 32),
@@ -149,9 +181,6 @@ def normalize_preferences(
         number = normalized[name]
         if isinstance(number, bool) or not isinstance(number, int) or not minimum <= number <= maximum:
             raise WaybarSettingsError(f"{name.replace('_', ' ').title()} must be between {minimum} and {maximum}.")
-    for name in ("show_cpu", "show_memory", "show_tray"):
-        if not isinstance(normalized[name], bool):
-            raise WaybarSettingsError(f"{name} must be enabled or disabled.")
     if not re.fullmatch(r"[A-Za-z0-9 ]+", selected_font):
         raise WaybarSettingsError("The selected font name contains unsupported characters.")
     return normalized
@@ -231,9 +260,23 @@ def load_preferences(
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise WaybarSettingsError("Saved Waybar preferences are invalid; no settings were changed.") from exc
-    if not isinstance(value, dict) or value.get("schema") != 1:
+    if not isinstance(value, dict) or value.get("schema") not in {1, 2}:
         raise WaybarSettingsError("Saved Waybar preferences use an unsupported schema.")
     payload = {key: item for key, item in value.items() if key != "schema"}
+    if value.get("schema") == 1:
+        legacy = default_preferences()
+        for key in ("theme", "position", "thickness", "spacing", "font_family", "font_size", "icon_style"):
+            if key in payload:
+                legacy[key] = payload[key]
+        legacy["module_positions"] = {
+            "workspaces": "left",
+            "clock": "center",
+            "cpu": "right" if payload.get("show_cpu", True) else "hidden",
+            "memory": "right" if payload.get("show_memory", True) else "hidden",
+            "audio": "right",
+            "tray": "right" if payload.get("show_tray", True) else "hidden",
+        }
+        payload = legacy
     return normalize_preferences(payload, fonts, nerd_font)
 
 
@@ -291,56 +334,52 @@ def render_style(
     return css.encode("utf-8")
 
 
-def _insert_module(modules: list[str], name: str, anchors: tuple[str, ...]) -> None:
-    if name in modules:
-        return
-    index = next((modules.index(anchor) for anchor in anchors if anchor in modules), len(modules))
-    modules.insert(index, name)
-
-
 def _update_config(config: dict[str, object], preferences: dict[str, object]) -> dict[str, object]:
     result = dict(config)
     sections = ("modules-left", "modules-center", "modules-right")
+    original_sections: dict[str, list[str]] = {}
     for section in sections:
         values = result.get(section)
         if not isinstance(values, list) or any(not isinstance(item, str) for item in values):
             raise WaybarSettingsError(f"The existing Waybar {section} list is invalid.")
         if len(values) != len(set(values)):
             raise WaybarSettingsError(f"The existing Waybar {section} contains duplicate modules.")
-        result[section] = list(values)
-    all_modules = [module for section in sections for module in result[section]]
-    for required in ("hyprland/workspaces", "clock", "custom/audio"):
-        if all_modules.count(required) != 1:
+        original_sections[section] = list(values)
+    all_modules = [module for section in sections for module in original_sections[section]]
+    for key in ("workspaces", "clock", "audio"):
+        module = MODULE_IDS[key]
+        if all_modules.count(module) != 1:
             raise WaybarSettingsError(
-                f"The existing Waybar config must retain exactly one {required} module; it was left unchanged."
+                f"The existing Waybar config must retain exactly one {module} module; it was left unchanged."
             )
-    right = result["modules-right"]
-    # The project's audio selector remains a required baseline module.
-    if "custom/audio" not in right:
-        raise WaybarSettingsError("The existing Waybar audio selector must remain in modules-right.")
-    controls = {
-        "cpu": bool(preferences["show_cpu"]),
-        "memory": bool(preferences["show_memory"]),
-        "tray": bool(preferences["show_tray"]),
-    }
-    # These optional modules are managed only in modules-right, even if an
-    # older hand-edited config placed one in another section.
-    for section in ("modules-left", "modules-center"):
-        result[section] = [
-            item for item in result[section] if item not in controls
+    positions = preferences["module_positions"]
+    assert isinstance(positions, dict)
+    managed_ids = set(MODULE_IDS.values())
+    # Keep project-supported modules in the requested zones. Unmanaged modules
+    # retain their original zone and relative order, and follow managed entries.
+    for section, zone in zip(sections, MODULE_ZONES):
+        unmanaged = [
+            item for item in original_sections[section]
+            if item not in managed_ids
         ]
-    for name, enabled in controls.items():
-        if not enabled:
-            result["modules-right"] = [
-                item for item in result["modules-right"] if item != name
-            ]
-    right = result["modules-right"]
-    if controls["cpu"]:
-        _insert_module(right, "cpu", ("memory", "custom/audio", "tray"))
-    if controls["memory"]:
-        _insert_module(right, "memory", ("custom/audio", "tray"))
-    if controls["tray"]:
-        _insert_module(right, "tray", ())
+        managed = [
+            MODULE_IDS[key] for key in MODULE_KEYS
+            if positions[key] == zone
+        ]
+        result[section] = managed + unmanaged
+    clock_format = {
+        "compact_24": "%H:%M",
+        "standard_24": "%a %d %b  %H:%M",
+        "standard_12": "%a %d %b  %I:%M %p",
+        "long_24": "%A, %d %B %Y  %H:%M",
+    }[str(preferences["clock_format"])]
+    clock = result.get("clock", {})
+    if not isinstance(clock, dict):
+        raise WaybarSettingsError("The existing Waybar clock module configuration is invalid.")
+    clock = dict(clock)
+    clock["format"] = "{:" + clock_format + "}"
+    clock.setdefault("tooltip-format", "{:%A, %d %B %Y  %H:%M:%S}")
+    result["clock"] = clock
     for name in ("cpu", "memory"):
         module = result.get(name, {})
         if not isinstance(module, dict):
@@ -354,13 +393,12 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
     tray = result.get("tray", {})
     if not isinstance(tray, dict):
         raise WaybarSettingsError("The existing Waybar tray module configuration is invalid.")
-    if controls["tray"] and not tray:
+    if positions["tray"] != "hidden" and not tray:
         tray = {"spacing": 8}
     result["tray"] = dict(tray)
     position = str(preferences["position"])
     result["position"] = position
     result["spacing"] = int(preferences["spacing"])
-    # Applying settings relies on SIGUSR2 to reload the bar in place.
     result["on-sigusr2"] = "reload"
     if position in {"top", "bottom"}:
         result["height"] = int(preferences["thickness"])
@@ -536,7 +574,7 @@ def apply_settings(
         raise WaybarSettingsError("Waybar settings could not be rendered safely.") from exc
     style_light_path = style_path.with_name("style-light.css")
     style_dark_path = style_path.with_name("style-dark.css")
-    state = {"schema": 1, **preferences}
+    state = {"schema": 2, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups = _publish(
         {
