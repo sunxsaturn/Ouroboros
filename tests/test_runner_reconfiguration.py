@@ -31,6 +31,7 @@ class PhysicalRunnerReconfigurationTests(unittest.TestCase):
             '[[ -f "$RUNNER_DIR/.runner" && -f "$RUNNER_DIR/.credentials" ]]',
             'cd "$RUNNER_DIR"',
             './svc.sh install "$RUNNER_USER"',
+            'encoding="utf-8-sig"',
             'NoNewPrivileges=true',
             'PrivateDevices=true',
             'PrivateTmp=true',
