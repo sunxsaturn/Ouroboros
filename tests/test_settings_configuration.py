@@ -1,4 +1,5 @@
 from pathlib import Path
+import ast
 import json
 import re
 import unittest
@@ -19,6 +20,17 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertTrue((ROOT / "scripts" / "settings" / "audio.py").is_file())
         self.assertEqual(audio["return-type"], "json")
         self.assertTrue(config["reload_style_on_change"])
+
+    def test_settings_python_sources_are_syntax_valid(self):
+        for relative in (
+            "scripts/settings/app.py",
+            "scripts/settings/navigation.py",
+            "scripts/settings/appearance.py",
+            "scripts/settings/audio.py",
+        ):
+            source = (ROOT / relative).read_text(encoding="utf-8")
+            with self.subTest(path=relative):
+                ast.parse(source, filename=relative)
 
     def test_settings_application_uses_navigation_model_and_stack_sidebar(self):
         app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
