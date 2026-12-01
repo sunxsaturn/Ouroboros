@@ -23,6 +23,7 @@ command -v curl >/dev/null 2>&1 || fail "curl is required."
 command -v tar >/dev/null 2>&1 || fail "tar is required."
 command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is required."
 command -v useradd >/dev/null 2>&1 || fail "useradd is required."
+command -v python3 >/dev/null 2>&1 || fail "python3 is required."
 
 OWNER_USER="$SUDO_USER"
 OWNER_RECORD="$(getent passwd "$OWNER_USER" || true)"
@@ -168,6 +169,12 @@ actual_private_tmp="$(systemctl show "$UNIT_NAME" --property=PrivateTmp --value)
 actual_protect_home="$(systemctl show "$UNIT_NAME" --property=ProtectHome --value)"
 actual_protect_system="$(systemctl show "$UNIT_NAME" --property=ProtectSystem --value)"
 actual_no_new_privs="$(systemctl show "$UNIT_NAME" --property=NoNewPrivileges --value)"
+actual_inaccessible_paths="$(systemctl show "$UNIT_NAME" --property=InaccessiblePaths --value)"
+actual_capabilities="$(systemctl show "$UNIT_NAME" --property=CapabilityBoundingSet --value)"
+actual_runner_groups="$(id -nG "$RUNNER_USER")"
+[[ "$actual_runner_groups" == "$RUNNER_USER" ]] || fail "runner account has unexpected supplementary groups."
+[[ "$actual_inaccessible_paths" == *"/mnt/storage"* ]] || fail "systemd did not hide /mnt/storage from the runner."
+[[ -z "$actual_capabilities" ]] || fail "runner service retained a capability bounding set."
 [[ "$actual_user" == "$RUNNER_USER" && "$actual_group" == "$RUNNER_USER" ]] || fail "runner service identity did not match the restricted account."
 [[ "$actual_private_devices" == yes && "$actual_private_tmp" == yes ]] || fail "private device/tmp protections are not active."
 [[ "$actual_protect_home" == yes && "$actual_protect_system" == strict ]] || fail "filesystem protections are not active."
@@ -191,19 +198,6 @@ printf 'Service account: %s (non-login, no supplementary groups)\n' "$RUNNER_USE
 printf 'GitHub status:  %s\n' "${RUNNER_STATUS:-not yet reported online}"
 printf '\nSystemd security properties verified: private devices/tmp, protected home/system, no-new-privileges.\n'
 printf 'Protected path is hidden from the runner: /mnt/storage\n'
-printf 'Runner is enabled and active. No personal home, sudo privileges or block devices are granted.\n'
-printf 'Runner is enabled and active. No personal home, sudo privileges or block devices are granted.\n'
-printf 'Runner is enabled and active. No personal home, sudo privileges or block devices are granted.\n'
-printf 'Runner is enabled and active. No personal home, sudo privileges or block devices are granted.\n'
-printf 'Runner is enabled and active. No personal home, sudo privileges or block devices are granted.\n'
-printf 'Runner is enabled and active. No personal home, sudo privileges or block devices are granted.\n'
-printf 'Runner is enabled and active. No personal home, sudo privileges or block devices are granted.\n'
-printf 'Runner is enabled and active. No personal home, sudo privileges or block devices are granted.\n'
-printf 'Runner is enabled and active. No personal home, sudo privileges or block devices are granted.\n'
-printf 'Runner is enabled and active. No personal home, sudo privileges or block devices are granted.\n'
-printf 'Runner is enabled and active. No personal home, sudo privileges or block devices are granted.\n'
-printf 'Runner is enabled and active. No personal home, sudo privileges or block devices are granted.\n'
-printf 'Runner is enabled and active. No personal home, sudo privileges or block devices are granted.\n'
 printf 'Runner is enabled and active. No personal home, sudo privileges or block devices are granted.\n'
 if [[ "$RUNNER_STATUS" != online ]]; then
   printf '\nThe local service is active, but GitHub has not yet reported it online. Inspect:\n  sudo journalctl -u %s -n 80 --no-pager\n' "$UNIT_NAME" >&2

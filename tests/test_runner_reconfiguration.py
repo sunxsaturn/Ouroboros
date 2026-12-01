@@ -32,6 +32,9 @@ class PhysicalRunnerReconfigurationTests(unittest.TestCase):
             "AmbientCapabilities=",
             "InaccessiblePaths=-/mnt/storage",
             "--labels arch-desktop",
+            "actual_inaccessible_paths",
+            "actual_capabilities",
+            "actual_runner_groups",
         ):
             with self.subTest(setting=setting):
                 self.assertIn(setting, source)
