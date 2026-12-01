@@ -23,8 +23,9 @@ class UpdateChecksTests(unittest.TestCase):
         self.assertEqual(updates.compare_versions("0.2.0","0.1.9"),-1)
         self.assertIsNone(updates.compare_versions("unknown","0.1.0"))
     def test_project_release_update(self):
-        release={"tag_name":"0.1.0-alpha.97","name":"Alpha 97","body":"Release notes",
-                 "html_url":"https://github.com/sunxsaturn/arch-hyprland-desktop/releases/tag/0.1.0-alpha.97"}
+        release=[{"tag_name":"0.1.0-alpha.97","name":"Alpha 97","body":"Release notes","prerelease":True,
+                  "published_at":"2026-12-01T03:00:00Z",
+                  "html_url":"https://github.com/sunxsaturn/arch-hyprland-desktop/releases/tag/0.1.0-alpha.97"}]
         result=updates.check_project_release(self.root,opener=lambda *a,**k:FakeResponse(release))
         self.assertEqual(result["status"],"update_available")
         self.assertEqual(result["current_version"],"0.1.0-alpha.96")
@@ -52,17 +53,19 @@ class UpdateChecksTests(unittest.TestCase):
         self.assertIn("not installed",result["message"])
     def test_flatpak_updates_parse_separately(self):
         def runner(argv,**kwargs):
-            self.assertEqual(argv[1:],["remote-ls","--updates","--app","--columns=name,application,version,origin"])
+            self.assertEqual(argv[1:],["remote-ls","--updates","--app","--columns=application,version,origin"])
             self.assertFalse(kwargs["shell"])
-            return subprocess.CompletedProcess(argv,0,stdout="Firefox\torg.mozilla.firefox\t128.1\tflathub\n",stderr="")
+            return subprocess.CompletedProcess(argv,0,stdout="org.mozilla.firefox\t128.1\tflathub\n",stderr="")
         with patch.object(updates.shutil,"which",return_value="/usr/bin/flatpak"):
             result=updates.check_flatpak_updates(runner)
         self.assertEqual(result["status"],"updates")
         self.assertEqual(result["items"][0]["application"],"org.mozilla.firefox")
+        self.assertEqual(result["items"][0]["version"],"128.1")
         self.assertEqual(result["items"][0]["origin"],"flathub")
     def test_combined_report_is_read_only_and_checks_each_source(self):
-        release={"tag_name":"0.1.0-alpha.96","name":"same","body":"",
-                 "html_url":"https://github.com/sunxsaturn/arch-hyprland-desktop/releases"}
+        release=[{"tag_name":"0.1.0-alpha.96","name":"same","body":"",
+                  "published_at":"2026-12-01T02:00:00Z",
+                  "html_url":"https://github.com/sunxsaturn/arch-hyprland-desktop/releases"}]
         def runner(argv,**kwargs):
             code=2 if argv[0].endswith("checkupdates") else 0
             return subprocess.CompletedProcess(argv,code,stdout="",stderr="")

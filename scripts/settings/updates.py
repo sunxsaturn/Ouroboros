@@ -7,7 +7,7 @@ from typing import Callable
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-GITHUB_RELEASE_API="https://api.github.com/repos/sunxsaturn/arch-hyprland-desktop/releases/latest"
+GITHUB_RELEASE_API="https://api.github.com/repos/sunxsaturn/arch-hyprland-desktop/releases?per_page=20"
 GITHUB_RELEASES_PAGE="https://github.com/sunxsaturn/arch-hyprland-desktop/releases"
 MAX_OUTPUT_BYTES=128*1024
 MAX_ITEMS=100
@@ -53,11 +53,16 @@ def check_project_release(project_root: Path,opener: Callable=urlopen,timeout: i
     try: release=json.loads(raw.decode("utf-8"))
     except (UnicodeError,json.JSONDecodeError):
         return {"status":"error","current_version":current,"message":"GitHub returned an invalid release response.","url":GITHUB_RELEASES_PAGE,"items":[]}
-    if not isinstance(release,dict):
-        return {"status":"error","current_version":current,"message":"GitHub returned an unexpected release response.","url":GITHUB_RELEASES_PAGE,"items":[]}
+    if not isinstance(release,list):
+        return {"status":"error","current_version":current,"message":"GitHub returned an unexpected release list.","url":GITHUB_RELEASES_PAGE,"items":[]}
+    published=[item for item in release if isinstance(item,dict) and not item.get("draft")]
+    if not published:
+        return {"status":"no_release","current_version":current,"message":"No published GitHub release was found yet.","url":GITHUB_RELEASES_PAGE,"items":[]}
+    published.sort(key=lambda item:str(item.get("published_at") or item.get("created_at") or ""),reverse=True)
+    release=published[0]
     tag=release.get("tag_name")
     if not isinstance(tag,str) or _version_parts(tag) is None:
-        return {"status":"unavailable","current_version":current,"message":"The latest GitHub release tag is not a supported version.","url":GITHUB_RELEASES_PAGE,"items":[]}
+        return {"status":"unavailable","current_version":current,"message":"The newest published GitHub tag is not a supported project version.","url":GITHUB_RELEASES_PAGE,"items":[]}
     comparison=compare_versions(current,tag)
     url=release.get("html_url")
     if not isinstance(url,str) or not url.startswith("https://github.com/"): url=GITHUB_RELEASES_PAGE
@@ -103,18 +108,18 @@ def check_arch_updates(runner: Callable=subprocess.run):
     return {"status":"updates" if items else "none","message":f"{len(items)} Arch package update(s) available." if items else "No Arch package updates are available.","items":items}
 
 def check_flatpak_updates(runner: Callable=subprocess.run):
-    code,output,error=_run_read_only(["flatpak","remote-ls","--updates","--app","--columns=name,application,version,origin"],runner)
+    code,output,error=_run_read_only(["flatpak","remote-ls","--updates","--app","--columns=application,version,origin"],runner)
     if error: return {"status":"unavailable" if "not installed" in error else "error","message":error if "not installed" in error else "Flathub application check failed.","items":[]}
     if code!=0: return {"status":"error","message":"Flatpak did not complete its update check.","items":[]}
     items=[]
     for line in output.splitlines():
         if not line.strip(): continue
         cols=[part.strip() for part in line.split("\t")]
-        if len(cols)<2: cols=line.split(None,3)
-        if len(cols)<2: continue
-        app_id=cols[1][:160]
+        if len(cols)<2: cols=line.split(None,2)
+        if not cols: continue
+        app_id=cols[0][:160]
         if not re.fullmatch(r"[A-Za-z0-9_.+-]{2,160}",app_id): continue
-        items.append({"name":cols[0][:120],"application":app_id,"version":cols[2][:80] if len(cols)>2 else "","origin":cols[3][:80] if len(cols)>3 else ""})
+        items.append({"name":app_id,"application":app_id,"version":cols[1][:80] if len(cols)>1 else "","origin":cols[2][:80] if len(cols)>2 else ""})
         if len(items)>=MAX_ITEMS: break
     return {"status":"updates" if items else "none","message":f"{len(items)} Flathub application update(s) available." if items else "No Flatpak application updates are available.","items":items}
 

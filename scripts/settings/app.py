@@ -872,7 +872,7 @@ class SettingsApplication:
                 items=source.get("items",[])
                 for item in items[:20]:
                     if key=="arch": lines.append(f"• {item.get('name','package')}: {item.get('versions','')}")
-                    else: lines.append(f"• {item.get('name',item.get('application','application'))} ({item.get('application','')}) {item.get('version','')} [{item.get('origin','')}]")
+                    else: lines.append(f"• {item.get('application',item.get('name','application'))} {item.get('version','')} [{item.get('origin','')}]")
                 if len(items)>20: lines.append(f"…and {len(items)-20} more.")
             self.updates_results[key].set_text("\n".join(lines))
         self._update_status("Read-only update checks finished. Nothing was installed or changed.")

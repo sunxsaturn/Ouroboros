@@ -92,7 +92,7 @@ A Settings Updates page is a desired feature:
 - Provide a safe project update path with pre-update configuration snapshot, transactional deployment, validation and recovery information.
 - Show Arch package updates and Flathub application updates as distinct sources; preserve the native-first policy and never introduce AUR.
 - Separate checking from applying. Never silently update, reboot or restart the desktop.
-- The current Updates page performs read-only checks for project releases, Arch packages and Flatpak applications. Applying updates remains unavailable until the explicit-authorization and recovery workflow is complete.
+- The current Updates page performs read-only checks for published GitHub releases (including prereleases), Arch packages and Flatpak applications. Arch checks use checkupdates and do not refresh the live package database. Applying updates remains unavailable until the explicit-authorization and recovery workflow is complete.
 - Require explicit user confirmation before system package changes; use the system's normal authorization path rather than embedding credentials or running the Settings app as root.
 - Present a clear summary of changes, failure state and recovery options.
 - Preserve the existing private package inventory and project-update journal. The tool must not claim whole-system rollback.
