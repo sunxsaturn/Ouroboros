@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.75 Settings-shell slice implemented; automated and physical acceptance pending. The central GTK4 window now has one navigation shell for Appearance, Waybar, Hyprland, Audio, Notifications and Updates. Appearance and audio controls are active; the other sections clearly identify their implementation state and do not offer nonfunctional controls.
+**Status:** Alpha.83 adds the first functional Waybar Studio editor inside the central GTK4 Settings app. Appearance, audio device selection, and core Waybar layout/typography controls are implemented. Advanced Waybar presets/module ordering, modular Hyprland editing, SwayNC synchronization and the graphical Updates center remain in development. Exact-head Physical CI #376 passed; live GTK/Waybar GUI acceptance of Alpha.83 remains pending.
 
 ## Product direction
 
@@ -115,7 +115,26 @@ The current branch contains the first foundations:
 - A user-local, content-addressed Settings bundle and installer deployment path with backups.
 - Tests for appearance state, rollback, audio list parsing, stale device selection, settings deployment and protected-path behavior.
 
-This is only the foundation. It is not yet the full Settings experience described above. The Settings navigation/pages, theme gallery/presets, Waybar editor, modular Hyprland profile editor, font/icon catalog, notification sync, and Updates page remain to be built. The current implementation has not yet passed CI or fresh physical acceptance.
+This remains a partial Settings experience. The initial Waybar Studio core editor is now implemented as described in Alpha.83, but the complete theme gallery/layout presets and advanced module editor are not finished. The modular Hyprland profile editor, broader font/icon catalog, notification synchronization and Updates page remain to be built. Automated Physical CI passed, while fresh live GUI acceptance of the latest Settings/Waybar interface remains outstanding.
+
+
+## Alpha.83 — Waybar Studio core editor
+
+The Waybar Settings page now provides a real, bounded editor rather than a placeholder:
+
+- Choose the active Waybar palette as **Follow system**, **Light** or **Dark**. Follow-system mode generates separate light and dark stylesheets while keeping an active fallback stylesheet; explicit Light/Dark applies the chosen palette to both variants.
+- Select bar placement at the top, bottom, left or right. Thickness maps to the Waybar height for horizontal bars and width for vertical bars.
+- Adjust inter-module spacing, select an installed font from a curated fontconfig-backed list and set font size.
+- Select text icons or Nerd Font CPU/memory glyphs only when a supported Symbols Nerd Font is installed.
+- Toggle CPU, memory and system tray modules. Workspaces, clock and the project audio selector are preserved as required modules.
+- Preview a compact bar sample inside Settings before applying. The sample is intentionally not a live Waybar overlay.
+- Apply validated settings or restore project defaults. The controller stores user preferences under the user's XDG config directory, validates the supported project JSON configuration, preserves unknown module entries, and refuses JSONC comments/unsupported hand-edited syntax instead of rewriting them.
+- Config, active stylesheet, light/dark stylesheets and preference state are staged and published together. Existing regular files receive dated backups; failed publication rolls back already-published files. Apply asks an existing Waybar process to reload with SIGUSR2 and never restarts PipeWire/WirePlumber or moves streams.
+- A saved Waybar-specific Light/Dark override survives changes to the global Appearance page. Follow-system mode updates its active stylesheet while preserving typography and optional module settings.
+
+The supported position values and light/dark stylesheet names follow Waybar's configuration and styling interface. The current editor is deliberately a core slice: custom module ordering, additional presets, icon/font catalog expansion, padding/corner controls and multi-layout templates remain subsequent work. The entire Waybar page is therefore not yet declared complete.
+
+The Settings deployment bundle now includes `scripts/settings/waybar.py`. Unit coverage validates preference schema/ranges, font and icon availability gates, required modules, preservation of unmanaged entries, horizontal/vertical placement, coordinated theme variants, user backups, protected-path rejection, no-overwrite behavior on unsupported JSONC input and rollback after a partial multi-file publication.
 
 ## Delivery sequence
 
@@ -142,7 +161,8 @@ The system should use shared tokens rather than separately hardcoding each app's
 - [ ] Settings app has a stable sidebar/navigation and sections for Appearance, Waybar, Hyprland, Audio, Notifications and Updates.
 - [ ] System/Light/Dark survives logout/reboot and the portal publishes the selected preference.
 - [ ] GTK3/4, Qt5/6, Electron/Chromium, Flatpak and browser representatives are tested in both modes.
-- [ ] Waybar themes, layouts, icon styles, fonts and font size can be changed and restored.
+- [x] Core Waybar Studio controls support position, thickness, spacing, installed-font selection, font size, optional CPU/memory/tray visibility, text/Nerd Font mode when available, in-app preview, apply and restore defaults.
+- [ ] Full Waybar theme gallery/layout presets, advanced module ordering, additional icon/font catalog, padding and corner controls can be changed and restored.
 - [ ] Audio input/output selector is tested on the physical H510-PRO and any other available devices.
 - [ ] Optional audio level meter and output/microphone mute controls are implemented and tested.
 - [ ] Hyprland modular configuration generator, validation, transaction and rollback pass physical testing.
