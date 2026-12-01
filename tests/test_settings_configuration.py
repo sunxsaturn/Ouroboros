@@ -13,6 +13,10 @@ class SettingsConfigurationTests(unittest.TestCase):
         audio = config["custom/audio"]
         self.assertIn("--status", audio["exec"])
         self.assertIn("--menu", audio["on-click"])
+        self.assertIn("/scripts/settings/audio.py", audio["exec"])
+        self.assertIn("/scripts/settings/audio.py", audio["on-click"])
+        self.assertNotIn("/scripts/customization/", audio["exec"] + audio["on-click"])
+        self.assertTrue((ROOT / "scripts" / "settings" / "audio.py").is_file())
         self.assertEqual(audio["return-type"], "json")
         self.assertTrue(config["reload_style_on_change"])
 
