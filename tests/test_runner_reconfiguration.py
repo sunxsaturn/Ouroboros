@@ -32,6 +32,8 @@ class PhysicalRunnerReconfigurationTests(unittest.TestCase):
             'cd "$RUNNER_DIR"',
             './svc.sh install "$RUNNER_USER"',
             'encoding="utf-8-sig"',
+            'data.get("gitHubUrl", "")',
+            'data.get("serverUrl", "")',
             'NoNewPrivileges=true',
             'PrivateDevices=true',
             'PrivateTmp=true',
