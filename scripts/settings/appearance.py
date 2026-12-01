@@ -396,14 +396,12 @@ def _write_waybar_fallback_palette(palette_mode: str, root: Path, state: dict[st
     # Once Waybar Studio preferences exist, the selected Waybar theme owns
     # this stylesheet. System mode follows the global palette; explicit Light
     # or Dark remains an intentional Waybar-only override.
-    config_root_value = os.environ.get("XDG_CONFIG_HOME")
-    config_root = Path(config_root_value) if config_root_value else _home() / ".config"
-    waybar_state = config_root / "arch-hyprland-desktop" / "waybar.json"
+    waybar_state = _safe_user_path(_config_home() / "arch-hyprland-desktop" / "waybar.json")
     if waybar_state.is_symlink():
         raise AppearanceError("Refusing a symlinked Waybar Studio preference file.")
     if waybar_state.is_file():
+        from . import waybar as waybar_settings
         try:
-            from . import waybar as waybar_settings
             preferences = waybar_settings.load_preferences(
                 fonts=waybar_settings.available_fonts(),
                 nerd_font=waybar_settings.available_nerd_font(),
