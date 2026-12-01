@@ -52,6 +52,45 @@ class WallpaperEngineTests(unittest.TestCase):
             with self.assertRaises(engine.WallpaperError): engine._apply_one(image,prefs,self.home,now=1000,runner=runner)
         self.assertEqual(calls[0][:4],["systemctl","--user","start","arch-hyprland-awww.service"])
         self.assertEqual(calls[1][:2],["awww","img"]); self.assertFalse(engine.preferences_path(self.home).exists())
+    def test_due_timer_changes_wallpaper_and_its_accent_palette_together(self):
+        first = self.folder / "01-red.png"
+        second = self.folder / "02-blue.png"
+        first.write_bytes(b"red image placeholder")
+        second.write_bytes(b"blue image placeholder")
+        preferences = dict(
+            engine.defaults(),
+            folder=str(self.folder),
+            current=str(first),
+            active=True,
+            interval_seconds=900,
+            next_change=900,
+        )
+        engine.save_preferences(preferences, self.home)
+        old_palette = engine.palette_from_pixels([(200, 30, 50)] * 10, "dark", str(first))
+        engine._write(
+            engine.palette_path(self.home),
+            (json.dumps(old_palette, sort_keys=True) + "\\n").encode(),
+        )
+        next_palette = engine.palette_from_pixels([(30, 80, 220)] * 10, "dark", str(second))
+        calls = []
+        def runner(argv):
+            calls.append(argv)
+        with patch.object(engine, "extract_palette", return_value=next_palette), \\
+             patch.object(engine.waybar_settings, "apply_wallpaper_palette") as apply_palette:
+            changed = engine.tick(self.home, now=900, runner=runner)
+        self.assertTrue(changed)
+        saved = engine.load_preferences(self.home)
+        self.assertEqual(saved["current"], str(second))
+        self.assertEqual(saved["next_change"], 1800)
+        self.assertEqual(saved["interval_seconds"], 900)
+        saved_palette = engine.load_palette(self.home)
+        self.assertEqual(saved_palette["accent"], next_palette["accent"])
+        self.assertNotEqual(saved_palette["accent"], old_palette["accent"])
+        apply_palette.assert_called_once_with(next_palette, home=self.home)
+        image_calls = [call for call in calls if call[0] == "awww"]
+        self.assertEqual(len(image_calls), 1)
+        self.assertEqual(image_calls[0][-1], str(second))
+
     def test_paused_or_not_due_timer_is_noop(self):
         prefs=dict(engine.defaults(),folder=str(self.folder),active=False,next_change=100)
         engine.save_preferences(prefs,self.home); self.assertFalse(engine.tick(self.home,now=200))

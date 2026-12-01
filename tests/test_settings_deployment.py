@@ -76,7 +76,11 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertTrue((wallpaper_bundle / "app.py").is_file())
             wallpaper_entry = home / ".local/share/applications/org.archhyprland.Wallpaper.desktop"
             self.assertTrue(wallpaper_entry.is_file())
-            self.assertIn("Arch Hyprland Wallpaper", wallpaper_entry.read_text(encoding="utf-8"))
+            wallpaper_text = wallpaper_entry.read_text(encoding="utf-8")
+            self.assertIn("Arch Hyprland Wallpaper", wallpaper_text)
+            self.assertEqual(wallpaper_text.splitlines()[0], "[Desktop Entry]")
+            self.assertIn("Exec=", wallpaper_text)
+            self.assertIn("Categories=Settings;DesktopSettings;", wallpaper_text)
             units = home / ".config/systemd/user"
             self.assertTrue((units / "arch-hyprland-awww.service").is_file())
             self.assertTrue((units / "arch-hyprland-wallpaper.service").is_file())

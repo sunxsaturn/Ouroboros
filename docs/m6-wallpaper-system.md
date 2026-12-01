@@ -1,6 +1,6 @@
 # M6 — Local Wallpaper App, Rotation and Dynamic Desktop Palette
 
-**Status:** Alpha.88 implements the first local Wallpaper application and rotation slice: manual folder selection, interval/order controls, pause/resume, previous/next, a user-level timer, awww application and deterministic safe accent extraction. The interval selector now activates the custom-minute field when selected, saves visible controls before starting/pausing, and clears the preview safely when no current image exists. Exact-head Physical CI and live Wayland/GTK acceptance remain pending; synchronization beyond Waybar remains open.
+**Status:** Alpha.89 implements the first local Wallpaper application and rotation slice: manual folder selection, interval/order controls, pause/resume, previous/next, a user-level timer, awww application and deterministic safe accent extraction. The interval selector now activates the custom-minute field when selected, saves visible controls before starting/pausing, and clears the preview safely when no current image exists. Exact-head Physical CI and live Wayland/GTK acceptance remain pending; synchronization beyond Waybar remains open.
 
 ## Product direction
 
@@ -91,10 +91,10 @@ The separate GTK4 Wallpaper application is deployed from the same installer bund
 - Choose 5, 10, 15, 30 or 60-minute presets, or a custom interval from 5 minutes to 24 hours.
 - Choose sequential or random order. Random mode avoids immediately repeating the current image when more than one image exists.
 - Start/pause rotation; apply Next and Previous manually; show the current image, selected folder and image count.
-- A user-level systemd timer checks the schedule once per minute. The one-shot service rotates only when active and due. The awww daemon is a separate user service started when a wallpaper is applied.
+- A user-level systemd timer checks the persisted due time every 15 seconds (1-second timer accuracy). The one-shot service rotates only when active and when the selected interval has elapsed, so the schedule is not reset by the polling frequency. The awww daemon is a separate user service started when a wallpaper is applied.
 - The engine uses the installed awww CLI with a bounded fade transition and crop scaling. It does not restart Waybar, Hyprland or audio services.
 - Palette extraction uses GdkPixbuf downsampling and deterministic RGB/HSV ranking. Yellow, orange and brown hues are rejected; the violet/blue fallback is used when the image has no eligible accent.
-- Palette tokens are saved in user-local state. Waybar consumes validated tokens and reloads its own stylesheet; subsequent Waybar Apply operations preserve those accents.
+- Every scheduled or manual wallpaper change extracts a new palette from the incoming image, writes the shared user-local palette tokens, updates the active Waybar stylesheet and requests a Waybar-only reload. The timer path is integration-tested to verify the next image and its new accent are committed together; subsequent Waybar Apply operations preserve those accents.
 - Images are never copied, renamed, modified or downloaded. An unavailable folder is paused safely; no alternate folder is selected. The protected `/mnt/storage` path is rejected before scanning.
 
 This is the M6 foundation, not complete palette synchronization. GTK/Qt/Fuzzel/SwayNC/Hyprland consumers, visual accessibility and live rotation acceptance on the physical Wayland session remain open.
@@ -106,7 +106,7 @@ This is the M6 foundation, not complete palette synchronization. GTK/Qt/Fuzzel/S
 - [x] Protected /mnt/storage paths are rejected before traversal.
 - [x] Interval presets and custom interval persist in user-local preferences.
 - [x] Pause/resume, next/previous and random/sequential modes are implemented.
-- [ ] Random mode avoids immediately repeating the same image when possible.
+- [x] Random mode avoids immediately repeating the same image when possible.
 - [ ] Wallpaper changes work on the physical Wayland session.
 - [ ] Folder unmount/missing file/decode failure is handled safely.
 - [x] Palette extraction is deterministic and independently tested.

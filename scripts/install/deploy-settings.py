@@ -246,14 +246,14 @@ def deploy(project_root: Path, home: Path) -> dict[str, Path]:
     wallpaper_app = current / "scripts/wallpaper/app.py"
     wallpaper_entry = _safe_path(home / Path(".local/share/applications/org.archhyprland.Wallpaper.desktop"), home)
     wallpaper_desktop = (
-        "[Desktop Entry]\\n"
-        "Version=1.0\\n"
-        "Type=Application\\n"
-        "Name=Arch Hyprland Wallpaper\\n"
-        "Comment=Local wallpaper folders, rotation and dynamic accents\\n"
-        f"Exec={_desktop_quote(sys.executable)} {_desktop_quote(str(wallpaper_app))}\\n"
-        "Terminal=false\\nStartupNotify=true\\nCategories=Settings;DesktopSettings;\\n"
-        "Icon=preferences-desktop-wallpaper\\nStartupWMClass=org.archhyprland.Wallpaper\\n"
+        "[Desktop Entry]\n"
+        "Version=1.0\n"
+        "Type=Application\n"
+        "Name=Arch Hyprland Wallpaper\n"
+        "Comment=Local wallpaper folders, rotation and dynamic accents\n"
+        f"Exec={_desktop_quote(sys.executable)} {_desktop_quote(str(wallpaper_app))}\n"
+        "Terminal=false\nStartupNotify=true\nCategories=Settings;DesktopSettings;\n"
+        "Icon=preferences-desktop-wallpaper\nStartupWMClass=org.archhyprland.Wallpaper\n"
     )
     backup = _atomic_write(wallpaper_entry, wallpaper_desktop.encode("utf-8"), home)
     if backup:

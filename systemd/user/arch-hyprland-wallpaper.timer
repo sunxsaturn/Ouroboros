@@ -2,9 +2,9 @@
 Description=Check the local wallpaper rotation schedule
 
 [Timer]
-OnStartupSec=1min
-OnUnitActiveSec=1min
-AccuracySec=15s
+OnStartupSec=15s
+OnUnitActiveSec=15s
+AccuracySec=1s
 Unit=arch-hyprland-wallpaper.service
 
 [Install]
