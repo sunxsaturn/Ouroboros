@@ -334,9 +334,6 @@ class SettingsApplication:
         for key in ("thickness", "spacing", "font_size"):
             if key in controls:
                 controls[key].set_value(float(preferences[key]))
-        for key in ("show_cpu", "show_memory", "show_tray"):
-            if key in controls:
-                controls[key].set_active(bool(preferences[key]))
 
     def _read_waybar_controls(self):
         controls = self.waybar_controls
