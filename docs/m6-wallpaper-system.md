@@ -79,7 +79,7 @@ Wallpaper colors control accents and coordinated styling; the global System/Ligh
 - No root privileges, privileged daemon, system-wide timer or AUR package.
 - Rotation service reads only the explicitly configured folder list.
 - Validate paths and reject symlinks or any path resolving inside /mnt/storage.
-- Use a last-known-good wallpaper and palette when a rotation fails.
+- Use a last-known-good wallpaper and palette when a rotation fails. If wallpaper or palette publication fails, restore the previous wallpaper, semantic palette tokens and rotation state; report any rollback failure explicitly.
 - A crash, logout or missing mount must not cause a busy loop or repeated notifications.
 
 ## Alpha.87 — local folder rotation and safe palette foundation
@@ -111,11 +111,13 @@ This is the M6 foundation, not complete palette synchronization. GTK/Qt/Fuzzel/S
 - [x] Pause/resume, next/previous and random/sequential modes are implemented.
 - [x] Random mode avoids immediately repeating the same image when possible.
 - [ ] Wallpaper changes work on the physical Wayland session.
+- [x] Palette/state publication failures attempt to restore the previous wallpaper and palette; rollback errors are surfaced.
 - [x] Missing/unmounted folders persistently pause rotation without silently resuming; missing image files are skipped during candidate selection.
 - [x] Palette extraction is deterministic and independently tested.
 - [x] Prohibited accent hues are excluded/fallback logic works.
 - [x] GTK, Qt, Waybar, Fuzzel, SwayNC and Hyprland palette consumers have generated wallpaper-token integrations.
 - [ ] Physical live-session reload and cross-application visual acceptance is complete.
+- [x] Physical CI reports whether a live Wayland/Hyprland session is available without changing desktop state.
 - [ ] Light/Dark mode stays selected when the wallpaper changes.
 - [x] Wallpaper images are never downloaded or modified by the app.
 

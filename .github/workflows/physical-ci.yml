@@ -90,3 +90,6 @@ jobs:
 
       - name: Verify current physical Arch host package/source baseline (read-only)
         run: python scripts/ci/host_m1_acceptance.py
+
+      - name: Report live Wallpaper acceptance readiness without changing the desktop
+        run: python scripts/ci/check_wallpaper_live_session.py
