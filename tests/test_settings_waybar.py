@@ -29,6 +29,8 @@ class WaybarSettingsTests(unittest.TestCase):
         self.style_path = self.waybar_home / "style.css"
         self.config_path.write_bytes((ROOT / "config/waybar/config.jsonc").read_bytes())
         self.style_path.write_text("/* user stylesheet */\n", encoding="utf-8")
+        (self.waybar_home / "style-light.css").write_bytes((ROOT / "config/waybar/themes/light.css").read_bytes())
+        (self.waybar_home / "style-dark.css").write_bytes((ROOT / "config/waybar/themes/dark.css").read_bytes())
         self.env = patch.dict(os.environ, {
             "HOME": str(self.home),
             "XDG_CONFIG_HOME": str(self.config_home),
@@ -167,6 +169,7 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(saved["position"], "bottom")
         self.assertEqual(saved["height"], 40)
         self.assertEqual(saved["spacing"], 5)
+        self.assertEqual(saved["on-sigusr2"], "reload")
         self.assertEqual(saved["modules-right"], ["memory", "custom/audio", "custom/example"])
         self.assertEqual(saved["custom/example"]["format"], "Safe status")
         css = self.style_path.read_text(encoding="utf-8")
@@ -176,9 +179,41 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(json.loads(state.read_text(encoding="utf-8"))["font_size"], 15)
         self.assertEqual(stat.S_IMODE(state.stat().st_mode), 0o600)
         self.assertTrue(result["reloaded"])
+        light_style = (self.waybar_home / "style-light.css").read_text(encoding="utf-8")
+        dark_style = (self.waybar_home / "style-dark.css").read_text(encoding="utf-8")
+        self.assertIn("rgba(244, 247, 253", light_style)
+        self.assertIn("rgba(10, 14, 27", dark_style)
+        self.assertIn("font-size: 15px;", light_style)
+        self.assertIn("font-size: 15px;", dark_style)
         backups = list(self.waybar_home.glob("*.backup.*"))
-        self.assertEqual(len(backups), 2)
+        self.assertEqual(len(backups), 4)
         self.assertIn(original_style, [path.read_text(encoding="utf-8") for path in backups])
+
+    def test_system_theme_generates_both_palette_variants_and_active_fallback(self):
+        preferences = self.preferences(theme="system", font_size=16)
+        with patch.object(waybar, "_resolved_theme", return_value="dark"):
+            with patch.object(waybar.os, "geteuid", return_value=1000), patch.object(
+                waybar, "request_reload", return_value=True
+            ):
+                waybar.apply_settings(
+                    preferences, root=ROOT, home=self.home,
+                    fonts=FONTS, nerd_font=NERD_FONT,
+                )
+        active = self.style_path.read_text(encoding="utf-8")
+        light = (self.waybar_home / "style-light.css").read_text(encoding="utf-8")
+        dark = (self.waybar_home / "style-dark.css").read_text(encoding="utf-8")
+        self.assertIn("rgba(10, 14, 27", active)
+        self.assertIn("rgba(244, 247, 253", light)
+        self.assertIn("rgba(10, 14, 27", dark)
+        for stylesheet in (active, light, dark):
+            self.assertIn("font-size: 16px;", stylesheet)
+
+    def test_explicit_theme_overrides_both_system_variants_consistently(self):
+        self.apply(self.preferences(theme="light"))
+        light = (self.waybar_home / "style-light.css").read_bytes()
+        dark = (self.waybar_home / "style-dark.css").read_bytes()
+        self.assertEqual(light, dark)
+        self.assertIn(b"rgba(244, 247, 253", light)
 
     def test_apply_side_position_persists_and_requests_reload(self):
         self.apply(self.preferences(position="right", thickness=32))
