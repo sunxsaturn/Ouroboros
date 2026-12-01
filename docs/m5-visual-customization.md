@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.100 adds four curated Waybar layout presets (Balanced, Compact, Metrics, Minimal) and four managed-module ordering profiles inside Settings, with schema-3 preference migration. Exact-head Physical CI **#432 passed on commit 22f75fe1ab6dc20f38a8cfe1d90409000783c5fa** with **331 automated tests**, application preflight, shell validation, disposable-home journal checks, installer dry-runs and read-only workstation verification. The live-session probe reports `session_not_exported`; graphical acceptance remains pending.
+**Status:** Alpha.105 adds a persistent custom module sequence to Waybar Studio. Users can move managed modules earlier/later within their existing left/center/right group; hidden modules cannot be reordered, and unmanaged custom modules retain their original zone and order. Preference schema 5 migrates schema 1–4 safely. Exact-head Physical CI is pending.
 
 ## Product direction
 
@@ -31,9 +31,9 @@ A complete Waybar customization page, not just an audio switcher:
 - Configure height, spacing, module padding, corner treatment and typography.
 - Choose icon styles (for example, Nerd Font symbols, Font Awesome where installed, or text/minimal glyph presentation).
 - Choose from a curated list of installed fonts and configure font size.
-- Configure the fixed project's supported modules: visibility, one of four curated order profiles, grouping and presentation. Preserve the baseline status and safety modules.
+- Configure the fixed project's supported modules: visibility, one of four curated order profiles or a custom sequence, grouping and presentation. Preserve the baseline status and safety modules.
 - Apply Balanced, Compact, Metrics-focused or Minimal layout presets as starting points; presets preserve theme, typography, clock format and icon choices.
-- Module order applies within each left/center/right group; unmanaged custom modules retain their original relative order after the managed modules.
+- Manually move managed modules earlier/later within their current left/center/right group using keyboard-accessible controls. Hidden modules cannot be reordered; unmanaged custom modules retain their original zone and relative order after managed modules.
 - Configure clock format and useful module details without accepting arbitrary shell commands.
 - Preview the selected style before applying it.
 - Restore the project default Waybar layout with one explicit action.
@@ -123,6 +123,20 @@ The current branch contains the first foundations:
 This remains a partial Settings experience. The initial Waybar Studio core editor is now implemented as described in Alpha.83, but the complete theme gallery/layout presets and advanced module editor are not finished. The modular Hyprland profile editor, broader font/icon catalog, notification synchronization and Updates page remain to be built. Automated Physical CI passed, while fresh live GUI acceptance of the latest Settings/Waybar interface remains outstanding.
 
 
+## Alpha.105 — custom Waybar module ordering
+
+Waybar Studio now persists an explicit ordering of all six supported managed modules. The existing four ordering profiles remain available as starting points; selecting a profile loads its sequence, while custom order enables per-module Move earlier/Move later controls.
+
+- Reordering is limited to the module's current visible group (left, center or right); it never moves a module between groups.
+- Hidden optional modules cannot be reordered until made visible.
+- The in-app preview renders the exact selected sequence before Apply.
+- Unmanaged custom modules remain in their original group and relative order after the managed modules.
+- Preference schema 5 records the custom sequence. Existing schema 1–4 preferences migrate without losing their previous ordering profile.
+- The renderer validates that the sequence contains every supported managed module exactly once. Invalid, duplicate or unknown entries are rejected before any user file is changed.
+- Apply retains the existing multi-file staging, private preference file, dated backups, rollback and reload behavior.
+
+This uses explicit keyboard-accessible ordering controls rather than a mouse-only drag interaction.
+
 ## Alpha.83 — Waybar Studio core editor
 
 The Waybar Settings page now provides a real, bounded editor rather than a placeholder:
@@ -197,7 +211,8 @@ The system should use shared tokens rather than separately hardcoding each app's
 - [ ] System/Light/Dark survives logout/reboot and the portal publishes the selected preference.
 - [ ] GTK3/4, Qt5/6, Electron/Chromium, Flatpak and browser representatives are tested in both modes.
 - [x] Core Waybar Studio controls support panel position/thickness/spacing, module placement (left/center/right), optional CPU/memory/tray visibility, curated 12h/24h clock formats, installed-font selection, font size, text/Nerd Font mode when available, module padding, corner radius, in-app preview, apply and restore defaults.
-- [ ] Full Waybar theme gallery/layout presets, drag-to-reorder within module groups, additional icon/font catalog, padding and corner controls can be changed and restored.
+- [x] Waybar module order can be customized within each visible group through accessible Move earlier/Move later controls; presets remain available and unmanaged custom modules are preserved.
+- [ ] Full Waybar theme gallery, expanded icon/font catalog and additional curated layout templates can be changed and restored.
 - [ ] Audio input/output selector is tested on the physical H510-PRO and any other available devices.
 - [ ] Optional audio level meter and output/microphone mute controls are implemented and tested.
 - [x] Hyprland Studio core editor provides bounded Dwindle/Master, gaps, border, rounding and opacity controls with preview, transactional module deployment and active-value verification.

@@ -58,6 +58,8 @@ class SettingsApplication:
         self.waybar_fonts = list(waybar.available_fonts())
         self.waybar_nerd_font = waybar.available_nerd_font()
         self.waybar_controls = {}
+        self.waybar_module_sequence = list(waybar.default_preferences()["module_sequence"])
+        self.waybar_sequence_status = None
         self.waybar_preview = None
         self.waybar_preview_css = None
         self.waybar_load_error = ""
@@ -301,7 +303,7 @@ class SettingsApplication:
             }[key]), 0, row_index, 1, 1)
             module_grid.attach(control, 1, row_index, 1, 1)
         self.waybar_controls["module_order"] = Gtk.DropDown.new_from_strings([
-            "Project order", "Audio first", "Metrics first", "Tray first"
+            "Project order", "Audio first", "Metrics first", "Tray first", "Custom order"
         ])
         self.waybar_controls["module_order"].set_hexpand(True)
         order_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -310,6 +312,30 @@ class SettingsApplication:
         module_grid.attach(order_row, 0, len(module_options), 2, 1)
         modules.append(module_grid)
         page.append(modules)
+
+        custom_order = self._card(
+            "Custom module order",
+            "Move a module earlier or later within its current left, center or right group. These keyboard-accessible controls never move modules between groups.",
+        )
+        order_editor = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.waybar_controls["sequence_module"] = Gtk.DropDown.new_from_strings([
+            "Workspaces", "Clock", "CPU usage", "Memory usage", "Audio selector", "System tray"
+        ])
+        self.waybar_controls["sequence_module"].set_hexpand(True)
+        order_editor.append(self.waybar_controls["sequence_module"])
+        order_editor.append(self._button(
+            "Move earlier", lambda *_args: self.move_waybar_module(-1)
+        ))
+        order_editor.append(self._button(
+            "Move later", lambda *_args: self.move_waybar_module(1)
+        ))
+        custom_order.append(order_editor)
+        self.waybar_sequence_status = self._label(
+            "Choose a module, move it within its group, preview, then Apply.",
+            css_class="settings-status",
+        )
+        custom_order.append(self.waybar_sequence_status)
+        page.append(custom_order)
 
         clock_card = self._card(
             "Clock format",
@@ -363,7 +389,8 @@ class SettingsApplication:
         for key, mapping in selections.items():
             if key in controls:
                 controls[key].set_selected(mapping.get(str(preferences[key]), 0))
-        order_choices = ("project", "audio_first", "metrics_first", "tray_first")
+        order_choices = ("project", "audio_first", "metrics_first", "tray_first", "custom")
+        self.waybar_module_sequence = list(preferences["module_sequence"])
         if "module_order" in controls:
             controls["module_order"].set_selected(order_choices.index(preferences["module_order"]))
         placement_choices = {
@@ -416,10 +443,15 @@ class SettingsApplication:
             "tray": ("left", "center", "right", "hidden"),
         }
         order_index = controls["module_order"].get_selected()
-        order_choices = ("project", "audio_first", "metrics_first", "tray_first")
+        order_choices = ("project", "audio_first", "metrics_first", "tray_first", "custom")
         if order_index < 0 or order_index >= len(order_choices):
             raise waybar.WaybarSettingsError("Choose a valid order for the supported modules.")
         values["module_order"] = order_choices[order_index]
+        values["module_sequence"] = (
+            list(self.waybar_module_sequence)
+            if values["module_order"] == "custom"
+            else list(waybar.MODULE_ORDER_PRESETS[values["module_order"]])
+        )
         values["module_positions"] = {}
         for key, options in choices.items():
             index = controls[f"module_{key}"].get_selected()
@@ -432,7 +464,35 @@ class SettingsApplication:
             nerd_font=self.waybar_nerd_font,
         )
 
-    def apply_waybar_layout_preset(self, *_args):
+    def move_waybar_module(self, direction):
+        try:
+            preferences = self._read_waybar_controls()
+            selected = self.waybar_controls["sequence_module"].get_selected()
+            if selected < 0 or selected >= len(waybar.MODULE_KEYS):
+                raise waybar.WaybarSettingsError("Choose a module to reorder.")
+            key = waybar.MODULE_KEYS[selected]
+            moved = waybar.move_module(
+                preferences["module_sequence"],
+                preferences["module_positions"],
+                key,
+                direction,
+            )
+            if moved == preferences["module_sequence"]:
+                position = "beginning" if direction < 0 else "end"
+                self._update_status(f"{key.replace('_', ' ').title()} is already at the {position} of its group.")
+                return
+            self.waybar_module_sequence = moved
+            self.waybar_controls["module_order"].set_selected(4)
+            self.preview_waybar()
+            zone = preferences["module_positions"][key]
+            self.waybar_sequence_status.set_text(
+                f"{key.replace('_', ' ').title()} moved within the {zone} group. Preview the result, then Apply."
+            )
+            self._update_status("Custom Waybar module order updated in the preview; the running panel is unchanged until Apply.")
+        except (waybar.WaybarSettingsError, OSError, ValueError) as exc:
+            self._update_status(f"Could not reorder the Waybar module: {exc}")
+
+    def apply_waybar_layout_preset(self, *_args):    def apply_waybar_layout_preset(self, *_args):
         preset_names = ("balanced", "compact", "metrics", "minimal")
         index = self.waybar_preset_selector.get_selected()
         if index < 0 or index >= len(preset_names):
@@ -484,7 +544,7 @@ class SettingsApplication:
             "tray": ("Tray", "tray"),
         }
         groups = {"left": [], "center": [], "right": []}
-        for key in waybar.MODULE_ORDER_PRESETS[preferences["module_order"]]:
+        for key in preferences["module_sequence"]:
             zone = preferences["module_positions"][key]
             if zone != "hidden":
                 groups[zone].append(module_labels[key])

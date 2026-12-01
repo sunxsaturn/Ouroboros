@@ -69,6 +69,7 @@ def default_preferences() -> dict[str, object]:
         "module_padding": 10,
         "corner_radius": 8,
         "module_order": "project",
+        "module_sequence": list(MODULE_ORDER_PRESETS["project"]),
         "module_positions": {
             "workspaces": "left",
             "clock": "center",
@@ -113,6 +114,7 @@ def apply_layout_preset(name: str, current: object | None = None) -> dict[str, o
     selected = presets[name]
     for key in ("thickness", "spacing", "module_padding", "corner_radius", "module_order"):
         value[key] = selected[key]
+    value["module_sequence"] = list(MODULE_ORDER_PRESETS[selected["module_order"]])
     positions.update(selected["positions"])
     value["module_positions"] = positions
     return value
@@ -200,8 +202,15 @@ def normalize_preferences(
     icon_style = value.get("icon_style")
     clock_format = value.get("clock_format")
     module_positions = value.get("module_positions")
-    if value.get("module_order") not in MODULE_ORDER_PRESETS:
+    if value.get("module_order") not in (*MODULE_ORDER_PRESETS, "custom"):
         raise WaybarSettingsError("Choose a supported module order preset.")
+    module_sequence = value.get("module_sequence")
+    if (
+        not isinstance(module_sequence, list)
+        or len(module_sequence) != len(MODULE_KEYS)
+        or set(module_sequence) != set(MODULE_KEYS)
+    ):
+        raise WaybarSettingsError("Custom module order must contain every supported module exactly once.")
     if theme not in THEMES:
         raise WaybarSettingsError("Theme must be System, Light or Dark.")
     if position not in POSITIONS:
@@ -224,6 +233,7 @@ def normalize_preferences(
             raise WaybarSettingsError(f"Choose a valid location for the {key} module.")
         normalized_positions[key] = zone
     normalized["module_positions"] = normalized_positions
+    normalized["module_sequence"] = list(module_sequence)
     for name, minimum, maximum in (
         ("thickness", 24, 80),
         ("spacing", 0, 32),
@@ -239,6 +249,43 @@ def normalize_preferences(
     return normalized
 
 
+def move_module(
+    sequence: object,
+    positions: object,
+    module_key: str,
+    direction: int,
+) -> list[str]:
+    """Move a managed module one step within its current visible group."""
+    if (
+        not isinstance(sequence, list)
+        or len(sequence) != len(MODULE_KEYS)
+        or set(sequence) != set(MODULE_KEYS)
+    ):
+        raise WaybarSettingsError("Custom module order is invalid.")
+    if not isinstance(positions, dict) or set(positions) != set(MODULE_KEYS):
+        raise WaybarSettingsError("Module placement is invalid.")
+    if module_key not in MODULE_KEYS:
+        raise WaybarSettingsError("Choose a supported module to reorder.")
+    if direction not in (-1, 1):
+        raise WaybarSettingsError("Choose Move earlier or Move later.")
+    zone = positions[module_key]
+    if zone == "hidden":
+        raise WaybarSettingsError("Hidden modules cannot be reordered; make the module visible first.")
+    if zone not in MODULE_ZONES:
+        raise WaybarSettingsError("The selected module has an invalid group.")
+    group = [key for key in sequence if positions[key] == zone]
+    current = group.index(module_key)
+    target = current + direction
+    if target < 0 or target >= len(group):
+        return list(sequence)
+    result = list(sequence)
+    first = result.index(group[current])
+    second = result.index(group[target])
+    result[first], result[second] = result[second], result[first]
+    return result
+
+
+def _home_path(home: Path | None = None):
 def _home_path(home: Path | None = None) -> Path:
     try:
         value = home if home is not None else Path.home()
@@ -313,7 +360,7 @@ def load_preferences(
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise WaybarSettingsError("Saved Waybar preferences are invalid; no settings were changed.") from exc
-    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3, 4}:
+    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3, 4, 5}:
         raise WaybarSettingsError("Saved Waybar preferences use an unsupported schema.")
     payload = {key: item for key, item in value.items() if key != "schema"}
     if value.get("schema") == 1:
@@ -330,9 +377,14 @@ def load_preferences(
             "tray": "right" if payload.get("show_tray", True) else "hidden",
         }
         payload = legacy
-    elif value.get("schema") in {2, 3}:
+    elif value.get("schema") in {2, 3, 4}:
         migrated = default_preferences()
         migrated.update(payload)
+        if "module_sequence" not in payload:
+            previous_order = str(payload.get("module_order", "project"))
+            migrated["module_sequence"] = list(
+                MODULE_ORDER_PRESETS.get(previous_order, MODULE_ORDER_PRESETS["project"])
+            )
         payload = migrated
     return normalize_preferences(payload, fonts, nerd_font)
 
@@ -518,6 +570,16 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
         if positions[key] not in allowed:
             raise WaybarSettingsError(f"Choose a valid location for the {key} module.")
     managed_ids = set(MODULE_IDS.values())
+    sequence = preferences.get("module_sequence")
+    order = preferences.get("module_order", "project")
+    if (
+        not isinstance(sequence, list)
+        or len(sequence) != len(MODULE_KEYS)
+        or set(sequence) != set(MODULE_KEYS)
+    ):
+        raise WaybarSettingsError("Custom module order must contain every supported module exactly once.")
+    if order not in (*MODULE_ORDER_PRESETS, "custom"):
+        raise WaybarSettingsError("Choose a supported module order preset.")
     # Keep project-supported modules in the requested zones. Unmanaged modules
     # retain their original zone and relative order, and follow managed entries.
     for section, zone in zip(sections, MODULE_ZONES):
@@ -525,11 +587,8 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
             item for item in original_sections[section]
             if item not in managed_ids
         ]
-        order = preferences.get("module_order", "project")
-        if order not in MODULE_ORDER_PRESETS:
-            raise WaybarSettingsError("Choose a supported module order preset.")
         managed = [
-            MODULE_IDS[key] for key in MODULE_ORDER_PRESETS[str(order)]
+            MODULE_IDS[key] for key in sequence
             if positions[key] == zone
         ]
         result[section] = managed + unmanaged
@@ -740,7 +799,7 @@ def apply_settings(
         raise WaybarSettingsError("Waybar settings could not be rendered safely.") from exc
     style_light_path = style_path.with_name("style-light.css")
     style_dark_path = style_path.with_name("style-dark.css")
-    state = {"schema": 4, **preferences}
+    state = {"schema": 5, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups = _publish(
         {

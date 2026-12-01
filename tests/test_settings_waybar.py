@@ -76,6 +76,7 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(value["module_padding"], 10)
         self.assertEqual(value["corner_radius"], 8)
         self.assertEqual(value["module_order"], "project")
+        self.assertEqual(value["module_sequence"], list(waybar.MODULE_ORDER_PRESETS["project"]))
 
     def test_rejects_arbitrary_values_and_out_of_range_numbers(self):
         value = self.preferences()
@@ -153,11 +154,19 @@ class WaybarSettingsTests(unittest.TestCase):
         config["modules-right"].append("custom/example")
         positions = dict(waybar.default_preferences()["module_positions"])
         audio_first = waybar._update_config(
-            config, self.preferences(module_positions=positions, module_order="audio_first")
+            config, self.preferences(
+                module_positions=positions,
+                module_order="audio_first",
+                module_sequence=list(waybar.MODULE_ORDER_PRESETS["audio_first"]),
+            )
         )
         self.assertEqual(audio_first["modules-right"], ["custom/audio", "cpu", "memory", "tray", "custom/example"])
         metrics_first = waybar._update_config(
-            config, self.preferences(module_positions=positions, module_order="metrics_first")
+            config, self.preferences(
+                module_positions=positions,
+                module_order="metrics_first",
+                module_sequence=list(waybar.MODULE_ORDER_PRESETS["metrics_first"]),
+            )
         )
         self.assertEqual(metrics_first["modules-right"], ["cpu", "memory", "custom/audio", "tray", "custom/example"])
 
@@ -166,6 +175,7 @@ class WaybarSettingsTests(unittest.TestCase):
         compact = waybar.apply_layout_preset("compact", original)
         self.assertEqual(compact["thickness"], 30)
         self.assertEqual(compact["module_order"], "audio_first")
+        self.assertEqual(compact["module_sequence"], list(waybar.MODULE_ORDER_PRESETS["audio_first"]))
         self.assertEqual(compact["module_positions"]["cpu"], "hidden")
         self.assertEqual(compact["module_positions"]["memory"], "hidden")
         self.assertEqual(compact["theme"], "dark")
@@ -175,7 +185,66 @@ class WaybarSettingsTests(unittest.TestCase):
         with self.assertRaises(waybar.WaybarSettingsError):
             waybar.apply_layout_preset("shell", original)
 
-    def test_clock_format_uses_only_curated_format_strings(self):
+    def test_custom_module_order_is_rendered_within_each_group(self):
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["custom/example"] = {"format": "Safe status"}
+        config["modules-right"].append("custom/example")
+        sequence = ["workspaces", "clock", "audio", "memory", "cpu", "tray"]
+        result = waybar._update_config(
+            config,
+            self.preferences(module_order="custom", module_sequence=sequence),
+        )
+        self.assertEqual(
+            result["modules-right"],
+            ["custom/audio", "memory", "cpu", "tray", "custom/example"],
+        )
+        self.assertEqual(result["modules-left"], ["hyprland/workspaces"])
+        self.assertEqual(result["modules-center"], ["clock"])
+
+    def test_manual_module_reorder_stays_inside_its_current_group(self):
+        preferences = waybar.default_preferences()
+        moved = waybar.move_module(
+            preferences["module_sequence"],
+            preferences["module_positions"],
+            "audio",
+            -1,
+        )
+        self.assertEqual(moved, ["workspaces", "clock", "cpu", "audio", "memory", "tray"])
+        unchanged = waybar.move_module(moved, preferences["module_positions"], "clock", 1)
+        self.assertEqual(unchanged, moved)
+        hidden = dict(preferences["module_positions"], cpu="hidden")
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.move_module(moved, hidden, "cpu", -1)
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.move_module(moved, preferences["module_positions"], "audio", 0)
+
+    def test_invalid_manual_module_sequences_are_rejected(self):
+        sequences = (
+            ["workspaces", "clock", "cpu", "memory", "audio", "audio"],
+            ["workspaces", "clock", "cpu", "memory", "audio"],
+            ["workspaces", "clock", "cpu", "memory", "audio", "unknown"],
+        )
+        for sequence in sequences:
+            with self.subTest(sequence=sequence):
+                with self.assertRaises(waybar.WaybarSettingsError):
+                    waybar.normalize_preferences(
+                        self.preferences(module_sequence=sequence),
+                        fonts=FONTS,
+                        nerd_font=NERD_FONT,
+                    )
+
+    def test_schema_four_preferences_migrate_existing_order_profile(self):
+        state_dir = self.config_home / "arch-hyprland-desktop"
+        state_dir.mkdir(parents=True, exist_ok=True)
+        legacy = self.preferences(module_order="metrics_first")
+        legacy.pop("module_sequence")
+        (state_dir / "waybar.json").write_text(
+            json.dumps({"schema": 4, **legacy}), encoding="utf-8"
+        )
+        loaded = waybar.load_preferences(home=self.home, fonts=FONTS, nerd_font=NERD_FONT)
+        self.assertEqual(loaded["module_sequence"], list(waybar.MODULE_ORDER_PRESETS["metrics_first"]))
+
+    def test_clock_format_uses_only_curated_format_strings(self):    def test_clock_format_uses_only_curated_format_strings(self):
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
         result = waybar._update_config(config, self.preferences(clock_format="standard_12"))
         self.assertEqual(result["clock"]["format"], "{:%a %d %b  %I:%M %p}")
@@ -281,7 +350,7 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertIn("font-size: 15px;", css)
         state = self.config_home / "arch-hyprland-desktop" / "waybar.json"
         saved_state = json.loads(state.read_text(encoding="utf-8"))
-        self.assertEqual(saved_state["schema"], 4)
+        self.assertEqual(saved_state["schema"], 5)
         self.assertEqual(saved_state["font_size"], 15)
         self.assertEqual(saved_state["clock_format"], "compact_24")
         self.assertEqual(saved_state["module_padding"], 12)
@@ -411,10 +480,12 @@ class WaybarSettingsTests(unittest.TestCase):
         state_dir.mkdir(parents=True, exist_ok=True)
         legacy = self.preferences(font_size=18)
         legacy.pop("module_order")
+        legacy.pop("module_sequence")
         (state_dir / "waybar.json").write_text(json.dumps({"schema": 3, **legacy}), encoding="utf-8")
         loaded = waybar.load_preferences(home=self.home, fonts=FONTS, nerd_font=NERD_FONT)
         self.assertEqual(loaded["font_size"], 18)
         self.assertEqual(loaded["module_order"], "project")
+        self.assertEqual(loaded["module_sequence"], list(waybar.MODULE_ORDER_PRESETS["project"]))
         self.assertEqual(loaded["module_positions"]["clock"], "center")
 
     def test_wallpaper_surface_tokens_follow_the_selected_waybar_theme(self):
