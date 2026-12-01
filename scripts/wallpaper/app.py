@@ -2,6 +2,7 @@
 """GTK4 local Wallpaper folder and rotation application."""
 from __future__ import annotations
 import sys
+from datetime import datetime
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"))
@@ -20,7 +21,7 @@ class WallpaperApplication:
         self.Gio,self.Gtk=_gtk()
         self.app=self.Gtk.Application(application_id="org.archhyprland.Wallpaper",flags=self.Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.prefs=engine.load_preferences(); self.window=None; self.chooser=None
-        self.folder_label=self.count_label=self.picture=self.palette_label=self.status=None
+        self.folder_label=self.count_label=self.picture=self.palette_label=self.schedule_label=self.status=None
         self.interval=self.custom=self.order=self.toggle=None
         self.app.connect("activate",self.activate)
     def label(self,text,title=False):
@@ -42,10 +43,15 @@ class WallpaperApplication:
         source.append(self.label("Image folder",True)); self.folder_label=self.label("")
         source.append(self.folder_label); source.append(self.button("Choose folder…",self.choose_folder))
         source.append(self.button("Rescan folder",self.rescan)); self.count_label=self.label("")
-        source.append(self.count_label); root.append(source)
+        source.append(self.count_label)
+        folder_actions=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=8)
+        folder_actions.append(self.button("Clear folder",self.clear_folder))
+        source.append(folder_actions)
+        root.append(source)
         root.append(self.label("Current wallpaper",True))
         self.picture=Gtk.Picture(); self.picture.set_can_shrink(True); self.picture.set_size_request(-1,250); root.append(self.picture)
         self.palette_label=self.label("Wallpaper palette: not generated yet."); root.append(self.palette_label)
+        self.schedule_label=self.label("Next change: not scheduled"); root.append(self.schedule_label)
         grid=Gtk.Grid(column_spacing=14,row_spacing=9); grid.set_hexpand(True)
         self.interval=Gtk.DropDown.new_from_strings(["5 minutes","10 minutes","15 minutes","30 minutes","1 hour","Custom"])
         self.custom=Gtk.SpinButton.new_with_range(5,1440,5)
@@ -69,9 +75,26 @@ class WallpaperApplication:
         self.custom.set_sensitive(self.interval.get_selected()==5)
         self.order.set_selected(0 if self.prefs["order"]=="sequential" else 1)
         self.toggle.set_label("Pause rotation" if self.prefs["active"] else "Start rotation")
+        self.update_schedule_label()
+    def update_schedule_label(self):
+        due=int(self.prefs.get("next_change",0))
+        if self.prefs.get("active") and due:
+            when=datetime.fromtimestamp(due).astimezone()
+            self.schedule_label.set_text("Next change: " + when.strftime("%a %d %b, %H:%M"))
+        elif self.prefs.get("last_error"):
+            self.schedule_label.set_text("Rotation paused: " + str(self.prefs["last_error"]))
+        elif self.prefs.get("folder"):
+            self.schedule_label.set_text("Next change: paused")
+        else:
+            self.schedule_label.set_text("Next change: not scheduled")
     def refresh(self):
         folder=str(self.prefs["folder"]); self.folder_label.set_text(folder or "No folder selected")
-        if not folder: self.images=[]; self.count_label.set_text("Choose a folder to scan local images."); return
+        if not folder:
+            self.images=[]
+            self.count_label.set_text("Choose a folder to scan local images.")
+            self.picture.set_file(None)
+            self.update_schedule_label()
+            return
         try:
             self.images=engine.scan_folder(folder); self.count_label.set_text(f"{len(self.images)} supported image file(s) in this folder.")
             current=str(self.prefs["current"])
@@ -83,6 +106,7 @@ class WallpaperApplication:
                 if palette else "Wallpaper palette: not generated yet.")
         except (engine.WallpaperError,OSError) as exc:
             self.images=[]; self.count_label.set_text(str(exc)); self.status_text(str(exc))
+            self.update_schedule_label()
     def choose_folder(self,*_args):
         Gtk=self.Gtk; chooser=Gtk.FileChooserNative.new("Choose wallpaper folder",self.window,Gtk.FileChooserAction.SELECT_FOLDER,"Select folder","Cancel")
         chooser.connect("response",self.folder_response); self.chooser=chooser; chooser.show()
@@ -95,7 +119,16 @@ class WallpaperApplication:
                 self.prefs=engine.save_preferences(prefs); self.refresh(); self.status_text("Folder selected. Images were not changed.")
             except engine.WallpaperError as exc: self.status_text(str(exc))
         chooser.destroy(); self.chooser=None
+    def clear_folder(self,*_args):
+        try:
+            self.prefs=engine.clear_folder()
+            self.load_controls()
+            self.refresh()
+            self.status_text("Folder cleared and rotation paused. The current desktop wallpaper remains displayed.")
+        except (engine.WallpaperError,OSError) as exc:
+            self.status_text(f"Could not clear folder: {exc}")
     def rescan(self,*_args):
+        self.prefs=engine.load_preferences()
         self.refresh(); self.status_text(f"Folder scan complete: {len(self.images)} image file(s).")
     def _control_preferences(self):
         values=(300,600,900,1800,3600); index=self.interval.get_selected()
@@ -107,6 +140,7 @@ class WallpaperApplication:
         try:
             self.prefs=engine.save_preferences(prefs)
             if self.prefs["active"]: self.prefs=engine.set_rotation_active(True)
+            self.update_schedule_label()
             self.status_text("Wallpaper settings saved.")
         except (engine.WallpaperError,OSError) as exc: self.status_text(f"Could not save: {exc}")
     def rotate(self,direction):

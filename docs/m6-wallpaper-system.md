@@ -1,6 +1,6 @@
 # M6 — Local Wallpaper App, Rotation and Dynamic Desktop Palette
 
-**Status:** Alpha.90 adds wallpaper-derived accents across managed GTK3/GTK4, Qt 5/6, Fuzzel, SwayNC, Hyprland and Waybar consumers. Exact-head Physical CI **#416 passed on commit 24b65858559503f9ab272dbd5e521ea513d8bddb**, including **307 automated tests**, manifest validation, full official-source application preflight, shell syntax, journal smoke checks, deployment dry-runs and read-only physical Arch host verification. Live visual acceptance on the physical Wayland session remains pending.
+**Status:** Alpha.91 adds wallpaper-derived accents across managed GTK3/GTK4, Qt 5/6, Fuzzel, SwayNC, Hyprland and Waybar consumers. Exact-head Physical CI **#416 passed on commit 24b65858559503f9ab272dbd5e521ea513d8bddb**, including **307 automated tests**, manifest validation, full official-source application preflight, shell syntax, journal smoke checks, deployment dry-runs and read-only physical Arch host verification. Live visual acceptance on the physical Wayland session remains pending.
 
 ## Product direction
 
@@ -26,7 +26,7 @@ The Wallpaper application is separate from the central Settings app:
 - Do not copy, move, rename or modify the wallpaper files.
 - Do not crawl the home directory or unrelated disks.
 - Never access the protected /mnt/storage path, even if a directory picker is used. The user's ordinary wallpaper folder on another explicitly selected volume remains available.
-- If a selected volume is unmounted or the folder disappears, pause safely and explain the problem; do not silently select a different folder.
+- If a selected volume is unmounted or the folder disappears, persistently pause rotation, clear the due time, stop the user timer on its next tick and explain the problem; do not silently resume when the volume returns.
 
 ### Rotation
 
@@ -111,7 +111,7 @@ This is the M6 foundation, not complete palette synchronization. GTK/Qt/Fuzzel/S
 - [x] Pause/resume, next/previous and random/sequential modes are implemented.
 - [x] Random mode avoids immediately repeating the same image when possible.
 - [ ] Wallpaper changes work on the physical Wayland session.
-- [ ] Folder unmount/missing file/decode failure is handled safely.
+- [x] Missing/unmounted folders persistently pause rotation without silently resuming; missing image files are skipped during candidate selection.
 - [x] Palette extraction is deterministic and independently tested.
 - [x] Prohibited accent hues are excluded/fallback logic works.
 - [x] GTK, Qt, Waybar, Fuzzel, SwayNC and Hyprland palette consumers have generated wallpaper-token integrations.

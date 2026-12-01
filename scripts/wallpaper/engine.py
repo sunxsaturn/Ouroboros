@@ -90,9 +90,38 @@ def load_preferences(home=None):
     try: p=normalize(json.loads(raw.decode("utf-8")))
     except (UnicodeError,json.JSONDecodeError) as exc: raise WallpaperError("Saved Wallpaper preferences are invalid.") from exc
     if p["folder"]:
-        try: validate_folder(p["folder"])
-        except WallpaperError as exc: p["active"]=False; p["last_error"]=str(exc)
+        try:
+            validate_folder(p["folder"])
+        except WallpaperError as exc:
+            # Persist the pause so remounting the volume cannot silently resume rotation.
+            p["active"] = False
+            p["next_change"] = 0
+            p["last_error"] = f"Rotation paused: {exc}"
+            _write(
+                preferences_path(home),
+                (json.dumps(p, indent=2, sort_keys=True) + "\\n").encode("utf-8"),
+            )
     return p
+
+def clear_folder(home=None):
+    """Remove the selected source and pause scheduling without changing the current desktop image."""
+    prefs = load_preferences(home)
+    prefs.update({
+        "folder": "",
+        "current": "",
+        "history": [],
+        "active": False,
+        "next_change": 0,
+        "last_error": "",
+    })
+    saved = save_preferences(prefs, home)
+    try:
+        _run(["systemctl", "--user", "disable", "--now", "arch-hyprland-wallpaper.timer"])
+    except WallpaperError:
+        # No active timer is a valid idempotent clear operation.
+        pass
+    return saved
+
 
 def validate_folder(value):
     p=Path(value).expanduser()
@@ -279,7 +308,13 @@ def set_rotation_active(active,home=None):
 
 def tick(home=None,now=None,runner=None):
     prefs=load_preferences(home)
-    if not prefs["active"]: return False
+    if not prefs["active"]:
+        if str(prefs.get("last_error", "")).startswith("Rotation paused:"):
+            try:
+                _run(["systemctl", "--user", "disable", "--now", "arch-hyprland-wallpaper.timer"])
+            except WallpaperError:
+                pass
+        return False
     ts=int(time.time() if now is None else now)
     if ts<int(prefs["next_change"]) or not os.environ.get("WAYLAND_DISPLAY") or not os.environ.get("XDG_RUNTIME_DIR"): return False
     try:

@@ -98,6 +98,45 @@ class WallpaperEngineTests(unittest.TestCase):
         self.assertEqual(len(image_calls), 1)
         self.assertEqual(image_calls[0][-1], str(second))
 
+    def test_unavailable_folder_persistently_pauses_rotation(self):
+        preferences = dict(
+            engine.defaults(),
+            folder=str(self.folder),
+            active=True,
+            next_change=900,
+            current=str(self.folder / "current.png"),
+        )
+        engine.save_preferences(preferences, self.home)
+        unavailable = self.home / "Wallpapers-offline"
+        self.folder.rename(unavailable)
+        paused = engine.load_preferences(self.home)
+        self.assertFalse(paused["active"])
+        self.assertEqual(paused["next_change"], 0)
+        self.assertIn("Rotation paused:", paused["last_error"])
+        import json
+        saved = json.loads(engine.preferences_path(self.home).read_text(encoding="utf-8"))
+        self.assertFalse(saved["active"])
+        self.assertEqual(saved["next_change"], 0)
+
+    def test_clear_folder_removes_source_and_pauses_timer(self):
+        preferences = dict(
+            engine.defaults(),
+            folder=str(self.folder),
+            active=True,
+            next_change=900,
+            current=str(self.folder / "current.png"),
+            history=[str(self.folder / "previous.png")],
+        )
+        engine.save_preferences(preferences, self.home)
+        with patch.object(engine, "_run") as run:
+            cleared = engine.clear_folder(self.home)
+        self.assertEqual(cleared["folder"], "")
+        self.assertFalse(cleared["active"])
+        self.assertEqual(cleared["next_change"], 0)
+        self.assertEqual(cleared["current"], "")
+        self.assertEqual(cleared["history"], [])
+        run.assert_called_once_with(["systemctl", "--user", "disable", "--now", "arch-hyprland-wallpaper.timer"])
+
     def test_paused_or_not_due_timer_is_noop(self):
         prefs=dict(engine.defaults(),folder=str(self.folder),active=False,next_change=100)
         engine.save_preferences(prefs,self.home); self.assertFalse(engine.tick(self.home,now=200))
