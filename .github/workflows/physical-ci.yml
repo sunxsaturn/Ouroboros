@@ -52,7 +52,7 @@ jobs:
         run: python scripts/install/install_applications.py --dry-run --flatpak-will-be-installed
 
       - name: Validate shell syntax
-        run: bash -n install.sh scripts/install/*.sh scripts/ci/reconfigure-physical-runner.sh
+        run: bash -n install.sh scripts/install/*.sh scripts/ci/reconfigure-physical-runner.sh scripts/ci/complete-physical-runner-service.sh
 
 
       - name: Exercise project-update journal CLI in a disposable home
