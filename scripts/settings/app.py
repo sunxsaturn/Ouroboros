@@ -651,7 +651,7 @@ class SettingsApplication:
     def apply_hyprland(self, *_args):
         try:
             preferences = self._read_hyprland_controls()
-            hyprland.apply_settings(preferences, root=ROOT)
+            hyprland.apply_settings(preferences)
             self.hyprland_preferences = preferences
             self._update_status(
                 "Hyprland Studio applied. The compositor reloaded and every selected option was verified."
