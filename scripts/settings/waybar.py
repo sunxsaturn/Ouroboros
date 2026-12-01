@@ -474,10 +474,14 @@ def _resolved_theme(theme: str) -> str:
 
 
 def _wallpaper_palette_css(palette: object, theme_mode: str | None = None) -> str:
+    """Render all Waybar accent colors from the active wallpaper, never a fixed hue."""
     if not isinstance(palette, dict) or palette.get("schema") != 1:
         return ""
     theme_mode = theme_mode or str(palette.get("mode", "dark"))
     if theme_mode not in {"light", "dark"}:
+        return ""
+    fallback_used = palette.get("fallback_used", False)
+    if not isinstance(fallback_used, bool):
         return ""
     colors = {}
     for field in ("accent", "secondary"):
@@ -485,45 +489,77 @@ def _wallpaper_palette_css(palette: object, theme_mode: str | None = None) -> st
         if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
             return ""
         colors[field] = value
+
     def rgb(value: str) -> tuple[int, int, int]:
         return tuple(int(value[index:index + 2], 16) for index in (1, 3, 5))
+
     def luminance(value: tuple[int, int, int]) -> float:
         channels = []
         for channel in value:
             normalized = channel / 255
             channels.append(normalized / 12.92 if normalized <= 0.04045 else ((normalized + 0.055) / 1.055) ** 2.4)
         return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
     def contrast(first: tuple[int, int, int], second: tuple[int, int, int]) -> float:
         high, low = sorted((luminance(first), luminance(second)), reverse=True)
         return (high + 0.05) / (low + 0.05)
+
     def blend(first: tuple[int, int, int], second: tuple[int, int, int], amount: float) -> tuple[int, int, int]:
         return tuple(round(left * (1 - amount) + right * amount) for left, right in zip(first, second))
+
     def hex_color(value: tuple[int, int, int]) -> str:
         return "#{:02x}{:02x}{:02x}".format(*value)
+
     accent = rgb(colors["accent"])
     secondary = rgb(colors["secondary"])
     for candidate in (accent, secondary):
         hue, saturation, brightness = colorsys.rgb_to_hsv(*(channel / 255 for channel in candidate))
         degrees = hue * 360
-        if 15 <= degrees < 75 or saturation < 0.24 or brightness < 0.22 or brightness > 0.96:
+        if brightness < 0.22 or brightness > 0.96:
             return ""
-    background = (10, 14, 27) if theme_mode == "dark" else (244, 247, 253)
-    foreground = (237, 241, 255) if theme_mode == "dark" else (24, 34, 56)
-    surface = blend(background, accent, 0.12)
-    border = blend(background, accent, 0.48)
-    focus = accent if contrast(accent, background) >= 3.0 else blend(accent, foreground, 0.30)
-    colors.update({"surface_tint": hex_color(surface), "border": hex_color(border), "focus": hex_color(focus)})
-    return (
-        "\n/* Wallpaper-derived accents; the active light/dark surfaces remain authoritative. */\n"
-        f"#workspaces button.focused {{ background: {colors['surface_tint']}; border-bottom-color: {colors['focus']}; }}\n"
-        f"#workspaces button:hover {{ background: {colors['surface_tint']}; }}\n"
-        f"#clock, #custom-audio {{ color: {colors['accent']}; }}\n"
-        f"#clock, #mpris, #custom-audio, #custom-notifications, #network, #bluetooth {{ color: {colors['accent']}; }}\n"
-        f"#cpu, #memory, #temperature, #disk {{ color: {colors['secondary']}; }}\n"
-        f"#custom-audio {{ border: 1px solid {colors['border']}; }}\n"
-        f"tooltip {{ border-color: {colors['border']}; }}\n"
-    )
+        if saturation >= 0.24:
+            if 15 <= degrees < 75:
+                return ""
+        elif not fallback_used:
+            return ""
+    if fallback_used and any(max(color) - min(color) > 5 for color in (accent, secondary)):
+        return ""
 
+    background = (12, 12, 12) if theme_mode == "dark" else (246, 246, 246)
+    foreground = (242, 242, 242) if theme_mode == "dark" else (18, 18, 18)
+    nearblack = (8, 8, 8)
+    surface = blend(background, accent, 0.14)
+    border = blend(background, accent, 0.56)
+    focus = accent if contrast(accent, background) >= 3.0 else blend(accent, foreground, 0.34)
+
+    def readable_text(color: tuple[int, int, int]) -> str:
+        if contrast(color, surface) >= 4.5:
+            return hex_color(color)
+        for step in range(1, 101):
+            adjusted = blend(color, foreground, step / 100)
+            if contrast(adjusted, surface) >= 4.5:
+                return hex_color(adjusted)
+        return hex_color(foreground)
+
+    accent_text = readable_text(accent)
+    secondary_text = readable_text(secondary)
+    accent_foreground = hex_color(
+        (255, 255, 255) if contrast((255, 255, 255), surface) >= contrast(nearblack, surface) else nearblack
+    )
+    return (
+        "\n/* Active wallpaper palette: every chromatic Waybar accent comes from this image. */\n"
+        f"#workspaces {{ background: {hex_color(surface)}; border-color: {hex_color(border)}; }}\n"
+        f"#workspaces button.focused {{ color: {accent_foreground}; background: {hex_color(surface)}; border-color: {hex_color(border)}; border-bottom-color: {hex_color(focus)}; }}\n"
+        f"#workspaces button:hover {{ background: {hex_color(surface)}; border-color: {hex_color(border)}; }}\n"
+        f"#custom-launcher {{ color: {accent_text}; background: {hex_color(surface)}; border-color: {hex_color(border)}; }}\n"
+        f"#window, #clock, #mpris, #custom-audio, #custom-notifications {{ color: {accent_text}; border-color: {hex_color(border)}; }}\n"
+        f"#cpu, #memory, #temperature, #disk, #network, #bluetooth, #language {{ color: {secondary_text}; border-color: {hex_color(border)}; }}\n"
+        f"#custom-audio {{ background: {hex_color(surface)}; }}\n"
+        f"#idle_inhibitor.activated {{ color: {accent_text}; background: {hex_color(surface)}; border-color: {hex_color(border)}; }}\n"
+        f"#temperature.critical, #custom-audio.audio-warning, #custom-audio.audio-error {{ color: {accent_text}; border-color: {hex_color(border)}; }}\n"
+        f"#tray {{ border-color: {hex_color(border)}; }}\n"
+        f"tooltip {{ border-color: {hex_color(border)}; }}\n"
+    )
 
 def load_wallpaper_palette(home: Path | None = None) -> dict[str, object] | None:
     current_home = _home_path(home)

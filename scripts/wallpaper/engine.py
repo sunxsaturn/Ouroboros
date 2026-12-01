@@ -9,7 +9,6 @@ if str(SCRIPT_ROOT) not in sys.path: sys.path.insert(0,str(SCRIPT_ROOT))
 from settings import appearance, waybar as waybar_settings  # noqa: E402
 PROTECTED=Path("/mnt/storage")
 EXTENSIONS={".png",".jpg",".jpeg",".webp",".avif",".gif"}
-DEFAULT_ACCENT="#7567d6"; DEFAULT_SECONDARY="#4f78c9"
 FIELDS={"folder","interval_seconds","order","active","current","next_change","history","last_error"}
 
 class WallpaperError(RuntimeError): pass
@@ -171,10 +170,11 @@ def _family(h):
 
 def palette_from_pixels(pixels,mode="dark",source=""):
     if mode not in {"dark","light"}: mode="dark"
-    hist={}
+    hist={}; all_pixels=[]
     for pixel in pixels:
         if len(pixel)!=3: continue
         rgb=tuple(max(0,min(255,int(c))) for c in pixel)
+        all_pixels.append(rgb)
         h,s,v=colorsys.rgb_to_hsv(*(c/255 for c in rgb))
         # Hues from 15° to 75° (orange/yellow/brown) are prohibited.
         if s<.24 or v<.22 or v>.96 or _family(h*360) is None: continue
@@ -182,10 +182,27 @@ def palette_from_pixels(pixels,mode="dark",source=""):
         b[0]+=1; b[1]+=rgb[0]; b[2]+=rgb[1]; b[3]+=rgb[2]
     ranked=sorted(hist.items(),key=lambda pair:(-pair[1][0],pair[0])); colors=[]
     for _key,b in ranked[:2]: colors.append(tuple(round(b[i]/b[0]) for i in (1,2,3)))
-    fallback=not colors; accent=colors[0] if colors else _rgb(DEFAULT_ACCENT)
-    secondary=colors[1] if len(colors)>1 else _rgb(DEFAULT_SECONDARY)
-    bg=(10,14,27) if mode=="dark" else (244,247,253); fg=(237,241,255) if mode=="dark" else (24,34,56)
-    white=(255,255,255); nearblack=(11,16,32)
+    fallback=not colors
+    bg=(12,12,12) if mode=="dark" else (246,246,246)
+    fg=(242,242,242) if mode=="dark" else (18,18,18)
+    white=(255,255,255); nearblack=(8,8,8)
+    if colors:
+        accent=colors[0]
+        # A lone eligible wallpaper color supplies both accent roles; no
+        # unrelated theme hue is injected when the image has one accent.
+        secondary=colors[1] if len(colors)>1 else accent
+    else:
+        # When a wallpaper has no eligible chromatic accent, derive a neutral
+        # grayscale accent from that image's own average luminance.
+        mean_luminance=(sum(_lum(pixel) for pixel in all_pixels)/len(all_pixels)) if all_pixels else .5
+        if mode=="dark":
+            shade=round(120+64*mean_luminance)
+            secondary_shade=min(196,shade+8)
+        else:
+            shade=round(72+56*mean_luminance)
+            secondary_shade=max(56,shade-8)
+        accent=(shade,shade,shade)
+        secondary=(secondary_shade,secondary_shade,secondary_shade)
     text=white if _contrast(accent,white)>=_contrast(accent,nearblack) else nearblack
     focus=accent if _contrast(accent,bg)>=3 else _blend(accent,fg,.3)
     return {"schema":1,"source":source,"mode":mode,"accent":_hex(accent),"secondary":_hex(secondary),

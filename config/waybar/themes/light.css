@@ -1,4 +1,4 @@
-/* Arch Hyprland Desktop — Porcelain Glass. Original project styling; no yellow, orange or brown. */
+/* Arch Hyprland Desktop — monochrome light surface. Wallpaper supplies all accent color. */
 * {
   border: none;
   border-radius: 0;
@@ -8,19 +8,19 @@
   min-height: 0;
 }
 window#waybar {
-  background: rgba(244, 247, 253, 0.97);
-  color: #182238;
-  border-bottom: 1px solid #c8d2e6;
+  background: rgba(246, 246, 246, 0.97);
+  color: #181818;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.13);
 }
 #workspaces {
-  background: rgba(220, 229, 247, 0.78);
-  border: 1px solid #cbd5e9;
+  background: rgba(0, 0, 0, 0.035);
+  border: 1px solid rgba(0, 0, 0, 0.10);
   border-radius: 13px;
   margin: 4px 4px;
   padding: 2px 4px;
 }
 #workspaces button {
-  color: #475675;
+  color: #555555;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 9px;
@@ -29,81 +29,52 @@ window#waybar {
   margin: 0 2px;
 }
 #workspaces button.focused {
-  color: #20284c;
-  background: #d5def1;
-  border-color: #b7c4df;
-  border-bottom: 2px solid #6257ad;
+  color: #111111;
+  background: rgba(0, 0, 0, 0.075);
+  border-color: rgba(0, 0, 0, 0.16);
+  border-bottom: 2px solid #111111;
 }
 #workspaces button.active {
-  color: #20284c;
-  background: #d5def1;
+  color: #111111;
+  background: rgba(0, 0, 0, 0.075);
 }
 #workspaces button:hover {
-  color: #17213c;
-  background: #e1e8f6;
+  color: #111111;
+  background: rgba(0, 0, 0, 0.06);
 }
 #custom-launcher {
-  color: #5147a8;
-  background: rgba(98, 87, 173, 0.11);
-  border: 1px solid rgba(98, 87, 173, 0.24);
+  color: #181818;
+  background: rgba(0, 0, 0, 0.035);
+  border: 1px solid rgba(0, 0, 0, 0.12);
   border-radius: 12px;
   padding: 0 13px;
   margin: 4px 4px;
 }
 #window {
-  color: #31456d;
+  color: #363636;
   background: transparent;
   padding: 0 10px;
 }
 #clock, #mpris, #cpu, #memory, #temperature, #disk, #network,
 #bluetooth, #custom-audio, #custom-notifications, #language,
 #idle_inhibitor, #tray {
-  border: 1px solid rgba(91, 109, 148, 0.20);
+  color: #303030;
+  border: 1px solid rgba(0, 0, 0, 0.10);
   border-radius: 11px;
-  background: rgba(232, 237, 248, 0.92);
+  background: rgba(0, 0, 0, 0.035);
   padding: 0 10px;
   margin: 4px 2px;
 }
-#clock {
-  color: #202b46;
-  background: rgba(220, 229, 247, 0.94);
-  border-color: #bcc9e2;
-  font-weight: 700;
-}
-#mpris { color: #6759b8; }
-#cpu, #memory, #temperature, #disk { color: #285aa9; }
-#network, #bluetooth, #language { color: #3e7184; }
-#custom-audio {
-  color: #51458f;
-  background: rgba(231, 233, 250, 0.96);
-  border-color: #c7c8e9;
-  font-size: 15px;
-}
-#custom-audio.audio-warning { color: #9c244c; }
-#custom-audio.audio-error {
-  color: #9c244c;
-  background: #f4e4ef;
-  border-color: #dfb8cc;
-}
-#custom-notifications, #idle_inhibitor { color: #6759b8; }
-#idle_inhibitor.activated {
-  color: #237450;
-  background: #e0f1e9;
-  border-color: #a8d4bd;
-}
-#tray {
-  background: rgba(224, 231, 244, 0.94);
-  padding: 0 9px;
-}
-#temperature.critical {
-  color: #9c244c;
-  background: #f4e4ef;
-  border-color: #dfb8cc;
-}
+#clock { color: #111111; font-weight: 700; }
+#custom-audio { color: #181818; font-size: 15px; }
+#custom-audio.audio-warning, #custom-audio.audio-error { color: #181818; }
+#idle_inhibitor.activated { color: #111111; }
+#tray { background: rgba(0, 0, 0, 0.025); padding: 0 9px; }
+#temperature.critical { color: #111111; }
 tooltip {
   background: #ffffff;
-  color: #182238;
-  border: 1px solid #9ba9c5;
+  color: #181818;
+  border: 1px solid rgba(0, 0, 0, 0.20);
   border-radius: 10px;
   padding: 7px 10px;
 }
