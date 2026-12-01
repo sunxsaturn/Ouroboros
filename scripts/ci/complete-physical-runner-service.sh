@@ -64,7 +64,7 @@ print(str(data.get("gitHubUrl", "")) + "\t" + str(data.get("agentName", "")))
 PY
 )" || fail "could not read the registered runner metadata."
 IFS=$'\t' read -r CONFIG_GITHUB_URL CONFIG_AGENT_NAME <<< "$CONFIG_INFO"
-[[ "$CONFIG_SERVER_URL" == "$REPO_URL" ]] || fail "registered runner belongs to a different repository."
+[[ "$CONFIG_GITHUB_URL" == "$REPO_URL" ]] || fail "registered runner belongs to a different repository."
 [[ "$CONFIG_AGENT_NAME" == "$RUNNER_NAME" ]] || fail "registered runner name does not match this host."
 
 info "Verifying the existing GitHub registration without creating a new token."
