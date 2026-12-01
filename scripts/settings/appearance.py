@@ -392,10 +392,37 @@ def _write_waybar_fallback_palette(palette_mode: str, root: Path, state: dict[st
     path = _user_files()["waybar"]
     record = _file_record(state, "waybar")
     _ensure_managed_file_unchanged(path, record)
-    source = root / "config" / "waybar" / "themes" / f"{palette_mode}.css"
-    if not source.is_file() or source.is_symlink():
-        raise AppearanceError("The matching Waybar fallback palette is missing or unsafe.")
-    data = source.read_bytes()
+
+    # Once Waybar Studio preferences exist, the selected Waybar theme owns
+    # this stylesheet. System mode follows the global palette; explicit Light
+    # or Dark remains an intentional Waybar-only override.
+    config_root_value = os.environ.get("XDG_CONFIG_HOME")
+    config_root = Path(config_root_value) if config_root_value else _home() / ".config"
+    waybar_state = config_root / "arch-hyprland-desktop" / "waybar.json"
+    if waybar_state.is_symlink():
+        raise AppearanceError("Refusing a symlinked Waybar Studio preference file.")
+    if waybar_state.is_file():
+        try:
+            from . import waybar as waybar_settings
+            preferences = waybar_settings.load_preferences(
+                fonts=waybar_settings.available_fonts(),
+                nerd_font=waybar_settings.available_nerd_font(),
+            )
+            selected_theme = str(preferences["theme"])
+            resolved_theme = palette_mode if selected_theme == "system" else selected_theme
+            data = waybar_settings.render_style(
+                preferences,
+                resolved_theme,
+                root,
+                waybar_settings.available_nerd_font(),
+            )
+        except (OSError, ValueError, waybar_settings.WaybarSettingsError) as exc:
+            raise AppearanceError(f"Could not synchronize the saved Waybar theme: {exc}") from exc
+    else:
+        source = root / "config" / "waybar" / "themes" / f"{palette_mode}.css"
+        if not source.is_file() or source.is_symlink():
+            raise AppearanceError("The matching Waybar fallback palette is missing or unsafe.")
+        data = source.read_bytes()
     _atomic_write(path, data, 0o600)
     record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
 
