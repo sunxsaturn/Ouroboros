@@ -126,15 +126,17 @@ The Waybar Settings page now provides a real, bounded editor rather than a place
 - Select bar placement at the top, bottom, left or right. Thickness maps to the Waybar height for horizontal bars and width for vertical bars.
 - Adjust inter-module spacing, select an installed font from a curated fontconfig-backed list and set font size.
 - Select text icons or Nerd Font CPU/memory glyphs only when a supported Symbols Nerd Font is installed.
-- Toggle CPU, memory and system tray modules. Workspaces, clock and the project audio selector are preserved as required modules.
+- Place workspaces, clock, CPU, memory, audio selector and system tray in the left, center or right group. CPU, memory and tray can also be hidden. Workspaces, clock and audio remain required and cannot be disabled.
+- Choose among curated 12-hour, 24-hour, compact 24-hour and long 24-hour clock formats; arbitrary format strings are not accepted.
+- Existing Alpha.83 schema-1 preferences migrate to schema 2 on read, preserving theme, geometry, typography, icon style and the prior optional-module visibility.
 - Preview a compact bar sample inside Settings before applying. The sample is intentionally not a live Waybar overlay.
 - Apply validated settings or restore project defaults. The controller stores user preferences under the user's XDG config directory, validates the supported project JSON configuration, preserves unknown module entries, and refuses JSONC comments/unsupported hand-edited syntax instead of rewriting them.
 - Config, active stylesheet, light/dark stylesheets and preference state are staged and published together. Existing regular files receive dated backups; failed publication rolls back already-published files. Apply asks an existing Waybar process to reload with SIGUSR2 and never restarts PipeWire/WirePlumber or moves streams.
 - A saved Waybar-specific Light/Dark override survives changes to the global Appearance page. Follow-system mode updates its active stylesheet while preserving typography and optional module settings.
 
-The supported position values and light/dark stylesheet names follow Waybar's configuration and styling interface. The current editor is deliberately a core slice: custom module ordering, additional presets, icon/font catalog expansion, padding/corner controls and multi-layout templates remain subsequent work. The entire Waybar page is therefore not yet declared complete.
+The supported position values and light/dark stylesheet names follow Waybar's configuration and styling interface. The current editor is deliberately a core slice: drag-to-reorder within a group, additional layout presets, icon/font catalog expansion, padding/corner controls and multi-layout templates remain subsequent work. The entire Waybar page is therefore not yet declared complete.
 
-The Settings deployment bundle now includes `scripts/settings/waybar.py`. Unit coverage validates preference schema/ranges, font and icon availability gates, required modules, preservation of unmanaged entries, horizontal/vertical placement, coordinated theme variants, user backups, protected-path rejection, no-overwrite behavior on unsupported JSONC input and rollback after a partial multi-file publication.
+The Settings deployment bundle now includes `scripts/settings/waybar.py`. Unit coverage validates preference schema/ranges, font and icon availability gates, required module placement, duplicate-module rejection, curated clock formats, schema migration, preservation of unmanaged entries, horizontal/vertical placement, coordinated theme variants, user backups, protected-path rejection, no-overwrite behavior on unsupported JSONC input and rollback after a partial multi-file publication.
 
 ## Delivery sequence
 
@@ -161,8 +163,8 @@ The system should use shared tokens rather than separately hardcoding each app's
 - [ ] Settings app has a stable sidebar/navigation and sections for Appearance, Waybar, Hyprland, Audio, Notifications and Updates.
 - [ ] System/Light/Dark survives logout/reboot and the portal publishes the selected preference.
 - [ ] GTK3/4, Qt5/6, Electron/Chromium, Flatpak and browser representatives are tested in both modes.
-- [x] Core Waybar Studio controls support position, thickness, spacing, installed-font selection, font size, optional CPU/memory/tray visibility, text/Nerd Font mode when available, in-app preview, apply and restore defaults.
-- [ ] Full Waybar theme gallery/layout presets, advanced module ordering, additional icon/font catalog, padding and corner controls can be changed and restored.
+- [x] Core Waybar Studio controls support panel position/thickness/spacing, module placement (left/center/right), optional CPU/memory/tray visibility, curated 12h/24h clock formats, installed-font selection, font size, text/Nerd Font mode when available, in-app preview, apply and restore defaults.
+- [ ] Full Waybar theme gallery/layout presets, drag-to-reorder within module groups, additional icon/font catalog, padding and corner controls can be changed and restored.
 - [ ] Audio input/output selector is tested on the physical H510-PRO and any other available devices.
 - [ ] Optional audio level meter and output/microphone mute controls are implemented and tested.
 - [ ] Hyprland modular configuration generator, validation, transaction and rollback pass physical testing.
