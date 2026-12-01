@@ -27,6 +27,7 @@ class SettingsConfigurationTests(unittest.TestCase):
             "scripts/settings/navigation.py",
             "scripts/settings/appearance.py",
             "scripts/settings/audio.py",
+            "scripts/settings/hyprland.py",
         ):
             source = (ROOT / relative).read_text(encoding="utf-8")
             with self.subTest(path=relative):
@@ -52,6 +53,8 @@ class SettingsConfigurationTests(unittest.TestCase):
     def test_hyprland_exports_qt_platform_theme_fallbacks(self):
         config = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
         self.assertIn('hl.env("QT_QPA_PLATFORMTHEME", "qt5ct:qt6ct")', config)
+        self.assertIn('pcall(require, "arch-hyprland-desktop.studio")', config)
+        self.assertIn('"scripts/settings/hyprland.py"', (ROOT / "scripts/install/deploy-settings.py").read_text(encoding="utf-8"))
 
     def test_unified_installer_previews_and_deploys_settings(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")

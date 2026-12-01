@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from settings import appearance, audio, navigation, waybar  # noqa: E402
+from settings import appearance, audio, hyprland, navigation, waybar  # noqa: E402
 
 
 CSS = """
@@ -61,6 +61,10 @@ class SettingsApplication:
         self.waybar_preview = None
         self.waybar_preview_css = None
         self.waybar_load_error = ""
+        self.hyprland_controls = {}
+        self.hyprland_preview = None
+        self.hyprland_preview_css = None
+        self.hyprland_load_error = ""
         try:
             if self.waybar_fonts:
                 self.waybar_preferences = waybar.load_preferences(
@@ -73,6 +77,11 @@ class SettingsApplication:
         except waybar.WaybarSettingsError as exc:
             self.waybar_preferences = waybar.default_preferences()
             self.waybar_load_error = str(exc)
+        try:
+            self.hyprland_preferences = hyprland.load_preferences()
+        except hyprland.HyprlandSettingsError as exc:
+            self.hyprland_preferences = hyprland.default_preferences()
+            self.hyprland_load_error = str(exc)
         self.app.connect("activate", self.activate)
 
     def _display(self):
@@ -497,6 +506,165 @@ class SettingsApplication:
         self.preview_waybar()
         self.apply_waybar()
 
+    def _build_hyprland_page(self):
+        Gtk = self.Gtk
+        page = self._page_shell(
+            "Hyprland Studio",
+            "Adjust core window layout and appearance using bounded settings. Preview is local to this window; Apply writes a managed Lua module and verifies the active values after reload.",
+        )
+        layout = self._card(
+            "Window layout",
+            "Choose the tiling model and tune the spacing between windows and screen edges.",
+        )
+        grid = Gtk.Grid(column_spacing=16, row_spacing=10)
+        grid.set_hexpand(True)
+        self.hyprland_controls["layout"] = Gtk.DropDown.new_from_strings(["Dwindle", "Master"])
+        specs = (
+            ("Layout", "layout"),
+            ("Inner gaps", "gaps_in"),
+            ("Outer gaps", "gaps_out"),
+            ("Border width", "border_size"),
+        )
+        self.hyprland_controls["gaps_in"] = Gtk.SpinButton.new_with_range(0, 20, 1)
+        self.hyprland_controls["gaps_out"] = Gtk.SpinButton.new_with_range(0, 40, 1)
+        self.hyprland_controls["border_size"] = Gtk.SpinButton.new_with_range(0, 6, 1)
+        for row_index, (label, key) in enumerate(specs):
+            control = self.hyprland_controls[key]
+            control.set_hexpand(True)
+            grid.attach(self._label(label), 0, row_index, 1, 1)
+            grid.attach(control, 1, row_index, 1, 1)
+        layout.append(grid)
+        page.append(layout)
+
+        appearance_card = self._card(
+            "Window appearance",
+            "Set rounded corners and active/inactive opacity. Opacity changes are limited to 0.60–1.00 in 0.05 steps.",
+        )
+        appearance_grid = Gtk.Grid(column_spacing=16, row_spacing=10)
+        appearance_grid.set_hexpand(True)
+        self.hyprland_controls["rounding"] = Gtk.SpinButton.new_with_range(0, 24, 1)
+        self.hyprland_controls["active_opacity"] = Gtk.SpinButton.new_with_range(0.60, 1.00, 0.05)
+        self.hyprland_controls["inactive_opacity"] = Gtk.SpinButton.new_with_range(0.60, 1.00, 0.05)
+        self.hyprland_controls["active_opacity"].set_digits(2)
+        self.hyprland_controls["inactive_opacity"].set_digits(2)
+        for row_index, (label, key) in enumerate((
+            ("Corner radius", "rounding"),
+            ("Active window opacity", "active_opacity"),
+            ("Inactive window opacity", "inactive_opacity"),
+        )):
+            control = self.hyprland_controls[key]
+            control.set_hexpand(True)
+            appearance_grid.attach(self._label(label), 0, row_index, 1, 1)
+            appearance_grid.attach(control, 1, row_index, 1, 1)
+        appearance_card.append(appearance_grid)
+        page.append(appearance_card)
+
+        preview_card = self._card(
+            "Window preview",
+            "A schematic preview of active and inactive windows. It does not change the running compositor.",
+        )
+        self.hyprland_preview = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        self.hyprland_preview.set_hexpand(True)
+        for title, css_class in (
+            ("Active window", "hyprland-preview-active"),
+            ("Inactive window", "hyprland-preview-inactive"),
+        ):
+            sample = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            sample.add_css_class(css_class)
+            sample.append(self._label(title, True))
+            sample.append(self._label("Application content"))
+            self.hyprland_preview.append(sample)
+        preview_card.append(self.hyprland_preview)
+        page.append(preview_card)
+
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        actions.append(self._button("Preview", self.preview_hyprland))
+        actions.append(self._button("Apply", self.apply_hyprland))
+        actions.append(self._button("Restore defaults", self.restore_hyprland_defaults))
+        page.append(actions)
+        page.append(self._label(
+            "Apply creates dated backups, reloads Hyprland and checks the active values. If reload or verification fails, the previous managed module and preference file are restored. No monitor, input, keybinding, startup, lock or idle settings are changed.",
+            css_class="settings-status",
+        ))
+        if self.hyprland_load_error:
+            page.append(self._label(
+                f"Saved Hyprland preferences could not be loaded: {self.hyprland_load_error}",
+                css_class="settings-status",
+            ))
+        self._set_hyprland_controls(self.hyprland_preferences)
+        self.preview_hyprland()
+        return page
+
+    def _set_hyprland_controls(self, preferences):
+        controls = self.hyprland_controls
+        controls["layout"].set_selected(0 if preferences["layout"] == "dwindle" else 1)
+        for key in ("gaps_in", "gaps_out", "border_size", "rounding", "active_opacity", "inactive_opacity"):
+            controls[key].set_value(float(preferences[key]))
+
+    def _read_hyprland_controls(self):
+        selected = self.hyprland_controls["layout"].get_selected()
+        if selected not in (0, 1):
+            raise hyprland.HyprlandSettingsError("Choose a supported Hyprland layout.")
+        values = {
+            "layout": ("dwindle", "master")[selected],
+            "gaps_in": self.hyprland_controls["gaps_in"].get_value_as_int(),
+            "gaps_out": self.hyprland_controls["gaps_out"].get_value_as_int(),
+            "border_size": self.hyprland_controls["border_size"].get_value_as_int(),
+            "rounding": self.hyprland_controls["rounding"].get_value_as_int(),
+            "active_opacity": round(self.hyprland_controls["active_opacity"].get_value(), 2),
+            "inactive_opacity": round(self.hyprland_controls["inactive_opacity"].get_value(), 2),
+        }
+        return hyprland.normalize_preferences(values)
+
+    def preview_hyprland(self, *_args):
+        if self.hyprland_preview is None:
+            return
+        try:
+            preferences = self._read_hyprland_controls()
+        except (hyprland.HyprlandSettingsError, ValueError) as exc:
+            self._update_status(f"Hyprland preview unavailable: {exc}")
+            return
+        css = (
+            f".hyprland-preview-active {{ background: alpha(#7567d6, 0.14); "
+            f"border: {preferences['border_size']}px solid #8d82e8; "
+            f"border-radius: {preferences['rounding']}px; "
+            f"opacity: {preferences['active_opacity']:.2f}; padding: 18px; }} "
+            f".hyprland-preview-inactive {{ background: alpha(#52618d, 0.10); "
+            f"border: {preferences['border_size']}px solid #52618d; "
+            f"border-radius: {preferences['rounding']}px; "
+            f"opacity: {preferences['inactive_opacity']:.2f}; padding: 18px; }}"
+        )
+        if self.hyprland_preview_css is None:
+            self.hyprland_preview_css = self.Gtk.CssProvider()
+            self.Gtk.StyleContext.add_provider_for_display(
+                self._display(),
+                self.hyprland_preview_css,
+                self.Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2,
+            )
+        self.hyprland_preview_css.load_from_string(css)
+        self._update_status(
+            f"Hyprland preview: {preferences['layout'].title()}, inner/outer gaps "
+            f"{preferences['gaps_in']}/{preferences['gaps_out']} px, border "
+            f"{preferences['border_size']} px, rounding {preferences['rounding']} px."
+        )
+
+    def apply_hyprland(self, *_args):
+        try:
+            preferences = self._read_hyprland_controls()
+            hyprland.apply_settings(preferences, root=ROOT)
+            self.hyprland_preferences = preferences
+            self._update_status(
+                "Hyprland Studio applied. The compositor reloaded and every selected option was verified."
+            )
+        except (hyprland.HyprlandSettingsError, OSError, ValueError) as exc:
+            self._update_status(f"Hyprland Studio was not applied: {exc}")
+
+    def restore_hyprland_defaults(self, *_args):
+        preferences = hyprland.default_preferences()
+        self._set_hyprland_controls(preferences)
+        self.preview_hyprland()
+        self.apply_hyprland()
+
     def _build_placeholder_page(self, spec):
         page = self._page_shell(spec.title, spec.description)
         card = self._card(spec.state_title, spec.state_description)
@@ -560,6 +728,8 @@ class SettingsApplication:
                 child = self._build_waybar_page()
             elif spec.key == "audio":
                 child = self._build_audio_page()
+            elif spec.key == "hyprland":
+                child = self._build_hyprland_page()
             else:
                 child = self._build_placeholder_page(spec)
             self.stack.add_titled(child, spec.key, spec.title)

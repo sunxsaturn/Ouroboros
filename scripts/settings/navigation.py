@@ -36,8 +36,8 @@ PAGES = (
         "hyprland",
         "Hyprland",
         "Desktop layout, windows, animations, workspaces, input, monitors and keybindings.",
-        "Configuration studio planned",
-        "The modular editor and safe preview/apply/rollback workflow have not been implemented yet.",
+        "Core Studio available",
+        "Dwindle/Master layout, inner/outer gaps, border width, corner radius, active/inactive opacity, schematic preview, transactional apply, live-value verification and restore defaults are available. Animation, monitor, input and keybinding editors remain in development.",
     ),
     SettingsPage(
         "audio",

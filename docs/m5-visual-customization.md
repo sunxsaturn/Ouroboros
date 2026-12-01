@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.85 extends the functional Waybar Studio editor inside the central GTK4 Settings app with configurable module padding and corner radius. Appearance, audio device selection, and core Waybar layout/typography/style controls are implemented. Advanced Waybar presets/module ordering, modular Hyprland editing, SwayNC synchronization and the graphical Updates center remain in development. Alpha.84 exact-head Physical CI #405 passed; Alpha.85 exact-head validation and live GTK/Waybar GUI acceptance remain pending.
+**Status:** Alpha.86 adds the first functional Hyprland Studio controls inside the central GTK4 Settings app: tiling layout, gaps, border width, rounding and window opacity, with a schematic preview and verified transactional apply. Alpha.85 exact-head Physical CI #406 passed. Alpha.86 exact-head CI and live GUI acceptance remain pending.
 
 ## Product direction
 
@@ -151,6 +151,21 @@ Waybar Studio now exposes two additional bounded appearance controls inside the 
 
 This is a focused styling addition. It does not introduce arbitrary CSS, shell commands, new services or privileged operations.
 
+## Alpha.86 — Hyprland Studio core controls
+
+The Hyprland page is no longer an informational placeholder. It now exposes a deliberately bounded first slice:
+
+- Choose **Dwindle** or **Master** tiling layout.
+- Adjust inner gaps (0–20 px), outer gaps (0–40 px), border width (0–6 px) and corner radius (0–24 px).
+- Adjust active and inactive window opacity from 0.60 to 1.00 in 0.05 increments.
+- Preview active/inactive window styling inside Settings before applying.
+- Apply writes a dedicated user-local Lua module containing only allowlisted values. The tracked base config optionally loads this module through Lua `require`; an absent module leaves project defaults intact.
+- After writing, the controller reloads Hyprland and queries all seven live options through `hyprctl getoption`. A mismatch or reload failure restores both the previous module and saved preference state, then attempts to reload the prior configuration.
+- Preferences and the module are user-local, permission-restricted and protected by dated backups. Symlinks, paths outside the user's home and `/mnt/storage` are rejected.
+- The controller does not expose monitor, keyboard, startup, keybinding, idle or lock controls and does not accept arbitrary Lua or shell text.
+
+This is the first safe editor slice. Animation presets, modular monitor/input configuration, keybinding editing/reference and broader window behavior remain separate work.
+
 ## Delivery sequence
 
 The Settings application should grow in independently testable slices:
@@ -180,7 +195,8 @@ The system should use shared tokens rather than separately hardcoding each app's
 - [ ] Full Waybar theme gallery/layout presets, drag-to-reorder within module groups, additional icon/font catalog, padding and corner controls can be changed and restored.
 - [ ] Audio input/output selector is tested on the physical H510-PRO and any other available devices.
 - [ ] Optional audio level meter and output/microphone mute controls are implemented and tested.
-- [ ] Hyprland modular configuration generator, validation, transaction and rollback pass physical testing.
+- [x] Hyprland Studio core editor provides bounded Dwindle/Master, gaps, border, rounding and opacity controls with preview, transactional module deployment and active-value verification.
+- [ ] Expanded Hyprland modular configuration for animations, monitor/input profiles and keybinding editing/reference passes physical testing.
 - [ ] SwayNC light/dark and accent synchronization works without duplicate notification services.
 - [ ] Updates page separates project, Pacman and Flatpak updates and requires explicit approval.
 - [ ] No yellow/orange/brown is introduced to project-owned colors.

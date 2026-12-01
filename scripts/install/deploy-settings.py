@@ -21,6 +21,7 @@ SOURCE_FILES = (
     "scripts/settings/navigation.py",
     "scripts/settings/app.py",
     "scripts/settings/waybar.py",
+    "scripts/settings/hyprland.py",
     "config/waybar/config.jsonc",
     "config/waybar/themes/dark.css",
     "config/waybar/themes/light.css",

@@ -1,0 +1,141 @@
+from pathlib import Path
+import json
+import os
+import stat
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from settings import hyprland  # noqa: E402
+
+
+class HyprlandStudioTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.home = Path(self.temporary.name) / "home"
+        self.home.mkdir()
+        self.config = self.home / ".config"
+        self.environment = patch.dict(os.environ, {
+            "HOME": str(self.home),
+            "XDG_CONFIG_HOME": str(self.config),
+        })
+        self.environment.start()
+        self.addCleanup(self.environment.stop)
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def test_defaults_match_the_project_hyprland_baseline(self):
+        value = hyprland.normalize_preferences(hyprland.default_preferences())
+        self.assertEqual(value["layout"], "dwindle")
+        self.assertEqual(value["gaps_in"], 5)
+        self.assertEqual(value["gaps_out"], 20)
+        self.assertEqual(value["border_size"], 2)
+        self.assertEqual(value["rounding"], 10)
+        self.assertEqual(value["active_opacity"], 1.0)
+        self.assertEqual(value["inactive_opacity"], 1.0)
+
+    def test_rejects_unknown_layout_ranges_and_arbitrary_fields(self):
+        defaults = hyprland.default_preferences()
+        invalid = (
+            {**defaults, "layout": "exec"},
+            {**defaults, "gaps_in": 21},
+            {**defaults, "border_size": True},
+            {**defaults, "rounding": -1},
+            {**defaults, "active_opacity": 0.83},
+            {**defaults, "inactive_opacity": 1.2},
+            {**defaults, "command": "touch /tmp/not-allowed"},
+        )
+        for value in invalid:
+            with self.subTest(value=value):
+                with self.assertRaises(hyprland.HyprlandSettingsError):
+                    hyprland.normalize_preferences(value)
+
+    def test_lua_renderer_emits_only_allowlisted_settings(self):
+        preferences = {
+            **hyprland.default_preferences(),
+            "layout": "master",
+            "gaps_in": 8,
+            "gaps_out": 24,
+            "border_size": 3,
+            "rounding": 14,
+            "active_opacity": 0.95,
+            "inactive_opacity": 0.80,
+        }
+        rendered = hyprland.render_lua(preferences).decode("utf-8")
+        self.assertIn('layout = "master"', rendered)
+        self.assertIn("gaps_in = 8", rendered)
+        self.assertIn("gaps_out = 24", rendered)
+        self.assertIn("border_size = 3", rendered)
+        self.assertIn("rounding = 14", rendered)
+        self.assertIn("active_opacity = 0.95", rendered)
+        self.assertIn("inactive_opacity = 0.80", rendered)
+        self.assertNotIn("exec", rendered)
+        self.assertNotIn("monitor", rendered)
+
+    def test_apply_writes_private_module_state_and_dated_backups(self):
+        module_dir = self.config / "hypr" / "arch-hyprland-desktop"
+        module_dir.mkdir(parents=True)
+        module = module_dir / "studio.lua"
+        module.write_text("-- old module\n", encoding="utf-8")
+        with patch.object(hyprland.os, "geteuid", return_value=1000):
+            result = hyprland.apply_settings(
+                {**hyprland.default_preferences(), "rounding": 16},
+                home=self.home,
+                reload=False,
+            )
+        self.assertIn("rounding = 16", module.read_text(encoding="utf-8"))
+        state = self.config / "arch-hyprland-desktop" / "hyprland-studio.json"
+        saved = json.loads(state.read_text(encoding="utf-8"))
+        self.assertEqual(saved["schema"], 1)
+        self.assertEqual(saved["rounding"], 16)
+        self.assertEqual(stat.S_IMODE(state.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(module.stat().st_mode), 0o600)
+        self.assertTrue(result["backups"])
+        backup = list(module_dir.glob("studio.lua.backup.*"))
+        self.assertEqual(len(backup), 1)
+        self.assertEqual(backup[0].read_text(encoding="utf-8"), "-- old module\n")
+        self.assertFalse(result["reloaded"])
+
+    def test_failed_live_verification_restores_module_and_preferences(self):
+        module_dir = self.config / "hypr" / "arch-hyprland-desktop"
+        module_dir.mkdir(parents=True)
+        module = module_dir / "studio.lua"
+        module.write_text("-- last known good\n", encoding="utf-8")
+        state_dir = self.config / "arch-hyprland-desktop"
+        state_dir.mkdir(parents=True)
+        state = state_dir / "hyprland-studio.json"
+        old_state = {"schema": 1, **hyprland.default_preferences()}
+        state.write_text(json.dumps(old_state), encoding="utf-8")
+        with (
+            patch.object(hyprland.os, "geteuid", return_value=1000),
+            patch.object(hyprland, "reload_and_verify", side_effect=hyprland.HyprlandSettingsError("simulated rejection")),
+            patch.object(hyprland, "_hyprctl", return_value="ok"),
+        ):
+            with self.assertRaises(hyprland.HyprlandSettingsError):
+                hyprland.apply_settings(
+                    {**hyprland.default_preferences(), "gaps_in": 9},
+                    home=self.home,
+                )
+        self.assertEqual(module.read_text(encoding="utf-8"), "-- last known good\n")
+        self.assertEqual(json.loads(state.read_text(encoding="utf-8")), old_state)
+
+    def test_protected_storage_and_symlink_paths_are_rejected(self):
+        with patch.dict(os.environ, {"XDG_CONFIG_HOME": "/mnt/storage/forbidden"}):
+            with self.assertRaises(hyprland.HyprlandSettingsError):
+                hyprland.load_preferences(home=self.home)
+        outside = self.home / "outside"
+        outside.mkdir()
+        self.config.mkdir()
+        linked = self.config / "hypr"
+        linked.symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(hyprland.HyprlandSettingsError):
+            hyprland.load_preferences(home=self.home)
+
+
+if __name__ == "__main__":
+    unittest.main()

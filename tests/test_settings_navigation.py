@@ -27,6 +27,9 @@ class SettingsNavigationTests(unittest.TestCase):
         self.assertIn("left/center/right placement", waybar.state_description.lower())
         self.assertIn("clock formats", waybar.state_description.lower())
         self.assertNotEqual(waybar.state_title, "Available")
+        hyprland_page = page_by_key("hyprland")
+        self.assertEqual(hyprland_page.state_title, "Core Studio available")
+        self.assertIn("live-value verification", hyprland_page.state_description.lower())
         self.assertIn("not implemented", page_by_key("notifications").state_description.lower())
 
     def test_settings_application_source_compiles(self):

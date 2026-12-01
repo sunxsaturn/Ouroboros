@@ -42,6 +42,10 @@ hl.config({
     },
 })
 
+-- Optional validated visual overrides written by Hyprland Studio in Settings.
+-- The base desktop remains usable when no Studio preferences have been applied.
+pcall(require, "arch-hyprland-desktop.studio")
+
 local mainMod = "SUPER"
 local terminal = "kitty"
 local fileManager = "thunar"
