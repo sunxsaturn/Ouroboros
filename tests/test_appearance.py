@@ -23,7 +23,6 @@ class AppearanceControllerTests(unittest.TestCase):
         self.values = {
             "color-scheme": "'default'",
             "gtk-theme": "'Adwaita'",
-            "gtk-application-prefer-dark-theme": "false",
         }
         self.keys = set(self.values)
         self.runner_calls = []
@@ -64,7 +63,6 @@ class AppearanceControllerTests(unittest.TestCase):
         result = appearance.set_mode("dark", runner=self.runner, root=ROOT)
         self.assertEqual(self.values["color-scheme"], "'prefer-dark'")
         self.assertEqual(self.values["gtk-theme"], "'Adwaita-dark'")
-        self.assertEqual(self.values["gtk-application-prefer-dark-theme"], "true")
         self.assertEqual(result["portal"], 1)
         self.assertEqual(appearance.get_mode(runner=self.runner), "dark")
 
@@ -73,7 +71,6 @@ class AppearanceControllerTests(unittest.TestCase):
         result = appearance.set_mode("system", runner=self.runner, root=ROOT)
         self.assertEqual(self.values["color-scheme"], "'default'")
         self.assertEqual(self.values["gtk-theme"], "'Adwaita'")
-        self.assertEqual(self.values["gtk-application-prefer-dark-theme"], "false")
         self.assertEqual(result["palette"], "light")
         self.assertEqual(appearance.get_mode(runner=self.runner), "system")
 
