@@ -701,8 +701,10 @@ class SettingsApplication:
         group_background = "transparent"
         group_border = "transparent"
         item_background = "transparent"
+        workspace_background = "transparent"
         preview_radius = corner_radius
         if surface_style == "capsule":
+            workspace_background = surface
             group_background = surface
             group_border = accent
             item_background = surface
@@ -710,11 +712,13 @@ class SettingsApplication:
             group_background = "rgba(255,255,255,0.08)" if theme == "dark" else "rgba(0,0,0,0.04)"
             group_border = "rgba(255,255,255,0.18)" if theme == "dark" else "rgba(0,0,0,0.14)"
             item_background = group_background
+            workspace_background = group_background
             preview_radius = 4
         elif surface_style == "translucent":
             group_background = "rgba(255,255,255,0.14)" if theme == "dark" else "rgba(255,255,255,0.82)"
             group_border = "rgba(255,255,255,0.22)" if theme == "dark" else "rgba(0,0,0,0.14)"
             item_background = group_background
+            workspace_background = group_background
             preview_radius = 14
         css = (
             f'.waybar-preview {{ background: {background}; color: {foreground}; '
@@ -725,7 +729,7 @@ class SettingsApplication:
             f'.waybar-preview-zone-title {{ font-size: 10px; opacity: 0.7; }} '
             f'.waybar-preview-item {{ background: {item_background}; padding: 4px {module_padding}px; '
             f'border-radius: {preview_radius}px; }} '
-            f'.waybar-preview-workspaces {{ background: {surface}; }} '
+            f'.waybar-preview-workspaces {{ background: {workspace_background}; }} '
             f'.waybar-preview-audio {{ color: {accent}; }} '
             f'.waybar-preview-nerd {{ font-family: "{self.waybar_nerd_font}", "{font_family}", sans-serif; }}'
         )
