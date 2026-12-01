@@ -37,6 +37,18 @@ class SettingsNavigationTests(unittest.TestCase):
         self.assertEqual(updates_page.state_title,"Read-only checks available")
         self.assertIn("does not install",updates_page.state_description.lower())
 
+    def test_audio_friendly_names_are_managed_in_settings_not_waybar(self):
+        app_source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        audio_source = (ROOT / "scripts" / "settings" / "audio.py").read_text(encoding="utf-8")
+        self.assertIn("Friendly name", app_source)
+        self.assertIn("def save_audio_name", app_source)
+        self.assertIn("def restore_audio_name", app_source)
+        self.assertIn("audio.set_device_alias(device, name)", app_source)
+        self.assertIn("audio.set_device_alias(device, None)", app_source)
+        self.assertNotIn("rename:output:", audio_source)
+        self.assertNotIn("rename:input:", audio_source)
+        self.assertNotIn("def _prompt_fuzzel_text", audio_source)
+
     def test_settings_application_source_compiles(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         compile(source, "scripts/settings/app.py", "exec")

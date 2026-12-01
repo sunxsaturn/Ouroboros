@@ -51,6 +51,8 @@ class SettingsApplication:
         self.input_devices = []
         self.output_dropdown = None
         self.input_dropdown = None
+        self.output_name_entry = None
+        self.input_name_entry = None
         self.appearance_dropdown = None
         self.status = None
         self.css_provider = None
@@ -171,34 +173,71 @@ class SettingsApplication:
         Gtk = self.Gtk
         page = self._page_shell(
             "Audio",
-            "Select the default playback output and microphone/input using the active PipeWire and WirePlumber session.",
+            "Choose playback and microphone devices, then give each one a friendly name. Names are shown in the compact Waybar switcher.",
         )
-        card = self._card(
-            "Devices",
-            "Device changes are verified with WirePlumber. Audio services are not restarted and existing application streams are not silently moved.",
+
+        output_card = self._card(
+            "Playback output",
+            "Select the device used for new playback streams. Existing application streams are not moved.",
         )
         output_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        output_row.append(self._label("Playback output"))
         self.output_dropdown = Gtk.DropDown.new_from_strings(["Loading…"])
         self.output_dropdown.set_hexpand(True)
+        self.output_dropdown.connect(
+            "notify::selected",
+            lambda *_args: self._sync_audio_name_entry("output"),
+        )
         output_row.append(self.output_dropdown)
-        output_row.append(self._button("Set output", self.apply_output))
-        card.append(output_row)
+        output_row.append(self._button("Set default", self.apply_output))
+        output_card.append(output_row)
 
+        output_name_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        output_name_row.append(self._label("Friendly name"))
+        self.output_name_entry = Gtk.Entry()
+        self.output_name_entry.set_hexpand(True)
+        self.output_name_entry.set_max_length(48)
+        self.output_name_entry.set_placeholder_text("Name this output")
+        output_name_row.append(self.output_name_entry)
+        output_name_row.append(self._button("Save name", lambda *_args: self.save_audio_name("output")))
+        output_name_row.append(self._button("Restore hardware name", lambda *_args: self.restore_audio_name("output")))
+        output_card.append(output_name_row)
+        page.append(output_card)
+
+        input_card = self._card(
+            "Microphone and input",
+            "Select the microphone used for new capture streams. Existing application streams are not moved.",
+        )
         input_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        input_row.append(self._label("Microphone / input"))
         self.input_dropdown = Gtk.DropDown.new_from_strings(["Loading…"])
         self.input_dropdown.set_hexpand(True)
+        self.input_dropdown.connect(
+            "notify::selected",
+            lambda *_args: self._sync_audio_name_entry("input"),
+        )
         input_row.append(self.input_dropdown)
-        input_row.append(self._button("Set input", self.apply_input))
-        card.append(input_row)
-        card.append(self._button("Refresh devices", self.refresh_audio))
-        page.append(card)
+        input_row.append(self._button("Set default", self.apply_input))
+        input_card.append(input_row)
+
+        input_name_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        input_name_row.append(self._label("Friendly name"))
+        self.input_name_entry = Gtk.Entry()
+        self.input_name_entry.set_hexpand(True)
+        self.input_name_entry.set_max_length(48)
+        self.input_name_entry.set_placeholder_text("Name this microphone")
+        input_name_row.append(self.input_name_entry)
+        input_name_row.append(self._button("Save name", lambda *_args: self.save_audio_name("input")))
+        input_name_row.append(self._button("Restore hardware name", lambda *_args: self.restore_audio_name("input")))
+        input_card.append(input_name_row)
+        page.append(input_card)
+
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        actions.append(self._button("Refresh devices", self.refresh_audio))
+        page.append(actions)
         page.append(self._label(
-            "Optional volume indicators, output/microphone mute controls and compact level meters are planned after basic device routing has passed physical acceptance."
+            "Friendly names are saved privately for this user and never rename the underlying PipeWire/WirePlumber devices. The Waybar popup is intentionally limited to quick output and microphone switching.",
+            css_class="settings-status",
         ))
         return page
-
     def _build_waybar_page(self):
         Gtk = self.Gtk
         page = self._page_shell(
@@ -1234,30 +1273,111 @@ class SettingsApplication:
 
     def refresh_audio(self):
         try:
+            old_output = self._selected_audio_device("output")
+            old_input = self._selected_audio_device("input")
             self.output_devices = audio.list_devices("output")
             self.input_devices = audio.list_devices("input")
-            self._fill_dropdown(self.output_dropdown, self.output_devices)
-            self._fill_dropdown(self.input_dropdown, self.input_devices)
-            self._update_status("Audio device list refreshed.")
+            aliases = audio.load_device_aliases()
+            self._fill_dropdown(self.output_dropdown, self.output_devices, aliases, old_output)
+            self._fill_dropdown(self.input_dropdown, self.input_devices, aliases, old_input)
+            self._sync_audio_name_entry("output")
+            self._sync_audio_name_entry("input")
+            self._update_status("Audio devices refreshed.")
         except (audio.AudioControlError, ValueError) as exc:
             self.output_devices = []
             self.input_devices = []
-            self._fill_dropdown(self.output_dropdown, [])
-            self._fill_dropdown(self.input_dropdown, [])
-            self._update_status(f"Audio service unavailable: {exc}")
+            self._fill_dropdown(self.output_dropdown, [], {})
+            self._fill_dropdown(self.input_dropdown, [], {})
+            self._sync_audio_name_entry("output")
+            self._sync_audio_name_entry("input")
+            self._update_status(f"Audio service or saved device names unavailable: {exc}")
 
-    def _fill_dropdown(self, dropdown, devices):
+    def _dropdown_for_kind(self, kind):
+        return self.output_dropdown if kind == "output" else self.input_dropdown
+
+    def _devices_for_kind(self, kind):
+        return self.output_devices if kind == "output" else self.input_devices
+
+    def _name_entry_for_kind(self, kind):
+        return self.output_name_entry if kind == "output" else self.input_name_entry
+
+    def _selected_audio_device(self, kind):
+        dropdown = self._dropdown_for_kind(kind)
+        devices = self._devices_for_kind(kind)
+        if dropdown is None:
+            return None
+        selected = dropdown.get_selected()
+        if selected >= len(devices):
+            return None
+        return devices[selected]
+
+    def _fill_dropdown(self, dropdown, devices, aliases=None, preferred_device=None):
+        if dropdown is None:
+            return
         Gtk = self.Gtk
+        aliases = aliases if aliases is not None else audio.load_device_aliases()
         if not devices:
             dropdown.set_model(Gtk.StringList.new(["No device available"]))
             dropdown.set_selected(0)
             return
-        dropdown.set_model(Gtk.StringList.new([
-            f"{'Default · ' if device.is_default else ''}{audio.display_device_name(device)}  (#{device.object_id})"
-            for device in devices
-        ]))
-        selected = next((i for i, device in enumerate(devices) if device.is_default), 0)
+        labels = []
+        for device in devices:
+            friendly = audio.display_device_name(device, aliases)
+            hardware = f" · {device.name}" if audio.device_alias(device, aliases) else ""
+            default = "Default · " if device.is_default else ""
+            labels.append(f"{default}{friendly}{hardware}")
+        dropdown.set_model(Gtk.StringList.new(labels))
+        selected = next(
+            (index for index, device in enumerate(devices)
+             if preferred_device is not None and device.name == preferred_device.name),
+            next((index for index, device in enumerate(devices) if device.is_default), 0),
+        )
         dropdown.set_selected(selected)
+
+    def _sync_audio_name_entry(self, kind):
+        entry = self._name_entry_for_kind(kind)
+        if entry is None:
+            return
+        device = self._selected_audio_device(kind)
+        if device is None:
+            entry.set_text("")
+            entry.set_sensitive(False)
+            return
+        entry.set_sensitive(True)
+        try:
+            entry.set_text(audio.device_alias(device) or "")
+        except audio.AudioControlError as exc:
+            entry.set_text("")
+            self._update_status(f"Saved audio names unavailable: {exc}")
+
+    def save_audio_name(self, kind):
+        device = self._selected_audio_device(kind)
+        entry = self._name_entry_for_kind(kind)
+        if device is None or entry is None:
+            self._update_status(f"Choose an available {kind} device first.")
+            return
+        name = entry.get_text().strip()
+        if not name:
+            self._update_status("Enter a friendly name, or choose Restore hardware name.")
+            return
+        try:
+            audio.set_device_alias(device, name)
+            self.refresh_audio()
+            self._update_status(f"Saved the friendly name for this {kind}.")
+        except (audio.AudioControlError, ValueError) as exc:
+            self._update_status(f"Could not save the {kind} name: {exc}")
+
+    def restore_audio_name(self, kind):
+        device = self._selected_audio_device(kind)
+        if device is None:
+            self._update_status(f"Choose an available {kind} device first.")
+            return
+        try:
+            audio.set_device_alias(device, None)
+            self.refresh_audio()
+            self._update_status(f"Restored the original {kind} device name.")
+        except (audio.AudioControlError, ValueError) as exc:
+            self._update_status(f"Could not restore the {kind} name: {exc}")
 
     def apply_output(self, *_args):
         self._apply_device("output", self.output_dropdown, self.output_devices)
@@ -1273,12 +1393,11 @@ class SettingsApplication:
         device = devices[selected]
         try:
             audio.set_default_device(kind, device.object_id)
-            self._update_status(f"Default {kind} changed to {device.name}.")
+            self._update_status(f"Default {kind} changed to {audio.display_device_name(device)}.")
             self.refresh_audio()
         except (audio.AudioControlError, ValueError) as exc:
             self._update_status(f"Could not change {kind}: {exc}")
             self.refresh_audio()
-
     def run(self):
         return self.app.run(sys.argv)
 

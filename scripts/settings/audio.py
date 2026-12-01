@@ -295,70 +295,6 @@ def set_device_alias(device: AudioDevice, alias: str | None) -> None:
                 pass
 
 
-def _choose_fuzzel_option(
-    choices: list[tuple[str, str]],
-    prompt: str,
-    runner: Runner = subprocess.run,
-) -> str | None:
-    if not choices:
-        return None
-    labels = [label for label, _value in choices]
-    anchor, margins = _fuzzel_position()
-    try:
-        result = runner(
-            [
-                "fuzzel", "--dmenu", "--prompt", prompt,
-                "--anchor", anchor, "--width", "56",
-                "--lines", str(min(14, len(labels))), "--minimal-lines",
-                *margins,
-            ],
-            input="\n".join(labels) + "\n",
-            capture_output=True,
-            text=True,
-            timeout=120,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise AudioControlError(f"Could not open the audio device dropdown: {exc}") from exc
-    if result.returncode != 0 or not result.stdout.strip():
-        return None
-    selected = result.stdout.strip().splitlines()[0]
-    for label, value in choices:
-        if selected == label:
-            return value
-    raise AudioControlError("The audio dropdown returned an unrecognized action.")
-
-
-def _prompt_fuzzel_text(
-    current_name: str,
-    runner: Runner = subprocess.run,
-) -> str | None:
-    """Open a one-line text-entry prompt anchored to the active Waybar edge."""
-    anchor, margins = _fuzzel_position()
-    prompt = f"Device name (current: {_short_name(current_name, 24)}): "
-    try:
-        result = runner(
-            [
-                "fuzzel", "--dmenu", "--prompt", prompt,
-                "--anchor", anchor, "--width", "52",
-                "--lines", "1", "--minimal-lines",
-                *margins,
-            ],
-            input="",
-            capture_output=True,
-            text=True,
-            timeout=120,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise AudioControlError(f"Could not open the device-name prompt: {exc}") from exc
-    if result.returncode != 0 or not result.stdout.strip():
-        return None
-    try:
-        return _normalize_alias(result.stdout.strip().splitlines()[0])
-    except ValueError as exc:
-        raise AudioControlError(str(exc)) from exc
-
 def status_data(runner: Runner = subprocess.run) -> dict[str, str]:
     try:
         outputs = list_devices("output", runner=runner)
@@ -375,10 +311,10 @@ def status_data(runner: Runner = subprocess.run) -> dict[str, str]:
             + (f" ({default_output.name})" if default_output and device_alias(default_output, aliases) else "")
             + f"\nInput: {input_label if default_input else 'No default input'}"
             + (f" ({default_input.name})" if default_input and device_alias(default_input, aliases) else "")
-            + "\nClick to switch or rename an audio device"
+            + "\nClick to choose an output or microphone"
         )
         return {
-            "text": f"OUT {output_name}  ·  IN {input_name}",
+            "text": "♫",
             "tooltip": tooltip,
             "class": "audio-ok" if default_output and default_input else "audio-warning",
         }
@@ -404,7 +340,7 @@ def status_data_for_kind(kind: str, runner: Runner = subprocess.run) -> dict[str
         hardware_note = f" ({current.name})" if current and device_alias(current, aliases) else ""
         return {
             "text": f"{prefix} {short}",
-            "tooltip": f"{label}: {shown_name if current else 'No default device'}{hardware_note}\nClick to choose or rename a device",
+            "tooltip": f"{label}: {shown_name if current else 'No default device'}{hardware_note}\nManage device names in Settings · Audio",
             "class": "audio-ok" if current else "audio-warning",
         }
     except (AudioControlError, ValueError) as exc:
@@ -476,8 +412,8 @@ def _choose_fuzzel(
         result = runner(
             [
                 "fuzzel", "--dmenu", "--prompt", prompt,
-                "--anchor", anchor, "--width", "52",
-                "--lines", str(min(12, len(labels))), "--minimal-lines",
+                "--anchor", anchor, "--width", "42",
+                "--lines", str(min(8, len(labels))), "--minimal-lines",
                 *margins,
             ],
             input="\n".join(labels) + "\n",
@@ -501,7 +437,7 @@ def _choose_fuzzel(
 
 
 def run_menu(kind: str | None = None, runner: Runner = subprocess.run) -> str | None:
-    """Choose, rename or restore a device from one Waybar-anchored audio menu."""
+    """Open a compact device-only selector anchored to the Waybar edge."""
     if kind not in {None, "output", "input"}:
         raise ValueError("kind must be output, input or None")
     outputs = list_devices("output", runner=runner) if kind in {None, "output"} else []
@@ -515,53 +451,23 @@ def run_menu(kind: str | None = None, runner: Runner = subprocess.run) -> str | 
         raise AudioControlError("No audio devices are currently available.")
 
     aliases = load_device_aliases()
-    choices: list[tuple[str, str]] = []
+    choices: list[tuple[str, int]] = []
+    by_id: dict[int, tuple[str, AudioDevice]] = {}
     for device_kind, device in devices:
-        prefix = "OUTPUT" if device_kind == "output" else "MIC"
-        shown_name = display_device_name(device, aliases)
-        current = "✓ " if device.is_default else ""
-        choices.append((
-            f"{prefix} {current}{_short_name(shown_name, 32)} · Set default (#{device.object_id})",
-            f"use:{device_kind}:{device.object_id}",
-        ))
-        choices.append((
-            f"RENAME {prefix} · {_short_name(shown_name, 32)} (#{device.object_id})",
-            f"rename:{device_kind}:{device.object_id}",
-        ))
-        if device_alias(device, aliases):
-            choices.append((
-                f"RESTORE {prefix} hardware name · {_short_name(shown_name, 28)} (#{device.object_id})",
-                f"reset:{device_kind}:{device.object_id}",
-            ))
+        if device.object_id in by_id:
+            raise AudioControlError("PipeWire returned an ambiguous audio device ID.")
+        prefix = "OUT" if device_kind == "output" else "MIC"
+        shown_name = _short_name(display_device_name(device, aliases), 30)
+        marker = " ✓" if device.is_default else ""
+        choices.append((f"{prefix} · {shown_name}{marker}", device.object_id))
+        by_id[device.object_id] = (device_kind, device)
 
-    selected_action = _choose_fuzzel_option(choices, "Audio · choose action  ", runner)
-    if selected_action is None:
+    selected_id = _choose_fuzzel(choices, "Audio  ", runner)
+    if selected_id is None:
         return None
-    try:
-        action, selected_kind, raw_id = selected_action.split(":")
-        selected_id = int(raw_id)
-    except (ValueError, AttributeError) as exc:
-        raise AudioControlError("The audio dropdown returned an invalid device action.") from exc
-    if action not in {"use", "rename", "reset"} or selected_kind not in {"output", "input"}:
-        raise AudioControlError("The audio dropdown returned an unsupported device action.")
-
-    # Object IDs are ephemeral. Re-enumerate immediately before every action.
-    current_devices = list_devices(selected_kind, runner=runner)
-    selected = next((item for item in current_devices if item.object_id == selected_id), None)
-    if selected is None:
-        raise AudioControlError("That audio device is no longer available. Refresh and try again.")
-    if action == "use":
-        set_default_device(selected_kind, selected_id, runner=runner)
-        return f"Default {selected_kind} changed to {display_device_name(selected)}"
-    if action == "reset":
-        set_device_alias(selected, None)
-        return f"Restored the hardware name for {selected.name}"
-    existing_alias = device_alias(selected)
-    entered_name = _prompt_fuzzel_text(existing_alias or selected.name, runner)
-    if entered_name is None:
-        return None
-    set_device_alias(selected, entered_name)
-    return f"Renamed {selected_kind} to {entered_name}"
+    selected_kind, selected = by_id[selected_id]
+    set_default_device(selected_kind, selected_id, runner=runner)
+    return f"Default {selected_kind} changed to {display_device_name(selected)}"
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)

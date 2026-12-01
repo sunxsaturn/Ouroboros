@@ -20,8 +20,6 @@ from settings.audio import (  # noqa: E402
     run_menu,
     _choose_fuzzel,
     _fuzzel_position,
-    _choose_fuzzel_option,
-    _prompt_fuzzel_text,
     load_device_aliases,
     set_device_alias,
     display_device_name,
@@ -133,25 +131,39 @@ class AudioDeviceSwitchTests(unittest.TestCase):
         self.assertIn("--y-margin", captured["argv"])
         self.assertIn("Speaker  (#52)", captured["input"])
 
-    def test_run_menu_uses_one_combined_dropdown_for_outputs_and_inputs(self):
+    def test_run_menu_is_a_concise_switcher_for_outputs_and_inputs_only(self):
         outputs = [
             AudioDevice(52, "Logitech H510 Speakers", "output", True),
             AudioDevice(61, "DisplayPort Audio", "output", False),
         ]
-        inputs = [
-            AudioDevice(53, "Logitech H510 Microphone", "input", True),
-        ]
+        inputs = [AudioDevice(53, "Logitech H510 Microphone", "input", True)]
         with patch("settings.audio.list_devices", side_effect=[outputs, inputs, outputs]), patch(
-            "settings.audio._choose_fuzzel_option", return_value="use:output:61"
+            "settings.audio._choose_fuzzel", return_value=61
         ) as dropdown, patch("settings.audio.set_default_device") as set_default:
             result = run_menu()
         self.assertEqual(dropdown.call_count, 1)
-        choices = dropdown.call_args.args[0]
-        self.assertTrue(any("OUTPUT" in label for label, _ in choices))
-        self.assertTrue(any("MIC" in label for label, _ in choices))
-        self.assertTrue(any(label.startswith("RENAME") for label, _ in choices))
+        labels = [label for label, _device_id in dropdown.call_args.args[0]]
+        self.assertTrue(any(label.startswith("OUT ·") for label in labels))
+        self.assertTrue(any(label.startswith("MIC ·") for label in labels))
+        self.assertFalse(any("RENAME" in label or "RESTORE" in label for label in labels))
+        self.assertFalse(any("name" in label.lower() for label in labels))
         set_default.assert_called_once_with("output", 61, runner=subprocess.run)
         self.assertIn("Default output changed to DisplayPort Audio", result)
+
+    def test_run_menu_displays_saved_friendly_names_but_only_switches_device(self):
+        outputs = [AudioDevice(52, "alsa_output.usb-Logitech_H510.analog-stereo", "output", True)]
+        inputs = [AudioDevice(53, "alsa_input.usb-Logitech_H510.mono-fallback", "input", True)]
+        aliases = {"output": {outputs[0].name: "Desk Speakers"}, "input": {inputs[0].name: "Studio Mic"}}
+        with patch("settings.audio.list_devices", side_effect=[outputs, inputs, outputs]), patch(
+            "settings.audio.load_device_aliases", return_value=aliases
+        ), patch("settings.audio._choose_fuzzel", return_value=52) as dropdown, patch(
+            "settings.audio.set_default_device"
+        ):
+            run_menu()
+        labels = [label for label, _device_id in dropdown.call_args.args[0]]
+        self.assertTrue(any("Desk Speakers" in label for label in labels))
+        self.assertTrue(any("Studio Mic" in label for label in labels))
+        self.assertFalse(any(label.startswith("RENAME") for label in labels))
 
     def test_aliases_persist_with_private_permissions_and_use_stable_device_names(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -222,29 +234,18 @@ class AudioDeviceSwitchTests(unittest.TestCase):
         save_alias.assert_called_once_with(outputs[0], None)
         self.assertIn("Restored the hardware name", result)
 
-    def test_fuzzel_action_dropdown_validates_selected_row(self):
-        captured = {}
-        def runner(argv, **kwargs):
-            captured["input"] = kwargs["input"]
-            return subprocess.CompletedProcess(argv, 0, stdout="Rename speaker\n", stderr="")
-        with patch("settings.audio._fuzzel_position", return_value=("top-right", [])):
-            selected = _choose_fuzzel_option(
-                [("Set default speaker", "use:output:52"), ("Rename speaker", "rename:output:52")],
-                "Audio", runner=runner,
-            )
-        self.assertEqual(selected, "rename:output:52")
-        self.assertIn("Set default speaker", captured["input"])
-
     def test_status_data_includes_active_input_and_output(self):
         def runner(argv, **kwargs):
             output = SINKS if argv[-1] == "sinks" else SOURCES
             return subprocess.CompletedProcess(argv, 0, stdout=output, stderr="")
 
         result = status_data(runner=runner)
-        self.assertIn("OUT", result["text"])
-        self.assertIn("IN", result["text"])
+        self.assertEqual(result["text"], "♫")
         self.assertEqual(result["class"], "audio-ok")
         self.assertIn("Playback:", result["tooltip"])
+        self.assertIn("Input:", result["tooltip"])
+        self.assertIn("Click to choose", result["tooltip"])
+        self.assertNotIn("rename", result["tooltip"].lower())
 
 
 if __name__ == "__main__":
