@@ -323,10 +323,17 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
         "memory": bool(preferences["show_memory"]),
         "tray": bool(preferences["show_tray"]),
     }
-    for name in controls:
-        if not controls[name]:
-            for section in sections:
-                result[section] = [item for item in result[section] if item != name]
+    # These optional modules are managed only in modules-right, even if an
+    # older hand-edited config placed one in another section.
+    for section in ("modules-left", "modules-center"):
+        result[section] = [
+            item for item in result[section] if item not in controls
+        ]
+    for name, enabled in controls.items():
+        if not enabled:
+            result["modules-right"] = [
+                item for item in result["modules-right"] if item != name
+            ]
     right = result["modules-right"]
     if controls["cpu"]:
         _insert_module(right, "cpu", ("memory", "custom/audio", "tray"))
