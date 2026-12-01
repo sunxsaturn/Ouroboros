@@ -20,7 +20,10 @@ class SettingsNavigationTests(unittest.TestCase):
     def test_only_implemented_sections_are_marked_available(self):
         available = {page.key for page in PAGES if page.state_title == "Available"}
         self.assertEqual(available, {"appearance", "audio"})
-        self.assertIn("starter theme foundation", page_by_key("waybar").state_description.lower())
+        waybar = page_by_key("waybar")
+        self.assertEqual(waybar.state_title, "Starter theme foundation available")
+        self.assertIn("visual editor is the next implementation slice", waybar.state_description.lower())
+        self.assertNotEqual(waybar.state_title, "Available")
         self.assertIn("not implemented", page_by_key("notifications").state_description.lower())
 
     def test_unknown_settings_page_is_rejected(self):
