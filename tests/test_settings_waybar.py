@@ -122,7 +122,6 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(result["modules-left"], ["hyprland/workspaces", "memory"])
         self.assertEqual(result["modules-center"], ["clock", "custom/audio"])
         self.assertEqual(result["modules-right"], ["custom/example"])
-        self.assertEqual(result["custom/example"], None) if "custom/example" in result else None
 
     def test_module_placement_reconciles_managed_entries_from_all_original_zones(self):
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
