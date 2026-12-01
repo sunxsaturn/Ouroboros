@@ -6,7 +6,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from customization.audio import (  # noqa: E402
+from settings.audio import (  # noqa: E402
     AudioControlError,
     list_devices,
     parse_wpctl_list,
