@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from settings import appearance, audio, hyprland, navigation, notifications, updates, waybar  # noqa: E402
+from settings import appearance, audio, hyprland, keybindings, navigation, notifications, updates, waybar  # noqa: E402
 
 
 CSS = """
@@ -731,6 +731,7 @@ class SettingsApplication:
         actions.append(self._button("Apply", self.apply_hyprland))
         actions.append(self._button("Restore defaults", self.restore_hyprland_defaults))
         page.append(actions)
+        page.append(self._build_hyprland_keybindings_card())
         page.append(self._label(
             "Apply creates dated backups, reloads Hyprland and verifies the core live values. Animation presets use fixed Hyprland Lua APIs; Reduced motion disables the global animation tree. If reload or verification fails, the previous module and preference file are restored. Monitor, input, keybinding, startup, lock and idle settings are not changed.",
             css_class="settings-status",
@@ -743,6 +744,67 @@ class SettingsApplication:
         self._set_hyprland_controls(self.hyprland_preferences)
         self.preview_hyprland()
         return page
+
+    def _build_hyprland_keybindings_card(self):
+        Gtk = self.Gtk
+        card = self._card(
+            "Keyboard shortcuts",
+            "Search the shortcuts shipped with this desktop profile. This reference is read-only; it does not capture keys, change bindings or reload Hyprland.",
+        )
+        try:
+            bindings = keybindings.load_keybindings(ROOT)
+        except (keybindings.KeybindingError, OSError) as exc:
+            card.append(self._label(
+                f"Shortcut reference unavailable: {exc}",
+                css_class="settings-status",
+            ))
+            return card
+
+        search = Gtk.SearchEntry()
+        search.set_placeholder_text("Search shortcut, action or category")
+        card.append(search)
+        count = self._label(f"{len(bindings)} shortcuts", css_class="settings-status")
+        card.append(count)
+
+        listing = Gtk.ListBox()
+        listing.set_selection_mode(Gtk.SelectionMode.NONE)
+        rows = []
+        for binding in bindings:
+            item = Gtk.ListBoxRow()
+            item.set_selectable(False)
+            item.set_activatable(False)
+            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+            shortcut = self._label(binding.shortcut, True)
+            shortcut.set_width_chars(18)
+            shortcut.set_xalign(0)
+            detail = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+            detail.set_hexpand(True)
+            detail.append(self._label(binding.action, True))
+            detail.append(self._label(binding.category, css_class="dim-label"))
+            line.append(shortcut)
+            line.append(detail)
+            item.set_child(line)
+            listing.append(item)
+            searchable = " ".join((binding.shortcut, binding.action, binding.category)).casefold()
+            rows.append((item, searchable))
+
+        def filter_rows(entry):
+            query = entry.get_text().casefold().strip()
+            visible = 0
+            for item, searchable in rows:
+                matches = not query or query in searchable
+                item.set_visible(matches)
+                visible += int(matches)
+            count.set_text(f"{visible} of {len(rows)} shortcuts")
+
+        search.connect("search-changed", filter_rows)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_min_content_height(250)
+        scroll.set_max_content_height(360)
+        scroll.set_child(listing)
+        card.append(scroll)
+        return card
 
     def _set_hyprland_controls(self, preferences):
         controls = self.hyprland_controls

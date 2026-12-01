@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.105 adds a persistent custom module sequence to Waybar Studio. Users can move managed modules earlier/later within their existing left/center/right group; hidden modules cannot be reordered, and unmanaged custom modules retain their original zone and order. Preference schema 5 migrates schema 1–4 safely. Exact-head Physical CI is pending.
+**Status:** Alpha.106 adds a read-only searchable reference for all 29 shipped Hyprland shortcuts. Alpha.105.3 exact-head Physical CI #46715298410 passed 341 tests; Alpha.106 awaits its own exact-head CI and the remaining interactive desktop acceptance. The reference is parsed from the tracked Lua profile and does not change compositor state.
 
 ## Product direction
 
@@ -236,3 +236,18 @@ The system should use shared tokens rather than separately hardcoding each app's
 - GTK documentation: https://docs.gtk.org/gtk4/
 - Waybar documentation: https://github.com/Alexays/Waybar
 - WirePlumber wpctl: https://pipewire.pages.freedesktop.org/wireplumber/tools/wpctl.html
+
+
+## Alpha.106 — searchable read-only Hyprland shortcut reference
+
+Hyprland Studio now includes a searchable **Keyboard shortcuts** reference generated from the tracked `config/hyprland/hyprland.lua` profile.
+
+- Lists all 29 supported shortcuts: application launch, window close/float, directional focus, workspace switching and moving windows between workspaces.
+- Uses the configured main modifier and the configured terminal, file manager and launcher names rather than hardcoded labels.
+- Searches case-insensitively across shortcut, action and category.
+- The parser accepts only the known, explicitly supported configuration patterns and fails closed if required bindings or the workspace loop change.
+- A symlink, non-regular file, oversized config or unsupported modifier blocks the reference with a controlled message.
+- The feature is strictly read-only: it does not register keyboard hooks, capture input, write configuration, execute commands or reload Hyprland.
+- The parser is bundled into the content-addressed user-level Settings deployment and covered by tests for completeness, dynamic labels, search, malformed config and symlink refusal.
+
+This is reference and discoverability work only. Safe keybinding editing, preset-based customization and monitor/input editors remain future work. Alpha.106 still requires exact-head CI and physical GUI acceptance; automated coverage does not prove Wayland visual behavior.

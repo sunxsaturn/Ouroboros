@@ -28,6 +28,7 @@ class SettingsConfigurationTests(unittest.TestCase):
             "scripts/settings/appearance.py",
             "scripts/settings/audio.py",
             "scripts/settings/hyprland.py",
+            "scripts/settings/keybindings.py",
             "scripts/settings/notifications.py",
             "scripts/settings/updates.py",
             "scripts/wallpaper/engine.py",
@@ -86,6 +87,9 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn("module_sequence", settings_app)
         self.assertIn('notify::selected", self.waybar_module_order_changed', settings_app)
         self.assertIn("def waybar_module_order_changed(", settings_app)
+        self.assertIn('"Keyboard shortcuts"', settings_app)
+        self.assertIn("Gtk.SearchEntry()", settings_app)
+        self.assertIn("filter_rows", settings_app)
         self.assertIn("def move_module(", (ROOT / "scripts/settings/waybar.py").read_text(encoding="utf-8"))
         self.assertIn("MODULE_ORDER_PRESETS", (ROOT / "scripts/settings/waybar.py").read_text(encoding="utf-8"))
         self.assertIn('pcall(require, "arch-hyprland-desktop.palette")', config)
@@ -93,6 +97,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn('"scripts/settings/hyprland.py"', deployer)
         self.assertIn('"scripts/settings/notifications.py"', deployer)
         self.assertIn('"scripts/settings/updates.py"', deployer)
+        self.assertIn('"scripts/settings/keybindings.py"', deployer)
 
     def test_unified_installer_previews_and_deploys_settings(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")

@@ -24,6 +24,7 @@ SOURCE_FILES = (
     "scripts/settings/app.py",
     "scripts/settings/waybar.py",
     "scripts/settings/hyprland.py",
+    "scripts/settings/keybindings.py",
     "scripts/wallpaper/__init__.py",
     "scripts/wallpaper/engine.py",
     "scripts/wallpaper/session.py",
