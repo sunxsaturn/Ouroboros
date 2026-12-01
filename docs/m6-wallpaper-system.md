@@ -1,6 +1,6 @@
 # M6 — Local Wallpaper App, Rotation and Dynamic Desktop Palette
 
-**Status:** Alpha.101 adds the user-session acceptance panel inside Wallpaper. The same read-only checks are shared with Physical CI and the app, and additionally inspect current-image decoding, palette/source consistency and generated accent consumers. Exact-head CI and live-session/visual acceptance for Alpha.101 remain pending.
+**Status:** Alpha.102 adds the user-session acceptance panel inside Wallpaper. The same read-only checks are shared with Physical CI and the app, and additionally inspect current-image decoding, palette/source consistency and generated accent consumers. Alpha.102 exact-head CI and live-session/visual acceptance remain pending.
 
 ## Product direction
 
@@ -102,7 +102,7 @@ The separate GTK4 Wallpaper application is deployed from the same installer bund
 
 This is the M6 foundation, not complete palette synchronization. GTK/Qt/Fuzzel/SwayNC/Hyprland consumers, visual accessibility and live rotation acceptance on the physical Wayland session remain open.
 
-## Alpha.101 — in-app live-session acceptance
+## Alpha.102 — in-app live-session acceptance
 
 Wallpaper now includes a collapsed **Live-session acceptance** section with a **Run live checks** action. It runs as the normal desktop user, unlike the isolated self-hosted CI account.
 

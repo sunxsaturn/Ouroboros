@@ -20,7 +20,7 @@ class WallpaperLiveReadinessTests(unittest.TestCase):
         self.assertFalse(result["session_detected"])
         self.assertEqual(result["status"], "session_not_exported")
         self.assertIn(
-            "WAYLAND_DISPLAY is not exported; run this probe from a terminal inside the graphical session.",
+            "WAYLAND_DISPLAY is not exported; launch Wallpaper from the logged-in Hyprland desktop.",
             result["blockers"],
         )
 
