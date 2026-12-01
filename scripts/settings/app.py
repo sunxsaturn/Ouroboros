@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GTK4 user-level Customization window for appearance and audio routing."""
+"""GTK4 user-level Settings window for appearance and audio routing."""
 from __future__ import annotations
 
 import sys
@@ -12,7 +12,7 @@ from settings import appearance, audio  # noqa: E402
 
 
 CSS = """
-window, .customization-shell { background: @theme_bg_color; color: @theme_fg_color; }
+window, .settings-shell { background: @theme_bg_color; color: @theme_fg_color; }
 .title-2 { color: @theme_fg_color; font-weight: 700; }
 button { border-radius: 9px; min-height: 36px; padding: 5px 12px; }
 button:focus { outline: 2px solid #7567d6; outline-offset: 2px; }
@@ -28,7 +28,7 @@ def _gtk():
         gi.require_version("Gtk", "4.0")
         from gi.repository import Gio, Gtk
     except (ImportError, ValueError) as exc:
-        raise RuntimeError("GTK4 and python-gobject are required for Customization.") from exc
+        raise RuntimeError("GTK4 and python-gobject are required for Settings.") from exc
     return Gio, Gtk
 
 
@@ -88,19 +88,19 @@ class SettingsApplication:
         self.css_provider = provider
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
-        root.add_css_class("customization-shell")
+        root.add_css_class("settings-shell")
         root.set_margin_top(24)
         root.set_margin_bottom(24)
         root.set_margin_start(28)
         root.set_margin_end(28)
 
         header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
-        header.append(self._label("Customization", True))
+        header.append(self._label("Settings", True))
         header.append(self._label("One place for desktop appearance and live audio device routing."))
         root.append(header)
 
         appearance_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        appearance_box.append(self._label("Application appearance", True))
+        appearance_box.append(self._label("Appearance", True))
         appearance_box.append(self._label("System follows the desktop preference; Light and Dark request a global color scheme."))
         self.appearance_dropdown = Gtk.DropDown.new_from_strings(["System", "Light", "Dark"])
         current = appearance.get_mode()
