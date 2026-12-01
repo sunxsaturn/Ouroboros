@@ -1,6 +1,6 @@
 # M6 — Local Wallpaper App, Rotation and Dynamic Desktop Palette
 
-**Status:** Alpha.102 adds the user-session acceptance panel inside Wallpaper. The same read-only checks are shared with Physical CI and the app, and additionally inspect current-image decoding, palette/source consistency and generated accent consumers. Exact-head Physical CI #436 passed on commit `39bafddfbbc5b18b4057a8c53612e9824174e540` (334 automated tests); live-session and visual acceptance remain pending.
+**Status:** Alpha.103 adds a scrollable user interface, paginated image thumbnails, click-to-apply previews and automatic first-image application after choosing a folder. Exact-head validation is pending; interactive live-session and visual acceptance remain separate gates.
 
 ## Product direction
 
@@ -114,6 +114,14 @@ Wallpaper now includes a collapsed **Live-session acceptance** section with a **
 - A passing report is only readiness; the user still visually confirms a manual Next transition and one timed change (5-minute interval recommended for acceptance).
 
 Physical CI deliberately remains isolated and is expected to report that it cannot see the interactive desktop. The app-level action provides the real-session check without weakening runner permissions.
+
+## Alpha.103 — usable previews and folder activation
+
+- The application uses a scrollable window so the preview gallery, interval fields and rotation actions remain reachable on smaller displays.
+- The selected folder displays image thumbnails in pages of 24. Selecting a thumbnail applies that image and synchronizes its wallpaper-derived accent palette.
+- Selecting a folder immediately attempts to apply its first usable image and displays the result or a concrete backend error. The folder and preview gallery remain available if applying the image fails.
+- Automatic rotation remains an explicit user action: set a preset/custom interval and order, then choose Start automatic rotation. The UI states whether rotation is active and when the next change is due.
+- Rotation does not silently start merely because a folder was selected; this avoids unexpected timed changes after a user changes the source folder.
 
 ## Acceptance checklist
 

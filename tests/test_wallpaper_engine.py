@@ -38,6 +38,36 @@ class WallpaperEngineTests(unittest.TestCase):
     def test_save_load_round_trip(self):
         engine.save_preferences(dict(engine.defaults(),folder=str(self.folder)),self.home)
         self.assertEqual(engine.load_preferences(self.home)["folder"],str(self.folder))
+    def test_apply_image_from_gallery_publishes_selected_wallpaper_and_palette(self):
+        image = self.folder / "selected.png"
+        image.write_bytes(b"selected image")
+        engine.save_preferences(dict(engine.defaults(), folder=str(self.folder)), self.home)
+        palette = engine.palette_from_pixels([(30, 80, 220)] * 10, "dark", str(image))
+        calls = []
+
+        def runner(argv):
+            calls.append(argv)
+
+        with patch.object(engine, "extract_palette", return_value=palette):
+            with patch.object(engine.waybar_settings, "apply_wallpaper_palette") as waybar_apply:
+                with patch.object(engine.appearance, "apply_wallpaper_palette") as appearance_apply:
+                    changed = engine.apply_image(image, self.home, now=1000, runner=runner)
+
+        self.assertEqual(changed["current"], str(image))
+        self.assertEqual(changed["next_change"], 1900)
+        self.assertFalse(changed["active"])
+        self.assertEqual(engine.load_palette(self.home)["accent"], palette["accent"])
+        self.assertEqual([call[-1] for call in calls if call[0] == "awww"], [str(image)])
+        waybar_apply.assert_called_once_with(palette, home=self.home)
+        appearance_apply.assert_called_once_with(palette, root=engine.SCRIPT_ROOT.parent)
+
+    def test_apply_image_rejects_files_outside_the_selected_folder(self):
+        image = self.home / "outside.png"
+        image.write_bytes(b"outside image")
+        engine.save_preferences(dict(engine.defaults(), folder=str(self.folder)), self.home)
+        with self.assertRaises(engine.WallpaperError):
+            engine.apply_image(image, self.home)
+
     def test_random_does_not_repeat_current(self):
         images=[self.folder/x for x in ("a.png","b.png","c.png")]
         chosen=engine.choose_next(images,str(images[0]),"random",rng=random.Random(2))

@@ -334,6 +334,17 @@ def _apply_one(path,prefs,home=None,now=None,runner=None):
             detail += " Rollback requires attention: " + "; ".join(rollback_failures)
         raise WallpaperError(detail) from exc
 
+def apply_image(image,home=None,now=None,runner=None):
+    """Apply one image chosen from the selected folder's preview gallery."""
+    prefs=load_preferences(home)
+    if not prefs["folder"]: raise WallpaperError("Choose a wallpaper folder first.")
+    images=scan_folder(prefs["folder"])
+    target=Path(image)
+    if target not in images:
+        raise WallpaperError("Choose an image directly inside the selected wallpaper folder.")
+    return _apply_one(target,prefs,home,now,runner)
+
+
 def choose_next(images,current,order,rng=None):
     if not images: raise WallpaperError("No supported images in selected folder.")
     if len(images)==1: return images[0]
