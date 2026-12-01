@@ -19,6 +19,7 @@ SOURCE_FILES = (
     "scripts/settings/appearance.py",
     "scripts/settings/navigation.py",
     "scripts/settings/app.py",
+    "scripts/settings/waybar.py",
     "config/waybar/config.jsonc",
     "config/waybar/themes/dark.css",
     "config/waybar/themes/light.css",
@@ -262,7 +263,7 @@ def main() -> int:
             raise DeploymentError("XDG_CONFIG_HOME must be an absolute path.")
         config_home = _safe_path(config_home, home)
         if len(sys.argv) == 2:
-            print("PLAN ONLY — deploy the user-level Settings interface and Waybar audio selector.")
+            print("PLAN ONLY — deploy the user-level Settings interface, Waybar Studio and audio selector.")
             print(f"Application bundle: {home / INSTALL_RELATIVE}")
             print(f"Waybar files: {config_home / 'waybar'}")
             print(f"Desktop entry: {home / DESKTOP_RELATIVE}")
