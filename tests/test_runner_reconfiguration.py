@@ -1,0 +1,43 @@
+from pathlib import Path
+import subprocess
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "ci" / "reconfigure-physical-runner.sh"
+
+
+class PhysicalRunnerReconfigurationTests(unittest.TestCase):
+    def test_runner_setup_script_has_valid_bash_syntax(self):
+        result = subprocess.run(["bash", "-n", str(SCRIPT)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_registration_token_is_short_lived_and_download_is_verified(self):
+        source = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("/actions/runners/registration-token", source)
+        self.assertIn("sha256sum --check --status", source)
+        self.assertIn("unset REG_TOKEN", source)
+        self.assertIn("gh auth refresh", source)
+
+    def test_runner_has_restricted_identity_and_systemd_sandbox(self):
+        source = SCRIPT.read_text(encoding="utf-8")
+        for setting in (
+            'RUNNER_USER="arch-hyprland-ci"',
+            "/usr/bin/nologin",
+            "NoNewPrivileges=true",
+            "PrivateDevices=true",
+            "PrivateTmp=true",
+            "ProtectSystem=strict",
+            "ProtectHome=true",
+            "CapabilityBoundingSet=",
+            "AmbientCapabilities=",
+            "InaccessiblePaths=-/mnt/storage",
+            "--labels arch-desktop",
+        ):
+            with self.subTest(setting=setting):
+                self.assertIn(setting, source)
+        self.assertNotIn("usermod -aG wheel", source)
+        self.assertNotIn("NOPASSWD", source)
+
+
+if __name__ == "__main__":
+    unittest.main()

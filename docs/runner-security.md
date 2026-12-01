@@ -1,8 +1,8 @@
 # Runner Security Architecture
 
-## Current state — 2026-11-30
+## Current state — 2026-12-01
 
-The repository uses a dedicated, unprivileged self-hosted runner on the owner's physical Arch workstation. It is a restricted native systemd service, not a disposable virtual machine.
+The repository's Physical CI runner is currently unavailable after the Arch workstation reinstall. GitHub Actions jobs remain queued until the runner is re-enrolled. The repository retains the dedicated, unprivileged self-hosted runner design; this is a temporary availability gap, not a reason to substitute a hosted runner or weaken workflow requirements.
 
 The Physical CI workflow is deliberately restricted:
 
@@ -14,6 +14,30 @@ The Physical CI workflow is deliberately restricted:
 - CI runs validation, tests, preflight and plan-only commands. It does not execute the unified installer's apply path or privileged system changes.
 
 Runner labels are `self-hosted`, `linux`, `x64`, `arch-desktop`.
+
+## Re-enrollment after reinstall
+
+Run the checked-in recovery script from the normal desktop account after the Arch reinstall:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/m5/unified-appearance-audio-alpha.74/scripts/ci/reconfigure-physical-runner.sh -o /tmp/reconfigure-physical-runner.sh && sudo bash /tmp/reconfigure-physical-runner.sh
+```
+
+The script:
+
+1. Uses GitHub CLI authentication belonging to the invoking desktop user. If the CLI is missing, it installs the official Arch `github-cli` package; if not authenticated, it starts the browser device-login flow.
+2. Refreshes the repository scope and requests a fresh repository runner registration token. The token is held only in memory and discarded immediately after registration.
+3. Downloads the latest official x86_64 GitHub Actions runner release and verifies the SHA-256 digest published by GitHub before extraction.
+4. Creates a dedicated system account (`arch-hyprland-ci`) with a non-login shell and no supplementary groups.
+5. Registers a host-specific runner with the required `arch-desktop` label.
+6. Installs a systemd service and hardening drop-in: `NoNewPrivileges`, `PrivateDevices`, `PrivateTmp`, `ProtectSystem=strict`, `ProtectHome`, empty capability sets and an inaccessible `/mnt/storage`.
+7. Enables the service and verifies the important systemd properties before reporting its GitHub status.
+
+The script refuses to overwrite an existing runner directory or reuse an existing service account. This is deliberate: an unexpected prior installation must be reviewed instead of being silently replaced. If the GitHub account cannot create a registration token, it needs repository **Administration: write** permission. The token itself must never be copied into chat, saved in Git, or placed in shell history.
+
+The runner's writable paths are limited to its own installation/work directory and service home. It is not granted `sudo`, the interactive user's home, block devices, `/dev/kvm`, or `/mnt/storage`. The runner remains a restricted physical-host service, not a disposable VM; workflow checks must continue to be owner-only, read-only and plan-only.
+
+After the service reports online, GitHub should dispatch the queued Physical CI job to it. A local `systemctl is-active` result alone is not proof that GitHub sees the runner online.
 
 ## Host isolation
 
