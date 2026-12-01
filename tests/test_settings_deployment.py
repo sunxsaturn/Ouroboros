@@ -71,6 +71,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             bundle = home / ".local/lib/arch-hyprland-desktop/settings/current/scripts/settings"
             self.assertTrue((bundle / "navigation.py").is_file())
             self.assertTrue((bundle / "waybar.py").is_file())
+            self.assertTrue((bundle / "notifications.py").is_file())
             wallpaper_bundle = home / ".local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper"
             self.assertTrue((wallpaper_bundle / "engine.py").is_file())
             self.assertTrue((wallpaper_bundle / "app.py").is_file())

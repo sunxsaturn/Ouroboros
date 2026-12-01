@@ -19,6 +19,7 @@ SOURCE_FILES = (
     "scripts/settings/audio.py",
     "scripts/settings/appearance.py",
     "scripts/settings/navigation.py",
+    "scripts/settings/notifications.py",
     "scripts/settings/app.py",
     "scripts/settings/waybar.py",
     "scripts/settings/hyprland.py",

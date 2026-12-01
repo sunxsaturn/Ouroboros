@@ -50,8 +50,8 @@ PAGES = (
         "notifications",
         "Notifications",
         "SwayNC notification center and popup appearance.",
-        "Theme synchronization planned",
-        "SwayNC remains the selected notification daemon; synchronized styling is not implemented yet.",
+        "Core styling available",
+        "Bounded SwayNC corner radius, border width, padding, font size, spacing and background opacity controls with preview, apply and restore defaults. Wallpaper and global appearance tokens are consumed automatically; notification delivery and actions remain native to SwayNC.",
     ),
     SettingsPage(
         "updates",

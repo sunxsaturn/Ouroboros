@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from settings import appearance, audio, hyprland, navigation, waybar  # noqa: E402
+from settings import appearance, audio, hyprland, navigation, notifications, waybar  # noqa: E402
 
 
 CSS = """
@@ -65,6 +65,15 @@ class SettingsApplication:
         self.hyprland_preview = None
         self.hyprland_preview_css = None
         self.hyprland_load_error = ""
+        self.notification_controls = {}
+        self.notification_preview = None
+        self.notification_preview_css = None
+        self.notification_load_error = ""
+        try:
+            self.notification_preferences = notifications.load_preferences()
+        except notifications.NotificationSettingsError as exc:
+            self.notification_preferences = notifications.default_preferences()
+            self.notification_load_error = str(exc)
         try:
             if self.waybar_fonts:
                 self.waybar_preferences = waybar.load_preferences(
@@ -665,6 +674,130 @@ class SettingsApplication:
         self.preview_hyprland()
         self.apply_hyprland()
 
+    def _build_notifications_page(self):
+        Gtk = self.Gtk
+        page = self._page_shell(
+            "Notifications",
+            "Customize SwayNC notification center and popups. These controls change only styling; notification delivery, actions and dismissal remain owned by SwayNC.",
+        )
+        card = self._card(
+            "Notification appearance",
+            "Use bounded values for spacing, shape and typography. Wallpaper accents follow the global System/Light/Dark appearance.",
+        )
+        grid = Gtk.Grid(column_spacing=16, row_spacing=10)
+        grid.set_hexpand(True)
+        specs = (
+            ("Corner radius", "corner_radius", 0, 24, 1, 0),
+            ("Border width", "border_width", 0, 4, 1, 0),
+            ("Notification padding", "padding", 4, 24, 1, 0),
+            ("Font size", "font_size", 10, 18, 1, 0),
+            ("Notification spacing", "spacing", 0, 16, 1, 0),
+            ("Background opacity", "background_opacity", 0.70, 1.00, 0.05, 2),
+        )
+        for row_index, (label, key, minimum, maximum, step, digits) in enumerate(specs):
+            control = Gtk.SpinButton.new_with_range(minimum, maximum, step)
+            control.set_digits(digits)
+            control.set_hexpand(True)
+            self.notification_controls[key] = control
+            grid.attach(self._label(label), 0, row_index, 1, 1)
+            grid.attach(control, 1, row_index, 1, 1)
+        card.append(grid)
+        page.append(card)
+
+        preview_card = self._card(
+            "Preview",
+            "A local sample of the selected notification styling. Preview does not send a notification or modify the daemon.",
+        )
+        self.notification_preview = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.notification_preview.add_css_class("notification-preview-center")
+        sample = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        sample.add_css_class("notification-preview-card")
+        sample.append(self._label("Example notification", css_class="notification-preview-title"))
+        sample.append(self._label("This is how notification text and actions will be spaced.", css_class="notification-preview-body"))
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        action = Gtk.Label(label="Open")
+        action.add_css_class("notification-preview-action")
+        actions.append(action)
+        sample.append(actions)
+        self.notification_preview.append(sample)
+        preview_card.append(self.notification_preview)
+        page.append(preview_card)
+
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        actions.append(self._button("Preview", self.preview_notifications))
+        actions.append(self._button("Apply", self.apply_notifications))
+        actions.append(self._button("Restore defaults", self.restore_notification_defaults))
+        page.append(actions)
+        page.append(self._label(
+            "Apply writes a generated CSS block to the user SwayNC stylesheet, preserving other CSS. If SwayNC is running, its CSS reload is requested; otherwise the style is ready for its next start.",
+            css_class="settings-status",
+        ))
+        if self.notification_load_error:
+            page.append(self._label(
+                f"Saved notification preferences could not be loaded: {self.notification_load_error}",
+                css_class="settings-status",
+            ))
+        self._set_notification_controls(self.notification_preferences)
+        self.preview_notifications()
+        return page
+
+    def _set_notification_controls(self, preferences):
+        for key, control in self.notification_controls.items():
+            control.set_value(float(preferences[key]))
+
+    def _read_notification_controls(self):
+        values = {
+            "corner_radius": self.notification_controls["corner_radius"].get_value_as_int(),
+            "border_width": self.notification_controls["border_width"].get_value_as_int(),
+            "padding": self.notification_controls["padding"].get_value_as_int(),
+            "font_size": self.notification_controls["font_size"].get_value_as_int(),
+            "spacing": self.notification_controls["spacing"].get_value_as_int(),
+            "background_opacity": round(self.notification_controls["background_opacity"].get_value(), 2),
+        }
+        return notifications.normalize_preferences({"schema": 1, **values})
+
+    def preview_notifications(self, *_args):
+        if self.notification_preview is None:
+            return
+        try:
+            preferences = self._read_notification_controls()
+            css = notifications.render_preview_css(preferences)
+        except (notifications.NotificationSettingsError, appearance.AppearanceError, ValueError) as exc:
+            self._update_status(f"Notification preview unavailable: {exc}")
+            return
+        if self.notification_preview_css is None:
+            self.notification_preview_css = self.Gtk.CssProvider()
+            self.Gtk.StyleContext.add_provider_for_display(
+                self._display(),
+                self.notification_preview_css,
+                self.Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 3,
+            )
+        self.notification_preview_css.load_from_string(css)
+        self._update_status(
+            f"Notification preview: {preferences['corner_radius']} px radius, "
+            f"{preferences['padding']} px padding, {preferences['font_size']} px text."
+        )
+
+    def apply_notifications(self, *_args):
+        try:
+            preferences = self._read_notification_controls()
+            result = notifications.apply_settings(preferences)
+            self.notification_preferences = preferences
+            message = "SwayNC styling saved."
+            if result["reloaded"]:
+                message += " Running SwayNC reloaded its CSS."
+            else:
+                message += " SwayNC was not running; the style will be used on its next start."
+            self._update_status(message)
+        except (notifications.NotificationSettingsError, appearance.AppearanceError, OSError, ValueError) as exc:
+            self._update_status(f"Notification styling was not applied: {exc}")
+
+    def restore_notification_defaults(self, *_args):
+        preferences = notifications.default_preferences()
+        self._set_notification_controls(preferences)
+        self.preview_notifications()
+        self.apply_notifications()
+
     def _build_placeholder_page(self, spec):
         page = self._page_shell(spec.title, spec.description)
         card = self._card(spec.state_title, spec.state_description)
@@ -730,6 +863,8 @@ class SettingsApplication:
                 child = self._build_audio_page()
             elif spec.key == "hyprland":
                 child = self._build_hyprland_page()
+            elif spec.key == "notifications":
+                child = self._build_notifications_page()
             else:
                 child = self._build_placeholder_page(spec)
             self.stack.add_titled(child, spec.key, spec.title)

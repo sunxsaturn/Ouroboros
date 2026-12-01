@@ -28,6 +28,7 @@ class SettingsConfigurationTests(unittest.TestCase):
             "scripts/settings/appearance.py",
             "scripts/settings/audio.py",
             "scripts/settings/hyprland.py",
+            "scripts/settings/notifications.py",
             "scripts/wallpaper/engine.py",
             "scripts/wallpaper/app.py",
             "scripts/settings/appearance.py",
@@ -39,6 +40,7 @@ class SettingsConfigurationTests(unittest.TestCase):
     def test_settings_application_uses_navigation_model_and_stack_sidebar(self):
         app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         self.assertIn("navigation.PAGES", app)
+        self.assertIn("self._build_notifications_page()", app)
         self.assertIn("Gtk.StackSidebar()", app)
         self.assertIn("stack_sidebar.set_stack(self.stack)", app)
         self.assertIn("self.stack.add_titled(child, spec.key, spec.title)", app)
@@ -63,7 +65,9 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn("datetime.fromtimestamp", wallpaper_app)
         self.assertIn('pcall(require, "arch-hyprland-desktop.studio")', config)
         self.assertIn('pcall(require, "arch-hyprland-desktop.palette")', config)
-        self.assertIn('"scripts/settings/hyprland.py"', (ROOT / "scripts/install/deploy-settings.py").read_text(encoding="utf-8"))
+        deployer = (ROOT / "scripts/install/deploy-settings.py").read_text(encoding="utf-8")
+        self.assertIn('"scripts/settings/hyprland.py"', deployer)
+        self.assertIn('"scripts/settings/notifications.py"', deployer)
 
     def test_unified_installer_previews_and_deploys_settings(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")

@@ -517,14 +517,11 @@ def _fuzzel_color(value: object) -> str:
 
 
 def _write_swaync_css(palette: dict[str, object], state: dict[str, object]) -> None:
-    colors = _gtk_accent_css(palette)
-    colors += (
-        f".control-center {{ border: 1px solid {palette['border']}; }}\n"
-        f".notification {{ border: 1px solid {palette['border']}; }}\n"
-        f".notification-row:focus, button:hover {{ background-color: {palette['surface_tint']}; color: {palette['foreground']}; }}\n"
-        f"progressbar progress {{ background-color: {palette['accent']}; }}\n"
-    )
-    _managed_css(_user_files()["swaync"], "swaync", colors, state)
+    # Wallpaper changes must preserve the user's SwayNC Studio layout/typography.
+    from settings import notifications as notification_settings
+    preferences = notification_settings.load_preferences()
+    css = notification_settings.render_css(preferences, palette)
+    _managed_css(_user_files()["swaync"], "swaync", css, state)
 
 
 def _write_hyprland_palette(palette: dict[str, object], state: dict[str, object]) -> None:

@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.86 adds the first functional Hyprland Studio controls inside the central GTK4 Settings app: tiling layout, gaps, border width, rounding and window opacity, with a schematic preview and verified transactional apply. Alpha.85 exact-head Physical CI #406 passed. Alpha.86 exact-head CI and live GUI acceptance remain pending.
+**Status:** Alpha.95 adds a functional SwayNC Notifications Studio page inside the central Settings app, with bounded style preferences, preview, apply, restore defaults and safe managed-CSS deployment. Wallpaper-derived palette tokens are preserved. Exact-head Physical CI and live GUI acceptance for Alpha.95 are pending. Alpha.94 wallpaper rollback/readiness passed Physical CI #422 (315 tests); its read-only probe reported no interactive session exported by the self-hosted runner.
 
 ## Product direction
 
@@ -80,6 +80,8 @@ Configuration architecture:
 - Add coordinated light/dark notification-center and notification-popup styling.
 - Sync notification colors, surface, border, typography and icons to the active global appearance and wallpaper accent tokens.
 - Keep notification actions and dismissal behavior accessible.
+- Provide bounded Settings controls for corner radius, border width, padding, font size, spacing and background opacity, with a local preview and restore defaults.
+- Preserve user-authored SwayNC CSS outside the generated block and reload CSS only when the existing daemon is running.
 - Do not introduce a second notification daemon.
 
 ### 6. Updates
@@ -197,7 +199,8 @@ The system should use shared tokens rather than separately hardcoding each app's
 - [ ] Optional audio level meter and output/microphone mute controls are implemented and tested.
 - [x] Hyprland Studio core editor provides bounded Dwindle/Master, gaps, border, rounding and opacity controls with preview, transactional module deployment and active-value verification.
 - [ ] Expanded Hyprland modular configuration for animations, monitor/input profiles and keybinding editing/reference passes physical testing.
-- [ ] SwayNC light/dark and accent synchronization works without duplicate notification services.
+- [x] SwayNC bounded styling controls (radius, border, padding, font, spacing and opacity) are available in Settings with preview, apply and restore defaults.
+- [ ] SwayNC light/dark and wallpaper accent synchronization passes live-session visual acceptance without duplicate notification services.
 - [ ] Updates page separates project, Pacman and Flatpak updates and requires explicit approval.
 - [ ] No yellow/orange/brown is introduced to project-owned colors.
 - [ ] No screen-off or inactivity-lock behavior is added.
