@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.96 adds a functional SwayNC Notifications Studio page inside the central Settings app, with bounded style preferences, preview, apply, restore defaults and safe managed-CSS deployment. Wallpaper-derived palette tokens are preserved. The default opacity is aligned with the UI's 0.05 step size. Exact-head Physical CI and live GUI acceptance for Alpha.96 are pending. Alpha.94 wallpaper rollback/readiness passed Physical CI #422 (315 tests); its read-only probe reported no interactive session exported by the self-hosted runner.
+**Status:** Alpha.96 adds SwayNC Notifications Studio to the central Settings app: bounded layout/typography controls, local preview, apply, restore defaults and managed-CSS rollback. Wallpaper-derived accents remain synchronized with the saved SwayNC preferences. Exact-head Physical CI **#424 passed on commit 8ba4b6b616beb2a99b4198b3393d1763cb27dfde** with **319 automated tests**, installer/preflight and read-only workstation checks. Live GTK/SwayNC graphical acceptance remains pending; the read-only session probe reports that the runner does not export an interactive Wayland session.
 
 ## Product direction
 

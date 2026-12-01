@@ -1,6 +1,6 @@
 # M6 — Local Wallpaper App, Rotation and Dynamic Desktop Palette
 
-**Status:** Alpha.93 adds wallpaper-derived accents across managed GTK3/GTK4, Qt 5/6, Fuzzel, SwayNC, Hyprland and Waybar consumers. Exact-head Physical CI **#416 passed on commit 24b65858559503f9ab272dbd5e521ea513d8bddb**, including **307 automated tests**, manifest validation, full official-source application preflight, shell syntax, journal smoke checks, deployment dry-runs and read-only physical Arch host verification. Live visual acceptance on the physical Wayland session remains pending.
+**Status:** Alpha.94 adds last-known-good rollback for wallpaper, shared palette and rotation state, plus a strictly read-only live-session readiness probe. Exact-head Physical CI **#422 passed on commit 1e25e5067ec5e76ffb36660667f61f3bc73482e2** with **315 tests** and read-only host validation. The probe reported `session_not_exported`: the runner has no user-owned interactive Wayland runtime. Live rotation and cross-application visual acceptance remain pending.
 
 ## Product direction
 
