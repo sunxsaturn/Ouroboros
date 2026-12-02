@@ -32,8 +32,8 @@ BACKUP_ROOT = STATE_ROOT / "backups"
 MAX_STATE_BYTES = 2 * 1024 * 1024
 MAX_CONFIG_BYTES = 256 * 1024
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
-NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\\Z")
-FILE_RE = re.compile(r"[A-Za-z0-9_.-]{1,64}\\Z")
+NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
+FILE_RE = re.compile(r"[A-Za-z0-9_.-]{1,64}\Z")
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 
 
@@ -46,6 +46,7 @@ def fail(message: str) -> None:
 
 
 def _is_root_owned_directory(path: Path, mode: int) -> None:
+    _safe_system_parent(path)
     if path.is_symlink():
         fail(f"Refusing symlink directory: {path}")
     path.mkdir(parents=True, exist_ok=True, mode=mode)
@@ -144,14 +145,14 @@ def _background_key(config: configparser.ConfigParser) -> tuple[str, str] | None
 
 
 def _validate_font(font: object) -> str:
-    if not isinstance(font, str) or len(font) > 100 or any(ch in font for ch in "\\r\\n"):
+    if not isinstance(font, str) or len(font) > 100 or any(ch in font for ch in "\r\n"):
         fail("The selected font name is invalid.")
     if not font:
         return ""
     if not FONT_LIST.is_file() or FONT_LIST.is_symlink():
         fail("Fontconfig is unavailable; a custom SDDM font cannot be applied.")
     result = subprocess.run(
-        [str(FONT_LIST), "--format=%{family}\\n"],
+        [str(FONT_LIST), "--format=%{family}\n"],
         stdin=subprocess.DEVNULL, capture_output=True, text=True,
         timeout=8, check=False, shell=False,
         env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"},
@@ -225,8 +226,8 @@ def _read_user_image(path_value: object, uid: int) -> tuple[bytes, str] | None:
         os.close(fd)
     suffix = path.suffix.casefold()
     valid = (
-        (suffix == ".png" and data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"))
-        or (suffix in {".jpg", ".jpeg"} and data.startswith(b"\\xff\\xd8\\xff"))
+        (suffix == ".png" and data.startswith(b"\x89PNG\r\n\x1a\n"))
+        or (suffix in {".jpg", ".jpeg"} and data.startswith(b"\xff\xd8\xff"))
         or (suffix == ".webp" and data.startswith(b"RIFF") and data[8:12] == b"WEBP")
     )
     if not valid:
@@ -241,8 +242,8 @@ def _update_background_override(
     existing, _mode = _read_file(path, MAX_CONFIG_BYTES)
     text = existing.decode("utf-8") if existing is not None else ""
     lines = text.splitlines()
-    section_pattern = re.compile(r"^\\s*\\[([^]]+)\\]\\s*(?:[;#].*)?$")
-    key_pattern = re.compile(r"^(\\s*)" + re.escape(key_name) + r"(\\s*=\\s*)(.*)$", re.IGNORECASE)
+    section_pattern = re.compile(r"^\s*\[([^]]+)\]\s*(?:[;#].*)?$")
+    key_pattern = re.compile(r"^(\s*)" + re.escape(key_name) + r"(\s*=\s*)(.*)$", re.IGNORECASE)
     start = None
     end = len(lines)
     for index, line in enumerate(lines):
@@ -271,7 +272,7 @@ def _update_background_override(
                 replaced = True
         if not replaced:
             lines.insert(end, f"{key_name}={background}")
-    return path, ("\\n".join(lines).rstrip() + "\\n").encode("utf-8")
+    return path, ("\n".join(lines).rstrip() + "\n").encode("utf-8")
 
 
 def _state_load() -> dict:
@@ -311,7 +312,7 @@ def _validate_managed_target(path_value: str) -> Path:
 
 
 def _persist_state(state: dict) -> None:
-    encoded = (json.dumps(state, sort_keys=True) + "\\n").encode("utf-8")
+    encoded = (json.dumps(state, sort_keys=True) + "\n").encode("utf-8")
     if len(encoded) > MAX_STATE_BYTES:
         fail("SDDM recovery state exceeded its safety limit.")
     _atomic_write(STATE_PATH, encoded, 0o600)
@@ -363,7 +364,7 @@ def _theme_ini(theme: str, font: str, cursor: str, cursor_size: int) -> bytes:
     if cursor:
         lines.append(f"CursorTheme={cursor}")
     lines.append(f"CursorSize={cursor_size}")
-    return ("\\n".join(lines) + "\\n").encode("utf-8")
+    return ("\n".join(lines) + "\n").encode("utf-8")
 
 
 def apply(settings: dict, uid: int) -> str:
@@ -458,7 +459,7 @@ def restore() -> str:
         for path, record in targets.items():
             if record.get("exists"):
                 name = record.get("backup")
-                if not isinstance(name, str) or not re.fullmatch(r"original-[0-9a-f]{64}\\.bin", name):
+                if not isinstance(name, str) or not re.fullmatch(r"original-[0-9a-f]{64}\.bin", name):
                     fail("Saved baseline backup reference is invalid.")
                 backup = BACKUP_ROOT / name
                 data, _ = _read_file(backup, MAX_IMAGE_BYTES + 1)
