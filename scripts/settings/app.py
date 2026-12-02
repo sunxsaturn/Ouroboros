@@ -916,8 +916,8 @@ class SettingsApplication:
     def _build_hyprland_keybindings_card(self):
         Gtk = self.Gtk
         card = self._card(
-            "Keyboard shortcuts",
-            "Search the shortcuts shipped with this desktop profile. This reference is read-only; it does not capture keys, change bindings or reload Hyprland.",
+            "Keyboard and mouse controls",
+            "Search the keyboard shortcuts and mouse gestures shipped with this desktop profile. This reference is read-only; it does not capture input, change bindings or reload Hyprland.",
         )
         try:
             bindings = keybindings.load_keybindings(ROOT)
@@ -931,7 +931,7 @@ class SettingsApplication:
         search = Gtk.SearchEntry()
         search.set_placeholder_text("Search shortcut, action or category")
         card.append(search)
-        count = self._label(f"{len(bindings)} shortcuts", css_class="settings-status")
+        count = self._label(f"{len(bindings)} controls", css_class="settings-status")
         card.append(count)
 
         listing = Gtk.ListBox()
@@ -963,7 +963,7 @@ class SettingsApplication:
                 matches = not query or query in searchable
                 item.set_visible(matches)
                 visible += int(matches)
-            count.set_text(f"{visible} of {len(rows)} shortcuts")
+            count.set_text(f"{visible} of {len(rows)} controls")
 
         search.connect("search-changed", filter_rows)
         scroll = Gtk.ScrolledWindow()
