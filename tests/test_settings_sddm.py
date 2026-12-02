@@ -52,8 +52,9 @@ class SDDMSettingsTests(unittest.TestCase):
 
     def test_theme_discovery_skips_symlinked_theme_directories(self):
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            outside = root / "outside"
+            root = Path(temporary) / "themes"
+            root.mkdir()
+            outside = Path(temporary) / "outside"
             outside.mkdir()
             (outside / "metadata.desktop").write_text(
                 "[SddmGreeterTheme]\nName=Outside\n", encoding="utf-8"
