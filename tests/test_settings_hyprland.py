@@ -168,7 +168,7 @@ class HyprlandStudioTests(unittest.TestCase):
         self.assertEqual(command.call_args_list[0].args[0], ["reload"])
         self.assertEqual(command.call_args_list[1].args[0], ["eval", runtime_lua])
         self.assertEqual(
-            [call.args[0][1] for call in command.call_args_list[2:]],
+            [call.args[0][2] for call in command.call_args_list[2:]],
             list(expected),
         )
 
