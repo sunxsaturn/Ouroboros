@@ -17,8 +17,8 @@ SYSTEM_CONFIG_DIR = Path("/etc/sddm.conf.d")
 CURSOR_ROOT = Path("/usr/share/icons")
 HELPER = Path("/usr/libexec/ouroboros-sddm-settings")
 MAX_CONFIG_BYTES = 256 * 1024
-THEME_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\\Z")
-SAFE_CONFIG_RE = re.compile(r"[A-Za-z0-9_.-]{1,64}\\Z")
+THEME_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
+SAFE_CONFIG_RE = re.compile(r"[A-Za-z0-9_.-]{1,64}\Z")
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 
 
@@ -113,7 +113,7 @@ def available_fonts() -> list[str]:
         return []
     try:
         result = subprocess.run(
-            [executable, "--format=%{family}\\n"],
+            [executable, "--format=%{family}\n"],
             stdin=subprocess.DEVNULL, capture_output=True, text=True,
             timeout=8, check=False, shell=False,
             env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"},
@@ -126,7 +126,7 @@ def available_fonts() -> list[str]:
     for line in result.stdout.splitlines():
         for family in line.split(","):
             family = family.strip()
-            if family and len(family) <= 100 and "\\n" not in family and "\\r" not in family:
+            if family and len(family) <= 100 and "\n" not in family and "\r" not in family:
                 values.add(family)
     return sorted(values, key=str.casefold)
 
@@ -182,13 +182,13 @@ def _validate_user_request(settings: dict[str, object]) -> dict[str, object]:
     background = settings["background"]
     if not isinstance(theme, str) or not THEME_NAME_RE.fullmatch(theme):
         raise SDDMSettingsError("Choose an installed SDDM theme.")
-    if not isinstance(font, str) or len(font) > 100 or any(char in font for char in "\\r\\n"):
+    if not isinstance(font, str) or len(font) > 100 or any(char in font for char in "\r\n"):
         raise SDDMSettingsError("The selected font name is invalid.")
     if not isinstance(cursor, str) or (cursor and not THEME_NAME_RE.fullmatch(cursor)):
         raise SDDMSettingsError("The selected cursor theme is invalid.")
     if isinstance(size, bool) or not isinstance(size, int) or not 16 <= size <= 64:
         raise SDDMSettingsError("Cursor size must be between 16 and 64.")
-    if not isinstance(background, str) or len(background) > 4096 or any(char in background for char in "\\r\\n"):
+    if not isinstance(background, str) or len(background) > 4096 or any(char in background for char in "\r\n"):
         raise SDDMSettingsError("The background path is invalid.")
     if background:
         path = Path(background)
@@ -238,7 +238,7 @@ def _run_privileged(action: str, payload: dict[str, object] | None = None) -> st
     try:
         result = subprocess.run(
             [pkexec, str(HELPER), action],
-            input=(json.dumps(payload, ensure_ascii=False) + "\\n") if payload is not None else "",
+            input=(json.dumps(payload, ensure_ascii=False) + "\n") if payload is not None else "",
             stdin=subprocess.PIPE, capture_output=True, text=True,
             timeout=60, check=False, shell=False,
             env={key: value for key, value in os.environ.items()
