@@ -37,7 +37,7 @@ Complete these checks in the graphical session after the read-only package accep
 | qpwgraph | **PASS — operator confirmed it opens and displays the audio graph on 2026-11-30** |
 | Guitarix | **PASS — operator confirmed it opens and works using `guitarix-pwjack` on 2026-11-30** |
 | Calf plugins | **PASS — operator confirmed Calf plugins appear in REAPER's FX browser on 2026-11-30** |
-| Steam | **PARTIAL PASS — Steam opens and detects the SSD library (2026-11-30); AMD Vulkan passed on 2026-12-02 with the RX 6750 XT detected as discrete GPU using RADV/Mesa 26.3.1 (Vulkan 1.4.363); launch an already-installed game to close the runtime check** |
+| Steam | **PASS — Steam opens and detects the SSD library (2026-11-30); AMD Vulkan passed on 2026-12-02 with the RX 6750 XT using RADV/Mesa 26.3.1 (Vulkan 1.4.363), and the owner confirmed an already-installed game launches and works (2026-12-02)** |
 | RPCS3 | **PASS — operator confirmed the application opens correctly from the desktop launcher on 2026-11-30** |
 | Prism Launcher | **PASS — operator confirmed the main window opens normally on 2026-11-30** |
 | Heroic Games Launcher | **PASS — operator confirmed it opens and works normally on 2026-11-30** |
