@@ -25,6 +25,10 @@ hl.config({
             natural_scroll = false,
         },
     },
+    binds = {
+        -- Avoid mistaking small pointer movement for an intentional window drag.
+        drag_threshold = 10,
+    },
     general = {
         gaps_in = 5,
         gaps_out = 20,
@@ -72,6 +76,11 @@ hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
 hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
 hl.bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }))
 hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }))
+
+-- Hyprland 0.55 Lua mouse dispatchers.
+-- Super + left-drag moves a window; Super + right-drag resizes it.
+hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 for i = 1, 10 do
     local key = i % 10
