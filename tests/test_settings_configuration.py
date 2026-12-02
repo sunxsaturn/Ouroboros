@@ -221,6 +221,13 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn('card.append(title)', source)
         self.assertNotIn('profile_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL', source)
 
+    def test_waybar_translucent_preview_uses_the_real_panel_alpha_values(self):
+        source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        self.assertIn("preview_background = background", source)
+        self.assertIn('"rgba(12,12,12,0.48)" if theme == "dark"', source)
+        self.assertIn('"rgba(246,246,246,0.62)"', source)
+        self.assertIn("background: {preview_background}", source)
+
     def test_waybar_studio_stacks_fields_and_wraps_preview_labels(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         self.assertIn("def _setting_field(self, text: str, control):", source)
