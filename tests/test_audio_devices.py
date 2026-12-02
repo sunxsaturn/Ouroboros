@@ -74,26 +74,26 @@ class AudioDeviceParserTests(unittest.TestCase):
 
 class AudioHardwareProfileTests(unittest.TestCase):
     DEVICE_LIST = (
-        "ID\\tNAME\\tTYPE\\n"
-        "47\\talsa_card.usb-XiiSound_H510-PRO\\taudio/device\\n"
+        "ID\tNAME\tTYPE\n"
+        "47\talsa_card.usb-XiiSound_H510-PRO\taudio/device\n"
     )
     PROFILES_ACTIVE = (
-        "Profiles for device 47 (H510-PRO Wireless headset):\\n"
-        "   0  Off [available]  prio=0\\n"
-        " * 1  Analog Stereo Output + Mono Input [unknown]  prio=6501\\n"
-        "   2  Analog Stereo Output [unknown]  prio=6500\\n"
+        "Profiles for device 47 (H510-PRO Wireless headset):\n"
+        "   0  Off [available]  prio=0\n"
+        " * 1  Analog Stereo Output + Mono Input [unknown]  prio=6501\n"
+        "   2  Analog Stereo Output [unknown]  prio=6500\n"
     )
     PROFILES_OFF = (
-        "Profiles for device 47 (H510-PRO Wireless headset):\\n"
-        " * 0  Off [available]  prio=0\\n"
-        "   1  Analog Stereo Output + Mono Input [unknown]  prio=6501\\n"
-        "   2  Analog Stereo Output [unknown]  prio=6500\\n"
+        "Profiles for device 47 (H510-PRO Wireless headset):\n"
+        " * 0  Off [available]  prio=0\n"
+        "   1  Analog Stereo Output + Mono Input [unknown]  prio=6501\n"
+        "   2  Analog Stereo Output [unknown]  prio=6500\n"
     )
     PROFILES_UNAVAILABLE = (
-        "Profiles for device 47 (H510-PRO Wireless headset):\\n"
-        "   0  Off [available]  prio=0\\n"
-        " * 1  Analog Stereo Output + Mono Input [unknown]  prio=6501\\n"
-        "   2  Analog Stereo Output [unavailable]  prio=6500\\n"
+        "Profiles for device 47 (H510-PRO Wireless headset):\n"
+        "   0  Off [available]  prio=0\n"
+        " * 1  Analog Stereo Output + Mono Input [unknown]  prio=6501\n"
+        "   2  Analog Stereo Output [unavailable]  prio=6500\n"
     )
     GRAPH = json.dumps([
         {
