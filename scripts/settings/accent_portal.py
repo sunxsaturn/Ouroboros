@@ -254,7 +254,7 @@ class AccentPortalBackend:
         raise KeyError(f"Requested setting not found: {namespace}/{key}")
 
     def _on_method_call(
-        self, _connection, _sender, _path, _interface, method, parameters, invocation
+        self, _connection, _sender, _path, _interface, method, parameters, invocation, *_callback_data
     ) -> None:
         try:
             args = parameters.unpack()
@@ -276,12 +276,12 @@ class AccentPortalBackend:
                 f"Settings read failed: {type(exc).__name__}.",
             )
 
-    def _on_get_property(self, _connection, _sender, _path, _interface, prop):
+    def _on_get_property(self, _connection, _sender, _path, _interface, prop, *_callback_data):
         if prop == "version":
             return self.GLib.Variant("u", 2)
         return None
 
-    def _on_set_property(self, _connection, _sender, _path, _interface, _prop, _value):
+    def _on_set_property(self, _connection, _sender, _path, _interface, _prop, _value, *_callback_data):
         return False
 
     def run(self) -> None:
