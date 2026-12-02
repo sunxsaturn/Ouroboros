@@ -40,6 +40,10 @@ The Wallpapers application is separate from the central Settings app:
 - Apply images using the installed Wayland wallpaper backend (initial target: awww).
 - No service restart of audio, Waybar or Hyprland just to change a wallpaper.
 
+### Boot and session restoration
+
+The Wallpaper state records the exact current image independently of the timed-rotation state. A dedicated user-level oneshot service is wanted by `graphical-session.target`, ordered after the awww daemon, and runs the Wallpaper engine's bounded `--restore` operation. It waits briefly for the daemon's query interface, then reapplies the saved image without advancing the playlist, changing the active/paused choice or resetting `next_change`. The existing 15-second rotation timer remains responsible only for changes that are actually due. The restore service is user-scoped and does not require root.
+
 ### Wallpaper-driven color system
 
 Every wallpaper change triggers a deterministic local palette extraction step:
@@ -131,6 +135,7 @@ Physical CI deliberately remains isolated and is expected to report that it cann
 - [x] Interval presets and custom interval persist in user-local preferences.
 - [x] Pause/resume, next/previous and random/sequential modes are implemented.
 - [x] Random mode avoids immediately repeating the same image when possible.
+- [ ] Early graphical-session restoration is deployed and visually confirmed after a cold boot, including the wallpaper-derived accents.
 - [ ] Wallpaper changes work on the physical Wayland session.
 - [x] Palette/state publication failures attempt to restore the previous wallpaper and palette; rollback errors are surfaced.
 - [x] Missing/unmounted folders persistently pause rotation without silently resuming; missing image files are skipped during candidate selection.
