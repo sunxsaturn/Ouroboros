@@ -16,6 +16,15 @@ Ouroboros has entered Beta. The focus is now stabilization, regression preventio
 
 The 1.0.0 release gate requires the critical M0/M1/M1.1/M2 acceptance checks, documented recovery behavior, and no unresolved critical/high-severity defects. CI success alone does not close physical runtime or hardware checks.
 
+
+### Beta implementation update — 2026-12-02
+
+- The owner confirmed that REAPER successfully records audio on the physical workstation and accepted the recording runtime step as complete. Playback was not separately confirmed and is not claimed as an independent pass.
+- Settings Audio is being upgraded from user-defined friendly aliases to QPWGraph-matched PipeWire endpoint names. Physical devices now have profile selectors and Enable/Disable switches using WirePlumber; Off selects profile 0, and each card's last active profile is remembered by stable device name.
+- Backend and Settings regression tests cover QPWGraph label parsing, hardware grouping, profile parsing, Off/restore, stale device identity and unavailable profiles.
+- The audio profile UI remains owner-acceptance pending. The exact-head CI run must pass before the updated Settings configuration is deployed to the workstation.
+
+
 | Milestone | Scope | Exit evidence | Status |
 |---|---|---|---|
 | M0 | Installer foundation, safety policies, tests and physical-runner CI | Main-branch CI passes; physical desktop boots into Hyprland | Complete |
