@@ -8,7 +8,7 @@
 
 Ouroboros has entered Beta. The focus is now stabilization, regression prevention, physical application/runtime acceptance, remaining hardware evidence, recovery assurance and release documentation—not adding features merely to increase scope.
 
-**Latest Beta exact-head validation (2026-12-01):** Physical CI #538 passed with **399 automated tests**. Manifest/safety validation, shell syntax, installer and deployment dry-runs passed; read-only host checks confirmed **43/43 base packages** and **16/16 applications** from approved sources. Application runtime and final hardware gates remain separate.
+**Latest Beta exact-head validation (2026-12-01):** Physical CI #544 passed with **399 automated tests** on the consolidated Beta head. Manifest/safety validation, shell syntax, installer and deployment dry-runs passed; read-only host checks confirmed **43/43 base packages** and **16/16 applications** from approved sources. Application runtime and final hardware gates remain separate.
 
 - **Accepted:** M0 installer foundation, M4 read-only Control Center, and M6 Wallpapers with owner-confirmed live readiness, visible second-wallpaper accent synchronization and automatic timed rotation.
 - **In progress:** M1/M1.1 application runtime compatibility, M2 final hardware evidence, and M5 Settings/desktop customization and explicit update/recovery workflow.
