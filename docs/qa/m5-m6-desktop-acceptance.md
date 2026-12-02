@@ -17,6 +17,26 @@ Run the application checks as the normal desktop user from the application menu.
 
 Record whether Settings opens, whether all six pages render, and whether each preview is readable in the current light/dark mode. A launch failure should be recorded without repeatedly relaunching the app; the private startup diagnostic is at the user state path documented in the Settings implementation.
 
+## 1A. Audio endpoint names and hardware profiles
+
+1. Open **Settings → Audio**.
+2. Confirm the playback and microphone selectors use the same human-readable endpoint labels shown in QPWGraph. These are read from PipeWire node descriptions; saved friendly aliases do not override them.
+3. Under **Audio hardware**, confirm physical cards are grouped separately from their playback/capture endpoints. Each card shows its current profile, an Enable/Disable switch and the profiles WirePlumber reports.
+4. Select **Off** using the switch for a device that is not currently the default output or microphone. Confirm its associated endpoints disappear from the playback and input selectors, then enable it again and confirm the previously active profile returns.
+5. While a card is enabled, choose another profile that WirePlumber marks available and confirm the endpoint list refreshes. Profiles marked **Availability unknown** are explicitly labelled; do not use them as routine acceptance targets unless you intend to test that hardware mode.
+6. Do not disable the only active/default output or microphone during this check. Changing a hardware profile can interrupt streams and may remove its endpoints. Use an alternative device first.
+
+The owner-provided PipeWire/QPWGraph inventory on 2026-12-02 included these endpoint labels:
+
+- Navi 21/23 HDMI/DP Audio Controller Digital Stereo (HDMI 3) [Q27G2SG4]
+- H510-PRO Wireless headset Analog Stereo
+- H510-PRO Wireless headset Mono
+- PCM2902 Audio Codec Analog Stereo
+
+The H510-Pro and PCM2902 cards expose both playback and capture endpoints. Hardware devices that are already Off have no active endpoint label in QPWGraph; Settings falls back to the PipeWire hardware description until a profile creates endpoints.
+
+**Owner live acceptance: pending.** The owner has provided the device and profile inventory. The new Settings screen must still be deployed and the QPWGraph-name, Off/restore and alternate-profile behavior checked in the live desktop before this feature is accepted.
+
 ## 2. Hyprshot
 
 Use the tracked keybindings:
