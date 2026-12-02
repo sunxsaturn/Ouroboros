@@ -12,14 +12,14 @@ class SettingsNavigationTests(unittest.TestCase):
     def test_settings_navigation_has_one_central_set_of_sections(self):
         self.assertEqual(
             [page.key for page in PAGES],
-            ["appearance", "waybar", "hyprland", "audio", "notifications", "updates"],
+            ["appearance", "waybar", "hyprland", "audio", "notifications", "sddm", "updates"],
         )
         self.assertEqual(len({page.key for page in PAGES}), len(PAGES))
         self.assertNotIn("customization", [page.key for page in PAGES])
 
     def test_only_implemented_sections_are_marked_available(self):
         available = {page.key for page in PAGES if page.state_title == "Available"}
-        self.assertEqual(available, {"appearance", "audio"})
+        self.assertEqual(available, {"appearance", "audio", "sddm"})
         waybar = page_by_key("waybar")
         self.assertEqual(waybar.state_title, "Core editor available")
         self.assertIn("installed-font selection", waybar.state_description.lower())
@@ -33,6 +33,12 @@ class SettingsNavigationTests(unittest.TestCase):
         notifications_page = page_by_key("notifications")
         self.assertEqual(notifications_page.state_title, "Core styling available")
         self.assertIn("restore defaults", notifications_page.state_description.lower())
+        sddm_page = page_by_key("sddm")
+        self.assertEqual(sddm_page.title, "Login Screen")
+        self.assertEqual(sddm_page.state_title, "Available")
+        self.assertIn("test-mode", sddm_page.state_description.lower())
+        self.assertIn("polkit", sddm_page.state_description.lower())
+        self.assertIn("authentication", sddm_page.state_description.lower())
         updates_page=page_by_key("updates")
         self.assertEqual(updates_page.state_title,"Read-only checks available")
         self.assertIn("does not install",updates_page.state_description.lower())
