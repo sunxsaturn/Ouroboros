@@ -49,7 +49,7 @@ This stage installs the operating system only. The repository installer does not
 Use the current M5/M6 integration branch for the complete workstation rehearsal. The project installer is run as the normal desktop user, not as root:
 
 ```bash
-sudo pacman -S --needed extra/git core/python && git clone --depth=1 --branch m5/unified-appearance-audio-alpha.74 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && python scripts/ci/validate_manifest.py && bash install.sh --dry-run
+sudo pacman -S --needed extra/git core/python && git clone --depth=1 --branch m5/unified-appearance-audio-alpha.74 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/Ouroboros" && cd "$HOME/Ouroboros" && python scripts/ci/validate_manifest.py && bash install.sh --dry-run
 ```
 
 Review the plan. Then, as a separate deliberate action:
