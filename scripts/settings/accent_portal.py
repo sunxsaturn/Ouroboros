@@ -130,7 +130,7 @@ def appearance_values(settings: dict[str, Any], accent, GLib) -> dict[str, Any]:
 
 
 class AccentPortalBackend:
-    """GDBus Settings backend, activated by the user's D-Bus session."""
+    """GDBus Settings backend, supervised by the user's systemd session."""
 
     def __init__(self) -> None:
         try:
@@ -155,7 +155,6 @@ class AccentPortalBackend:
                 setting.connect("changed", self._on_gsettings_changed, schema_name)
 
         self.last_accent = load_accent_rgb()
-        self._request_bus_name()
         node = Gio.DBusNodeInfo.new_for_xml(INTROSPECTION_XML)
         self.registration_id = self.connection.register_object(
             OBJECT_PATH,
@@ -166,6 +165,9 @@ class AccentPortalBackend:
             None,
         )
         self.loop = GLib.MainLoop()
+        # Export the interface before announcing the D-Bus name. For a Type=dbus
+        # systemd unit, acquiring the name marks the backend active and ready.
+        self._request_bus_name()
         self.poll_id = GLib.timeout_add_seconds(2, self._poll_palette)
 
     def _request_bus_name(self) -> None:
