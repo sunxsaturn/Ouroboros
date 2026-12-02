@@ -1,7 +1,8 @@
 # Runner Security Architecture
 
-## Current state — 2026-12-01
+## Current state — Ouroboros Beta 1.0.0-beta.1 (2026-12-01)
 
+The dedicated, unprivileged self-hosted Physical CI runner is **online** after the 2026-11-30 Arch workstation reinstall. Exact-head Physical CI **#538 passed** on the current Beta source head. It completed manifest and safety validation, the full automated suite, application preflight, shell syntax checks, project-update journal checks, Control Center and installer dry-runs, read-only physical host package/source acceptance and Wallpaper readiness checks. This does not inspect or control the logged-in Wayland session and does not replace owner-operated application/runtime tests or a clean-install rehearsal.
 The dedicated, unprivileged self-hosted Physical CI runner is **online** after the 2026-11-30 Arch workstation reinstall. Exact-head Physical CI run **#470** validated Alpha.109.3 (372 tests); exact-head run **#474** validated Alpha.109.4 (372 tests). Both completed the package/source checks on the physical Arch host. Run #474 confirmed all 43 declared base packages, all 12 official native application packages and all 4 official Flathub fallbacks. The runner remains an isolated system service; it cannot access the interactive user's home or graphical Wayland session. The Wallpapers app's own live-session check must therefore be run from the logged-in Hyprland session.
 
 The Physical CI workflow is deliberately restricted:
