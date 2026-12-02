@@ -1,8 +1,8 @@
-# M1/M1.1 Complete-Install Acceptance — Alpha.71
+# M1/M1.1 Application Acceptance — Ouroboros Beta 1.0.0-beta.1
 
 ## Purpose
 
-Alpha.69 adds a strict, read-only post-install acceptance check for the one fixed workstation application set. It closes an evidence gap in the earlier source preflight: finding packages in official repositories is not the same as proving that all declared applications were installed.
+The M1 acceptance suite includes a strict, read-only post-install acceptance check for the one fixed workstation application set. It closes an evidence gap in the earlier source preflight: finding packages in official repositories is not the same as proving that all declared applications were installed.
 
 Run the check only after the complete installer has finished on a freshly installed physical Arch system (the reference workstation may be reused after the owner performs the OS reinstall):
 
