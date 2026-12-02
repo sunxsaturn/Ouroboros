@@ -1,4 +1,4 @@
-# M5/M6 Interactive Desktop Acceptance — Alpha.110.4
+# M5/M6 Interactive Desktop Acceptance — Alpha.110.5
 
 ## Purpose and evidence boundary
 
@@ -55,6 +55,34 @@ For each shortcut, confirm that a screenshot is saved in the Pictures directory 
 7. Note the selected global Light/Dark mode. Change the wallpaper once more and confirm that the mode does not change.
 
 Do not accept the active image's color as a permanent theme or preset. Each wallpaper must supply its own eligible accent, or its own image-derived neutral fallback.
+
+## Owner-operated live readiness result — 2026-12-01
+
+The owner ran **Wallpapers → Live-session acceptance → Run live checks** after deploying Alpha.110.5. The result was:
+
+```text
+READY — live interfaces and saved wallpaper palette are consistent.
+Session: ready_for_manual_visual_acceptance
+Wallpaper state: ready
+Image files: 26
+Current image decoded: yes
+Palette matches current image: yes
+Accent hues allowed: yes
+Waybar: OK
+GTK 3: OK
+GTK 4: OK
+Fuzzel: OK
+SwayNC: OK
+Hyprland: OK
+Kitty: OK
+Qt 5: OK
+Qt 6: OK
+XDG Desktop Portal: OK
+```
+
+This closes the live configuration/readiness check for the currently selected wallpaper and confirms the Waybar checker correction. It establishes that the saved palette matches the decodable active image, the selected accent passes the hue policy, and all listed consumer configurations/interfaces report ready.
+
+**It is not visual acceptance.** It does not establish that every application visibly renders the expected accent, that a second wallpaper synchronizes correctly, or that a complete timed rotation and palette transition succeeds. Those checks remain open below.
 
 ## 4. Timed rotation
 
