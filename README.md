@@ -93,6 +93,8 @@ The restricted self-hosted Arch runner has been re-registered and is online; exa
 - [Fresh clean-install package acceptance](docs/qa/clean-install-package-acceptance-2026-11-30.md)
 - [Installation strategy](docs/installation-strategy.md)
 
+**Latest Beta validation (2026-12-01):** Physical CI #538 passed on the current Beta head with **399 automated tests**, manifest and safety validation, shell syntax, installer/deployment dry-runs, and read-only physical-host checks. The host checks confirmed **43/43 base packages** and **16/16 applications** from approved sources (12 official native and 4 Flathub). This does not replace application runtime or hardware acceptance.
+
 ## Contributing
 
 Keep changes small, tested, documented and non-destructive by default. Do not bypass the fixed manifest, repository provenance checks, read-only UI boundary or protected-storage policy. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
