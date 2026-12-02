@@ -107,11 +107,14 @@ class SDDMSettingsTests(unittest.TestCase):
     def test_preview_invokes_only_sddm_test_mode(self):
         theme = sddm.Theme("breeze", "Breeze", Path("/themes/breeze"), "theme.conf", None, None)
         with patch.object(sddm, "list_themes", return_value=[theme]), \
-             patch.object(sddm.shutil, "which", return_value="/usr/bin/sddm-greeter"), \
+             patch.object(sddm.shutil, "which", side_effect=lambda name, path=None: (
+                 "/usr/bin/sddm-greeter-qt6" if name == "sddm-greeter-qt6" else None
+             )) as which, \
              patch.object(sddm.subprocess, "Popen", return_value=SimpleNamespace(pid=1234)) as popen:
             self.assertEqual(sddm.preview_theme("breeze"), 1234)
+        self.assertEqual(which.call_args_list[0].args[0], "sddm-greeter-qt6")
         command = popen.call_args.args[0]
-        self.assertEqual(command[:3], ["/usr/bin/sddm-greeter", "--test-mode", "--theme"])
+        self.assertEqual(command[:3], ["/usr/bin/sddm-greeter-qt6", "--test-mode", "--theme"])
         self.assertNotIn("systemctl", command)
 
     def test_privileged_client_refuses_missing_root_owned_helper(self):
