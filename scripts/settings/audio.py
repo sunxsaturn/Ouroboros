@@ -597,9 +597,8 @@ def status_data(runner: Runner = subprocess.run) -> dict[str, str]:
         inputs = list_devices("input", runner=runner)
         default_output = next((d for d in outputs if d.is_default), None)
         default_input = next((d for d in inputs if d.is_default), None)
-        aliases = load_device_aliases()
-        output_label = display_device_name(default_output, aliases) if default_output else "none"
-        input_label = display_device_name(default_input, aliases) if default_input else "none"
+        output_label = display_device_name(default_output) if default_output else "none"
+        input_label = display_device_name(default_input) if default_input else "none"
         output_name = _short_name(output_label) if default_output else "none"
         input_name = _short_name(input_label) if default_input else "none"
         tooltip = (
@@ -626,8 +625,7 @@ def status_data_for_kind(kind: str, runner: Runner = subprocess.run) -> dict[str
     try:
         devices = list_devices(kind, runner=runner)
         current = next((device for device in devices if device.is_default), None)
-        aliases = load_device_aliases()
-        shown_name = display_device_name(current, aliases) if current else "none"
+        shown_name = display_device_name(current) if current else "none"
         short = _short_name(shown_name, 22) if current else "none"
         prefix = "OUT" if kind == "output" else "MIC"
         label = "Playback output" if kind == "output" else "Microphone input"
