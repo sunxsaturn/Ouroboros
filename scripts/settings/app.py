@@ -732,6 +732,7 @@ class SettingsApplication:
         item_background = "transparent"
         workspace_background = "transparent"
         preview_radius = corner_radius
+        preview_background = background
         if surface_style == "capsule":
             workspace_background = surface
             group_background = surface
@@ -744,13 +745,20 @@ class SettingsApplication:
             workspace_background = group_background
             preview_radius = 4
         elif surface_style == "translucent":
-            group_background = "rgba(255,255,255,0.14)" if theme == "dark" else "rgba(255,255,255,0.82)"
-            group_border = "rgba(255,255,255,0.22)" if theme == "dark" else "rgba(0,0,0,0.14)"
+            preview_background = (
+                "rgba(12,12,12,0.48)" if theme == "dark"
+                else "rgba(246,246,246,0.62)"
+            )
+            group_background = (
+                "rgba(255,255,255,0.16)" if theme == "dark"
+                else "rgba(255,255,255,0.68)"
+            )
+            group_border = "rgba(255,255,255,0.24)" if theme == "dark" else "rgba(0,0,0,0.15)"
             item_background = group_background
             workspace_background = group_background
             preview_radius = 14
         css = (
-            f'.waybar-preview {{ background: {background}; color: {foreground}; '
+            f'.waybar-preview {{ background: {preview_background}; color: {foreground}; '
             f'border: 1px solid {accent}; border-radius: {preview_radius}px; padding: 10px; '
             f'font-family: "{font_family}"; font-size: {font_size}px; }} '
             f'.waybar-preview-group {{ background: {group_background}; border: 1px solid {group_border}; '
