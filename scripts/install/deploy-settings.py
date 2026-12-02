@@ -249,7 +249,27 @@ def _install_accent_portal(
     service_text = (
         "[D-BUS Service]\n"
         "Name=org.freedesktop.impl.portal.desktop.archhyprland\n"
+        "SystemdService=arch-hyprland-accent-portal.service\n"
         f"Exec={executable} {backend}\n"
+    )
+    systemd_root = _safe_path(config_home / "systemd" / "user", home)
+    systemd_root.mkdir(parents=True, exist_ok=True, mode=0o755)
+    systemd_unit = systemd_root / "arch-hyprland-accent-portal.service"
+    systemd_unit_text = (
+        "[Unit]\n"
+        "Description=Wallpaper-derived XDG Desktop Portal Settings backend\n"
+        "After=dbus.service\n"
+        "\n"
+        "[Service]\n"
+        "Type=dbus\n"
+        "BusName=org.freedesktop.impl.portal.desktop.archhyprland\n"
+        f"ExecStart={executable} {backend}\n"
+        "Restart=on-failure\n"
+        "RestartSec=2\n"
+        "TimeoutStartSec=20\n"
+        "\n"
+        "[Install]\n"
+        "WantedBy=default.target\n"
     )
     portal_config = portal_config_dir / "hyprland-portals.conf"
     if portal_config.is_symlink() or (portal_config.exists() and not portal_config.is_file()):
@@ -278,6 +298,7 @@ def _install_accent_portal(
     for name, path, data in (
         ("accent-portal-descriptor", descriptor, descriptor_text.encode("utf-8")),
         ("accent-portal-dbus-service", service, service_text.encode("utf-8")),
+        ("accent-portal-systemd-unit", systemd_unit, systemd_unit_text.encode("utf-8")),
         ("hyprland-portals-config", portal_config, merged_config),
         ("hyprland-portal-service-dropin", dropin, dropin_text.encode("utf-8")),
     ):
@@ -287,44 +308,47 @@ def _install_accent_portal(
     return {
         "descriptor": descriptor,
         "service": service,
+        "systemd_unit": systemd_unit,
         "config": portal_config,
         "service_dropin": dropin,
     }
 
 
-def reload_dbus_activation_catalog() -> bool:
-    """Reload session-bus service files so newly installed user services are activatable."""
-    busctl = shutil.which("busctl", path="/usr/bin:/bin")
-    if not busctl:
+def activate_accent_backend() -> bool:
+    """Enable and start the backend as a supervised user-session D-Bus service."""
+    systemctl = shutil.which("systemctl", path="/usr/bin:/bin")
+    if not systemctl or not os.environ.get("XDG_RUNTIME_DIR"):
         return False
     environment = {
         "PATH": "/usr/bin:/bin",
         **{
             key: os.environ[key]
-            for key in ("HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")
+            for key in ("HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")
             if key in os.environ
         },
     }
+    commands = (
+        [systemctl, "--user", "daemon-reload"],
+        [systemctl, "--user", "enable", "arch-hyprland-accent-portal.service"],
+        [systemctl, "--user", "restart", "arch-hyprland-accent-portal.service"],
+    )
     try:
-        result = subprocess.run(
-            [
-                busctl, "--user", "call",
-                "org.freedesktop.DBus",
-                "/org/freedesktop/DBus",
-                "org.freedesktop.DBus",
-                "ReloadConfig",
-            ],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=8,
-            check=False,
-            shell=False,
-            env=environment,
-        )
+        for command in commands:
+            result = subprocess.run(
+                command,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=22,
+                check=False,
+                shell=False,
+                env=environment,
+            )
+            if result.returncode != 0:
+                return False
     except (OSError, subprocess.TimeoutExpired):
         return False
-    return result.returncode == 0
+    return True
 
 def reload_desktop_portal() -> bool:
     """Restart the portal frontend if it is already active; never start a new session service."""
@@ -473,18 +497,19 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         backups["desktop-entry"] = backup
 
     portal_paths = _install_accent_portal(current, home, config_home, backups)
-    dbus_catalog_reloaded = reload_dbus_activation_catalog()
-    portal_reloaded = reload_desktop_portal() if dbus_catalog_reloaded else False
+    backend_started = activate_accent_backend()
+    portal_reloaded = reload_desktop_portal() if backend_started else False
     print(f"Registered wallpaper accent portal backend: {portal_paths['descriptor']}")
     print(f"Hyprland portal preference: {portal_paths['config']}")
+    print(f"Backend user service: {portal_paths['systemd_unit']}")
     print(
-        "The session D-Bus activation catalog was reloaded."
-        if dbus_catalog_reloaded
-        else "WARNING: the session D-Bus activation catalog could not be reloaded; the backend may remain unavailable until the next login."
+        "Wallpaper accent backend is enabled and running in the user session."
+        if backend_started
+        else "WARNING: the accent backend could not be started by systemd; inspect its user-unit journal before relying on portal accents."
     )
     print(
         "XDG Desktop Portal was restarted." if portal_reloaded
-        else "XDG Desktop Portal was not restarted because D-Bus activation was not confirmed."
+        else "XDG Desktop Portal was not restarted because the accent backend did not start successfully."
     )
 
     if settings_only:
