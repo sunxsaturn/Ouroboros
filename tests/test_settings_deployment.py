@@ -10,6 +10,50 @@ DEPLOY = ROOT / "scripts" / "install" / "deploy-settings.py"
 
 
 class SettingsDeploymentTests(unittest.TestCase):
+    def test_dbus_activation_catalog_reload_uses_session_bus(self):
+        import importlib.util
+        from unittest.mock import patch
+
+        spec = importlib.util.spec_from_file_location("deploy_settings_dbus", DEPLOY)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        completed = subprocess.CompletedProcess(
+            args=["busctl"], returncode=0, stdout="", stderr=""
+        )
+        environment = {
+            "HOME": "/tmp/test-home",
+            "XDG_DATA_HOME": "/tmp/test-home/.local/share",
+            "XDG_RUNTIME_DIR": "/tmp/test-runtime",
+            "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/test-bus",
+        }
+        with patch.object(module.shutil, "which", return_value="/usr/bin/busctl"), \
+             patch.dict(os.environ, environment), \
+             patch.object(module.subprocess, "run", return_value=completed) as run:
+            self.assertTrue(module.reload_dbus_activation_catalog())
+
+        self.assertEqual(
+            run.call_args.args[0],
+            [
+                "/usr/bin/busctl", "--user", "call",
+                "org.freedesktop.DBus",
+                "/org/freedesktop/DBus",
+                "org.freedesktop.DBus",
+                "ReloadConfig",
+            ],
+        )
+        self.assertEqual(run.call_args.kwargs["timeout"], 8)
+        self.assertFalse(run.call_args.kwargs["shell"])
+
+    def test_dbus_activation_catalog_reload_fails_closed_without_busctl(self):
+        import importlib.util
+        from unittest.mock import patch
+
+        spec = importlib.util.spec_from_file_location("deploy_settings_no_busctl", DEPLOY)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with patch.object(module.shutil, "which", return_value=None):
+            self.assertFalse(module.reload_dbus_activation_catalog())
+
     def test_dry_run_does_not_create_user_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / "home"
@@ -86,7 +130,7 @@ class SettingsDeploymentTests(unittest.TestCase):
                 "XDG_CONFIG_HOME": str(home / ".config"),
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_DATA_DIRS": "/opt/test/share:/usr/local/share:/usr/share",
-            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar") as reload, patch.object(module, "reload_desktop_portal", return_value=False) as portal_reload:
+            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar") as reload, patch.object(module, "reload_dbus_activation_catalog", return_value=True) as dbus_reload, patch.object(module, "reload_desktop_portal", return_value=False) as portal_reload:
                 result = module.deploy(ROOT, home, settings_only=True)
 
             self.assertTrue((result["release"] / "scripts/settings/app.py").is_file())
@@ -106,6 +150,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             portal_backups = list(portal_config.parent.glob("hyprland-portals.conf.backup.*"))
             self.assertEqual(len(portal_backups), 1)
             self.assertTrue(portal_reload.called)
+            self.assertTrue(dbus_reload.called)
             settings_backups = list(applications.glob("org.archhyprland.Settings.desktop.backup.*"))
             self.assertEqual(len(settings_backups), 1)
             self.assertEqual(settings_backups[0].read_text(encoding="utf-8"), "old Settings launcher\n")
@@ -134,7 +179,7 @@ class SettingsDeploymentTests(unittest.TestCase):
                 "XDG_CONFIG_HOME": str(home / ".config"),
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_DATA_DIRS": "/opt/test/share:/usr/local/share:/usr/share",
-            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar"), patch.object(module, "reload_desktop_portal"):
+            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar"), patch.object(module, "reload_dbus_activation_catalog", return_value=True), patch.object(module, "reload_desktop_portal"):
                 module.deploy(ROOT, home)
 
             config_data = json.loads((waybar / "config.jsonc").read_text(encoding="utf-8"))
