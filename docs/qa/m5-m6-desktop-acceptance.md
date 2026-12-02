@@ -1,4 +1,4 @@
-# M5/M6 Interactive Desktop Acceptance — Alpha.110.0
+# M5/M6 Interactive Desktop Acceptance — Alpha.110.2
 
 ## Purpose and evidence boundary
 
@@ -37,6 +37,13 @@ For each shortcut, confirm that a screenshot is saved in the Pictures directory 
 4. Choose **Next** once. Confirm the wallpaper changes and that the newly extracted palette updates the desktop accents. Use an image with a clearly different eligible hue so the change is observable.
 5. Check the visible GTK/Settings, Qt, Fuzzel, SwayNC, Hyprland window-border, Waybar and Kitty terminal accents. They should use the same wallpaper-derived accent while retaining the selected Light/Dark mode.
 
+   Before querying the value, confirm the dedicated backend service is active:
+
+   ```bash
+   systemctl --user is-active arch-hyprland-accent-portal.service
+   ```
+
+   The expected result is `active`. The service is enabled in the user session and is supervised by systemd; D-Bus activation is retained as a fallback.
    Query the standardized portal value from the user session with:
 
    ```bash
