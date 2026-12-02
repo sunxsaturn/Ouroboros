@@ -18,7 +18,7 @@ class UpdateChecksTests(unittest.TestCase):
         (self.root/"VERSION").write_text("1.0.0-beta.1\n",encoding="utf-8")
     def tearDown(self): self.temp.cleanup()
     def test_version_comparison(self):
-        self.assertEqual(updates.compare_versions("0.1.0-alpha.96","1.0.0-beta.2"),1)
+        self.assertEqual(updates.compare_versions("0.1.0-alpha.96","0.1.0-alpha.97"),1)
         self.assertEqual(updates.compare_versions("0.1.0-alpha.110.5","1.0.0-beta.1"),1)
         self.assertEqual(updates.compare_versions("1.0.0-beta.9","1.0.0-beta.10"),1)
         self.assertEqual(updates.compare_versions("1.0.0-beta.10","1.0.0"),1)
@@ -45,12 +45,12 @@ class UpdateChecksTests(unittest.TestCase):
         self.assertEqual(result["latest_version"],"1.0.0-beta.10")
         self.assertEqual(result["status"],"update_available")
     def test_project_release_update(self):
-        release=[{"tag_name":"1.0.0-beta.2","name":"Alpha 97","body":"Release notes","prerelease":True,
+        release=[{"tag_name":"1.0.0-beta.2","name":"Beta 2","body":"Release notes","prerelease":True,
                   "published_at":"2026-12-01T03:00:00Z",
                   "html_url":"https://github.com/sunxsaturn/arch-hyprland-desktop/releases/tag/1.0.0-beta.2"}]
         result=updates.check_project_release(self.root,opener=lambda *a,**k:FakeResponse(release))
         self.assertEqual(result["status"],"update_available")
-        self.assertEqual(result["current_version"],"0.1.0-alpha.96")
+        self.assertEqual(result["current_version"],"1.0.0-beta.1")
     def test_arch_no_updates_uses_checkupdates(self):
         calls=[]
         def runner(argv,**kwargs):
