@@ -48,7 +48,7 @@ The shipped profile now provides the Hyprland 0.55 Lua mouse gestures:
 
 The drag threshold is 10 pixels. Verify with a tiled application window and a floating application window. For the reported issue, the decisive check is to move a tiled window to a different position in the same workspace without sending it to another workspace. Confirm the active workspace does not change. If movement fails, record whether the problem affects tiled windows, floating windows, or both, and do not alter layout or compositor settings.
 
-**Owner live acceptance: pending.** The current release branch contains the bindings and Settings reference; this entry remains open until the owner tests the gestures on the desktop.
+**Owner live acceptance: PASS — 2026-12-02.** The first live check exposed that the workstation's local checkout was 67 commits behind the same-named GitHub branch, so the deployed Lua file lacked both mouse declarations. After a clean fast-forward to the branch head and deployment, `hyprctl reload` returned `ok`, `hyprctl configerrors` was empty, and `hyprctl binds -j` showed both mouse bindings registered with `mouse: true`: `mouse:272` → `drag` and `mouse:273` → `resize`. The owner then confirmed that moving and resizing windows work consistently. This closes live mouse window-management acceptance.
 
 ## 3. Wallpapers and live palette synchronization
 
