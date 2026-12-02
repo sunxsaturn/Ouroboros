@@ -37,6 +37,19 @@ The owner deployed the corrected Hyprland Lua configuration and reloaded the com
 
 The owner confirmed that an already-installed game launches and works from Steam. Combined with the successful RX 6750 XT RADV Vulkan summary, this closes the Steam runtime/game-launch acceptance check. The game title and personal library details are intentionally not recorded.
 
+## Window management with mouse
+
+The shipped profile now provides the Hyprland 0.55 Lua mouse gestures:
+
+| Gesture | Expected behavior |
+|---|---|
+| Hold **Super** + drag with **left mouse button** | Move the window within the current workspace |
+| Hold **Super** + drag with **right mouse button** | Resize the active window |
+
+The drag threshold is 10 pixels. Verify with a tiled application window and a floating application window. For the reported issue, the decisive check is to move a tiled window to a different position in the same workspace without sending it to another workspace. Confirm the active workspace does not change. If movement fails, record whether the problem affects tiled windows, floating windows, or both, and do not alter layout or compositor settings.
+
+**Owner live acceptance: pending.** The current release branch contains the bindings and Settings reference; this entry remains open until the owner tests the gestures on the desktop.
+
 ## 3. Wallpapers and live palette synchronization
 
 1. Open **Wallpapers** from the application menu.
