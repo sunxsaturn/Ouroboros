@@ -34,7 +34,8 @@ class SettingsDeploymentTests(unittest.TestCase):
                 check=False, capture_output=True, text=True, env=env, timeout=10,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("only the Settings app bundle", result.stdout)
+            self.assertIn("only the Settings app", result.stdout)
+            self.assertIn("accent portal backend", result.stdout)
             self.assertNotIn("Waybar files:", result.stdout)
             self.assertFalse((home / ".config").exists())
             self.assertFalse((home / ".local").exists())
@@ -74,11 +75,37 @@ class SettingsDeploymentTests(unittest.TestCase):
             wallpaper_entry.write_text("user wallpaper launcher\n", encoding="utf-8")
             settings_entry = applications / "org.archhyprland.Settings.desktop"
             settings_entry.write_text("old Settings launcher\n", encoding="utf-8")
-            with patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar") as reload:
+            portal_config = home / ".config/xdg-desktop-portal/hyprland-portals.conf"
+            portal_config.parent.mkdir(parents=True)
+            portal_config.write_text(
+                "[preferred]\ndefault=hyprland;gtk;\n"
+                "org.freedesktop.impl.portal.FileChooser=gtk;\n",
+                encoding="utf-8",
+            )
+            with patch.dict(os.environ, {
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "XDG_DATA_DIRS": "/opt/test/share:/usr/local/share:/usr/share",
+            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar") as reload, patch.object(module, "reload_desktop_portal", return_value=False) as portal_reload:
                 result = module.deploy(ROOT, home, settings_only=True)
 
             self.assertTrue((result["release"] / "scripts/settings/app.py").is_file())
+            self.assertTrue((result["release"] / "scripts/settings/accent_portal.py").is_file())
             self.assertTrue((applications / "org.archhyprland.Settings.desktop").is_file())
+            descriptor = home / ".local/share/xdg-desktop-portal/portals/archhyprland.portal"
+            service = home / ".local/share/dbus-1/services/org.freedesktop.impl.portal.desktop.archhyprland.service"
+            self.assertIn("org.freedesktop.impl.portal.Settings", descriptor.read_text(encoding="utf-8"))
+            self.assertIn("accent_portal.py", service.read_text(encoding="utf-8"))
+            dropin = home / ".config/systemd/user/xdg-desktop-portal.service.d/20-arch-hyprland-accent.conf"
+            dropin_text = dropin.read_text(encoding="utf-8")
+            self.assertIn("XDG_DATA_DIRS=", dropin_text)
+            self.assertIn(str(home / ".local/share"), dropin_text)
+            self.assertIn("/opt/test/share:/usr/local/share:/usr/share", dropin_text)
+            self.assertIn("org.freedesktop.impl.portal.Settings=archhyprland;gtk;", portal_config.read_text(encoding="utf-8"))
+            self.assertIn("org.freedesktop.impl.portal.FileChooser=gtk;", portal_config.read_text(encoding="utf-8"))
+            portal_backups = list(portal_config.parent.glob("hyprland-portals.conf.backup.*"))
+            self.assertEqual(len(portal_backups), 1)
+            self.assertTrue(portal_reload.called)
             settings_backups = list(applications.glob("org.archhyprland.Settings.desktop.backup.*"))
             self.assertEqual(len(settings_backups), 1)
             self.assertEqual(settings_backups[0].read_text(encoding="utf-8"), "old Settings launcher\n")
@@ -103,7 +130,11 @@ class SettingsDeploymentTests(unittest.TestCase):
             waybar.mkdir(parents=True)
             old_style = waybar / "style.css"
             old_style.write_text("/* user stylesheet */\n", encoding="utf-8")
-            with patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar"):
+            with patch.dict(os.environ, {
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "XDG_DATA_DIRS": "/opt/test/share:/usr/local/share:/usr/share",
+            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar"), patch.object(module, "reload_desktop_portal"):
                 module.deploy(ROOT, home)
 
             config_data = json.loads((waybar / "config.jsonc").read_text(encoding="utf-8"))
@@ -122,6 +153,8 @@ class SettingsDeploymentTests(unittest.TestCase):
             entry = home / ".local/share/applications/org.archhyprland.Settings.desktop"
             self.assertTrue(entry.is_file())
             self.assertIn("Name=Settings", entry.read_text(encoding="utf-8"))
+            self.assertTrue((home / ".local/share/xdg-desktop-portal/portals/archhyprland.portal").is_file())
+            self.assertTrue((home / ".local/share/dbus-1/services/org.freedesktop.impl.portal.desktop.archhyprland.service").is_file())
             self.assertNotIn("Name=Arch Hyprland", entry.read_text(encoding="utf-8"))
             bundle = home / ".local/lib/arch-hyprland-desktop/settings/current/scripts/settings"
             self.assertTrue((bundle / "navigation.py").is_file())

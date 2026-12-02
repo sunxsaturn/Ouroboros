@@ -5,6 +5,7 @@ import colorsys
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -238,6 +239,73 @@ def _neutral_fallback_color(value: object) -> bool:
     return max(rgb) - min(rgb) <= 5 and 0.22 <= rgb[0] / 255 <= 0.96
 
 
+def _portal_accent_matches(accent: str, home: Path) -> bool:
+    """Verify the selected user portal backend and its live standardized accent value."""
+    data_home_value = os.environ.get("XDG_DATA_HOME")
+    data_home = Path(data_home_value) if data_home_value else home / ".local" / "share"
+    config_home_value = os.environ.get("XDG_CONFIG_HOME")
+    config_home = Path(config_home_value) if config_home_value else home / ".config"
+    if not data_home.is_absolute() or not config_home.is_absolute():
+        return False
+    try:
+        descriptor = _read_user_file(
+            data_home / "xdg-desktop-portal" / "portals" / "archhyprland.portal", home
+        )
+        service = _read_user_file(
+            data_home / "dbus-1" / "services" / "org.freedesktop.impl.portal.desktop.archhyprland.service",
+            home,
+        )
+        config = _read_user_file(
+            config_home / "xdg-desktop-portal" / "hyprland-portals.conf", home
+        )
+        service_dropin = _read_user_file(
+            config_home / "systemd" / "user" / "xdg-desktop-portal.service.d"
+            / "20-arch-hyprland-accent.conf", home
+        )
+    except (OSError, engine.WallpaperError):
+        return False
+    if descriptor is None or service is None or config is None or service_dropin is None:
+        return False
+    descriptor_text = descriptor.decode("utf-8", errors="replace")
+    service_text = service.decode("utf-8", errors="replace")
+    config_text = config.decode("utf-8", errors="replace")
+    dropin_text = service_dropin.decode("utf-8", errors="replace")
+    if (
+        "org.freedesktop.impl.portal.desktop.archhyprland" not in descriptor_text
+        or "org.freedesktop.impl.portal.Settings" not in descriptor_text
+        or "accent_portal.py" not in service_text
+        or "org.freedesktop.impl.portal.Settings=archhyprland;gtk;" not in config_text
+        or "XDG_DATA_DIRS=" not in dropin_text
+        or str(data_home) not in dropin_text
+    ):
+        return False
+    environment = {"PATH": "/usr/bin:/bin"}
+    for key in ("HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"):
+        if key in os.environ:
+            environment[key] = os.environ[key]
+    output, error = _command(
+        [
+            "gdbus", "call", "--session",
+            "--dest", "org.freedesktop.portal.Desktop",
+            "--object-path", "/org/freedesktop/portal/desktop",
+            "--method", "org.freedesktop.portal.Settings.Read",
+            "org.freedesktop.appearance", "accent-color",
+        ],
+        environment,
+    )
+    if error or output is None:
+        return False
+    components = re.findall(r"[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?", output)
+    if len(components) < 3:
+        return False
+    try:
+        actual = tuple(float(item) for item in components[-3:])
+        expected = tuple(channel / 255.0 for channel in appearance._hex_rgb(accent))
+    except (ValueError, appearance.AppearanceError):
+        return False
+    return all(abs(left - right) <= (1 / 255.0) for left, right in zip(actual, expected))
+
+
 def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
     """Inspect saved wallpaper, image decoding and accent consumers without writes."""
     current_home = engine._home(home)
@@ -335,6 +403,7 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
             "Fuzzel": appearance_files["fuzzel"],
             "SwayNC": appearance_files["swaync"],
             "Hyprland": appearance_files["hyprland_palette"],
+            "Kitty": appearance_files["kitty_accent"],
         })
         state_root = appearance._state_file().parent / "generated"
         files["Qt 5"] = state_root / "qt5ct" / "arch-hyprland.conf"
@@ -356,6 +425,7 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
         "Fuzzel": f"prompt = {accent[1:]}ff",
         "SwayNC": accent,
         "Hyprland": f"rgba({accent[1:]}ff)",
+        "Kitty": f"cursor {accent}",
         "Qt 5": f"#ff{accent[1:]}",
         "Qt 6": f"#ff{accent[1:]}",
     }
@@ -375,6 +445,15 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
             consumers[name] = {"installed": not optional.get(name, False), "configured": False, "matches_accent": False, "required": not optional.get(name, False), "error": str(exc)}
             if not optional.get(name, False):
                 blockers.append(f"{name} palette could not be verified: {exc}")
+    portal_matches = _portal_accent_matches(accent, current_home)
+    consumers["XDG Desktop Portal"] = {
+        "installed": True,
+        "configured": portal_matches,
+        "matches_accent": portal_matches,
+        "required": True,
+    }
+    if not portal_matches:
+        blockers.append("XDG Desktop Portal is not publishing the current wallpaper accent.")
     result["consumers"] = consumers
     result["status"] = "ready" if not blockers else "needs_attention"
     return result

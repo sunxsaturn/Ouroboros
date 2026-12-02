@@ -50,6 +50,7 @@ class SettingsConfigurationTests(unittest.TestCase):
             "scripts/settings/audio.py",
             "scripts/settings/hyprland.py",
             "scripts/settings/keybindings.py",
+            "scripts/settings/accent_portal.py",
             "scripts/settings/notifications.py",
             "scripts/settings/updates.py",
             "scripts/wallpaper/engine.py",
@@ -190,6 +191,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn('"scripts/settings/updates.py"', deployer)
         self.assertIn('"scripts/settings/keybindings.py"', deployer)
         self.assertIn('"scripts/settings/audio.py"', deployer)
+        self.assertIn('"scripts/settings/accent_portal.py"', deployer)
 
     def test_waybar_studio_initializes_every_numeric_control_it_reads(self):
         app_source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")

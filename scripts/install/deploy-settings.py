@@ -25,6 +25,7 @@ SOURCE_FILES = (
     "scripts/settings/waybar.py",
     "scripts/settings/hyprland.py",
     "scripts/settings/keybindings.py",
+    "scripts/settings/accent_portal.py",
     "scripts/wallpaper/__init__.py",
     "scripts/wallpaper/engine.py",
     "scripts/wallpaper/session.py",
@@ -154,6 +155,182 @@ def reload_waybar() -> None:
                 pass
 
 
+def _portal_config_with_accent_backend(existing: bytes | None) -> bytes:
+    """Merge only our Settings portal preference into a portals.conf file."""
+    if existing is None:
+        return (
+            "[preferred]\n"
+            "default=hyprland;gtk;\n"
+            "org.freedesktop.impl.portal.Settings=archhyprland;gtk;\n"
+        ).encode("utf-8")
+    try:
+        lines = existing.decode("utf-8").splitlines()
+    except UnicodeError as exc:
+        raise DeploymentError("The existing Hyprland portal configuration is not valid UTF-8.") from exc
+
+    section_start = next(
+        (index for index, line in enumerate(lines) if line.strip().casefold() == "[preferred]"),
+        None,
+    )
+    if section_start is None:
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines.extend((
+            "[preferred]",
+            "default=hyprland;gtk;",
+            "org.freedesktop.impl.portal.Settings=archhyprland;gtk;",
+        ))
+        return ("\n".join(lines).rstrip() + "\n").encode("utf-8")
+
+    section_end = next(
+        (
+            index for index in range(section_start + 1, len(lines))
+            if lines[index].strip().startswith("[") and lines[index].strip().endswith("]")
+        ),
+        len(lines),
+    )
+    section = lines[section_start + 1:section_end]
+    default_found = False
+    settings_found = False
+    merged: list[str] = []
+    for line in section:
+        key, separator, _value = line.partition("=")
+        normalized_key = key.strip()
+        if separator and normalized_key == "default":
+            default_found = True
+        if separator and normalized_key == "org.freedesktop.impl.portal.Settings":
+            if settings_found:
+                continue
+            indent = line[:len(line) - len(line.lstrip())]
+            merged.append(indent + "org.freedesktop.impl.portal.Settings=archhyprland;gtk;")
+            settings_found = True
+        else:
+            merged.append(line)
+    if not default_found:
+        merged.insert(0, "default=hyprland;gtk;")
+    if not settings_found:
+        merged.append("org.freedesktop.impl.portal.Settings=archhyprland;gtk;")
+    lines[section_start + 1:section_end] = merged
+    return ("\n".join(lines).rstrip() + "\n").encode("utf-8")
+
+
+def _install_accent_portal(
+    current: Path,
+    home: Path,
+    config_home: Path,
+    backups: dict[str, Path],
+) -> dict[str, Path]:
+    """Register the user-local wallpaper accent provider and preserve other portals."""
+    data_home_value = os.environ.get("XDG_DATA_HOME")
+    data_home = Path(data_home_value) if data_home_value else home / ".local" / "share"
+    if not data_home.is_absolute():
+        raise DeploymentError("XDG_DATA_HOME must be an absolute path.")
+    data_home = _safe_path(data_home, home)
+
+    descriptor_dir = _safe_path(data_home / "xdg-desktop-portal" / "portals", home)
+    dbus_dir = _safe_path(data_home / "dbus-1" / "services", home)
+    portal_config_dir = _safe_path(config_home / "xdg-desktop-portal", home)
+    portal_dropin_dir = _safe_path(
+        config_home / "systemd" / "user" / "xdg-desktop-portal.service.d", home
+    )
+    for directory in (descriptor_dir, dbus_dir, portal_config_dir, portal_dropin_dir):
+        directory.mkdir(parents=True, exist_ok=True, mode=0o755)
+
+    descriptor = descriptor_dir / "archhyprland.portal"
+    descriptor_text = (
+        "[portal]\n"
+        "DBusName=org.freedesktop.impl.portal.desktop.archhyprland\n"
+        "Interfaces=org.freedesktop.impl.portal.Settings\n"
+        "UseIn=Hyprland\n"
+    )
+    service = dbus_dir / "org.freedesktop.impl.portal.desktop.archhyprland.service"
+    executable = _desktop_quote(sys.executable)
+    backend = _desktop_quote(str(current / "scripts/settings/accent_portal.py"))
+    service_text = (
+        "[D-BUS Service]\n"
+        "Name=org.freedesktop.impl.portal.desktop.archhyprland\n"
+        f"Exec={executable} {backend}\n"
+    )
+    portal_config = portal_config_dir / "hyprland-portals.conf"
+    if portal_config.is_symlink() or (portal_config.exists() and not portal_config.is_file()):
+        raise DeploymentError("Refusing an unsafe Hyprland desktop portal configuration.")
+    previous = portal_config.read_bytes() if portal_config.exists() else None
+    merged_config = _portal_config_with_accent_backend(previous)
+
+    # xdg-desktop-portal 1.20.1+ discovers backend descriptors in XDG_DATA_DIRS.
+    # Scope the addition to that service, preserving the current user's data dirs.
+    data_dirs = [
+        item for item in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")
+        if item and item != str(data_home)
+    ]
+    portal_environment = ":".join([str(data_home), *data_dirs])
+    escaped_environment = (
+        portal_environment.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("%", "%%")
+    )
+    dropin = portal_dropin_dir / "20-arch-hyprland-accent.conf"
+    dropin_text = (
+        "[Service]\n"
+        f'Environment="XDG_DATA_DIRS={escaped_environment}"\n'
+    )
+
+    for name, path, data in (
+        ("accent-portal-descriptor", descriptor, descriptor_text.encode("utf-8")),
+        ("accent-portal-dbus-service", service, service_text.encode("utf-8")),
+        ("hyprland-portals-config", portal_config, merged_config),
+        ("hyprland-portal-service-dropin", dropin, dropin_text.encode("utf-8")),
+    ):
+        backup = _atomic_write(path, data, home)
+        if backup:
+            backups[name] = backup
+    return {
+        "descriptor": descriptor,
+        "service": service,
+        "config": portal_config,
+        "service_dropin": dropin,
+    }
+
+
+def reload_desktop_portal() -> bool:
+    """Restart the portal frontend if it is already active; never start a new session service."""
+    systemctl = shutil.which("systemctl", path="/usr/bin:/bin")
+    if not systemctl or not os.environ.get("XDG_RUNTIME_DIR"):
+        return False
+    environment = {
+        "PATH": "/usr/bin:/bin",
+        **{
+            key: os.environ[key]
+            for key in ("HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")
+            if key in os.environ
+        },
+    }
+    try:
+        subprocess.run(
+            [systemctl, "--user", "daemon-reload"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+            shell=False,
+            env=environment,
+        )
+        result = subprocess.run(
+            [systemctl, "--user", "try-restart", "xdg-desktop-portal.service"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+            shell=False,
+            env=environment,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
 def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[str, Path]:
     if os.geteuid() == 0:
         raise DeploymentError("Run Settings deployment as the normal desktop user, never as root.")
@@ -167,7 +344,17 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     install_root = _safe_path(home / INSTALL_RELATIVE, home)
     desktop_path = _safe_path(home / DESKTOP_RELATIVE, home)
     waybar_root = _safe_path(config_home / "waybar", home)
-    directories = [install_root, desktop_path.parent]
+    data_home_value = os.environ.get("XDG_DATA_HOME")
+    data_home = Path(data_home_value) if data_home_value else home / ".local" / "share"
+    if not data_home.is_absolute():
+        raise DeploymentError("XDG_DATA_HOME must be an absolute path.")
+    data_home = _safe_path(data_home, home)
+    portal_dirs = (
+        data_home / "xdg-desktop-portal" / "portals",
+        data_home / "dbus-1" / "services",
+        config_home / "xdg-desktop-portal",
+    )
+    directories = [install_root, desktop_path.parent, *portal_dirs]
     if not settings_only:
         directories.append(waybar_root)
     for directory in directories:
@@ -251,11 +438,20 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     if backup:
         backups["desktop-entry"] = backup
 
+    portal_paths = _install_accent_portal(current, home, config_home, backups)
+    portal_reloaded = reload_desktop_portal()
+    print(f"Registered wallpaper accent portal backend: {portal_paths['descriptor']}")
+    print(f"Hyprland portal preference: {portal_paths['config']}")
+    print(
+        "XDG Desktop Portal was restarted." if portal_reloaded
+        else "XDG Desktop Portal will pick up the new backend on its next start."
+    )
+
     if settings_only:
         print(f"Installed Settings application bundle: {release}")
         print(f"Installed Settings application menu entry: {desktop_path}")
         print("Settings-only deployment left Waybar files, Wallpaper launcher and rotation services untouched.")
-        return {"release": release, "desktop": desktop_path}
+        return {"release": release, "desktop": desktop_path, "portal": portal_paths["descriptor"]}
 
     wallpaper_app = current / "scripts/wallpaper/app.py"
     wallpaper_entry = _safe_path(home / Path(".local/share/applications/org.archhyprland.Wallpaper.desktop"), home)
@@ -320,11 +516,19 @@ def main() -> int:
         if not config_home.is_absolute():
             raise DeploymentError("XDG_CONFIG_HOME must be an absolute path.")
         config_home = _safe_path(config_home, home)
+        data_home_value = os.environ.get("XDG_DATA_HOME")
+        data_home = Path(data_home_value) if data_home_value else home / ".local" / "share"
+        if not data_home.is_absolute():
+            raise DeploymentError("XDG_DATA_HOME must be an absolute path.")
+        data_home = _safe_path(data_home, home)
         if dry_run:
             if settings_only:
-                print("PLAN ONLY — deploy only the Settings app bundle and its desktop launcher.")
+                print("PLAN ONLY — deploy only the Settings app, its launcher and the wallpaper accent portal backend.")
                 print(f"Application bundle: {home / INSTALL_RELATIVE}")
                 print(f"Settings desktop entry: {home / DESKTOP_RELATIVE}")
+                print(f"Portal descriptor: {data_home / 'xdg-desktop-portal/portals/archhyprland.portal'}")
+                print(f"Portal preference: {config_home / 'xdg-desktop-portal/hyprland-portals.conf'}")
+                print(f"Portal service drop-in: {config_home / 'systemd/user/xdg-desktop-portal.service.d/20-arch-hyprland-accent.conf'}")
                 print("Waybar files, Wallpaper launcher and rotation services will not be changed.")
             else:
                 print("PLAN ONLY — deploy the Settings and Wallpaper apps, Waybar Studio, local rotation units and audio selector.")

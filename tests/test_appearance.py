@@ -159,7 +159,9 @@ class AppearanceControllerTests(unittest.TestCase):
         swaync = self.config / "swaync" / "style.css"
         hypr = self.config / "hypr" / "arch-hyprland-desktop" / "palette.lua"
         fuzzel = self.config / "fuzzel" / "fuzzel.ini"
-        for path in (gtk3, gtk4, swaync, hypr, fuzzel):
+        kitty_config = self.config / "kitty" / "kitty.conf"
+        kitty_palette = self.config / "kitty" / "arch-hyprland-accent.conf"
+        for path in (gtk3, gtk4, swaync, hypr, fuzzel, kitty_config, kitty_palette):
             self.assertTrue(path.is_file(), str(path))
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
         gtk_css = gtk4.read_text(encoding="utf-8")
@@ -168,6 +170,9 @@ class AppearanceControllerTests(unittest.TestCase):
         self.assertIn("prompt = 285ec7ff", fuzzel.read_text(encoding="utf-8"))
         self.assertIn('active_border = { colors = {"rgba(285ec7ff)"', hypr.read_text(encoding="utf-8"))
         self.assertIn(".notification", swaync.read_text(encoding="utf-8"))
+        self.assertIn("include ./arch-hyprland-accent.conf", kitty_config.read_text(encoding="utf-8"))
+        self.assertIn("cursor #285ec7", kitty_palette.read_text(encoding="utf-8"))
+        self.assertIn("active_tab_background #285ec7", kitty_palette.read_text(encoding="utf-8"))
 
     def test_wallpaper_palette_rejects_prohibited_hues_and_rolls_back_partial_outputs(self):
         palette = self.wallpaper_palette()
@@ -224,6 +229,30 @@ class AppearanceControllerTests(unittest.TestCase):
         self.assertEqual(roles[12], "#ff285ec7")
         self.assertEqual(roles[20], "#ff285ec7")
         self.assertEqual(roles[14], "#ff7556b5")
+        self.assertEqual(len(roles), 22)
+        self.assertEqual(roles[21], "#ff285ec7")
+
+    def test_kitty_accent_block_preserves_user_options_and_replaces_only_managed_include(self):
+        path = self.config / "kitty" / "kitty.conf"
+        path.parent.mkdir(parents=True)
+        path.write_text("font_size 13\nbackground #101010\n", encoding="utf-8")
+        palette = appearance._wallpaper_palette_for_mode(self.wallpaper_palette(), "dark")
+        state = {"files": {
+            "kitty_config": {"exists": True, "content": "", "mode": 0o600, "last_written_sha256": ""},
+            "kitty_accent": {"exists": False, "content": "", "mode": 0o600, "last_written_sha256": ""},
+        }}
+        appearance._write_kitty_accent(palette, state)
+        first = path.read_text(encoding="utf-8")
+        self.assertIn("font_size 13", first)
+        self.assertIn("background #101010", first)
+        self.assertEqual(first.count("include ./arch-hyprland-accent.conf"), 1)
+        replacement = dict(palette, accent="#b52b50")
+        appearance._write_kitty_accent(replacement, state)
+        second = path.read_text(encoding="utf-8")
+        self.assertEqual(second.count("include ./arch-hyprland-accent.conf"), 1)
+        generated = (self.config / "kitty" / "arch-hyprland-accent.conf").read_text(encoding="utf-8")
+        self.assertIn("cursor #b52b50", generated)
+        self.assertNotIn("cursor #285ec7", generated)
 
     def test_appearance_state_is_private(self):
         appearance.set_mode("light", runner=self.runner, root=ROOT)

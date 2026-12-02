@@ -132,6 +132,8 @@ def _user_files() -> dict[str, Path]:
         "waybar": config / "waybar" / "style.css",
         "swaync": config / "swaync" / "style.css",
         "hyprland_palette": config / "hypr" / "arch-hyprland-desktop" / "palette.lua",
+        "kitty_config": config / "kitty" / "kitty.conf",
+        "kitty_accent": config / "kitty" / "arch-hyprland-accent.conf",
     }
 
 
@@ -523,6 +525,65 @@ def _managed_css(path: Path, name: str, css: str, state: dict[str, object]) -> N
     record["last_written_sha256"] = hashlib.sha256(updated).hexdigest()
 
 
+def _managed_text_block(path: Path, name: str, content: str, state: dict[str, object]) -> None:
+    """Replace only a marked block in a user-owned text configuration."""
+    record = _file_record(state, name)
+    _ensure_managed_file_unchanged(path, record)
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise AppearanceError(f"Refusing an unsafe managed text file: {path.name}")
+    original = path.read_bytes() if path.exists() else b""
+    begin = f"# BEGIN ARCH HYPRLAND {name.upper()} WALLPAPER ACCENTS".encode("ascii")
+    end = f"# END ARCH HYPRLAND {name.upper()} WALLPAPER ACCENTS".encode("ascii")
+    has_begin, has_end = begin in original, end in original
+    if has_begin != has_end:
+        raise AppearanceError(f"The managed accent block in {path.name} is incomplete.")
+    if has_begin:
+        start = original.index(begin)
+        finish = original.index(end, start) + len(end)
+        original = original[:start] + original[finish:]
+    block = begin + b"\n" + content.encode("utf-8") + b"\n" + end + b"\n"
+    updated = original.rstrip() + b"\n\n" + block
+    mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
+    _atomic_write(path, updated, mode or 0o600)
+    record["last_written_sha256"] = hashlib.sha256(updated).hexdigest()
+
+
+def _write_kitty_accent(palette: dict[str, object], state: dict[str, object]) -> None:
+    """Publish only Kitty accent roles and preserve its base theme and user options."""
+    files = _user_files()
+    palette = _wallpaper_palette_for_mode(palette, str(palette.get("mode", "dark")))
+    accent = str(palette["accent"])
+    secondary = str(palette["secondary"])
+    foreground = str(palette["foreground"])
+    accent_foreground = str(palette["accent_foreground"])
+    surface = str(palette["surface_tint"])
+    data = (
+        "# Generated from the active wallpaper; base colors remain user-owned.\n"
+        f"cursor {accent}\n"
+        f"cursor_text_color {accent_foreground}\n"
+        f"selection_background {surface}\n"
+        f"selection_foreground {foreground}\n"
+        f"url_color {secondary}\n"
+        f"color4 {accent}\n"
+        f"color5 {secondary}\n"
+        f"color12 {accent}\n"
+        f"color13 {secondary}\n"
+        f"active_tab_background {accent}\n"
+        f"active_tab_foreground {accent_foreground}\n"
+    ).encode("utf-8")
+    accent_path = files["kitty_accent"]
+    record = _file_record(state, "kitty_accent")
+    _ensure_managed_file_unchanged(accent_path, record)
+    _atomic_write(accent_path, data, 0o600)
+    record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
+    _managed_text_block(
+        files["kitty_config"],
+        "kitty_config",
+        "include ./arch-hyprland-accent.conf",
+        state,
+    )
+
+
 def _gtk_accent_css(palette: dict[str, object]) -> str:
     palette = _wallpaper_palette_for_mode(palette, str(palette.get("mode", "dark")))
     accent = str(palette["accent"])
@@ -813,6 +874,15 @@ def _write_qt_palette(
                 roles[14] = qt_color(palette["secondary"])
                 roles[15] = qt_color(palette["accent"])
                 roles[20] = qt_color(palette[accent_role])
+                # Qt 6.6 adds QPalette::Accent as role 21; Qt 5 has 21 roles.
+                if version == "6":
+                    accent_role_21 = qt_color(
+                        palette["accent"] if key != "disabled_colors" else palette["border"]
+                    )
+                    if len(roles) == 21:
+                        roles.append(accent_role_21)
+                    else:
+                        roles[21] = accent_role_21
                 scheme[key] = ", ".join(roles)
             from io import StringIO
             output = StringIO()
@@ -956,8 +1026,9 @@ def set_mode(mode: str, *, runner: RUNNER = subprocess.run, root: Path | None = 
             _write_gtk_accent_css(wallpaper_palette, state)
             _write_swaync_css(wallpaper_palette, state)
             _write_hyprland_palette(wallpaper_palette, state)
+            _write_kitty_accent(wallpaper_palette, state)
         else:
-            for name in ("gtk3_css", "gtk4_css", "swaync", "hyprland_palette"):
+            for name in ("gtk3_css", "gtk4_css", "swaync", "hyprland_palette", "kitty_config", "kitty_accent"):
                 _restore_user_file(_user_files()[name], state, name)
         state["mode"] = mode
         _atomic_write(_state_file(), (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"))
@@ -1023,6 +1094,7 @@ def apply_wallpaper_palette(
         qt6 = _write_qt_palette("6", palette_mode, project_root, selected_mode, state, normalized)
         _write_swaync_css(normalized, state)
         _write_hyprland_palette(normalized, state)
+        _write_kitty_accent(normalized, state)
         state["mode"] = selected_mode
         _atomic_write(_state_file(), (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"))
         hyprland_reloaded = _reload_hyprland()
@@ -1051,6 +1123,8 @@ def apply_wallpaper_palette(
         "restart_gtk_apps": True,
         "restart_qt_apps": True,
         "fuzzel_next_launch": True,
+        "portal_palette_source_updated": True,
+        "kitty_next_launch": True,
     }
 
 
