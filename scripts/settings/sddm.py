@@ -207,9 +207,12 @@ def preview_theme(name: str) -> int:
     theme = matches.get(name)
     if theme is None:
         raise SDDMSettingsError("That SDDM theme is not installed.")
-    executable = shutil.which("sddm-greeter", path="/usr/bin:/bin")
+    executable = (
+        shutil.which("sddm-greeter-qt6", path="/usr/bin:/bin")
+        or shutil.which("sddm-greeter", path="/usr/bin:/bin")
+    )
     if not executable:
-        raise SDDMSettingsError("sddm-greeter is not installed.")
+        raise SDDMSettingsError("No supported SDDM greeter test executable is installed.")
     try:
         process = subprocess.Popen(
             [executable, "--test-mode", "--theme", str(theme.path)],
