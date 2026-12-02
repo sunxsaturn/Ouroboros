@@ -9,7 +9,7 @@ Open **Settings** from the application menu.
 - **Appearance** controls the global System, Light or Dark preference.
 - **Waybar** configures panel modules, layout, typography and neutral surface style.
 - **Hyprland** exposes the currently supported layout, gaps, borders, rounding, opacity and motion controls.
-- **Audio** selects playback and microphone devices and stores friendly names.
+- **Audio** selects playback and microphone endpoints using QPWGraph names, and enables/disables physical cards through WirePlumber profiles. Settings remembers each card's last active profile for re-enabling.
 - **Notifications** configures supported SwayNC presentation.
 - **Updates** checks Ouroboros, Arch and Flathub versions. It is read-only and does not apply upgrades.
 
