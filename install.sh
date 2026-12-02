@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-command orchestrator for the Arch Hyprland desktop.
+# Ouroboros one-command Arch Linux + Hyprland workstation installer.
 # Run as normal user, never as root.
 set -euo pipefail
 
@@ -54,7 +54,7 @@ fi
 APP_ARGS=(--flatpak-will-be-installed)
 
 if [[ "$MODE" == "--dry-run" ]]; then
-    echo "PLAN ONLY — no packages, files, disks, or services will be changed."
+    echo "OUROBOROS PLAN ONLY — no packages, files, disks, or services will be changed."
     bash "$ROOT/scripts/install/install-base.sh" --dry-run
     python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
     python "$ROOT/scripts/maintenance/project-update-transaction.py"
@@ -99,7 +99,7 @@ python "$ROOT/scripts/install/deploy-control-center.py"
 python "$ROOT/scripts/install/deploy-settings.py"
 
 echo
-echo "Installation completed."
+echo "Ouroboros installation completed."
 echo "Any configured machine-local data-disk allowlist has been processed; without one, disk setup is safely skipped."
 echo "Reboot when convenient to start the configured graphical session."
 echo "No reboot was initiated."
