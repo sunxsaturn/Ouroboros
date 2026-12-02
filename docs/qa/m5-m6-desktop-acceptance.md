@@ -1,4 +1,4 @@
-# M5/M6 Interactive Desktop Acceptance — Alpha.110.2
+# M5/M6 Interactive Desktop Acceptance — Alpha.110.4
 
 ## Purpose and evidence boundary
 
