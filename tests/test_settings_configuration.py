@@ -175,7 +175,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn("module_sequence", settings_app)
         self.assertIn('notify::selected", self.waybar_module_order_changed', settings_app)
         self.assertIn("def waybar_module_order_changed(", settings_app)
-        self.assertIn('"Keyboard shortcuts"', settings_app)
+        self.assertIn('"Keyboard and mouse controls"', settings_app)
         self.assertIn("Gtk.SearchEntry()", settings_app)
         self.assertIn("filter_rows", settings_app)
         self.assertIn("Network / transfer speed", settings_app)
