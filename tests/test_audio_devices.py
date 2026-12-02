@@ -12,8 +12,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from settings.audio import (  # noqa: E402
     AudioControlError,
     AudioDevice,
-    AudioHardwareDevice,
-    AudioProfile,
     list_devices,
     parse_wpctl_list,
     set_default_device,
@@ -89,6 +87,12 @@ class AudioHardwareProfileTests(unittest.TestCase):
         " * 0  Off [available]  prio=0\\n"
         "   1  Analog Stereo Output + Mono Input [unknown]  prio=6501\\n"
         "   2  Analog Stereo Output [unknown]  prio=6500\\n"
+    )
+    PROFILES_UNAVAILABLE = (
+        "Profiles for device 47 (H510-PRO Wireless headset):\\n"
+        "   0  Off [available]  prio=0\\n"
+        " * 1  Analog Stereo Output + Mono Input [unknown]  prio=6501\\n"
+        "   2  Analog Stereo Output [unavailable]  prio=6500\\n"
     )
     GRAPH = json.dumps([
         {
@@ -200,12 +204,54 @@ class AudioHardwareProfileTests(unittest.TestCase):
 
         def runner(argv, **kwargs):
             calls.append(argv)
-            output = self.DEVICE_LIST if argv[:4] == ["wpctl", "list", "audio", "devices"] else self.PROFILES_ACTIVE
+            if argv[:4] == ["wpctl", "list", "audio", "devices"]:
+                output = self.DEVICE_LIST
+            elif argv == ["wpctl", "get-profile", "47"]:
+                output = self.PROFILES_UNAVAILABLE
+            else:
+                output = ""
             return subprocess.CompletedProcess(argv, 0, stdout=output, stderr="")
 
         with self.assertRaises(AudioControlError):
             set_device_profile(47, 0, expected_name="different-card", runner=runner)
+        with self.assertRaises(AudioControlError):
+            set_device_profile(
+                47, 2, expected_name="alsa_card.usb-XiiSound_H510-PRO", runner=runner
+            )
         self.assertFalse(any(call[:2] == ["wpctl", "set-profile"] for call in calls))
+
+    def test_enabling_restores_a_persisted_non_off_profile(self):
+        calls = []
+        current_off = True
+
+        def runner(argv, **kwargs):
+            nonlocal current_off
+            calls.append(argv)
+            if argv[:4] == ["wpctl", "list", "audio", "devices"]:
+                output = self.DEVICE_LIST
+            elif argv == ["wpctl", "get-profile", "47"]:
+                output = self.PROFILES_OFF if current_off else self.PROFILES_ACTIVE
+            elif argv == ["wpctl", "set-profile", "47", "1"]:
+                current_off = False
+                output = ""
+            else:
+                raise AssertionError(f"Unexpected command: {argv}")
+            return subprocess.CompletedProcess(argv, 0, stdout=output, stderr="")
+
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            with patch("settings.audio.Path.home", return_value=home), patch.dict(
+                os.environ, {"XDG_CONFIG_HOME": str(home / ".config")}
+            ):
+                from settings.audio import remember_audio_profile
+                remember_audio_profile("alsa_card.usb-XiiSound_H510-PRO", 1)
+                set_device_profile(
+                    47, 1, expected_name="alsa_card.usb-XiiSound_H510-PRO", runner=runner
+                )
+                self.assertEqual(
+                    load_preferred_audio_profiles()["alsa_card.usb-XiiSound_H510-PRO"], 1
+                )
+        self.assertIn(["wpctl", "set-profile", "47", "1"], calls)
 
 
 class AudioDeviceSwitchTests(unittest.TestCase):
