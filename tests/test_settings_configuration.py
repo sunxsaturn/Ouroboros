@@ -208,6 +208,19 @@ class SettingsConfigurationTests(unittest.TestCase):
                     app_source,
                 )
 
+    def test_settings_labels_wrap_long_words_and_controls_do_not_compete_horizontally(self):
+        source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        self.assertIn("Pango.WrapMode.WORD_CHAR", source)
+        self.assertIn("label.set_wrap_mode(", source)
+        self.assertIn("label.set_hexpand(True)", source)
+        self.assertIn(".settings-card label { min-width: 0; }", source)
+        self.assertIn("dropdown, combobox { border-radius: 9px; min-height: 40px; min-width: 0; }", source)
+        self.assertIn('output_controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL', source)
+        self.assertIn('input_controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL', source)
+        self.assertIn('profile_controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL', source)
+        self.assertIn('card.append(title)', source)
+        self.assertNotIn('profile_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL', source)
+
     def test_audio_settings_use_qpwgraph_labels_and_hardware_profile_switches(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         audio_backend = (ROOT / "scripts" / "settings" / "audio.py").read_text(encoding="utf-8")
