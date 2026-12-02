@@ -27,7 +27,7 @@ window, .settings-shell { background: @theme_bg_color; color: @theme_fg_color; }
 .title-2 { color: @theme_fg_color; font-size: 1.16rem; font-weight: 750; }
 button { border-radius: 10px; min-height: 42px; padding: 6px 14px; }
 button:focus, row:focus { outline: 2px solid @accent_color; outline-offset: 2px; }
-dropdown, combobox { border-radius: 9px; min-height: 40px; }
+dropdown, combobox { border-radius: 9px; min-height: 40px; min-width: 0; }\n.settings-card label { min-width: 0; }
 entry { min-height: 42px; padding: 7px 12px; border-radius: 10px; }
 .settings-field-label { font-weight: 650; }
 .settings-field { min-width: 0; }
@@ -175,7 +175,14 @@ class SettingsApplication:
         return display
 
     def _label(self, text: str, title: bool = False, css_class: str | None = None):
+        # Allow long hardware names, paths and profile labels to wrap even inside
+        # narrow horizontal containers instead of forcing sibling widgets to overlap.
+        from gi.repository import Pango
+
         label = self.Gtk.Label(label=text, xalign=0, wrap=True)
+        label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        label.set_hexpand(True)
+        label.set_halign(self.Gtk.Align.FILL)
         label.set_selectable(True)
         if title:
             label.add_css_class("title-2")
@@ -256,24 +263,24 @@ class SettingsApplication:
             "Playback output",
             "Choose the default output for new playback streams. Existing application streams are not moved.",
         )
-        output_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        output_controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.output_dropdown = Gtk.DropDown.new_from_strings(["Loading…"])
         self.output_dropdown.set_hexpand(True)
-        output_row.append(self.output_dropdown)
-        output_row.append(self._button("Set default", self.apply_output))
-        output_card.append(output_row)
+        output_controls.append(self.output_dropdown)
+        output_controls.append(self._button("Set default", self.apply_output))
+        output_card.append(output_controls)
         page.append(output_card)
 
         input_card = self._card(
             "Microphone and input",
             "Choose the default input for new capture streams. Existing application streams are not moved.",
         )
-        input_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        input_controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.input_dropdown = Gtk.DropDown.new_from_strings(["Loading…"])
         self.input_dropdown.set_hexpand(True)
-        input_row.append(self.input_dropdown)
-        input_row.append(self._button("Set default", self.apply_input))
-        input_card.append(input_row)
+        input_controls.append(self.input_dropdown)
+        input_controls.append(self._button("Set default", self.apply_input))
+        input_card.append(input_controls)
         page.append(input_card)
 
         hardware_card = self._card(
