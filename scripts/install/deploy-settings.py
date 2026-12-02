@@ -292,6 +292,40 @@ def _install_accent_portal(
     }
 
 
+def reload_dbus_activation_catalog() -> bool:
+    """Reload session-bus service files so newly installed user services are activatable."""
+    busctl = shutil.which("busctl", path="/usr/bin:/bin")
+    if not busctl:
+        return False
+    environment = {
+        "PATH": "/usr/bin:/bin",
+        **{
+            key: os.environ[key]
+            for key in ("HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")
+            if key in os.environ
+        },
+    }
+    try:
+        result = subprocess.run(
+            [
+                busctl, "--user", "call",
+                "org.freedesktop.DBus",
+                "/org/freedesktop/DBus",
+                "org.freedesktop.DBus",
+                "ReloadConfig",
+            ],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+            shell=False,
+            env=environment,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
 def reload_desktop_portal() -> bool:
     """Restart the portal frontend if it is already active; never start a new session service."""
     systemctl = shutil.which("systemctl", path="/usr/bin:/bin")
@@ -439,12 +473,18 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         backups["desktop-entry"] = backup
 
     portal_paths = _install_accent_portal(current, home, config_home, backups)
-    portal_reloaded = reload_desktop_portal()
+    dbus_catalog_reloaded = reload_dbus_activation_catalog()
+    portal_reloaded = reload_desktop_portal() if dbus_catalog_reloaded else False
     print(f"Registered wallpaper accent portal backend: {portal_paths['descriptor']}")
     print(f"Hyprland portal preference: {portal_paths['config']}")
     print(
+        "The session D-Bus activation catalog was reloaded."
+        if dbus_catalog_reloaded
+        else "WARNING: the session D-Bus activation catalog could not be reloaded; the backend may remain unavailable until the next login."
+    )
+    print(
         "XDG Desktop Portal was restarted." if portal_reloaded
-        else "XDG Desktop Portal will pick up the new backend on its next start."
+        else "XDG Desktop Portal was not restarted because D-Bus activation was not confirmed."
     )
 
     if settings_only:
