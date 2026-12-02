@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 import os
 import re
@@ -23,11 +23,42 @@ class AudioDevice:
     name: str
     kind: str
     is_default: bool = False
+    display_name: str | None = None
+    parent_device_id: int | None = None
 
 
-Runner = Callable[..., subprocess.CompletedProcess[str]]
+@dataclass(frozen=True)
+class AudioProfile:
+    index: int
+    name: str
+    availability: str
+    priority: int
+    is_active: bool = False
+
+
+@dataclass(frozen=True)
+class AudioHardwareDevice:
+    object_id: int
+    name: str
+    display_name: str
+    hardware_description: str
+    node_labels: tuple[str, ...]
+    profiles: tuple[AudioProfile, ...]
+
+    @property
+    def active_profile(self) -> AudioProfile | None:
+        return next((profile for profile in self.profiles if profile.is_active), None)
+
+    @property
+    def is_enabled(self) -> bool:
+        active = self.active_profile
+        return active is not None and active.index != 0
+
+
+Runner = CallableRunner = Callable[..., subprocess.CompletedProcess[str]]
 _ID_PATTERN = re.compile(r"^\s*(\d+)\s*$")
 _SUFFIX_ID = re.compile(r"\(#(\d+)\)$")
+_PROFILE_PATTERN = re.compile(r"^\s*(\*)?\s*(\d+)\s+(.+?)\s+\[(available|unavailable|unknown)\]\s+prio=(-?\d+)\s*$")
 
 
 class AudioControlError(RuntimeError):
@@ -89,16 +120,155 @@ def parse_wpctl_list(output: str, kind: str) -> list[AudioDevice]:
     return devices
 
 
+def parse_wpctl_devices(output: str) -> list[tuple[int, str]]:
+    """Parse hardware-device rows from wpctl's tab-separated listing."""
+    devices: list[tuple[int, str]] = []
+    seen: set[int] = set()
+    for line in output.splitlines():
+        fields = [field.strip() for field in line.split("\t")]
+        if len(fields) < 3 or not fields[2].lower().endswith("/device"):
+            continue
+        match = _ID_PATTERN.fullmatch(fields[0].lstrip("*").strip())
+        if not match:
+            continue
+        object_id = int(match.group(1))
+        if object_id not in seen:
+            devices.append((object_id, fields[1] or f"Audio device {object_id}"))
+            seen.add(object_id)
+    return devices
+
+
+def parse_wpctl_profiles(output: str) -> tuple[AudioProfile, ...]:
+    """Parse active and selectable profiles from wpctl get-profile output."""
+    profiles: list[AudioProfile] = []
+    seen: set[int] = set()
+    for line in output.splitlines():
+        match = _PROFILE_PATTERN.fullmatch(line)
+        if not match:
+            continue
+        index = int(match.group(2))
+        if index in seen:
+            continue
+        profiles.append(AudioProfile(
+            index=index,
+            name=match.group(3).strip(),
+            availability=match.group(4),
+            priority=int(match.group(5)),
+            is_active=bool(match.group(1)),
+        ))
+        seen.add(index)
+    if not profiles or sum(profile.is_active for profile in profiles) != 1:
+        raise AudioControlError("WirePlumber returned an invalid audio profile list.")
+    return tuple(profiles)
+
+
+def parse_pipewire_audio_graph(output: str) -> tuple[
+    dict[int, tuple[str, str]], dict[str, tuple[str, int | None]], dict[int, tuple[str, ...]]
+]:
+    """Parse PipeWire properties using the same endpoint-label rules as QPWGraph."""
+    try:
+        objects = json.loads(output)
+    except json.JSONDecodeError as exc:
+        raise AudioControlError("PipeWire returned invalid graph data.") from exc
+    if not isinstance(objects, list):
+        raise AudioControlError("PipeWire returned an unexpected graph structure.")
+
+    hardware: dict[int, tuple[str, str]] = {}
+    nodes: dict[str, tuple[str, int | None]] = {}
+    by_device: dict[int, list[str]] = {}
+    for item in objects:
+        if not isinstance(item, dict):
+            continue
+        info = item.get("info")
+        props = info.get("props") if isinstance(info, dict) else None
+        if not isinstance(props, dict):
+            continue
+        if item.get("type") == "PipeWire:Interface:Device":
+            object_id = item.get("id")
+            if isinstance(object_id, int) and not isinstance(object_id, bool):
+                device_name = str(props.get("device.name") or "")
+                description = str(
+                    props.get("device.description") or props.get("device.nick") or device_name
+                )
+                hardware[object_id] = (device_name, description)
+        elif item.get("type") == "PipeWire:Interface:Node":
+            if props.get("media.class") not in {"Audio/Sink", "Audio/Source"}:
+                continue
+            node_name = str(props.get("node.name") or "")
+            if not node_name:
+                continue
+            label = str(
+                props.get("node.description") or props.get("node.nick")
+                or props.get("node.name") or "node"
+            )
+            app_name = str(props.get("application.name") or "")
+            if app_name and app_name != label:
+                label = f"{app_name}/{label}"
+            try:
+                device_id = int(props["device.id"]) if props.get("device.id") is not None else None
+            except (TypeError, ValueError):
+                device_id = None
+            nodes[node_name] = (label, device_id)
+            if device_id is not None:
+                by_device.setdefault(device_id, [])
+                if label not in by_device[device_id]:
+                    by_device[device_id].append(label)
+    return hardware, nodes, {key: tuple(value) for key, value in by_device.items()}
+
+
+def _pipewire_audio_graph(
+    runner: Runner = subprocess.run,
+) -> tuple[dict[int, tuple[str, str]], dict[str, tuple[str, int | None]], dict[int, tuple[str, ...]]]:
+    output = run_command(["pw-dump"], timeout=10.0, runner=runner)
+    return parse_pipewire_audio_graph(output)
+
+
 def list_devices(kind: str, runner: Runner = subprocess.run) -> list[AudioDevice]:
-    """Return currently available playback outputs or capture inputs."""
+    """Return output/input endpoints with the exact human labels shown by QPWGraph."""
     wpctl_kind = {"output": "sinks", "input": "sources"}.get(kind)
     if wpctl_kind is None:
         raise ValueError("kind must be 'output' or 'input'")
     output = run_command(["wpctl", "list", "audio", wpctl_kind], runner=runner)
-    return parse_wpctl_list(output, kind)
+    devices = parse_wpctl_list(output, kind)
+    try:
+        _hardware, nodes, _by_device = _pipewire_audio_graph(runner=runner)
+    except AudioControlError:
+        nodes = {}
+    return [
+        replace(
+            device,
+            display_name=nodes.get(device.name, (device.name, None))[0],
+            parent_device_id=nodes.get(device.name, (device.name, None))[1],
+        )
+        for device in devices
+    ]
 
 
-def set_default_device(
+def list_hardware_devices(runner: Runner = subprocess.run) -> list[AudioHardwareDevice]:
+    """Enumerate hardware cards, QPWGraph endpoint labels and available profiles."""
+    raw_devices = run_command(["wpctl", "list", "audio", "devices"], runner=runner)
+    rows = parse_wpctl_devices(raw_devices)
+    hardware, _nodes, node_labels = _pipewire_audio_graph(runner=runner)
+    result: list[AudioHardwareDevice] = []
+    for object_id, name in rows:
+        profiles = parse_wpctl_profiles(
+            run_command(["wpctl", "get-profile", str(object_id)], runner=runner)
+        )
+        _device_name, description = hardware.get(object_id, ("", name))
+        description = description or name
+        labels = node_labels.get(object_id, ())
+        result.append(AudioHardwareDevice(
+            object_id=object_id,
+            name=name,
+            display_name=" · ".join(labels) if labels else description,
+            hardware_description=description,
+            node_labels=labels,
+            profiles=profiles,
+        ))
+    return result
+
+
+def set_default_device(def set_default_device(
     kind: str,
     object_id: int,
     *,
@@ -248,7 +418,12 @@ def device_alias(device: AudioDevice, aliases: dict[str, dict[str, str]] | None 
 
 
 def display_device_name(device: AudioDevice, aliases: dict[str, dict[str, str]] | None = None) -> str:
-    return device_alias(device, aliases) or device.name
+    """Return the PipeWire endpoint label shown by QPWGraph.
+
+    The aliases argument remains for source compatibility, but custom aliases
+    no longer override the real PipeWire/QPWGraph name.
+    """
+    return device.display_name or device.name
 
 
 def set_device_alias(device: AudioDevice, alias: str | None) -> None:
@@ -295,6 +470,127 @@ def set_device_alias(device: AudioDevice, alias: str | None) -> None:
                 pass
 
 
+_PROFILE_SCHEMA = 1
+_PROFILE_MAX_BYTES = 32_768
+
+
+def _profile_preferences_path(*, create: bool = False) -> Path | None:
+    alias_path = _alias_config_path(create=create)
+    if alias_path is None:
+        return None
+    path = alias_path.with_name("audio-device-profiles.json")
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return path
+    if (
+        stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode)
+        or info.st_uid != os.getuid() or info.st_nlink != 1
+        or info.st_size > _PROFILE_MAX_BYTES
+    ):
+        raise AudioControlError("Audio profile preferences must be a small, user-owned regular file.")
+    return path
+
+
+def load_preferred_audio_profiles() -> dict[str, int]:
+    path = _profile_preferences_path()
+    if path is None or not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise AudioControlError(f"Could not read saved audio profiles: {exc}") from exc
+    if not isinstance(data, dict) or data.get("schema") != _PROFILE_SCHEMA or not isinstance(data.get("profiles"), dict):
+        raise AudioControlError("Saved audio profile preferences have an unsupported format.")
+    result: dict[str, int] = {}
+    for name, index in data["profiles"].items():
+        if not isinstance(name, str) or not name or len(name) > 256:
+            raise AudioControlError("Saved audio profile preferences contain an invalid device identity.")
+        if isinstance(index, bool) or not isinstance(index, int) or index <= 0:
+            raise AudioControlError("Saved audio profile preferences contain an invalid profile index.")
+        result[name] = index
+    return result
+
+
+def remember_audio_profile(device_name: str, profile_index: int) -> None:
+    if not isinstance(device_name, str) or not device_name or len(device_name) > 256:
+        raise ValueError("Invalid PipeWire device identity.")
+    if isinstance(profile_index, bool) or not isinstance(profile_index, int) or profile_index <= 0:
+        raise ValueError("A remembered profile must be a non-Off profile index.")
+    profiles = load_preferred_audio_profiles()
+    profiles[device_name] = profile_index
+    path = _profile_preferences_path(create=True)
+    if path is None:
+        raise AudioControlError("Could not create the audio profile preference directory.")
+    payload = json.dumps({"schema": _PROFILE_SCHEMA, "profiles": profiles},
+                         ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    temporary_path = None
+    try:
+        descriptor, temporary_name = tempfile.mkstemp(prefix=".audio-device-profiles.", dir=path.parent)
+        temporary_path = Path(temporary_name)
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary_path, path)
+        temporary_path = None
+        directory_fd = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    except OSError as exc:
+        raise AudioControlError(f"Could not save the preferred audio profile: {exc}") from exc
+    finally:
+        if temporary_path is not None:
+            try:
+                temporary_path.unlink()
+            except OSError:
+                pass
+
+
+def set_device_profile(
+    object_id: int,
+    profile_index: int,
+    *,
+    expected_name: str | None = None,
+    runner: Runner = subprocess.run,
+) -> None:
+    """Enable/disable a hardware device using a verified WirePlumber profile."""
+    if (
+        isinstance(object_id, bool) or not isinstance(object_id, int) or object_id <= 0
+        or isinstance(profile_index, bool) or not isinstance(profile_index, int) or profile_index < 0
+    ):
+        raise ValueError("Invalid audio device profile selection.")
+    devices = parse_wpctl_devices(
+        run_command(["wpctl", "list", "audio", "devices"], runner=runner)
+    )
+    current_name = next((name for device_id, name in devices if device_id == object_id), None)
+    if current_name is None or (expected_name is not None and current_name != expected_name):
+        raise AudioControlError("That audio device is no longer available. Refresh and try again.")
+    profiles = parse_wpctl_profiles(
+        run_command(["wpctl", "get-profile", str(object_id)], runner=runner)
+    )
+    target = next((profile for profile in profiles if profile.index == profile_index), None)
+    if target is None:
+        raise AudioControlError("That profile is no longer available. Refresh and try again.")
+    if target.availability == "unavailable" and not target.is_active:
+        raise AudioControlError("That audio profile is currently unavailable.")
+    active = next(profile for profile in profiles if profile.is_active)
+    if profile_index == 0 and active.index != 0:
+        remember_audio_profile(current_name, active.index)
+    run_command(["wpctl", "set-profile", str(object_id), str(profile_index)], runner=runner)
+    confirmed = parse_wpctl_profiles(
+        run_command(["wpctl", "get-profile", str(object_id)], runner=runner)
+    )
+    active_after = next(profile for profile in confirmed if profile.is_active)
+    if active_after.index != profile_index:
+        raise AudioControlError("WirePlumber did not confirm the requested audio profile.")
+    if profile_index > 0:
+        remember_audio_profile(current_name, profile_index)
+
+
 def status_data(runner: Runner = subprocess.run) -> dict[str, str]:
     try:
         outputs = list_devices("output", runner=runner)
@@ -308,9 +604,7 @@ def status_data(runner: Runner = subprocess.run) -> dict[str, str]:
         input_name = _short_name(input_label) if default_input else "none"
         tooltip = (
             f"Playback: {output_label if default_output else 'No default output'}"
-            + (f" ({default_output.name})" if default_output and device_alias(default_output, aliases) else "")
             + f"\nInput: {input_label if default_input else 'No default input'}"
-            + (f" ({default_input.name})" if default_input and device_alias(default_input, aliases) else "")
             + "\nClick to choose an output or microphone"
         )
         return {
@@ -337,10 +631,9 @@ def status_data_for_kind(kind: str, runner: Runner = subprocess.run) -> dict[str
         short = _short_name(shown_name, 22) if current else "none"
         prefix = "OUT" if kind == "output" else "MIC"
         label = "Playback output" if kind == "output" else "Microphone input"
-        hardware_note = f" ({current.name})" if current and device_alias(current, aliases) else ""
         return {
             "text": f"{prefix} {short}",
-            "tooltip": f"{label}: {shown_name if current else 'No default device'}{hardware_note}\nManage device names in Settings · Audio",
+            "tooltip": f"{label}: {shown_name if current else 'No default device'}\nManage devices in Settings · Audio",
             "class": "audio-ok" if current else "audio-warning",
         }
     except (AudioControlError, ValueError) as exc:
@@ -450,14 +743,13 @@ def run_menu(kind: str | None = None, runner: Runner = subprocess.run) -> str | 
             raise AudioControlError("No microphone inputs are currently available.")
         raise AudioControlError("No audio devices are currently available.")
 
-    aliases = load_device_aliases()
     choices: list[tuple[str, int]] = []
     by_id: dict[int, tuple[str, AudioDevice]] = {}
     for device_kind, device in devices:
         if device.object_id in by_id:
             raise AudioControlError("PipeWire returned an ambiguous audio device ID.")
         prefix = "OUT" if device_kind == "output" else "MIC"
-        shown_name = _short_name(display_device_name(device, aliases), 30)
+        shown_name = _short_name(display_device_name(device), 30)
         marker = " ✓" if device.is_default else ""
         choices.append((f"{prefix} · {shown_name}{marker}", device.object_id))
         by_id[device.object_id] = (device_kind, device)
