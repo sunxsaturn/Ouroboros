@@ -73,7 +73,7 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
         self._write_consumers(palette)
         _config, style_path, _state_path = waybar._paths(self.home)
         stylesheet = style_path.read_text(encoding="utf-8")
-        self.assertNotIn(palette["accent"], stylesheet)
+        self.assertTrue(session._waybar_palette_matches(stylesheet, palette))
         self.assertIn("BEGIN ARCH HYPRLAND WALLPAPER PALETTE", stylesheet)
         with patch.object(engine, "extract_palette", return_value=palette), patch.object(
             session, "_portal_accent_matches", return_value=True
