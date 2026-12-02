@@ -116,8 +116,8 @@ class SettingsApplication:
         self.input_devices = []
         self.output_dropdown = None
         self.input_dropdown = None
-        self.output_name_entry = None
-        self.input_name_entry = None
+        self.audio_hardware_devices = []
+        self.audio_hardware_box = None
         self.appearance_dropdown = None
         self.appearance_load_error = ""
         self.status = None
@@ -245,89 +245,58 @@ class SettingsApplication:
             ))
         return page
 
-    def _audio_name_editor(self, kind: str):
-        """Keep the editable name field and its actions in separate vertical rows."""
-        Gtk = self.Gtk
-        editor = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        editor.add_css_class("settings-field")
-        editor.set_hexpand(True)
-
-        label = self._label("Friendly name")
-        label.add_css_class("settings-field-label")
-        editor.append(label)
-
-        entry = Gtk.Entry()
-        entry.set_hexpand(True)
-        entry.set_width_chars(28)
-        entry.set_max_length(48)
-        entry.set_placeholder_text(
-            "Name this output" if kind == "output" else "Name this microphone"
-        )
-        setattr(self, f"{kind}_name_entry", entry)
-        editor.append(entry)
-
-        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        actions.set_halign(Gtk.Align.START)
-        actions.append(self._button(
-            "Save name", lambda *_args: self.save_audio_name(kind)
-        ))
-        actions.append(self._button(
-            "Restore hardware name", lambda *_args: self.restore_audio_name(kind)
-        ))
-        editor.append(actions)
-        return editor
-
     def _build_audio_page(self):
         Gtk = self.Gtk
         page = self._page_shell(
             "Audio",
-            "Choose playback and microphone devices, then give each one a friendly name. Names are shown in the compact Waybar switcher.",
+            "Choose the default playback and microphone endpoints using the same names shown in QPWGraph. Enable or disable physical audio devices by selecting their WirePlumber profiles.",
         )
 
         output_card = self._card(
             "Playback output",
-            "Select the device used for new playback streams. Existing application streams are not moved.",
+            "Choose the default output for new playback streams. Existing application streams are not moved.",
         )
         output_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         self.output_dropdown = Gtk.DropDown.new_from_strings(["Loading…"])
         self.output_dropdown.set_hexpand(True)
-        self.output_dropdown.connect(
-            "notify::selected",
-            lambda *_args: self._sync_audio_name_entry("output"),
-        )
         output_row.append(self.output_dropdown)
         output_row.append(self._button("Set default", self.apply_output))
         output_card.append(output_row)
-
-        output_card.append(self._audio_name_editor("output"))
         page.append(output_card)
 
         input_card = self._card(
             "Microphone and input",
-            "Select the microphone used for new capture streams. Existing application streams are not moved.",
+            "Choose the default input for new capture streams. Existing application streams are not moved.",
         )
         input_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         self.input_dropdown = Gtk.DropDown.new_from_strings(["Loading…"])
         self.input_dropdown.set_hexpand(True)
-        self.input_dropdown.connect(
-            "notify::selected",
-            lambda *_args: self._sync_audio_name_entry("input"),
-        )
         input_row.append(self.input_dropdown)
         input_row.append(self._button("Set default", self.apply_input))
         input_card.append(input_row)
-
-        input_card.append(self._audio_name_editor("input"))
         page.append(input_card)
+
+        hardware_card = self._card(
+            "Audio hardware",
+            "Switch a device Off to disable all of its endpoints. Switch it on to restore its last active profile. Changing a profile can interrupt streams that use that device.",
+        )
+        self.audio_hardware_box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=10,
+        )
+        self.audio_hardware_box.set_hexpand(True)
+        hardware_card.append(self.audio_hardware_box)
+        page.append(hardware_card)
 
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         actions.append(self._button("Refresh devices", self.refresh_audio))
         page.append(actions)
         page.append(self._label(
-            "Friendly names are saved privately for this user and never rename the underlying PipeWire/WirePlumber devices. The Waybar popup is intentionally limited to quick output and microphone switching.",
+            "Device names come from PipeWire's human-readable node descriptions and match QPWGraph. Profile changes are applied through WirePlumber; device names are not overwritten.",
             css_class="settings-status",
         ))
         return page
+
     def _build_waybar_page(self):
         Gtk = self.Gtk
         page = self._page_shell(
@@ -1431,34 +1400,185 @@ class SettingsApplication:
             self._update_status(f"Appearance update failed: {exc}")
 
     def refresh_audio(self):
+        old_output = self._selected_audio_device("output")
+        old_input = self._selected_audio_device("input")
         try:
-            old_output = self._selected_audio_device("output")
-            old_input = self._selected_audio_device("input")
             self.output_devices = audio.list_devices("output")
             self.input_devices = audio.list_devices("input")
-            aliases = audio.load_device_aliases()
-            self._fill_dropdown(self.output_dropdown, self.output_devices, aliases, old_output)
-            self._fill_dropdown(self.input_dropdown, self.input_devices, aliases, old_input)
-            self._sync_audio_name_entry("output")
-            self._sync_audio_name_entry("input")
-            self._update_status("Audio devices refreshed.")
+            self._fill_dropdown(self.output_dropdown, self.output_devices, preferred_device=old_output)
+            self._fill_dropdown(self.input_dropdown, self.input_devices, preferred_device=old_input)
         except (audio.AudioControlError, ValueError) as exc:
             self.output_devices = []
             self.input_devices = []
-            self._fill_dropdown(self.output_dropdown, [], {})
-            self._fill_dropdown(self.input_dropdown, [], {})
-            self._sync_audio_name_entry("output")
-            self._sync_audio_name_entry("input")
-            self._update_status(f"Audio service or saved device names unavailable: {exc}")
+            self._fill_dropdown(self.output_dropdown, [])
+            self._fill_dropdown(self.input_dropdown, [])
+            self._update_status(f"Audio endpoint listing unavailable: {exc}")
+
+        try:
+            self.audio_hardware_devices = audio.list_hardware_devices()
+            self._populate_audio_hardware()
+            self._update_status("Audio devices refreshed.")
+        except (audio.AudioControlError, ValueError) as exc:
+            self.audio_hardware_devices = []
+            self._populate_audio_hardware()
+            self._update_status(f"Audio hardware profiles unavailable: {exc}")
+
+    def _populate_audio_hardware(self):
+        box = self.audio_hardware_box
+        if box is None:
+            return
+        child = box.get_first_child()
+        while child is not None:
+            following = child.get_next_sibling()
+            box.remove(child)
+            child = following
+
+        if not self.audio_hardware_devices:
+            box.append(self._label("No audio hardware devices were found."))
+            return
+
+        try:
+            preferred_profiles = audio.load_preferred_audio_profiles()
+        except audio.AudioControlError as exc:
+            preferred_profiles = {}
+            self._update_status(f"Saved audio profiles unavailable: {exc}")
+
+        Gtk = self.Gtk
+        for device in self.audio_hardware_devices:
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            card.set_hexpand(True)
+            card.add_css_class("settings-card")
+
+            header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            title = self._label(device.display_name, True)
+            title.set_hexpand(True)
+            state = self._label("Enabled" if device.is_enabled else "Disabled",
+                                css_class="settings-status")
+            toggle = Gtk.Switch()
+            toggle.set_valign(Gtk.Align.CENTER)
+            toggle.set_active(device.is_enabled)
+            header.append(title)
+            header.append(state)
+            header.append(toggle)
+            card.append(header)
+
+            if device.hardware_description != device.display_name:
+                card.append(self._label(f"Hardware: {device.hardware_description}",
+                                        css_class="settings-subtitle"))
+
+            active_profile = device.active_profile
+            current_name = active_profile.name if active_profile else "Unknown"
+            card.append(self._label(
+                f"Current profile: {current_name}",
+                css_class="settings-subtitle",
+            ))
+
+            choices = [
+                profile for profile in device.profiles
+                if profile.index != 0
+                and (profile.availability != "unavailable" or profile.is_active)
+            ]
+            choice_labels = [
+                profile.name
+                + (" · Availability unknown" if profile.availability == "unknown" else "")
+                for profile in choices
+            ]
+            profile_dropdown = Gtk.DropDown.new_from_strings(
+                choice_labels if choice_labels else ["No selectable profile"]
+            )
+            profile_dropdown.set_hexpand(True)
+            profile_dropdown.set_sensitive(bool(choices))
+
+            selected_profile = (
+                active_profile.index if active_profile and active_profile.index != 0
+                else preferred_profiles.get(device.name)
+            )
+            selected_index = next(
+                (index for index, profile in enumerate(choices)
+                 if profile.index == selected_profile),
+                next(
+                    (index for index, profile in enumerate(choices)
+                     if profile.availability == "available"),
+                    0,
+                ),
+            )
+            if choices:
+                profile_dropdown.set_selected(selected_index)
+
+            profile_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            profile_row.append(self._label("Profile"))
+            profile_row.append(profile_dropdown)
+            card.append(profile_row)
+
+            toggle.set_sensitive(bool(choices))
+            toggle.connect(
+                "notify::active",
+                lambda widget, _pspec, item=device, dropdown=profile_dropdown,
+                       options=choices: self._on_audio_device_toggle(
+                           widget, item, dropdown, options
+                       ),
+            )
+            profile_dropdown.connect(
+                "notify::selected",
+                lambda widget, _pspec, item=device, switch=toggle,
+                       options=choices: self._on_audio_profile_selected(
+                           widget, item, switch, options
+                       ),
+            )
+            box.append(card)
+
+    def _on_audio_device_toggle(self, toggle, device, profile_dropdown, choices):
+        enabled = toggle.get_active()
+        if enabled:
+            selected = profile_dropdown.get_selected()
+            if selected >= len(choices):
+                toggle.set_active(False)
+                self._update_status("Choose an available profile before enabling this device.")
+                return
+            profile_index = choices[selected].index
+        else:
+            profile_index = 0
+        try:
+            audio.set_device_profile(
+                device.object_id,
+                profile_index,
+                expected_name=device.name,
+            )
+            self._update_status(
+                f"{device.display_name}: {'enabled' if enabled else 'disabled'}."
+            )
+        except (audio.AudioControlError, ValueError) as exc:
+            self._update_status(f"Could not change {device.display_name}: {exc}")
+        self.refresh_audio()
+
+    def _on_audio_profile_selected(self, dropdown, device, toggle, choices):
+        selected = dropdown.get_selected()
+        if selected >= len(choices):
+            return
+        profile = choices[selected]
+        try:
+            if toggle.get_active():
+                audio.set_device_profile(
+                    device.object_id,
+                    profile.index,
+                    expected_name=device.name,
+                )
+                self._update_status(f"{device.display_name}: {profile.name}.")
+                self.refresh_audio()
+            else:
+                audio.remember_audio_profile(device.name, profile.index)
+                self._update_status(
+                    f"Preferred profile saved for {device.display_name}: {profile.name}."
+                )
+        except (audio.AudioControlError, ValueError) as exc:
+            self._update_status(f"Could not change {device.display_name}: {exc}")
+            self.refresh_audio()
 
     def _dropdown_for_kind(self, kind):
         return self.output_dropdown if kind == "output" else self.input_dropdown
 
     def _devices_for_kind(self, kind):
         return self.output_devices if kind == "output" else self.input_devices
-
-    def _name_entry_for_kind(self, kind):
-        return self.output_name_entry if kind == "output" else self.input_name_entry
 
     def _selected_audio_device(self, kind):
         dropdown = self._dropdown_for_kind(kind)
@@ -1470,21 +1590,18 @@ class SettingsApplication:
             return None
         return devices[selected]
 
-    def _fill_dropdown(self, dropdown, devices, aliases=None, preferred_device=None):
+    def _fill_dropdown(self, dropdown, devices, preferred_device=None):
         if dropdown is None:
             return
         Gtk = self.Gtk
-        aliases = aliases if aliases is not None else audio.load_device_aliases()
         if not devices:
             dropdown.set_model(Gtk.StringList.new(["No device available"]))
             dropdown.set_selected(0)
             return
         labels = []
         for device in devices:
-            friendly = audio.display_device_name(device, aliases)
-            hardware = f" · {device.name}" if audio.device_alias(device, aliases) else ""
             default = "Default · " if device.is_default else ""
-            labels.append(f"{default}{friendly}{hardware}")
+            labels.append(f"{default}{audio.display_device_name(device)}")
         dropdown.set_model(Gtk.StringList.new(labels))
         selected = next(
             (index for index, device in enumerate(devices)
@@ -1492,51 +1609,6 @@ class SettingsApplication:
             next((index for index, device in enumerate(devices) if device.is_default), 0),
         )
         dropdown.set_selected(selected)
-
-    def _sync_audio_name_entry(self, kind):
-        entry = self._name_entry_for_kind(kind)
-        if entry is None:
-            return
-        device = self._selected_audio_device(kind)
-        if device is None:
-            entry.set_text("")
-            entry.set_sensitive(False)
-            return
-        entry.set_sensitive(True)
-        try:
-            entry.set_text(audio.device_alias(device) or "")
-        except audio.AudioControlError as exc:
-            entry.set_text("")
-            self._update_status(f"Saved audio names unavailable: {exc}")
-
-    def save_audio_name(self, kind):
-        device = self._selected_audio_device(kind)
-        entry = self._name_entry_for_kind(kind)
-        if device is None or entry is None:
-            self._update_status(f"Choose an available {kind} device first.")
-            return
-        name = entry.get_text().strip()
-        if not name:
-            self._update_status("Enter a friendly name, or choose Restore hardware name.")
-            return
-        try:
-            audio.set_device_alias(device, name)
-            self.refresh_audio()
-            self._update_status(f"Saved the friendly name for this {kind}.")
-        except (audio.AudioControlError, ValueError) as exc:
-            self._update_status(f"Could not save the {kind} name: {exc}")
-
-    def restore_audio_name(self, kind):
-        device = self._selected_audio_device(kind)
-        if device is None:
-            self._update_status(f"Choose an available {kind} device first.")
-            return
-        try:
-            audio.set_device_alias(device, None)
-            self.refresh_audio()
-            self._update_status(f"Restored the original {kind} device name.")
-        except (audio.AudioControlError, ValueError) as exc:
-            self._update_status(f"Could not restore the {kind} name: {exc}")
 
     def apply_output(self, *_args):
         self._apply_device("output", self.output_dropdown, self.output_devices)
