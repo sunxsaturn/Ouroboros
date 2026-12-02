@@ -44,7 +44,7 @@ Complete these checks in the graphical session after the read-only package accep
 | Discord | **PASS — operator confirmed it opens normally on 2026-11-30**; voice testing is separate |
 | Spotify | **PASS — operator confirmed the application opens and works normally on 2026-11-30**; audio playback verification remains separate |
 | Whatsie | **PASS — operator confirmed it opens and works normally on 2026-11-30** |
-| REAPER | **PARTIAL PASS — operator confirmed REAPER launches on 2026-11-30; audio-backend and local record/playback checks remain open** |
+| REAPER | **PASS — owner confirmed REAPER records audio successfully on 2026-12-02 and considers the runtime gate complete. Playback was not separately reported.** |
 
 ### Steam — AMD Vulkan and game launch
 
@@ -89,3 +89,9 @@ Record each result and date in the physical acceptance evidence. A failed launch
 **Clean physical installation and package/source acceptance: PASS.** The owner reinstalled Arch on the reference physical workstation, ran the complete unified installer, and the read-only checker reported all 40 base packages and all 15 applications installed from approved sources. The operator-supplied evidence is recorded in [Fresh Physical Clean-Install Package Acceptance](clean-install-package-acceptance-2026-11-30.md).
 
 **Application runtime acceptance: IN PROGRESS.** The checker does not launch applications. The historical Alpha.71 clean-install record covers the original 15 application records. The current Alpha.109.3 set contains 16 manifest entries (12 native plus 4 Flathub), and exact-head Physical CI #470 confirmed all 16 on the physical Arch host alongside all 43 declared base packages. Hyprshot launch and its three screenshot shortcuts remain pending operator confirmation; the other application-level GUI/integration checks remain tracked in the table above. Complete the graphical launch and integration checklist before closing M1/M1.1.
+
+
+### Owner-operated REAPER audio acceptance — 2026-12-02
+
+- The owner confirmed that REAPER is successfully recording audio on the physical workstation and explicitly accepted this runtime step as complete.
+- This closes the owner-accepted REAPER runtime gate. Playback was not separately reported and is therefore not claimed as an independently verified test.
