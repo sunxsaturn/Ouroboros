@@ -31,7 +31,7 @@ Open the shortcut reference in **Settings** and search by key, action or categor
 | `Super + Print` (Print Screen) | Capture the active window |
 | `Super + Shift + Print` (Print Screen) | Select a region |
 
-Hyprshot saves captures in Pictures and copies them to the clipboard. The Hyprland 0.55 Lua keysym is case-sensitive: use `Print`, not `PRINT`.
+Hyprshot saves captures in Pictures and copies them to the clipboard. Hyprland 0.55 documents the Lua keysym as `Print`; do not use `PRINT`.
 
 ## 5. Check the workstation
 
