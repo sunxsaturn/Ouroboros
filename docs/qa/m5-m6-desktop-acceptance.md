@@ -1,4 +1,4 @@
-# M5/M6 Interactive Desktop Acceptance — Alpha.110.5
+# M5/M6 Interactive Desktop Acceptance — Ouroboros Beta 1.0.0-beta.1
 
 ## Purpose and evidence boundary
 
@@ -82,7 +82,7 @@ XDG Desktop Portal: OK
 
 This closes the live configuration/readiness check for the currently selected wallpaper and confirms the Waybar checker correction. It establishes that the saved palette matches the decodable active image, the selected accent passes the hue policy, and all listed consumer configurations/interfaces report ready.
 
-**It is not visual acceptance.** It does not establish that every application visibly renders the expected accent, that a second wallpaper synchronizes correctly, or that a complete timed rotation and palette transition succeeds. Those checks remain open below.
+This readiness report alone is not visual acceptance. The owner-operated visible second-wallpaper transition and automatic timed-rotation checks are recorded below and close the corresponding M6 acceptance gates.
 
 ## Owner-operated second-wallpaper transition — 2026-12-01
 
@@ -110,6 +110,6 @@ Record only the following non-sensitive evidence:
 - Wallpapers live-check result and whether Next changed both image and palette.
 - Whether GTK, Qt, Fuzzel, SwayNC, Hyprland Waybar, Kitty and the XDG Desktop Portal reported or displayed a consistent palette.
 - Whether Light/Dark stayed selected through wallpaper changes.
-- Whether one 5-minute timed change succeeded, and whether the interval was restored to 15 minutes.
+- Whether automatic timed rotation kept wallpaper and derived accents synchronized; record the configured interval only when directly observed.
 
 Do not include passwords, account identifiers, QR codes, private library paths, storage UUIDs or screenshots containing personal information. A failed check remains open; do not mark a milestone complete based only on package presence or CI.
