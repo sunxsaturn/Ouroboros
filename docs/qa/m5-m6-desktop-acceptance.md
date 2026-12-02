@@ -84,6 +84,12 @@ This closes the live configuration/readiness check for the currently selected wa
 
 **It is not visual acceptance.** It does not establish that every application visibly renders the expected accent, that a second wallpaper synchronizes correctly, or that a complete timed rotation and palette transition succeeds. Those checks remain open below.
 
+## Owner-operated second-wallpaper transition — 2026-12-01
+
+After the live readiness checks passed, the owner selected **Next** in Wallpapers and confirmed that the new wallpaper's derived accent propagated visibly across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty. The selected Light/Dark appearance mode remained unchanged.
+
+This closes the manual second-wallpaper accent-transition check for the observed session. It does not establish that the 15-minute automatic scheduler performs the same transition unattended; timed rotation remains open.
+
 ## 4. Timed rotation
 
 The normal target interval is **15 minutes**.
