@@ -703,7 +703,7 @@ def _choose_fuzzel(
         result = runner(
             [
                 "fuzzel", "--dmenu", "--prompt", prompt,
-                "--anchor", anchor, "--width", "42",
+                "--anchor", anchor, "--width", "84",
                 "--lines", str(min(8, len(labels))), "--minimal-lines",
                 *margins,
             ],
@@ -747,7 +747,7 @@ def run_menu(kind: str | None = None, runner: Runner = subprocess.run) -> str | 
         if device.object_id in by_id:
             raise AudioControlError("PipeWire returned an ambiguous audio device ID.")
         prefix = "OUT" if device_kind == "output" else "MIC"
-        shown_name = _short_name(display_device_name(device), 30)
+        shown_name = display_device_name(device)
         marker = " ✓" if device.is_default else ""
         choices.append((f"{prefix} · {shown_name}{marker}", device.object_id))
         by_id[device.object_id] = (device_kind, device)
