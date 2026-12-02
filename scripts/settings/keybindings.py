@@ -135,6 +135,106 @@ def load_keybindings(root: Path | None = None) -> tuple[Keybinding, ...]:
         _one(pattern, source, f"{action.lower()} binding")
         result.append(Keybinding(shortcut, action, category))
 
+    mouse_bindings = (
+        (
+            r'^\s*hl\.bind\(mainMod\s*\.\.\s*" \+ mouse:272",\s*'
+            r'hl\.dsp\.window\.drag\(\),\s*\{\s*mouse\s*=\s*true\s*\}\)\s*
+        r'^\s*for\s+i\s*=\s*1\s*,\s*10\s+do\s*\n'
+        r'\s*local\s+key\s*=\s*i\s*%\s*10\s*\n'
+        r'\s*hl\.bind\(mainMod\s*\.\.\s*" \+ " \.\. key,\s*'
+        r'hl\.dsp\.focus\(\{\s*workspace\s*=\s*i\s*\}\)\)\s*\n'
+        r'\s*hl\.bind\(mainMod\s*\.\.\s*" \+ SHIFT \+ " \.\. key,\s*'
+        r'hl\.dsp\.window\.move\(\{\s*workspace\s*=\s*i\s*\}\)\)\s*\n'
+        r'\s*end\s*$'
+    )
+    _one(loop, source, "workspace shortcut loop")
+    for number in range(1, 11):
+        key = str(number % 10)
+        result.append(Keybinding(
+            f"{modifier} + {key}",
+            f"Switch to workspace {number}",
+            "Workspaces",
+        ))
+        result.append(Keybinding(
+            f"{modifier} + SHIFT + {key}",
+            f"Move active window to workspace {number}",
+            "Workspaces",
+        ))
+
+    if len(result) != 34 or len({item.shortcut for item in result}) != 34:
+        raise KeybindingError("The supported shortcut set is incomplete or contains duplicates.")
+    return tuple(result)
+
+
+def filter_keybindings(
+    bindings: tuple[Keybinding, ...] | list[Keybinding],
+    query: str,
+) -> tuple[Keybinding, ...]:
+    """Case-insensitive search across shortcut, action and category."""
+    needle = query.casefold().strip()
+    if not needle:
+        return tuple(bindings)
+    return tuple(
+        item for item in bindings
+        if needle in " ".join((item.shortcut, item.action, item.category)).casefold()
+    )
+,
+            f"{modifier} + Left Mouse Button",
+            "Move window within the workspace",
+            "Window management",
+        ),
+        (
+            r'^\s*hl\.bind\(mainMod\s*\.\.\s*" \+ mouse:273",\s*'
+            r'hl\.dsp\.window\.resize\(\),\s*\{\s*mouse\s*=\s*true\s*\}\)\s*
+        r'^\s*for\s+i\s*=\s*1\s*,\s*10\s+do\s*\n'
+        r'\s*local\s+key\s*=\s*i\s*%\s*10\s*\n'
+        r'\s*hl\.bind\(mainMod\s*\.\.\s*" \+ " \.\. key,\s*'
+        r'hl\.dsp\.focus\(\{\s*workspace\s*=\s*i\s*\}\)\)\s*\n'
+        r'\s*hl\.bind\(mainMod\s*\.\.\s*" \+ SHIFT \+ " \.\. key,\s*'
+        r'hl\.dsp\.window\.move\(\{\s*workspace\s*=\s*i\s*\}\)\)\s*\n'
+        r'\s*end\s*$'
+    )
+    _one(loop, source, "workspace shortcut loop")
+    for number in range(1, 11):
+        key = str(number % 10)
+        result.append(Keybinding(
+            f"{modifier} + {key}",
+            f"Switch to workspace {number}",
+            "Workspaces",
+        ))
+        result.append(Keybinding(
+            f"{modifier} + SHIFT + {key}",
+            f"Move active window to workspace {number}",
+            "Workspaces",
+        ))
+
+    if len(result) != 32 or len({item.shortcut for item in result}) != 32:
+        raise KeybindingError("The supported shortcut set is incomplete or contains duplicates.")
+    return tuple(result)
+
+
+def filter_keybindings(
+    bindings: tuple[Keybinding, ...] | list[Keybinding],
+    query: str,
+) -> tuple[Keybinding, ...]:
+    """Case-insensitive search across shortcut, action and category."""
+    needle = query.casefold().strip()
+    if not needle:
+        return tuple(bindings)
+    return tuple(
+        item for item in bindings
+        if needle in " ".join((item.shortcut, item.action, item.category)).casefold()
+    )
+,
+            f"{modifier} + Right Mouse Button",
+            "Resize active window",
+            "Window management",
+        ),
+    )
+    for pattern, shortcut, action, category in mouse_bindings:
+        _one(pattern, source, f"{action.lower()} mouse binding")
+        result.append(Keybinding(shortcut, action, category))
+
     loop = (
         r'^\s*for\s+i\s*=\s*1\s*,\s*10\s+do\s*\n'
         r'\s*local\s+key\s*=\s*i\s*%\s*10\s*\n'
