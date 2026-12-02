@@ -37,7 +37,7 @@ Complete these checks in the graphical session after the read-only package accep
 | qpwgraph | **PASS — operator confirmed it opens and displays the audio graph on 2026-11-30** |
 | Guitarix | **PASS — operator confirmed it opens and works using `guitarix-pwjack` on 2026-11-30** |
 | Calf plugins | **PASS — operator confirmed Calf plugins appear in REAPER's FX browser on 2026-11-30** |
-| Steam | **PARTIAL PASS — operator confirmed the client opens and detects the SSD library on 2026-11-30; AMD Vulkan/32-bit runtime and game-launch checks remain open** |
+| Steam | **PARTIAL PASS — Steam opens and detects the SSD library (2026-11-30); AMD Vulkan passed on 2026-12-02 with the RX 6750 XT detected as discrete GPU using RADV/Mesa 26.3.1 (Vulkan 1.4.363); launch an already-installed game to close the runtime check** |
 | RPCS3 | **PASS — operator confirmed the application opens correctly from the desktop launcher on 2026-11-30** |
 | Prism Launcher | **PASS — operator confirmed the main window opens normally on 2026-11-30** |
 | Heroic Games Launcher | **PASS — operator confirmed it opens and works normally on 2026-11-30** |
@@ -60,6 +60,14 @@ Complete these checks in the graphical session after the read-only package accep
 4. Record the game title and whether it launched. Do not install a new game, change Steam library locations, or alter compatibility/runtime settings for this acceptance. A Vulkan summary alone is not a game-launch pass; the real game launch is required to exercise Steam's 32-bit driver/runtime path.
 
 Expected package foundation: `multilib/lib32-mesa`, `multilib/lib32-vulkan-radeon`, `multilib/steam`, `extra/vulkan-radeon`, and `extra/vulkan-tools`. These are already part of the fixed manifest/base; do not reinstall them just for this check.
+
+Owner-operated Vulkan check — 2026-12-02:
+
+- `vulkaninfo --summary` completed successfully.
+- Discrete GPU: AMD Radeon RX 6750 XT (RADV NAVI22), `DRIVER_ID_MESA_RADV`, driver RADV, Mesa 26.3.1, Vulkan API 1.4.363.
+- Integrated GPU: AMD Ryzen 5 7600X Raphael, also detected using RADV.
+- This passes the hardware Vulkan detection check. It does not by itself validate Steam's 32-bit runtime or a game's rendering/input/audio; launching an already-installed game remains required.
+
 
 ### REAPER — PipeWire/JACK audio record and playback
 
