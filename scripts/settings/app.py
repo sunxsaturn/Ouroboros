@@ -1598,10 +1598,7 @@ class SettingsApplication:
             dropdown.set_model(Gtk.StringList.new(["No device available"]))
             dropdown.set_selected(0)
             return
-        labels = []
-        for device in devices:
-            default = "Default · " if device.is_default else ""
-            labels.append(f"{default}{audio.display_device_name(device)}")
+        labels = [audio.display_device_name(device) for device in devices]
         dropdown.set_model(Gtk.StringList.new(labels))
         selected = next(
             (index for index, device in enumerate(devices)
