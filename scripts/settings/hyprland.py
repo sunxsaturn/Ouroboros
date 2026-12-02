@@ -375,6 +375,30 @@ def _hyprctl(arguments: list[str]) -> str:
     return result.stdout.strip()
 
 
+def _css_gaps_match(value: object, target: int) -> bool:
+    """Compare Hyprland 0.57 css_gaps output with a uniform Studio gap value."""
+    if not isinstance(value, str):
+        return False
+    try:
+        parts = [float(part) for part in value.split()]
+    except (ValueError, OverflowError):
+        return False
+    if len(parts) == 1:
+        normalized = parts * 4
+    elif len(parts) == 2:
+        normalized = [parts[0], parts[1], parts[0], parts[1]]
+    elif len(parts) == 3:
+        normalized = [parts[0], parts[1], parts[2], parts[1]]
+    elif len(parts) == 4:
+        normalized = parts
+    else:
+        return False
+    return all(
+        math.isclose(part, float(target), rel_tol=0.0, abs_tol=1e-4)
+        for part in normalized
+    )
+
+
 def reload_and_verify(value: object) -> None:
     preferences = normalize_preferences(value)
     _hyprctl(["reload"])
@@ -384,8 +408,8 @@ def reload_and_verify(value: object) -> None:
     _hyprctl(["eval", render_runtime_opacity_lua(preferences)])
     expected = {
         "general.layout": ("str", preferences["layout"]),
-        "general.gaps_in": ("int", preferences["gaps_in"]),
-        "general.gaps_out": ("int", preferences["gaps_out"]),
+        "general.gaps_in": ("css", preferences["gaps_in"]),
+        "general.gaps_out": ("css", preferences["gaps_out"]),
         "general.border_size": ("int", preferences["border_size"]),
         "decoration.rounding": ("int", preferences["rounding"]),
         "decoration.active_opacity": ("float", preferences["active_opacity"]),
@@ -404,6 +428,8 @@ def reload_and_verify(value: object) -> None:
                 matches = math.isclose(float(actual), float(target), rel_tol=0.0, abs_tol=1e-4)
             except (TypeError, ValueError):
                 matches = False
+        elif kind == "css":
+            matches = _css_gaps_match(actual, target)
         else:
             matches = actual == target
         if not matches:
