@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Status:** Alpha.109.1 makes appearance-backend lookup non-fatal at startup, shows a diagnostic window if a page fails during activation, and writes constructor/startup errors to a private user-state log. Settings previews now derive their chromatic accents from the active wallpaper; the Notifications page uses neutral grayscale only when no valid active wallpaper palette exists. The user visually approved the current wallpaper/Waybar pairing, but that does not approve a permanent teal accent. Settings still requires a physical relaunch to verify the startup repair. Remaining M5 work includes the full Waybar gallery, optional audio meters/mute, advanced Hyprland monitor/input/keybinding editing, SwayNC cross-app visual acceptance and update apply/recovery.
+**Current Beta status — 1.0.0-beta.1:** Wallpaper-derived accents are owner-confirmed across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty after a second wallpaper change; automatic timed rotation also updates accents in sync, while preserving the selected Light/Dark mode. M6 is accepted. M5 remains in progress for the full live Settings/Waybar review, optional audio meters/mute, advanced Hyprland monitor/input/keybinding editing, remaining notification customization, and the explicit Updates apply/recovery workflow. Updates remains read-only until safe authorization and recovery are complete.
 
 ## Product direction
 
