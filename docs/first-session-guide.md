@@ -19,11 +19,15 @@ Open **Wallpapers**, select a local image folder and choose sequential or random
 
 The palette is tied to the active image. Apps with their own theme engines may ignore system accent settings. When an image has no eligible chromatic accent, the desktop uses an explicitly marked grayscale fallback.
 
-## 3. Learn the keyboard shortcuts
+## 3. Move and arrange windows
 
-Open the shortcut reference in **Settings** and search by key, action or category. It lists the 32 shortcuts shipped with the current profile. The reference is read-only.
+Hold **Super** and drag a window with the **left mouse button** to move it within the current workspace. Hold **Super** and drag with the **right mouse button** to resize it. These actions let you arrange windows without changing workspaces. The drag threshold is 10 pixels to avoid accidental movement from small pointer motion.
 
-## 4. Capture screenshots
+## 4. Learn the keyboard and mouse controls
+
+Open the reference in **Settings → Hyprland → Keyboard and mouse controls** and search by key, action or category. It lists 32 keyboard shortcuts and two mouse gestures. The reference is read-only.
+
+## 5. Capture screenshots
 
 | Shortcut | Action |
 |---|---|
@@ -33,11 +37,11 @@ Open the shortcut reference in **Settings** and search by key, action or categor
 
 Hyprshot saves captures in Pictures and copies them to the clipboard. Hyprland 0.55 documents the Lua keysym as `Print`; do not use `PRINT`.
 
-## 5. Check the workstation
+## 6. Check the workstation
 
 **Control Center** is intentionally read-only. Its Overview, Quick Start, Desktop, Hardware, System Manager and Recovery pages display status and help; `Ctrl + R` refreshes the report. It does not install packages, modify services, mount disks or run privileged actions.
 
-## 6. Create a configuration snapshot
+## 7. Create a configuration snapshot
 
 Before experimenting with the managed Hyprland configuration, create a verified snapshot:
 
