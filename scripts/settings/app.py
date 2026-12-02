@@ -694,15 +694,24 @@ class SettingsApplication:
             zone = preferences["module_positions"][key]
             if zone != "hidden":
                 groups[zone].append(module_labels[key])
-        group_orientation = Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL
+        # Keep each group vertical in the Settings preview. A real top/bottom
+        # Waybar is horizontal, but squeezing every sample into one long row here
+        # causes labels to collide at ordinary window widths.
+        from gi.repository import Pango
+
+        group_orientation = Gtk.Orientation.VERTICAL
         for zone in ("left", "center", "right"):
-            group = Gtk.Box(orientation=group_orientation, spacing=4)
+            group = Gtk.Box(orientation=group_orientation, spacing=6)
+            group.set_hexpand(True)
             group.add_css_class("waybar-preview-group")
             zone_title = Gtk.Label(label=zone.title())
             zone_title.add_css_class("waybar-preview-zone-title")
             group.append(zone_title)
             for value, module_key in groups[zone]:
-                label = Gtk.Label(label=value)
+                label = Gtk.Label(label=value, xalign=0, wrap=True)
+                label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+                label.set_hexpand(True)
+                label.set_halign(Gtk.Align.FILL)
                 label.add_css_class("waybar-preview-item")
                 if module_key == "workspaces":
                     label.add_css_class("waybar-preview-workspaces")
