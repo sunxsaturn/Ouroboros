@@ -31,7 +31,7 @@ For each shortcut, confirm that a screenshot is saved in the Pictures directory 
 
 ### Owner-operated shortcut activation — 2026-12-02
 
-The owner deployed the corrected Hyprland Lua configuration and reloaded the compositor. The reload returned `ok`, and `hyprctl configerrors` reported no configuration errors. The owner confirmed that `Print`, `Super + Print`, and `Super + Shift + Print` all activate successfully; `Super + Q` also works, confirming that general desktop bindings are available again. This closes the live shortcut-activation check. Per-mode saved-file and clipboard verification is still open and must not be inferred from shortcut activation alone.
+The owner deployed the corrected Hyprland Lua configuration and reloaded the compositor. The reload returned `ok`, and `hyprctl configerrors` reported no configuration errors. The owner confirmed that `Print`, `Super + Print`, and `Super + Shift + Print` all activate successfully; `Super + Q` also works, confirming that general desktop bindings are available again. This closes the live shortcut-activation check. The owner additionally confirmed on 2026-12-02 that all three capture modes save screenshots in Pictures and copy them to the clipboard. This closes the complete Hyprshot monitor/window/region acceptance check.
 
 ## 3. Wallpapers and live palette synchronization
 
