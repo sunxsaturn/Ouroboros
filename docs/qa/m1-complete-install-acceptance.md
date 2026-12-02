@@ -46,6 +46,32 @@ Complete these checks in the graphical session after the read-only package accep
 | Whatsie | **PASS — operator confirmed it opens and works normally on 2026-11-30** |
 | REAPER | **PARTIAL PASS — operator confirmed REAPER launches on 2026-11-30; audio-backend and local record/playback checks remain open** |
 
+### Steam — AMD Vulkan and game launch
+
+1. Open Steam from the desktop launcher and confirm the existing SSD library and its installed games remain visible. Do not add, move, format or repair a library.
+2. In a terminal, run the read-only Vulkan summary:
+   
+   ```bash
+   vulkaninfo --summary
+   ```
+   
+   Confirm the AMD Radeon RX 6750 XT is listed with the RADV Mesa driver. A second integrated GPU may also be listed; do not treat that alone as a failure. Arch's Vulkan guidance uses `vulkaninfo` and the detected GPU to verify hardware Vulkan availability.
+3. Launch one game that is already installed in the SSD library. Confirm that the game window renders beyond its splash/launcher, reaches a usable menu or gameplay, accepts input, and produces audio. Exit normally.
+4. Record the game title and whether it launched. Do not install a new game, change Steam library locations, or alter compatibility/runtime settings for this acceptance. A Vulkan summary alone is not a game-launch pass; the real game launch is required to exercise Steam's 32-bit driver/runtime path.
+
+Expected package foundation: `multilib/lib32-mesa`, `multilib/lib32-vulkan-radeon`, `multilib/steam`, `extra/vulkan-radeon`, and `extra/vulkan-tools`. These are already part of the fixed manifest/base; do not reinstall them just for this check.
+
+### REAPER — PipeWire/JACK audio record and playback
+
+1. Open REAPER from the desktop launcher.
+2. Open **Options → Preferences → Audio → Device** and select **JACK** as the audio system. The shipped `extra/pipewire-jack` package provides PipeWire's JACK-compatible server interface; REAPER supports JACK on Linux. Do not start a separate `jackd` server or restart PipeWire.
+3. Confirm the intended input and output devices/channels appear. Select the input you actually use (for example, the connected USB audio interface) and the intended playback output.
+4. Create a disposable empty test project outside your existing music/project folders. Insert one track, arm it, select the test input, and record 5–10 seconds of voice or instrument. Confirm the track's input meter responds while recording.
+5. Stop, play the recorded take, and confirm you can hear it through the selected output without dropouts or a device/backend error. Then close the test project; do not overwrite an existing REAPER project or media file.
+6. Record the selected audio system and whether input metering, recording, playback and output all passed. If JACK is absent or cannot connect to PipeWire, stop and report the exact visible error; do not change services or install another audio server.
+
+The `pw-jack` wrapper is a supported PipeWire utility for launching a JACK client against PipeWire when a wrapper is needed; it should not be necessary to create a second JACK server. Do not use it as a reason to change the system-wide audio configuration during acceptance.
+
 Also verify that normal desktop launchers are present, the intended output and microphone work, and PipeWire/JACK applications do not conflict. Game/account authentication is not required merely to prove that an application launches.
 
 Record each result and date in the physical acceptance evidence. A failed launch or integration check blocks M1/M1.1 completion for that application until the issue is corrected and the check is repeated.
