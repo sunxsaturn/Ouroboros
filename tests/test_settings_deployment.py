@@ -116,6 +116,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             (waybar / "config.jsonc").write_text('{"user":"keep"}\n', encoding="utf-8")
             (waybar / "style.css").write_text("/* keep Waybar appearance */\n", encoding="utf-8")
             (systemd / "arch-hyprland-wallpaper.timer").write_text("user timer\n", encoding="utf-8")
+            (systemd / "arch-hyprland-wallpaper-restore.service").write_text("user restore unit\n", encoding="utf-8")
             wallpaper_entry = applications / "org.archhyprland.Wallpaper.desktop"
             wallpaper_entry.write_text("user wallpaper launcher\n", encoding="utf-8")
             settings_entry = applications / "org.archhyprland.Settings.desktop"
@@ -166,6 +167,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertEqual((waybar / "config.jsonc").read_text(encoding="utf-8"), '{"user":"keep"}\n')
             self.assertEqual((waybar / "style.css").read_text(encoding="utf-8"), "/* keep Waybar appearance */\n")
             self.assertEqual((systemd / "arch-hyprland-wallpaper.timer").read_text(encoding="utf-8"), "user timer\n")
+            self.assertEqual((systemd / "arch-hyprland-wallpaper-restore.service").read_text(encoding="utf-8"), "user restore unit\n")
             self.assertEqual(wallpaper_entry.read_text(encoding="utf-8"), "user wallpaper launcher\n")
             reload.assert_not_called()
 
@@ -232,6 +234,13 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertTrue((units / "arch-hyprland-awww.service").is_file())
             self.assertTrue((units / "arch-hyprland-wallpaper.service").is_file())
             self.assertTrue((units / "arch-hyprland-wallpaper.timer").is_file())
+            restore_unit = units / "arch-hyprland-wallpaper-restore.service"
+            self.assertTrue(restore_unit.is_file())
+            restore_text = restore_unit.read_text(encoding="utf-8")
+            self.assertIn("After=graphical-session.target arch-hyprland-awww.service", restore_text)
+            self.assertIn("Requires=arch-hyprland-awww.service", restore_text)
+            self.assertIn("--restore", restore_text)
+            self.assertIn("WantedBy=graphical-session.target", restore_text)
 
 
 if __name__ == "__main__":
