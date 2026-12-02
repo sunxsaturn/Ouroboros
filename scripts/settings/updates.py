@@ -16,10 +16,29 @@ class UpdateCheckError(RuntimeError):
     """A read-only update check could not be completed safely."""
 
 def _version_parts(value: str):
-    m=re.fullmatch(r"v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([a-zA-Z]+)\.(0|[1-9]\d*))?",value.strip())
-    if not m: return None
-    major,minor,patch,channel,sequence=m.groups()
-    return (int(major),int(minor),int(patch),1 if channel is None else 0,0 if channel is None else int(sequence))
+    """Parse SemVer including multi-part prerelease identifiers such as alpha.110.5."""
+    if not isinstance(value, str):
+        return None
+    pattern = (
+        r"v?(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)"
+        r"(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?"
+        r"(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?"
+    )
+    match = re.fullmatch(pattern, value.strip())
+    if not match:
+        return None
+    major, minor, patch, prerelease = match.groups()
+    if prerelease is None:
+        return (int(major), int(minor), int(patch), 1, ())
+    identifiers = []
+    for identifier in prerelease.split("."):
+        if identifier.isdigit():
+            if len(identifier) > 1 and identifier.startswith("0"):
+                return None
+            identifiers.append((0, int(identifier)))
+        else:
+            identifiers.append((1, identifier))
+    return (int(major), int(minor), int(patch), 0, tuple(identifiers))
 
 def compare_versions(current: str,latest: str):
     left=_version_parts(current); right=_version_parts(latest)
@@ -39,7 +58,7 @@ def _read_local_version(project_root: Path):
 
 def check_project_release(project_root: Path,opener: Callable=urlopen,timeout: int=8):
     current=_read_local_version(project_root)
-    request=Request(GITHUB_RELEASE_API,headers={"Accept":"application/vnd.github+json","User-Agent":"Arch-Hyprland-Desktop-Updates"},method="GET")
+    request=Request(GITHUB_RELEASE_API,headers={"Accept":"application/vnd.github+json","User-Agent":"Ouroboros-Updates"},method="GET")
     try:
         with opener(request,timeout=timeout) as response: raw=response.read(256*1024+1)
     except HTTPError as exc:
@@ -58,11 +77,16 @@ def check_project_release(project_root: Path,opener: Callable=urlopen,timeout: i
     published=[item for item in release if isinstance(item,dict) and not item.get("draft")]
     if not published:
         return {"status":"no_release","current_version":current,"message":"No published GitHub release was found yet.","url":GITHUB_RELEASES_PAGE,"items":[]}
-    published.sort(key=lambda item:str(item.get("published_at") or item.get("created_at") or ""),reverse=True)
-    release=published[0]
-    tag=release.get("tag_name")
-    if not isinstance(tag,str) or _version_parts(tag) is None:
-        return {"status":"unavailable","current_version":current,"message":"The newest published GitHub tag is not a supported project version.","url":GITHUB_RELEASES_PAGE,"items":[]}
+    versioned = [
+        (_version_parts(item.get("tag_name", "")), item)
+        for item in published
+        if isinstance(item.get("tag_name"), str)
+    ]
+    versioned = [(version, item) for version, item in versioned if version is not None]
+    if not versioned:
+        return {"status":"unavailable","current_version":current,"message":"No published release has a supported project version.","url":GITHUB_RELEASES_PAGE,"items":[]}
+    _latest_parts, release = max(versioned, key=lambda pair: pair[0])
+    tag=release["tag_name"]
     comparison=compare_versions(current,tag)
     url=release.get("html_url")
     if not isinstance(url,str) or not url.startswith("https://github.com/"): url=GITHUB_RELEASES_PAGE
