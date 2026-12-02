@@ -1312,7 +1312,7 @@ class SettingsApplication:
                 content.append(heading)
                 content.append(detail_label)
                 content.append(Gtk.Label(
-                    label="A private diagnostic is saved under ~/.local/state/arch-hyprland-desktop/settings-startup.log.",
+                    label="Ouroboros stores this private startup diagnostic in its legacy compatibility path: ~/.local/state/arch-hyprland-desktop/settings-startup.log.",
                     xalign=0, wrap=True,
                 ))
                 self.window.set_child(content)
