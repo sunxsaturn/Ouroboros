@@ -206,6 +206,8 @@ The system should use shared tokens rather than separately hardcoding each app's
 
 ## Acceptance checklist
 
+Use the [M5/M6 Interactive Desktop Acceptance runbook](qa/m5-m6-desktop-acceptance.md) for the physical Settings, Hyprshot, Wallpapers, cross-application palette and timed-rotation checks. These owner-operated checks are separate from CI.
+
 - [x] Standalone Customization application removed from the design; one Settings application is the destination.
 - [x] Settings has a tested six-section sidebar/navigation model for Appearance, Waybar, Hyprland, Audio, Notifications and Updates; post-install GUI launch and visual acceptance remain a separate physical gate.
 - [ ] System/Light/Dark survives logout/reboot and the portal publishes the selected preference.
