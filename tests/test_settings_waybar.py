@@ -382,6 +382,18 @@ class WaybarSettingsTests(unittest.TestCase):
         with self.assertRaises(waybar.WaybarSettingsError):
             waybar._surface_style_css("neon", "dark")
 
+    def test_translucent_style_sets_real_alpha_on_waybar_panel_and_modules(self):
+        dark = waybar._surface_style_css("translucent", "dark")
+        light = waybar._surface_style_css("translucent", "light")
+        self.assertIn("window#waybar", dark)
+        self.assertIn("background-color: rgba(12, 12, 12, 0.48)", dark)
+        self.assertIn("background-color: rgba(246, 246, 246, 0.62)", light)
+        self.assertIn("background: transparent;", dark)
+        self.assertIn("rgba(255, 255, 255, 0.16)", dark)
+        self.assertIn("rgba(255, 255, 255, 0.68)", light)
+        self.assertNotRegex(dark, r"(?m)\\bopacity\\s*:")
+        self.assertNotRegex(light, r"(?m)\\bopacity\\s*:")
+
     def test_schema_six_preferences_migrate_to_schema_seven_capsule_style(self):
         state_dir = self.config_home / "arch-hyprland-desktop"
         state_dir.mkdir(parents=True, exist_ok=True)
