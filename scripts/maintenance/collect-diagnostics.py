@@ -81,7 +81,7 @@ def run_fixed_command(command: tuple[str, ...]) -> str:
 def collect() -> str:
     sections = [("Operating system", os_release())]
     sections.extend((label, run_fixed_command(command)) for label, command in COMMANDS)
-    report = ["ARCH HYPRLAND DESKTOP — LOCAL DIAGNOSTICS\n"]
+    report = ["OUROBOROS — LOCAL DIAGNOSTICS\n"]
     for label, content in sections:
         report.append(f"\n===== {label} =====\n")
         report.append(REDACTOR.redact(content))
