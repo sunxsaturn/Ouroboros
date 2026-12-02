@@ -11,7 +11,18 @@ Open **Settings** from the application menu.
 - **Hyprland** exposes the currently supported layout, gaps, borders, rounding, opacity and motion controls.
 - **Audio** selects playback and microphone endpoints using QPWGraph names, and enables/disables physical cards through WirePlumber profiles. Settings remembers each card's last active profile for re-enabling.
 - **Notifications** configures supported SwayNC presentation.
+- **Login Screen** selects installed SDDM themes, previews them in test mode, and configures validated fonts/cursors plus optional theme-supported backgrounds. Apply asks for administrator authentication; changes wait until the next greeter start.
 - **Updates** checks Ouroboros, Arch and Flathub versions. It is read-only and does not apply upgrades.
+
+### Enable the Login Screen editor on an existing installation
+
+The full Ouroboros installer adds the restricted SDDM helper automatically. On an existing installation, run the following once from your repository clone:
+
+```bash
+sudo bash scripts/install/install-sddm-helper.sh --apply
+```
+
+This installs a root-owned helper and its Polkit policy; it does not change SDDM configuration or restart the login manager. Theme changes are applied later from Settings → Login Screen.
 
 ## 2. Choose wallpapers
 
