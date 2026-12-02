@@ -111,6 +111,9 @@ def _safe_theme(theme_name: object) -> tuple[Path, str, configparser.ConfigParse
     theme_dir = THEME_ROOT / theme_name
     if theme_dir.is_symlink() or not theme_dir.is_dir():
         fail("The selected SDDM theme is not an installed regular directory.")
+    theme_info = theme_dir.stat()
+    if theme_info.st_uid != 0 or theme_info.st_mode & 0o022:
+        fail("The selected SDDM theme directory is not protected by root ownership.")
     metadata_path = theme_dir / "metadata.desktop"
     metadata_bytes, _ = _read_file(metadata_path, MAX_CONFIG_BYTES)
     if metadata_bytes is None:
@@ -172,6 +175,9 @@ def _validate_cursor(cursor: object) -> str:
     _safe_system_parent(path / "index.theme")
     if path.is_symlink() or not path.is_dir():
         fail("The selected cursor theme is not installed.")
+    cursor_info = path.stat()
+    if cursor_info.st_uid != 0 or cursor_info.st_mode & 0o022:
+        fail("The selected cursor theme directory is not protected by root ownership.")
     index = path / "index.theme"
     if index.is_symlink() or not index.is_file():
         fail("The selected cursor theme has no index.theme.")
@@ -383,6 +389,7 @@ def apply(settings: dict, uid: int) -> str:
     theme_user_data = None
     background_path = None
     if image is not None:
+        _is_root_owned_directory(BACKGROUND_ROOT, 0o755)
         key = _background_key(theme_config)
         if key is None:
             fail("This installed theme does not declare a background configuration key; no files were changed.")
