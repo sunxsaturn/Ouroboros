@@ -86,18 +86,21 @@ Configuration architecture:
 - Preserve user-authored SwayNC CSS outside the generated block and reload CSS only when the existing daemon is running.
 - Do not introduce a second notification daemon.
 
-### 6. SDDM login screen — planned Settings integration
+### 6. SDDM login screen — implemented Settings integration
 
-SDDM is part of the base workstation, but a graphical SDDM editor is not yet implemented. The planned **Login Screen** section will provide:
+**Settings → Login Screen** now provides a bounded editor for the installed SDDM greeter:
 
-- A selector for themes already installed under the system SDDM theme directory; no AUR theme acquisition or arbitrary downloads.
-- A test-mode preview using the installed SDDM greeter before applying a theme.
-- A wallpaper/background selector that can use the active local Wallpaper image. The greeter must be able to read the resulting background independently of the user's home-directory permissions.
-- Bounded font and cursor settings supported by SDDM and the selected theme.
-- A dedicated, validated system configuration drop-in. Applying changes must use a narrowly scoped Polkit authorization, preserve unrelated files under `/etc/sddm.conf.d`, keep dated backups and never expose an arbitrary root command or text editor.
-- No automatic login, user/session selection, authentication policy, display-server or SDDM-service restart changes. The active desktop must not be terminated to apply a login-screen theme; changes take effect at the next greeter start.
+- Lists only real installed themes under `/usr/share/sddm/themes`. It does not discover, download or install themes.
+- **Preview theme** launches the installed `sddm-greeter --test-mode --theme …` process. It never starts, stops or reloads the live SDDM daemon.
+- Offers installed Fontconfig font families, installed Xcursor themes and a cursor-size range of 16–64.
+- Enables the optional PNG/JPEG/WebP background picker only when the selected theme's declared configuration contains a `background` key. The selected file must be owned by the invoking user and stored inside that user's home; symlinks and `/mnt/storage` are rejected. The helper copies the image to a greeter-readable path under `/var/lib/sddm/ouroboros` and changes only that theme's `theme.conf.user` background entry.
+- Apply writes only `/etc/sddm.conf.d/90-ouroboros.conf` with the SDDM `[Theme]` keys `Current`, `Font`, `CursorTheme` and `CursorSize`. It does not edit the main SDDM configuration or other drop-ins.
+- Apply and Restore use a root-owned helper invoked through Polkit. The helper has no command, file-path or arbitrary INI input interface; it rechecks installed theme/font/cursor resources and image ownership, retains the original baseline and dated backups, and refuses to overwrite managed files changed outside Ouroboros.
+- **Restore previous settings** restores the pre-Ouroboros SDDM files and removes only managed backgrounds. It leaves unrelated SDDM configuration intact.
 
-This remains planned work. No SDDM configuration has been modified by the current Settings application.
+The root helper is installed by the full Ouroboros installer. On an existing installation, install it once from the repository clone with `sudo bash scripts/install/install-sddm-helper.sh --apply`. The normal user-level Settings deployment bundles the controller; it does not run as root.
+
+No automatic login, user/session selection, authentication policy, display-server setting or SDDM-service restart is exposed. Changes take effect the next time the greeter starts; the current desktop session is never terminated. Physical theme preview and next-greeter visual acceptance remain owner-operated checks.
 
 ### 7. Updates
 
@@ -222,7 +225,10 @@ The system should use shared tokens rather than separately hardcoding each app's
 Use the [M5/M6 Interactive Desktop Acceptance runbook](qa/m5-m6-desktop-acceptance.md) for the physical Settings, Hyprshot, Wallpapers, cross-application palette and timed-rotation checks. These owner-operated checks are separate from CI.
 
 - [x] Standalone Customization application removed from the design; one Settings application is the destination.
-- [x] Settings has a tested six-section sidebar/navigation model for Appearance, Waybar, Hyprland, Audio, Notifications and Updates; post-install GUI launch and visual acceptance remain a separate physical gate.
+- [x] Settings has a tested seven-section sidebar/navigation model for Appearance, Waybar, Hyprland, Audio, Notifications, Login Screen and Updates; post-install GUI launch and visual acceptance remain a separate physical gate.
+- [x] Login Screen discovers installed SDDM themes, launches isolated test-mode preview, validates fonts/cursors and conditionally exposes a theme-declared background option.
+- [x] SDDM Apply/Restore use a fixed root-owned Polkit helper, dedicated configuration drop-in, managed theme background override, original-state restoration and dated backups; no authentication or SDDM service restart controls are exposed.
+- [ ] Owner confirms a representative installed theme preview and the applied theme/background at the next greeter start; authentication and normal login remain unchanged.
 - [ ] System/Light/Dark survives logout/reboot and the portal publishes the selected preference.
 - [ ] GTK3/4, Qt5/6, Electron/Chromium, Flatpak and browser representatives are tested in both modes.
 - [x] Core Waybar Studio controls support panel position/thickness/spacing, module placement (left/center/right), optional CPU/memory/tray visibility, curated 12h/24h clock formats, installed-font selection, font size, text/Nerd Font mode when available, module padding, corner radius, in-app preview, apply and restore defaults.
