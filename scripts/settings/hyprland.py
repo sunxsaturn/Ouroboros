@@ -85,7 +85,7 @@ def render_lua(value: object) -> bytes:
     preferences = normalize_preferences(value)
     # Interpolated strings come from a fixed enum; all other values are
     # bounded integers or finite opacity values. User text never becomes Lua.
-    source = f'''-- Managed by Arch Hyprland Desktop Settings.
+    source = f'''-- Managed by Ouroboros Settings.
 -- Generated from validated preferences. Do not edit while Settings is open.
 hl.config({{
     general = {{
