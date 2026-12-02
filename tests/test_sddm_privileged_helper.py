@@ -84,7 +84,7 @@ class SDDMPrivilegedHelperTests(unittest.TestCase):
                 self.assertEqual(payload, image.read_bytes())
                 link = home / "linked.png"
                 link.symlink_to(image)
-                with self.assertRaises(OSError):
+                with self.assertRaises(helper.Refusal):
                     helper._read_user_image(str(link), os.getuid())
 
     def test_polkit_actions_are_unique_and_bound_to_the_fixed_helper(self):
