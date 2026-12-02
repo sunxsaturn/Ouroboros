@@ -150,7 +150,7 @@ def load_keybindings(root: Path | None = None) -> tuple[Keybinding, ...]:
         ),
     )
     for declaration, shortcut, action, category in mouse_bindings:
-        _one(r"^\\s*" + re.escape(declaration) + r"\\s*$", source, f"{action.lower()} mouse binding")
+        _one(r"^\s*" + re.escape(declaration) + r"\s*$", source, f"{action.lower()} mouse binding")
         result.append(Keybinding(shortcut, action, category))
 
     loop = (
