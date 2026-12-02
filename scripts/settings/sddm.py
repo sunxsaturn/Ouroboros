@@ -239,7 +239,7 @@ def _run_privileged(action: str, payload: dict[str, object] | None = None) -> st
         result = subprocess.run(
             [pkexec, str(HELPER), action],
             input=(json.dumps(payload, ensure_ascii=False) + "\n") if payload is not None else "",
-            stdin=subprocess.PIPE, capture_output=True, text=True,
+            capture_output=True, text=True,
             timeout=60, check=False, shell=False,
             env={key: value for key, value in os.environ.items()
                  if key in {"HOME", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY",
