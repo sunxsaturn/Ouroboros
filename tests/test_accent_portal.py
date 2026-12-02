@@ -63,10 +63,15 @@ class AccentPortalTests(unittest.TestCase):
         self.assertEqual(connection.arguments[3], backend._on_get_property)
         self.assertEqual(connection.arguments[4], backend._on_set_property)
 
-    def test_gio_callbacks_do_not_expect_nonexistent_user_data_argument(self):
-        self.assertEqual(len(inspect.signature(accent_portal.AccentPortalBackend._on_method_call).parameters), 8)
-        self.assertEqual(len(inspect.signature(accent_portal.AccentPortalBackend._on_get_property).parameters), 6)
-        self.assertEqual(len(inspect.signature(accent_portal.AccentPortalBackend._on_set_property).parameters), 7)
+    def test_gio_callbacks_accept_optional_pygi_error_and_user_data_arguments(self):
+        callbacks = (
+            accent_portal.AccentPortalBackend._on_method_call,
+            accent_portal.AccentPortalBackend._on_get_property,
+            accent_portal.AccentPortalBackend._on_set_property,
+        )
+        for callback in callbacks:
+            parameters = tuple(inspect.signature(callback).parameters.values())
+            self.assertEqual(parameters[-1].kind, inspect.Parameter.VAR_POSITIONAL)
 
     def test_accent_is_published_as_exact_srgb_components(self):
         self.write(self.palette())
