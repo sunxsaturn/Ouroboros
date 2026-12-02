@@ -207,7 +207,7 @@ The system should use shared tokens rather than separately hardcoding each app's
 ## Acceptance checklist
 
 - [x] Standalone Customization application removed from the design; one Settings application is the destination.
-- [ ] Settings app has a stable sidebar/navigation and sections for Appearance, Waybar, Hyprland, Audio, Notifications and Updates.
+- [x] Settings has a tested six-section sidebar/navigation model for Appearance, Waybar, Hyprland, Audio, Notifications and Updates; post-install GUI launch and visual acceptance remain a separate physical gate.
 - [ ] System/Light/Dark survives logout/reboot and the portal publishes the selected preference.
 - [ ] GTK3/4, Qt5/6, Electron/Chromium, Flatpak and browser representatives are tested in both modes.
 - [x] Core Waybar Studio controls support panel position/thickness/spacing, module placement (left/center/right), optional CPU/memory/tray visibility, curated 12h/24h clock formats, installed-font selection, font size, text/Nerd Font mode when available, module padding, corner radius, in-app preview, apply and restore defaults.
