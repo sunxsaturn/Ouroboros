@@ -112,7 +112,6 @@ class SDDMSettingsTests(unittest.TestCase):
         command = popen.call_args.args[0]
         self.assertEqual(command[:3], ["/usr/bin/sddm-greeter", "--test-mode", "--theme"])
         self.assertNotIn("systemctl", command)
-        self.assertNotIn("sddm", command[0].split("/")[-1] if False else [])
 
     def test_privileged_client_refuses_missing_root_owned_helper(self):
         with tempfile.TemporaryDirectory() as temporary:
