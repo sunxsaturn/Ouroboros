@@ -1,0 +1,128 @@
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+HELPER_PATH = ROOT / "scripts" / "maintenance" / "sddm-privileged.py"
+spec = importlib.util.spec_from_file_location("ouroboros_sddm_privileged", HELPER_PATH)
+helper = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(helper)
+
+
+class SDDMPrivilegedHelperTests(unittest.TestCase):
+    def test_global_dropin_contains_only_allowlisted_theme_appearance_keys(self):
+        text = helper._theme_ini("breeze", "Noto Sans", "Adwaita", 28).decode("utf-8")
+        self.assertEqual(
+            text,
+            "[Theme]\nCurrent=breeze\nFont=Noto Sans\nCursorTheme=Adwaita\nCursorSize=28\n",
+        )
+        for forbidden in ("Autologin", "HaltCommand", "RebootCommand", "DisplayServer", "Session"):
+            self.assertNotIn(forbidden, text)
+
+    def test_global_dropin_omits_unspecified_font_and_cursor_theme(self):
+        text = helper._theme_ini("breeze", "", "", 24).decode("utf-8")
+        self.assertEqual(text, "[Theme]\nCurrent=breeze\nCursorSize=24\n")
+
+    def test_background_override_preserves_unrelated_theme_options(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            theme = Path(temporary)
+            existing = theme / "theme.conf.user"
+            existing.write_text(
+                "[General]\nbackground=old.png\nshowClock=true\n\n[Login]\nlogo=logo.png\n",
+                encoding="utf-8",
+            )
+            def fake_read(path, _limit):
+                return (path.read_bytes() if path.exists() else None, 0o644)
+            with patch.object(helper, "_read_file", side_effect=fake_read):
+                path, payload = helper._update_background_override(
+                    theme, "theme.conf", "General", "background", "/var/lib/sddm/ouroboros/background.png"
+                )
+        result = payload.decode("utf-8")
+        self.assertEqual(path, existing)
+        self.assertIn("background=/var/lib/sddm/ouroboros/background.png", result)
+        self.assertIn("showClock=true", result)
+        self.assertIn("[Login]\nlogo=logo.png", result)
+        self.assertNotIn("old.png", result)
+
+    def test_background_override_adds_only_the_declared_section_and_key(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            theme = Path(temporary)
+            def fake_read(path, _limit):
+                return (None, 0o644)
+            with patch.object(helper, "_read_file", side_effect=fake_read):
+                _path, payload = helper._update_background_override(
+                    theme, "theme.conf", "General", "background", "/var/lib/sddm/ouroboros/background.webp"
+                )
+        self.assertEqual(
+            payload.decode("utf-8"),
+            "[General]\nbackground=/var/lib/sddm/ouroboros/background.webp\n",
+        )
+
+    def test_recovery_path_allowlist_rejects_arbitrary_system_files(self):
+        self.assertEqual(helper._validate_managed_target(str(helper.CONF_PATH)), helper.CONF_PATH)
+        for forbidden in ("/etc/sddm.conf", "/etc/passwd", "/mnt/storage/secret"):
+            with self.subTest(forbidden=forbidden):
+                with self.assertRaises(helper.Refusal):
+                    helper._validate_managed_target(forbidden)
+
+    def test_image_reader_accepts_owned_png_and_rejects_symlinks(self):
+        import os
+        import pwd
+        import tempfile
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            image = home / "wall.png"
+            image.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 16)
+            fake_user = SimpleNamespace(pw_dir=str(home), pw_uid=os.getuid())
+            with patch.object(helper.pwd, "getpwuid", return_value=fake_user):
+                payload, suffix = helper._read_user_image(str(image), os.getuid())
+                self.assertEqual(suffix, ".png")
+                self.assertEqual(payload, image.read_bytes())
+                link = home / "linked.png"
+                link.symlink_to(image)
+                with self.assertRaises(OSError):
+                    helper._read_user_image(str(link), os.getuid())
+
+    def test_polkit_actions_are_unique_and_bound_to_the_fixed_helper(self):
+        policy = ROOT / "polkit" / "org.ouroboros.sddm.policy"
+        root = ET.parse(policy).getroot()
+        actions = root.findall("./action")
+        identifiers = [action.attrib["id"] for action in actions]
+        self.assertEqual(len(identifiers), len(set(identifiers)))
+        self.assertEqual(set(identifiers), {"org.ouroboros.sddm.apply", "org.ouroboros.sddm.restore"})
+        for action in actions:
+            annotations = {
+                item.attrib.get("key"): item.text
+                for item in action.findall("./annotate")
+            }
+            self.assertEqual(
+                annotations.get("org.freedesktop.policykit.exec.path"),
+                "/usr/libexec/ouroboros-sddm-settings",
+            )
+        self.assertEqual(
+            {action.findtext("./defaults/allow_active") for action in actions},
+            {"auth_admin"},
+        )
+
+    def test_helper_installer_dry_run_does_not_write_system_files(self):
+        import subprocess
+        result = subprocess.run(
+            ["bash", str(ROOT / "scripts/install/install-sddm-helper.sh"), "--dry-run"],
+            check=False, capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("PLAN ONLY", result.stdout)
+        self.assertIn("/usr/libexec/ouroboros-sddm-settings", result.stdout)
+        self.assertIn("No SDDM configuration", result.stdout)
+
+    def test_privileged_helper_source_compiles(self):
+        source = HELPER_PATH.read_text(encoding="utf-8")
+        compile(source, str(HELPER_PATH), "exec")
+
+
+if __name__ == "__main__":
+    unittest.main()
