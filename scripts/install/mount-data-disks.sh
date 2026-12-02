@@ -7,14 +7,40 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 MANIFEST="${OUROBOROS_STORAGE_MANIFEST:-$ROOT/manifests/storage-mounts.local.tsv}"
 MODE="${1:---dry-run}"
 
-# Validate the manifest path lexically before any -f, read, or other filesystem
-# operation. Reject protected-path components and symlink components so an
-# override cannot reach /mnt/storage indirectly.
+# Validate the manifest path lexically before any filesystem operation.
+# This rejects the protected path before -f, read, or any path resolution can
+# inspect it. Symlink components are refused to prevent indirect traversal.
 validate_manifest_path() {
     local candidate="$1" current="/" component
     local -a components=()
 
-    if [[ "$candidate" != /* || "$candidate" == *
+    if [[ "$candidate" != /* ]]; then
+        echo "Refusing: storage manifest path must be absolute." >&2
+        exit 4
+    fi
+
+    IFS='/' read -r -a components <<< "$candidate"
+    for component in "${components[@]}"; do
+        case "$component" in
+            "") continue ;;
+            "."|"..")
+                echo "Refusing: storage manifest path contains a dot component." >&2
+                exit 4
+                ;;
+        esac
+        current="${current%/}/$component"
+        if [[ "$current" == "/mnt/storage" ]]; then
+            echo "Refusing: the protected /mnt/storage path must never be accessed." >&2
+            exit 4
+        fi
+        if [[ -L "$current" ]]; then
+            echo "Refusing: symlink components in the storage manifest path are not allowed." >&2
+            exit 4
+        fi
+    done
+}
+
+validate_manifest_path "$MANIFEST"
 
 if [[ "$MODE" != "--dry-run" && "$MODE" != "--apply" ]] || (( $# > 1 )); then
     echo "Usage: $0 [--dry-run|--apply]" >&2
@@ -45,7 +71,8 @@ while IFS=$'\t' read -r uuid target fstype options || [[ -n "${uuid:-}" ]]; do
         echo "Invalid storage allowlist row; expected a UUID, direct /mnt target, filesystem type and options." >&2
         exit 4
     fi
-    if [[ ! "$target" =~ ^/mnt/[^/]+$ || "$target" == /mnt/storage ]]; then
+    target_name="${target#/mnt/}"
+    if [[ ! "$target" =~ ^/mnt/[^/]+$ || "$target" == /mnt/storage || "$target_name" == "." || "$target_name" == ".." ]]; then
         echo "Refusing protected or unsupported mount target: $target" >&2
         exit 4
     fi
