@@ -86,7 +86,20 @@ Configuration architecture:
 - Preserve user-authored SwayNC CSS outside the generated block and reload CSS only when the existing daemon is running.
 - Do not introduce a second notification daemon.
 
-### 6. Updates
+### 6. SDDM login screen — planned Settings integration
+
+SDDM is part of the base workstation, but a graphical SDDM editor is not yet implemented. The planned **Login Screen** section will provide:
+
+- A selector for themes already installed under the system SDDM theme directory; no AUR theme acquisition or arbitrary downloads.
+- A test-mode preview using the installed SDDM greeter before applying a theme.
+- A wallpaper/background selector that can use the active local Wallpaper image. The greeter must be able to read the resulting background independently of the user's home-directory permissions.
+- Bounded font and cursor settings supported by SDDM and the selected theme.
+- A dedicated, validated system configuration drop-in. Applying changes must use a narrowly scoped Polkit authorization, preserve unrelated files under `/etc/sddm.conf.d`, keep dated backups and never expose an arbitrary root command or text editor.
+- No automatic login, user/session selection, authentication policy, display-server or SDDM-service restart changes. The active desktop must not be terminated to apply a login-screen theme; changes take effect at the next greeter start.
+
+This remains planned work. No SDDM configuration has been modified by the current Settings application.
+
+### 7. Updates
 
 A Settings Updates page is a desired feature:
 
