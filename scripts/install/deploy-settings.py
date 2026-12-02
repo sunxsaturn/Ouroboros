@@ -33,6 +33,7 @@ SOURCE_FILES = (
     "systemd/user/arch-hyprland-awww.service",
     "systemd/user/arch-hyprland-wallpaper.service",
     "systemd/user/arch-hyprland-wallpaper.timer",
+    "systemd/user/arch-hyprland-wallpaper-restore.service",
     "config/waybar/config.jsonc",
     "config/waybar/themes/dark.css",
     "config/waybar/themes/light.css",
@@ -536,21 +537,29 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
 
     systemd_root = _safe_path(config_home / "systemd" / "user", home)
     systemd_root.mkdir(parents=True, exist_ok=True, mode=0o700)
-    for name in ("arch-hyprland-awww.service", "arch-hyprland-wallpaper.service", "arch-hyprland-wallpaper.timer"):
+    for name in ("arch-hyprland-awww.service", "arch-hyprland-wallpaper.service", "arch-hyprland-wallpaper.timer", "arch-hyprland-wallpaper-restore.service"):
         unit = payload[f"systemd/user/{name}"].decode("utf-8")
         unit = unit.replace("@PYTHON@", sys.executable).replace("@WALLPAPER_ROOT@", str(current))
         backup = _atomic_write(systemd_root / name, unit.encode("utf-8"), home)
         if backup:
             backups[f"systemd-{name}"] = backup
     systemctl = shutil.which("systemctl")
+    restore_enabled = False
     if systemctl:
         try:
             subprocess.run([systemctl, "--user", "daemon-reload"], stdin=subprocess.DEVNULL,
                            capture_output=True, text=True, timeout=5, check=False, shell=False)
+            enabled = subprocess.run(
+                [systemctl, "--user", "enable", "arch-hyprland-wallpaper-restore.service"],
+                stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                timeout=8, check=False, shell=False,
+            )
+            restore_enabled = enabled.returncode == 0
         except (OSError, subprocess.TimeoutExpired):
-            pass
+            restore_enabled = False
     print(f"Installed Settings application menu entry: {desktop_path}")
     print(f"Installed Waybar configuration and theme files: {waybar_root}")
+    print("Early wallpaper restoration is enabled for graphical sessions." if restore_enabled else "WARNING: early wallpaper restoration could not be enabled; the unit is installed but not linked into graphical-session.target.")
     for name, backup in backups.items():
         print(f"Preserved existing {name}: {backup}")
     reload_waybar()
@@ -597,7 +606,7 @@ def main() -> int:
                 print(f"Backend user service: {config_home / 'systemd/user/arch-hyprland-accent-portal.service'}")
                 print("Waybar files, Wallpaper launcher and rotation services will not be changed.")
             else:
-                print("PLAN ONLY — deploy the Settings and Wallpaper apps, Waybar Studio, local rotation units and audio selector.")
+                print("PLAN ONLY — deploy the Settings and Wallpaper apps, Waybar Studio, local rotation units, early session wallpaper restore and audio selector.")
                 print(f"Application bundle: {home / INSTALL_RELATIVE}")
                 print(f"Waybar files: {config_home / 'waybar'}")
                 print(f"Desktop entry: {home / DESKTOP_RELATIVE}")
