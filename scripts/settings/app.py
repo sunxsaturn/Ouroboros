@@ -190,6 +190,17 @@ class SettingsApplication:
             label.add_css_class(css_class)
         return label
 
+    def _setting_field(self, text: str, control):
+        """Build a vertically stacked form field that remains readable in narrow panels."""
+        Gtk = self.Gtk
+        field = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        field.set_hexpand(True)
+        field.append(self._label(text))
+        control.set_hexpand(True)
+        control.set_halign(Gtk.Align.FILL)
+        field.append(control)
+        return field
+
     def _button(self, text: str, callback):
         button = self.Gtk.Button(label=text)
         button.connect("clicked", callback)
@@ -321,26 +332,28 @@ class SettingsApplication:
             ("Position", "position", ("Top", "Bottom", "Left", "Right")),
             ("Surface style", "surface_style", ("Capsule", "Minimal", "Flat", "Translucent")),
         )
-        for row_index, (label, key, values) in enumerate(specs):
+        for field_index, (label, key, values) in enumerate(specs):
             control = Gtk.DropDown.new_from_strings(list(values))
-            control.set_hexpand(True)
-            grid.attach(self._label(label), 0, row_index, 1, 1)
-            grid.attach(control, 1, row_index, 1, 1)
             self.waybar_controls[key] = control
+            grid.attach(
+                self._setting_field(label, control),
+                field_index % 2, field_index // 2, 1, 1,
+            )
         self.waybar_controls["thickness"] = Gtk.SpinButton.new_with_range(24, 80, 1)
         self.waybar_controls["spacing"] = Gtk.SpinButton.new_with_range(0, 32, 1)
         self.waybar_controls["module_padding"] = Gtk.SpinButton.new_with_range(0, 24, 1)
         self.waybar_controls["corner_radius"] = Gtk.SpinButton.new_with_range(0, 24, 1)
-        for row_index, (label, key) in enumerate((
+        numeric_specs = (
             ("Thickness", "thickness"),
             ("Module spacing", "spacing"),
             ("Module padding", "module_padding"),
             ("Corner radius", "corner_radius"),
-        ), start=2):
-            control = self.waybar_controls[key]
-            control.set_hexpand(True)
-            grid.attach(self._label(label), 0, row_index, 1, 1)
-            grid.attach(control, 1, row_index, 1, 1)
+        )
+        for field_index, (label, key) in enumerate(numeric_specs, start=len(specs)):
+            grid.attach(
+                self._setting_field(label, self.waybar_controls[key]),
+                field_index % 2, field_index // 2, 1, 1,
+            )
         layout.append(grid)
         page.append(layout)
 
@@ -357,15 +370,15 @@ class SettingsApplication:
         self.waybar_controls["font_size"] = Gtk.SpinButton.new_with_range(9, 24, 1)
         icon_options = ["Text", "Nerd Font"] if self.waybar_nerd_font else ["Text"]
         self.waybar_controls["icon_style"] = Gtk.DropDown.new_from_strings(icon_options)
-        for row_index, (label, key) in enumerate((
+        for field_index, (label, key) in enumerate((
             ("Installed font", "font_family"),
             ("Font size", "font_size"),
             ("Icon style", "icon_style"),
         )):
-            control = self.waybar_controls[key]
-            control.set_hexpand(True)
-            font_grid.attach(self._label(label), 0, row_index, 1, 1)
-            font_grid.attach(control, 1, row_index, 1, 1)
+            font_grid.attach(
+                self._setting_field(label, self.waybar_controls[key]),
+                field_index % 2, field_index // 2, 1, 1,
+            )
         typography.append(font_grid)
         page.append(typography)
 
@@ -377,10 +390,10 @@ class SettingsApplication:
             "Balanced", "Compact", "Metrics focused", "Minimal"
         ])
         self.waybar_preset_selector.set_hexpand(True)
-        preset_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        preset_row.append(self.waybar_preset_selector)
-        preset_row.append(self._button("Apply preset", self.apply_waybar_layout_preset))
-        presets_card.append(preset_row)
+        preset_controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        preset_controls.append(self.waybar_preset_selector)
+        preset_controls.append(self._button("Apply preset", self.apply_waybar_layout_preset))
+        presets_card.append(preset_controls)
         page.append(presets_card)
 
         modules = self._card(
@@ -412,25 +425,24 @@ class SettingsApplication:
                   else ("Left", "Center", "Right"))
             for key in waybar.MODULE_KEYS
         }
-        for row_index, key in enumerate(waybar.MODULE_KEYS):
+        for field_index, key in enumerate(waybar.MODULE_KEYS):
             control = Gtk.DropDown.new_from_strings(list(module_options[key]))
-            control.set_hexpand(True)
             self.waybar_controls[f"module_{key}"] = control
             module_grid.attach(
-                self._label(self.waybar_module_labels[key]), 0, row_index, 1, 1
+                self._setting_field(self.waybar_module_labels[key], control),
+                field_index % 2, field_index // 2, 1, 1,
             )
-            module_grid.attach(control, 1, row_index, 1, 1)
         self.waybar_controls["module_order"] = Gtk.DropDown.new_from_strings([
             "Project order", "Audio first", "Metrics first", "Tray first", "Custom order"
         ])
         self.waybar_controls["module_order"].connect(
             "notify::selected", self.waybar_module_order_changed
         )
-        self.waybar_controls["module_order"].set_hexpand(True)
-        order_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        order_row.append(self._label("Order within each group"))
-        order_row.append(self.waybar_controls["module_order"])
-        module_grid.attach(order_row, 0, len(waybar.MODULE_KEYS), 2, 1)
+        order_row = self._setting_field(
+            "Order within each group", self.waybar_controls["module_order"]
+        )
+        module_rows = (len(waybar.MODULE_KEYS) + 1) // 2
+        module_grid.attach(order_row, 0, module_rows, 2, 1)
         modules.append(module_grid)
         page.append(modules)
 
@@ -438,18 +450,20 @@ class SettingsApplication:
             "Custom module order",
             "Move a module earlier or later within its current left, center or right group. These keyboard-accessible controls never move modules between groups.",
         )
-        order_editor = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        order_editor = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.waybar_controls["sequence_module"] = Gtk.DropDown.new_from_strings([
             self.waybar_module_labels[key] for key in waybar.MODULE_KEYS
         ])
         self.waybar_controls["sequence_module"].set_hexpand(True)
         order_editor.append(self.waybar_controls["sequence_module"])
-        order_editor.append(self._button(
+        order_actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        order_actions.append(self._button(
             "Move earlier", lambda *_args: self.move_waybar_module(-1)
         ))
-        order_editor.append(self._button(
+        order_actions.append(self._button(
             "Move later", lambda *_args: self.move_waybar_module(1)
         ))
+        order_editor.append(order_actions)
         custom_order.append(order_editor)
         self.waybar_sequence_status = self._label(
             "Choose a module, move it within its group, preview, then Apply.",
