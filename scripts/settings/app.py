@@ -1456,15 +1456,18 @@ class SettingsApplication:
             card.set_hexpand(True)
             card.add_css_class("settings-card")
 
-            header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
             title = self._label(device.display_name, True)
-            title.set_hexpand(True)
-            state = self._label("Enabled" if device.is_enabled else "Disabled",
-                                css_class="settings-status")
+            card.append(title)
+
+            header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            state = self._label(
+                "Enabled" if device.is_enabled else "Disabled",
+                css_class="settings-status",
+            )
+            state.set_hexpand(False)
             toggle = Gtk.Switch()
             toggle.set_valign(Gtk.Align.CENTER)
             toggle.set_active(device.is_enabled)
-            header.append(title)
             header.append(state)
             header.append(toggle)
             card.append(header)
@@ -1512,10 +1515,11 @@ class SettingsApplication:
             if choices:
                 profile_dropdown.set_selected(selected_index)
 
-            profile_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-            profile_row.append(self._label("Profile"))
-            profile_row.append(profile_dropdown)
-            card.append(profile_row)
+            profile_controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            profile_controls.append(self._label("Profile"))
+            profile_dropdown.set_hexpand(True)
+            profile_controls.append(profile_dropdown)
+            card.append(profile_controls)
 
             toggle.set_sensitive(bool(choices))
             toggle.connect(
