@@ -191,6 +191,21 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn('"scripts/settings/keybindings.py"', deployer)
         self.assertIn('"scripts/settings/audio.py"', deployer)
 
+    def test_waybar_studio_initializes_every_numeric_control_it_reads(self):
+        app_source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        expected = {
+            "thickness": (24, 80),
+            "spacing": (0, 32),
+            "module_padding": (0, 24),
+            "corner_radius": (0, 24),
+        }
+        for name, (minimum, maximum) in expected.items():
+            with self.subTest(control=name):
+                self.assertIn(
+                    f'self.waybar_controls["{name}"] = Gtk.SpinButton.new_with_range({minimum}, {maximum}, 1)',
+                    app_source,
+                )
+
     def test_unified_installer_previews_and_deploys_settings(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn('python "$ROOT/scripts/install/deploy-settings.py" --dry-run', installer)

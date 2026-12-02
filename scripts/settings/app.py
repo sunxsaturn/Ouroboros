@@ -325,6 +325,8 @@ class SettingsApplication:
             self.waybar_controls[key] = control
         self.waybar_controls["thickness"] = Gtk.SpinButton.new_with_range(24, 80, 1)
         self.waybar_controls["spacing"] = Gtk.SpinButton.new_with_range(0, 32, 1)
+        self.waybar_controls["module_padding"] = Gtk.SpinButton.new_with_range(0, 24, 1)
+        self.waybar_controls["corner_radius"] = Gtk.SpinButton.new_with_range(0, 24, 1)
         for row_index, (label, key) in enumerate((
             ("Thickness", "thickness"),
             ("Module spacing", "spacing"),
