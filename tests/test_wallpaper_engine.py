@@ -13,6 +13,42 @@ class WallpaperEngineTests(unittest.TestCase):
              "WAYLAND_DISPLAY":"wayland-1","XDG_RUNTIME_DIR":str(self.home/"runtime")})
         self.env.start(); self.addCleanup(self.env.stop)
     def tearDown(self): self.tmp.cleanup()
+    def test_startup_restore_reapplies_saved_image_without_advancing_rotation(self):
+        image=self.folder/"saved.png"; image.write_bytes(b"image")
+        original={
+            **engine.defaults(),
+            "folder":str(self.folder),
+            "active":True,
+            "current":str(image),
+            "next_change":1234567890,
+            "history":[str(self.folder/"previous.png")],
+        }
+        engine.save_preferences(original,self.home)
+        calls=[]; query_failures={"remaining":2}
+        def runner(argv,timeout=20):
+            calls.append(argv)
+            if argv[:2]==["awww","query"] and query_failures["remaining"]:
+                query_failures["remaining"]-=1
+                raise engine.WallpaperError("daemon is not ready")
+        with patch.object(engine.time,"sleep") as sleep:
+            self.assertTrue(engine.restore_current(
+                home=self.home,runner=runner,attempts=4,retry_delay=0.25
+            ))
+        self.assertEqual(calls[0],["systemctl","--user","start","arch-hyprland-awww.service"])
+        self.assertEqual(calls[1:4],[["awww","query"]]*3)
+        self.assertEqual(calls[4][-1],str(image))
+        self.assertEqual(sleep.call_count,2)
+        saved=engine.load_preferences(self.home)
+        self.assertEqual(saved["current"],str(image))
+        self.assertEqual(saved["next_change"],1234567890)
+        self.assertEqual(saved["history"],original["history"])
+        self.assertTrue(saved["active"])
+
+    def test_startup_restore_is_a_noop_without_a_saved_image(self):
+        calls=[]
+        self.assertFalse(engine.restore_current(home=self.home,runner=lambda argv,timeout=20:calls.append(argv)))
+        self.assertEqual(calls,[])
+
     def test_scan_direct_regular_images_only(self):
         (self.folder/"one.png").write_bytes(b"x"); (self.folder/"two.JPG").write_bytes(b"x")
         (self.folder/"note.txt").write_text("x"); nested=self.folder/"nested"; nested.mkdir()
