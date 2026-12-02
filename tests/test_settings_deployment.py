@@ -72,11 +72,16 @@ class SettingsDeploymentTests(unittest.TestCase):
             (systemd / "arch-hyprland-wallpaper.timer").write_text("user timer\n", encoding="utf-8")
             wallpaper_entry = applications / "org.archhyprland.Wallpaper.desktop"
             wallpaper_entry.write_text("user wallpaper launcher\n", encoding="utf-8")
+            settings_entry = applications / "org.archhyprland.Settings.desktop"
+            settings_entry.write_text("old Settings launcher\n", encoding="utf-8")
             with patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar") as reload:
                 result = module.deploy(ROOT, home, settings_only=True)
 
             self.assertTrue((result["release"] / "scripts/settings/app.py").is_file())
             self.assertTrue((applications / "org.archhyprland.Settings.desktop").is_file())
+            settings_backups = list(applications.glob("org.archhyprland.Settings.desktop.backup.*"))
+            self.assertEqual(len(settings_backups), 1)
+            self.assertEqual(settings_backups[0].read_text(encoding="utf-8"), "old Settings launcher\n")
             self.assertEqual((waybar / "config.jsonc").read_text(encoding="utf-8"), '{"user":"keep"}\n')
             self.assertEqual((waybar / "style.css").read_text(encoding="utf-8"), "/* keep Waybar appearance */\n")
             self.assertEqual((systemd / "arch-hyprland-wallpaper.timer").read_text(encoding="utf-8"), "user timer\n")

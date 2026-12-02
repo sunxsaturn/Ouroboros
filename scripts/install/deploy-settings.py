@@ -217,12 +217,12 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         except FileNotFoundError:
             pass
 
+    backups: dict[str, Path] = {}
     if not settings_only:
         python = shlex.quote(sys.executable)
         install_path = shlex.quote(str(current))
         waybar_config = payload["config/waybar/config.jsonc"].decode("utf-8")
         waybar_config = waybar_config.replace("@PYTHON@", python).replace("@SETTINGS_ROOT@", install_path)
-        backups: dict[str, Path] = {}
         for name, data in (
             ("config.jsonc", waybar_config.encode("utf-8")),
             ("style.css", payload["config/waybar/themes/dark.css"]),
