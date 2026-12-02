@@ -143,6 +143,15 @@ class HyprlandStudioTests(unittest.TestCase):
         self.assertEqual(backup[0].read_text(encoding="utf-8"), "-- old module\n")
         self.assertFalse(result["reloaded"])
 
+    def test_hyprland_057_css_gap_output_is_verified_semantically(self):
+        self.assertTrue(hyprland._css_gaps_match("5 5 5 5", 5))
+        self.assertTrue(hyprland._css_gaps_match("5", 5))
+        self.assertTrue(hyprland._css_gaps_match("5 5", 5))
+        self.assertTrue(hyprland._css_gaps_match("5 5 5", 5))
+        self.assertFalse(hyprland._css_gaps_match("5 6 5 6", 5))
+        self.assertFalse(hyprland._css_gaps_match("5 5 5 5", 6))
+        self.assertFalse(hyprland._css_gaps_match("invalid", 5))
+
     def test_window_opacity_is_reapplied_live_and_verified_after_reload(self):
         preferences = {
             **hyprland.default_preferences(),
@@ -155,14 +164,18 @@ class HyprlandStudioTests(unittest.TestCase):
         responses = ["ok", "ok"]
         expected = {
             "general.layout": ("str", preferences["layout"]),
-            "general.gaps_in": ("int", preferences["gaps_in"]),
-            "general.gaps_out": ("int", preferences["gaps_out"]),
+            "general.gaps_in": ("css", preferences["gaps_in"]),
+            "general.gaps_out": ("css", preferences["gaps_out"]),
             "general.border_size": ("int", preferences["border_size"]),
             "decoration.rounding": ("int", preferences["rounding"]),
             "decoration.active_opacity": ("float", preferences["active_opacity"]),
             "decoration.inactive_opacity": ("float", preferences["inactive_opacity"]),
         }
-        responses.extend(json.dumps({kind: value}) for kind, value in expected.values())
+        responses.extend(
+            json.dumps({"css": " ".join([str(value)] * 4)})
+            if kind == "css" else json.dumps({kind: value})
+            for kind, value in expected.values()
+        )
         with patch.object(hyprland, "_hyprctl", side_effect=responses) as command:
             hyprland.reload_and_verify(preferences)
         self.assertEqual(command.call_args_list[0].args[0], ["reload"])
