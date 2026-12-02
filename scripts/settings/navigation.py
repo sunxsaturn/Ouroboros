@@ -54,6 +54,13 @@ PAGES = (
         "Bounded SwayNC corner radius, border width, padding, font size, spacing and background opacity controls with preview, apply and restore defaults. Wallpaper and global appearance tokens are consumed automatically; notification delivery and actions remain native to SwayNC.",
     ),
     SettingsPage(
+        "sddm",
+        "Login Screen",
+        "Installed SDDM greeter themes, test-mode preview, fonts, cursors and optional theme-supported wallpaper backgrounds.",
+        "Available",
+        "Discovers installed themes only. Preview launches sddm-greeter in isolated test mode. Apply and Restore use a root-owned, allowlisted Polkit helper with dated backups; authentication, autologin and the running SDDM service are never changed.",
+    ),
+    SettingsPage(
         "updates",
         "Updates",
         "Project releases, Arch package updates and Flathub application updates.",
