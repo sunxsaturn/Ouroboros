@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import inspect
 import sys
 import tempfile
 import unittest
@@ -30,6 +31,42 @@ class AccentPortalTests(unittest.TestCase):
 
     def write(self, palette):
         self.palette_path.write_text(json.dumps(palette), encoding="utf-8")
+
+    def test_register_object_uses_pygi_five_argument_signature(self):
+        class Connection:
+            def register_object(
+                self, object_path, interface_info, method_call_closure=None,
+                get_property_closure=None, set_property_closure=None,
+            ):
+                self.arguments = (
+                    object_path, interface_info, method_call_closure,
+                    get_property_closure, set_property_closure,
+                )
+                return 23
+
+        class Backend:
+            _on_method_call = lambda self: None
+            _on_get_property = lambda self: None
+            _on_set_property = lambda self: None
+
+        connection = Connection()
+        backend = Backend()
+        self.assertEqual(
+            accent_portal.register_settings_object(connection, "interface-info", backend),
+            23,
+        )
+        self.assertEqual(len(connection.arguments), 5)
+        self.assertEqual(connection.arguments[:2], (
+            accent_portal.OBJECT_PATH, "interface-info",
+        ))
+        self.assertIs(connection.arguments[2], backend._on_method_call)
+        self.assertIs(connection.arguments[3], backend._on_get_property)
+        self.assertIs(connection.arguments[4], backend._on_set_property)
+
+    def test_gio_callbacks_do_not_expect_nonexistent_user_data_argument(self):
+        self.assertEqual(len(inspect.signature(accent_portal.AccentPortalBackend._on_method_call).parameters), 8)
+        self.assertEqual(len(inspect.signature(accent_portal.AccentPortalBackend._on_get_property).parameters), 6)
+        self.assertEqual(len(inspect.signature(accent_portal.AccentPortalBackend._on_set_property).parameters), 7)
 
     def test_accent_is_published_as_exact_srgb_components(self):
         self.write(self.palette())
