@@ -92,6 +92,17 @@ def load_accent_rgb(path: Path | None = None) -> tuple[float, float, float] | No
         return None
 
 
+def register_settings_object(connection, interface_info, backend) -> int:
+    """Register Settings callbacks using PyGObject's five-argument API."""
+    return connection.register_object(
+        OBJECT_PATH,
+        interface_info,
+        backend._on_method_call,
+        backend._on_get_property,
+        backend._on_set_property,
+    )
+
+
 def appearance_values(settings: dict[str, Any], accent, GLib) -> dict[str, Any]:
     """Return all standardized appearance keys without altering color-scheme."""
     color_scheme = 0
@@ -156,13 +167,8 @@ class AccentPortalBackend:
 
         self.last_accent = load_accent_rgb()
         node = Gio.DBusNodeInfo.new_for_xml(INTROSPECTION_XML)
-        self.registration_id = self.connection.register_object(
-            OBJECT_PATH,
-            node.interfaces[0],
-            self._on_method_call,
-            self._on_get_property,
-            self._on_set_property,
-            None,
+        self.registration_id = register_settings_object(
+            self.connection, node.interfaces[0], self
         )
         self.loop = GLib.MainLoop()
         # Export the interface before announcing the D-Bus name. For a Type=dbus
@@ -248,7 +254,7 @@ class AccentPortalBackend:
         raise KeyError(f"Requested setting not found: {namespace}/{key}")
 
     def _on_method_call(
-        self, _connection, _sender, _path, _interface, method, parameters, invocation, _user_data
+        self, _connection, _sender, _path, _interface, method, parameters, invocation
     ) -> None:
         try:
             args = parameters.unpack()
@@ -270,12 +276,12 @@ class AccentPortalBackend:
                 f"Settings read failed: {type(exc).__name__}.",
             )
 
-    def _on_get_property(self, _connection, _sender, _path, _interface, prop, _user_data):
+    def _on_get_property(self, _connection, _sender, _path, _interface, prop):
         if prop == "version":
             return self.GLib.Variant("u", 2)
         return None
 
-    def _on_set_property(self, _connection, _sender, _path, _interface, _prop, _value, _user_data):
+    def _on_set_property(self, _connection, _sender, _path, _interface, _prop, _value):
         return False
 
     def run(self) -> None:
