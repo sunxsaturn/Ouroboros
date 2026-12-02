@@ -206,6 +206,18 @@ class SettingsConfigurationTests(unittest.TestCase):
                     app_source,
                 )
 
+    def test_settings_window_has_readable_proportions_and_no_project_footer_branding(self):
+        source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        self.assertIn("self.window.set_default_size(1240, 860)", source)
+        self.assertIn("self.window.set_size_request(980, 680)", source)
+        self.assertIn("sidebar.set_size_request(252, -1)", source)
+        self.assertIn("page.add_css_class(\"settings-page\")", source)
+        self.assertIn("settings-page-title", source)
+        self.assertIn("scroll.set_overlay_scrolling(False)", source)
+        self.assertIn("settings-scroll scrollbar.vertical slider", source)
+        self.assertNotIn("M5 · SETTINGS", source)
+        self.assertIn("card.set_hexpand(True)", source)
+
     def test_unified_installer_previews_and_deploys_settings(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn('python "$ROOT/scripts/install/deploy-settings.py" --dry-run', installer)

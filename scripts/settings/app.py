@@ -17,18 +17,26 @@ from settings import appearance, audio, hyprland, keybindings, navigation, notif
 CSS = """
 window, .settings-shell { background: @theme_bg_color; color: @theme_fg_color; }
 .settings-sidebar { background: alpha(@theme_fg_color, 0.035); border-right: 1px solid alpha(@theme_fg_color, 0.12); }
-.settings-brand { font-weight: 800; letter-spacing: 0.08em; }
-.settings-subtitle { color: alpha(@theme_fg_color, 0.68); }
-.settings-card { background: alpha(@theme_fg_color, 0.045); border: 1px solid alpha(@theme_fg_color, 0.14); border-radius: 14px; padding: 18px; }
-.settings-status { color: alpha(@theme_fg_color, 0.72); }
-.title-2 { color: @theme_fg_color; font-weight: 750; }
-button { border-radius: 9px; min-height: 36px; padding: 5px 12px; }
+.settings-brand { font-size: 0.82rem; font-weight: 800; letter-spacing: 0.12em; }
+.settings-subtitle { color: alpha(@theme_fg_color, 0.68); font-size: 0.88rem; }
+.settings-page { padding: 4px 0; }
+.settings-page-title { font-size: 1.55rem; font-weight: 780; }
+.settings-page .settings-subtitle { font-size: 1.02rem; }
+.settings-card { background: alpha(@theme_fg_color, 0.045); border: 1px solid alpha(@theme_fg_color, 0.14); border-radius: 16px; padding: 22px; }
+.settings-status { color: alpha(@theme_fg_color, 0.72); font-size: 0.9rem; }
+.title-2 { color: @theme_fg_color; font-size: 1.16rem; font-weight: 750; }
+button { border-radius: 10px; min-height: 42px; padding: 6px 14px; }
 button:focus, row:focus { outline: 2px solid @accent_color; outline-offset: 2px; }
-dropdown, combobox { border-radius: 8px; }
+dropdown, combobox { border-radius: 9px; min-height: 40px; }
 separator { background: alpha(@theme_fg_color, 0.18); }
 .dim-label { color: alpha(@theme_fg_color, 0.72); }
-stacksidebar row { border-radius: 9px; margin: 2px 6px; padding: 5px; }
+stacksidebar row { border-radius: 10px; margin: 4px 6px; padding: 9px 12px; min-height: 40px; font-size: 1.02rem; }
 stacksidebar row:selected { background: alpha(@theme_selected_bg_color, 0.28); }
+.settings-scroll scrollbar { background: alpha(@theme_fg_color, 0.035); }
+.settings-scroll scrollbar.vertical { min-width: 16px; }
+.settings-scroll scrollbar.vertical slider { min-width: 12px; min-height: 52px; border-radius: 999px; }
+.settings-scroll scrollbar.horizontal { min-height: 16px; }
+.settings-scroll scrollbar.horizontal slider { min-height: 12px; min-width: 52px; border-radius: 999px; }
 """
 
 
@@ -184,18 +192,21 @@ class SettingsApplication:
 
     def _page_shell(self, title: str, description: str):
         Gtk = self.Gtk
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
-        page.set_margin_top(30)
-        page.set_margin_bottom(28)
-        page.set_margin_start(34)
-        page.set_margin_end(34)
-        page.append(self._label(title, True))
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=22)
+        page.add_css_class("settings-page")
+        page.set_hexpand(True)
+        page.set_margin_top(34)
+        page.set_margin_bottom(32)
+        page.set_margin_start(42)
+        page.set_margin_end(42)
+        page.append(self._label(title, True, "settings-page-title"))
         page.append(self._label(description, css_class="settings-subtitle"))
         return page
 
     def _card(self, title: str, description: str):
         Gtk = self.Gtk
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        card.set_hexpand(True)
         card.add_css_class("settings-card")
         card.append(self._label(title, True))
         card.append(self._label(description))
@@ -1296,8 +1307,8 @@ class SettingsApplication:
         Gtk = self.Gtk
         self.window = Gtk.ApplicationWindow(application=self.app)
         self.window.set_title("Settings")
-        self.window.set_default_size(1040, 720)
-        self.window.set_size_request(760, 560)
+        self.window.set_default_size(1240, 860)
+        self.window.set_size_request(980, 680)
 
         provider = Gtk.CssProvider()
         provider.load_from_string(CSS)
@@ -1311,17 +1322,19 @@ class SettingsApplication:
 
         sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         sidebar.add_css_class("settings-sidebar")
-        sidebar.set_size_request(224, -1)
-        sidebar.set_margin_top(26)
-        sidebar.set_margin_bottom(18)
-        sidebar.set_margin_start(12)
-        sidebar.set_margin_end(10)
+        sidebar.set_size_request(252, -1)
+        sidebar.set_vexpand(True)
+        sidebar.set_margin_top(24)
+        sidebar.set_margin_bottom(20)
+        sidebar.set_margin_start(14)
+        sidebar.set_margin_end(12)
 
         brand = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        brand.set_margin_start(12)
-        brand.set_margin_bottom(8)
+        brand.set_margin_start(14)
+        brand.set_margin_end(10)
+        brand.set_margin_bottom(6)
         brand.append(self._label("SETTINGS", css_class="settings-brand"))
-        brand.append(self._label("Desktop settings", css_class="settings-subtitle"))
+        brand.append(self._label("Desktop preferences", css_class="settings-subtitle"))
         sidebar.append(brand)
 
         self.stack = Gtk.Stack()
@@ -1348,17 +1361,21 @@ class SettingsApplication:
         stack_sidebar = Gtk.StackSidebar()
         stack_sidebar.set_stack(self.stack)
         stack_sidebar.set_hexpand(True)
+        stack_sidebar.set_vexpand(True)
         sidebar.append(stack_sidebar)
-        sidebar.append(self._label("M5 · SETTINGS", css_class="settings-status"))
 
         main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         main.set_hexpand(True)
         main.set_vexpand(True)
         scroll = Gtk.ScrolledWindow()
+        scroll.add_css_class("settings-scroll")
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_overlay_scrolling(False)
         scroll.set_child(self.stack)
         scroll.set_hexpand(True)
         scroll.set_vexpand(True)
+        self.stack.set_hexpand(True)
+        self.stack.set_vexpand(True)
         main.append(scroll)
 
         footer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
