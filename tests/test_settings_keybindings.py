@@ -23,7 +23,7 @@ class KeybindingReferenceTests(unittest.TestCase):
 
     def test_parses_the_complete_read_only_shortcut_reference(self):
         items = keybindings.load_keybindings(self.root)
-        self.assertEqual(len(items), 32)
+        self.assertEqual(len(items), 34)
         self.assertEqual(
             next(item for item in items if item.shortcut == "Print").action,
             "Capture active monitor",
@@ -43,6 +43,14 @@ class KeybindingReferenceTests(unittest.TestCase):
         self.assertEqual(
             next(item for item in items if item.shortcut == "SUPER + SHIFT + 0").action,
             "Move active window to workspace 10",
+        )
+        self.assertEqual(
+            next(item for item in items if item.shortcut == "SUPER + Left Mouse Button").action,
+            "Move window within the workspace",
+        )
+        self.assertEqual(
+            next(item for item in items if item.shortcut == "SUPER + Right Mouse Button").action,
+            "Resize active window",
         )
 
     def test_reflects_the_configured_modifier_and_application_names(self):
@@ -85,6 +93,23 @@ class KeybindingReferenceTests(unittest.TestCase):
     def test_rejects_noncanonical_uppercase_print_keysym(self):
         source = SOURCE.replace('hl.bind("Print", hl.dsp.exec_cmd("hyprshot -m output -m active"))',
                                 'hl.bind("PRINT", hl.dsp.exec_cmd("hyprshot -m output -m active"))')
+        self.path.write_text(source, encoding="utf-8")
+        with self.assertRaises(keybindings.KeybindingError):
+            keybindings.load_keybindings(self.root)
+
+    def test_rejects_missing_or_modified_mouse_window_bindings(self):
+        source = SOURCE.replace(
+            'hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })',
+            'hl.bind(mainMod .. " + mouse:272", hl.dsp.exec_cmd("kitty"), { mouse = true })',
+        )
+        self.path.write_text(source, encoding="utf-8")
+        with self.assertRaises(keybindings.KeybindingError):
+            keybindings.load_keybindings(self.root)
+
+        source = SOURCE.replace(
+            'hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })',
+            '',
+        )
         self.path.write_text(source, encoding="utf-8")
         with self.assertRaises(keybindings.KeybindingError):
             keybindings.load_keybindings(self.root)
