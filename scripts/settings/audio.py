@@ -268,7 +268,7 @@ def list_hardware_devices(runner: Runner = subprocess.run) -> list[AudioHardware
     return result
 
 
-def set_default_device(def set_default_device(
+def set_default_device(
     kind: str,
     object_id: int,
     *,
