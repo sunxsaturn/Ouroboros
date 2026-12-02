@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GTK4 user-level Settings application for the Arch Hyprland desktop."""
+"""GTK4 user-level Settings application for Ouroboros."""
 from __future__ import annotations
 
 import shutil
@@ -1351,7 +1351,7 @@ class SettingsApplication:
         brand.set_margin_end(10)
         brand.set_margin_bottom(6)
         brand.append(self._label("SETTINGS", css_class="settings-brand"))
-        brand.append(self._label("Desktop preferences", css_class="settings-subtitle"))
+        brand.append(self._label("Ouroboros desktop", css_class="settings-subtitle"))
         sidebar.append(brand)
 
         self.stack = Gtk.Stack()
