@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from settings import appearance, audio, hyprland, keybindings, navigation, notifications, updates, waybar  # noqa: E402
+from settings import appearance, audio, hyprland, keybindings, navigation, notifications, sddm, updates, waybar  # noqa: E402
 
 
 CSS = """
@@ -142,6 +142,17 @@ class SettingsApplication:
         self.updates_button = None
         self.updates_busy = False
         self.updates_results = {}
+        self.sddm_themes = []
+        self.sddm_fonts = []
+        self.sddm_cursors = []
+        self.sddm_theme_dropdown = None
+        self.sddm_font_dropdown = None
+        self.sddm_cursor_dropdown = None
+        self.sddm_cursor_size = None
+        self.sddm_background_entry = None
+        self.sddm_background_button = None
+        self.sddm_background_hint = None
+        self.sddm_status = None
         self.updates_checked_label = None
         try:
             self.notification_preferences = notifications.load_preferences()
@@ -1274,6 +1285,231 @@ class SettingsApplication:
         self._update_status("Read-only update checks finished. Nothing was installed or changed.")
         return False
 
+
+    def _build_sddm_page(self):
+        Gtk = self.Gtk
+        page = self._page_shell(
+            "Login Screen",
+            "Customize the SDDM greeter using themes already installed on this system. Preview runs separately in SDDM test mode; Apply affects the next greeter start only.",
+        )
+
+        theme_card = self._card(
+            "Installed greeter theme",
+            "Only real theme folders under /usr/share/sddm/themes are listed. No theme is downloaded or installed by this page.",
+        )
+        self.sddm_themes = sddm.list_themes()
+        theme_names = [theme.display_name for theme in self.sddm_themes]
+        self.sddm_theme_dropdown = Gtk.DropDown.new_from_strings(
+            theme_names if theme_names else ["No installed SDDM themes found"]
+        )
+        self.sddm_theme_dropdown.set_sensitive(bool(theme_names))
+        theme_card.append(self._setting_field("Theme", self.sddm_theme_dropdown))
+        theme_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.sddm_preview_button = self._button("Preview theme", self.preview_sddm_theme)
+        self.sddm_preview_button.set_sensitive(bool(theme_names))
+        theme_actions.append(self.sddm_preview_button)
+        theme_card.append(theme_actions)
+        page.append(theme_card)
+
+        appearance_card = self._card(
+            "Greeter appearance",
+            "Font and cursor values are checked against installed system resources before the privileged helper accepts them.",
+        )
+        self.sddm_fonts = sddm.available_fonts()
+        self.sddm_cursors = sddm.available_cursor_themes()
+        self.sddm_font_dropdown = Gtk.DropDown.new_from_strings(
+            ["System default", *self.sddm_fonts]
+        )
+        self.sddm_cursor_dropdown = Gtk.DropDown.new_from_strings(
+            ["System default", *self.sddm_cursors]
+        )
+        self.sddm_cursor_size = Gtk.SpinButton.new_with_range(16, 64, 1)
+        self.sddm_cursor_size.set_value(24)
+        grid = Gtk.Grid(column_spacing=16, row_spacing=12)
+        grid.set_hexpand(True)
+        grid.attach(self._setting_field("Font family", self.sddm_font_dropdown), 0, 0, 1, 1)
+        grid.attach(self._setting_field("Cursor theme", self.sddm_cursor_dropdown), 1, 0, 1, 1)
+        grid.attach(self._setting_field("Cursor size", self.sddm_cursor_size), 0, 1, 1, 1)
+        appearance_card.append(grid)
+        page.append(appearance_card)
+
+        background_card = self._card(
+            "Theme background",
+            "Optional. Available only when the selected theme's own configuration declares a background key. Images are copied to a greeter-readable system location; the original remains in your home folder.",
+        )
+        background_row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.sddm_background_entry = Gtk.Entry()
+        self.sddm_background_entry.set_editable(False)
+        self.sddm_background_entry.set_placeholder_text("No custom background selected")
+        background_row.append(self.sddm_background_entry)
+        self.sddm_background_button = self._button(
+            "Choose image…", self.choose_sddm_background
+        )
+        background_row.append(self.sddm_background_button)
+        self.sddm_background_hint = self._label(
+            "PNG, JPEG and WebP only. The privileged helper rejects symlinks, files outside your home and /mnt/storage.",
+            css_class="settings-status",
+        )
+        background_row.append(self.sddm_background_hint)
+        background_card.append(background_row)
+        page.append(background_card)
+
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        actions.append(self._button("Apply login screen", self.apply_sddm_settings))
+        actions.append(self._button("Restore previous settings", self.restore_sddm_settings))
+        page.append(actions)
+
+        self.sddm_status = self._label(
+            "Preview is non-privileged. Apply and Restore request administrator authorization.",
+            css_class="settings-status",
+        )
+        page.append(self.sddm_status)
+        self.sddm_theme_dropdown.connect(
+            "notify::selected", self._on_sddm_theme_selected
+        )
+        self.refresh_sddm()
+        return page
+
+    def refresh_sddm(self):
+        try:
+            self.sddm_themes = sddm.list_themes()
+            current = sddm.current_settings()
+            self.sddm_fonts = sddm.available_fonts()
+            self.sddm_cursors = sddm.available_cursor_themes()
+            if self.sddm_theme_dropdown is not None:
+                self.sddm_theme_dropdown.set_model(
+                    self.Gtk.StringList.new(
+                        [theme.display_name for theme in self.sddm_themes]
+                        if self.sddm_themes else ["No installed SDDM themes found"]
+                    )
+                )
+                selected_theme = next(
+                    (index for index, theme in enumerate(self.sddm_themes)
+                     if theme.name == current.get("Current")),
+                    0,
+                )
+                self.sddm_theme_dropdown.set_selected(selected_theme)
+            if self.sddm_font_dropdown is not None:
+                self.sddm_font_dropdown.set_model(
+                    self.Gtk.StringList.new(["System default", *self.sddm_fonts])
+                )
+                selected_font = self.sddm_fonts.index(current["Font"]) + 1 if current.get("Font") in self.sddm_fonts else 0
+                self.sddm_font_dropdown.set_selected(selected_font)
+            if self.sddm_cursor_dropdown is not None:
+                self.sddm_cursor_dropdown.set_model(
+                    self.Gtk.StringList.new(["System default", *self.sddm_cursors])
+                )
+                selected_cursor = self.sddm_cursors.index(current["CursorTheme"]) + 1 if current.get("CursorTheme") in self.sddm_cursors else 0
+                self.sddm_cursor_dropdown.set_selected(selected_cursor)
+            if self.sddm_cursor_size is not None:
+                try:
+                    size = int(current.get("CursorSize") or 24)
+                except ValueError:
+                    size = 24
+                self.sddm_cursor_size.set_value(max(16, min(64, size)))
+            self._on_sddm_theme_selected()
+        except (sddm.SDDMSettingsError, OSError, ValueError) as exc:
+            if self.sddm_status is not None:
+                self.sddm_status.set_text(f"Could not read installed SDDM settings: {exc}")
+
+    def _selected_sddm_theme(self):
+        if self.sddm_theme_dropdown is None:
+            return None
+        selected = self.sddm_theme_dropdown.get_selected()
+        if selected >= len(self.sddm_themes):
+            return None
+        return self.sddm_themes[selected]
+
+    def _on_sddm_theme_selected(self, *_args):
+        theme = self._selected_sddm_theme()
+        available = bool(theme and theme.supports_background)
+        if self.sddm_background_button is not None:
+            self.sddm_background_button.set_sensitive(available)
+        if self.sddm_background_hint is not None:
+            if theme is None:
+                message = "Install an SDDM theme to enable theme customization."
+            elif available:
+                message = f"{theme.display_name} declares a background setting. PNG, JPEG and WebP are supported."
+            else:
+                message = f"{theme.display_name} does not declare a background key; no theme files will be edited."
+            self.sddm_background_hint.set_text(message)
+
+    def choose_sddm_background(self, *_args):
+        Gtk = self.Gtk
+        dialog = Gtk.FileChooserNative.new(
+            "Choose SDDM background",
+            self.window,
+            Gtk.FileChooserAction.OPEN,
+            "Choose",
+            "Cancel",
+        )
+        file_filter = Gtk.FileFilter()
+        file_filter.set_name("Images (PNG, JPEG, WebP)")
+        for pattern in ("*.png", "*.PNG", "*.jpg", "*.JPG", "*.jpeg", "*.JPEG", "*.webp", "*.WEBP"):
+            file_filter.add_pattern(pattern)
+        dialog.add_filter(file_filter)
+
+        def selected(native_dialog, response):
+            try:
+                if response == Gtk.ResponseType.ACCEPT:
+                    file = native_dialog.get_file()
+                    path = file.get_path() if file is not None else None
+                    if path:
+                        self.sddm_background_entry.set_text(path)
+            finally:
+                native_dialog.destroy()
+
+        dialog.connect("response", selected)
+        dialog.show()
+
+    def preview_sddm_theme(self, *_args):
+        theme = self._selected_sddm_theme()
+        if theme is None:
+            self.sddm_status.set_text("Choose an installed SDDM theme first.")
+            return
+        try:
+            pid = sddm.preview_theme(theme.name)
+            self.sddm_status.set_text(
+                f"SDDM test-mode preview launched for {theme.display_name} (process {pid}). Close its preview window when finished; the live greeter is unchanged."
+            )
+        except (sddm.SDDMSettingsError, OSError, ValueError) as exc:
+            self.sddm_status.set_text(f"Could not preview SDDM theme: {exc}")
+
+    def apply_sddm_settings(self, *_args):
+        theme = self._selected_sddm_theme()
+        if theme is None:
+            self.sddm_status.set_text("No installed SDDM theme is available.")
+            return
+        font_index = self.sddm_font_dropdown.get_selected()
+        cursor_index = self.sddm_cursor_dropdown.get_selected()
+        font = self.sddm_fonts[font_index - 1] if 0 < font_index <= len(self.sddm_fonts) else ""
+        cursor = self.sddm_cursors[cursor_index - 1] if 0 < cursor_index <= len(self.sddm_cursors) else ""
+        payload = {
+            "theme": theme.name,
+            "font": font,
+            "cursor_theme": cursor,
+            "cursor_size": self.sddm_cursor_size.get_value_as_int(),
+            "background": self.sddm_background_entry.get_text().strip(),
+        }
+        try:
+            result = sddm.apply_settings(payload)
+            self.sddm_status.set_text(
+                f"{result} No authentication, session or SDDM service settings were touched."
+            )
+        except (sddm.SDDMSettingsError, OSError, ValueError) as exc:
+            self.sddm_status.set_text(f"SDDM settings were not applied: {exc}")
+
+    def restore_sddm_settings(self, *_args):
+        try:
+            result = sddm.restore_defaults()
+            self.sddm_status.set_text(
+                f"{result} No authentication, session or SDDM service settings were touched."
+            )
+            self.refresh_sddm()
+            self.sddm_background_entry.set_text("")
+        except (sddm.SDDMSettingsError, OSError, ValueError) as exc:
+            self.sddm_status.set_text(f"SDDM restore stopped safely: {exc}")
+
     def _build_placeholder_page(self, spec):
         page = self._page_shell(spec.title, spec.description)
         card = self._card(spec.state_title, spec.state_description)
@@ -1377,6 +1613,8 @@ class SettingsApplication:
                 child = self._build_notifications_page()
             elif spec.key == "updates":
                 child = self._build_updates_page()
+            elif spec.key == "sddm":
+                child = self._build_sddm_page()
             else:
                 child = self._build_placeholder_page(spec)
             self.stack.add_titled(child, spec.key, spec.title)
