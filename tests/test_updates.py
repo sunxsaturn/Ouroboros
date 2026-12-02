@@ -30,7 +30,7 @@ class UpdateChecksTests(unittest.TestCase):
 
     def test_local_multi_part_alpha_version_is_supported(self):
         value = "0.1.0-alpha.110.5"
-        (self.root/"VERSION").write_text(value + "\\n",encoding="utf-8")
+        (self.root/"VERSION").write_text(value + "\n",encoding="utf-8")
         self.assertEqual(updates._read_local_version(self.root),value)
 
     def test_release_selection_uses_semver_not_publication_timestamp(self):
