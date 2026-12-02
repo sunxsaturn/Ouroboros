@@ -594,6 +594,7 @@ def main() -> int:
                 print(f"Portal descriptor: {data_home / 'xdg-desktop-portal/portals/archhyprland.portal'}")
                 print(f"Portal preference: {config_home / 'xdg-desktop-portal/hyprland-portals.conf'}")
                 print(f"Portal service drop-in: {config_home / 'systemd/user/xdg-desktop-portal.service.d/20-arch-hyprland-accent.conf'}")
+                print(f"Backend user service: {config_home / 'systemd/user/arch-hyprland-accent-portal.service'}")
                 print("Waybar files, Wallpaper launcher and rotation services will not be changed.")
             else:
                 print("PLAN ONLY — deploy the Settings and Wallpaper apps, Waybar Studio, local rotation units and audio selector.")
