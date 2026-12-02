@@ -1,3 +1,19 @@
+# Project Milestones and Release Readiness
+
+## Current release status
+
+**Phase:** Beta  
+**Version:** `1.0.0-beta.1`  
+**Stable release:** `1.0.0` is not yet released.
+
+Ouroboros has entered Beta. The focus is now stabilization, regression prevention, physical application/runtime acceptance, remaining hardware evidence, recovery assurance and release documentation—not adding features merely to increase scope.
+
+- **Accepted:** M0 installer foundation, M4 read-only Control Center, and M6 Wallpapers with owner-confirmed live readiness, visible second-wallpaper accent synchronization and automatic timed rotation.
+- **In progress:** M1/M1.1 application runtime compatibility, M2 final hardware evidence, and M5 Settings/desktop customization and explicit update/recovery workflow.
+- **Recovery boundary:** the M3 backup/recovery foundation has passed its defined tests; whole-system rollback, package rollback, service rollback and privileged apply paths are not claimed.
+
+The 1.0.0 release gate requires the critical M0/M1/M1.1/M2 acceptance checks, documented recovery behavior, and no unresolved critical/high-severity defects. CI success alone does not close physical runtime or hardware checks.
+
 | Milestone | Scope | Exit evidence | Status |
 |---|---|---|---|
 | M0 | Installer foundation, safety policies, tests and physical-runner CI | Main-branch CI passes; physical desktop boots into Hyprland | Complete |
@@ -7,7 +23,7 @@
 | M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-config-update rollback, project-update journal, and redacted diagnostics | Defined Alpha.59 scope passed: Physical CI #190 (156 tests) and consolidated read-only live-desktop acceptance; whole-system rollback and privileged apply paths remain unclaimed |
 | M4 | Control Center and System Manager | Read-only GUI, responsive layout, keyboard navigation, system-adaptive appearance and recovery visibility | Alpha.68 integrated and visually accepted; Physical CI #295 passed (221 tests), portal dependency regression passed in #296; no privileged UI actions are in scope |
 | M5 | Settings app and complete desktop customization | Global appearance; Waybar themes/layouts/icons/fonts; modular Hyprland configuration; audio; SwayNC theme synchronization; project/OS/Flathub updates; compatibility and safe-apply evidence | Alpha.109.5 adds a four-style neutral Waybar surface gallery with schema-7 migration and preserves wallpaper-only accents; Alpha.109.3 adds Hyprshot to the required official application set, integrates monitor/window/region screenshot shortcuts, removes hardcoded chromatic starter accents, and labels the three desktop apps Settings, Wallpapers and Control Center. Exact-head Physical CI #470 passed 372 tests; the host check confirmed 43 base packages and 16 applications from approved sources. Settings relaunch, full theme gallery, optional audio meters/mute, advanced Hyprland monitor/input/keybindings, SwayNC live acceptance and explicit update apply/recovery remain open |
-| M6 | Local-folder Wallpapers app and wallpaper-driven desktop palette | User-selected folder, configurable rotation, pause/next/previous, no search/discovery, deterministic palette extraction and synchronized project-owned themes | Owner-confirmed on 2026-12-01: live readiness checks passed with 26 image files and all configured consumer interfaces ready; a second wallpaper visibly propagated its derived accent across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty without changing Light/Dark mode; automatic timed rotation and wallpaper-derived accents were confirmed to update together. The exact configured interval and observed cycle count were not recorded; the normal target remains 15 minutes. Qt 5/6 and XDG Desktop Portal reported interface/configuration readiness, not separate visual acceptance. No search/discovery/acquisition is in scope, and no manual accent override is allowed |
+| M6 | Local-folder Wallpapers app and wallpaper-driven desktop palette | User-selected folder, configurable rotation, pause/next/previous, no search/discovery, deterministic palette extraction and synchronized project-owned themes | **PASS — owner-confirmed 2026-12-01.** Live readiness checks passed with 26 image files and all configured consumer interfaces ready; a second wallpaper visibly propagated its derived accent across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty without changing Light/Dark mode; automatic timed rotation and wallpaper-derived accents were confirmed to update together. The exact configured interval and observed cycle count were not recorded; the normal target remains 15 minutes. Qt 5/6 and XDG Desktop Portal reported interface/configuration readiness, not separate visual acceptance. No search/discovery/acquisition is in scope, and no manual accent override is allowed |
 
 ## M5 — Settings and desktop customization
 
