@@ -362,7 +362,7 @@ class WaybarSettingsTests(unittest.TestCase):
             "capsule": "",
             "minimal": "Minimal neutral Waybar surfaces",
             "flat": "Flat neutral Waybar surfaces",
-            "translucent": "Translucent neutral Waybar surfaces",
+            "translucent": "Translucent neutral Waybar panel and module surfaces",
         }
         for style, marker in expected.items():
             with self.subTest(style=style):
