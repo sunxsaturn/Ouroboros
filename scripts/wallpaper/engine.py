@@ -369,6 +369,38 @@ def choose_next(images,current,order,rng=None):
     names=[str(p) for p in images]
     return images[(names.index(current)+1)%len(images)] if current in names else images[0]
 
+def restore_current(home=None,runner=None,attempts=40,retry_delay=0.25):
+    """Restore the exact saved image at session start without advancing rotation state."""
+    prefs=load_preferences(home)
+    if not prefs["folder"] or not prefs["current"]:
+        return False
+    folder=validate_folder(prefs["folder"])
+    image=Path(prefs["current"])
+    if image.is_symlink() or not image.is_file() or image.parent!=folder:
+        return False
+    if isinstance(attempts,bool) or not isinstance(attempts,int) or attempts<1:
+        raise WallpaperError("Wallpaper daemon readiness attempts must be a positive integer.")
+    run=runner or _run
+    run(["systemctl","--user","start","arch-hyprland-awww.service"])
+    last_error=None
+    for attempt in range(attempts):
+        try:
+            run(["awww","query"])
+            break
+        except WallpaperError as exc:
+            last_error=exc
+            if attempt+1>=attempts:
+                raise WallpaperError(
+                    "The wallpaper daemon did not become ready during session startup."
+                ) from last_error
+            time.sleep(retry_delay)
+    run([
+        "awww","img","--transition-type","fade","--transition-duration","0.6",
+        "--resize","crop","--",str(image)
+    ])
+    return True
+
+
 def rotate(direction="next",home=None,now=None,runner=None):
     if direction not in {"next","previous"}: raise WallpaperError("Choose Next or Previous.")
     prefs=load_preferences(home)
@@ -432,10 +464,13 @@ def tick(home=None,now=None,runner=None):
 def main():
     parser=argparse.ArgumentParser(description="Local wallpaper rotation")
     group=parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--tick",action="store_true"); group.add_argument("--next",action="store_true"); group.add_argument("--previous",action="store_true")
+    group.add_argument("--tick",action="store_true"); group.add_argument("--next",action="store_true"); group.add_argument("--previous",action="store_true"); group.add_argument("--restore",action="store_true")
     args=parser.parse_args()
     try:
         if args.tick: tick()
+        elif args.restore:
+            if not restore_current():
+                print("No saved local wallpaper is available to restore.")
         else: rotate("next" if args.next else "previous")
         return 0
     except WallpaperError as exc:
