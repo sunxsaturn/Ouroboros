@@ -208,17 +208,22 @@ class SettingsConfigurationTests(unittest.TestCase):
                     app_source,
                 )
 
-    def test_audio_friendly_name_fields_stack_labels_inputs_and_actions(self):
+    def test_audio_settings_use_qpwgraph_labels_and_hardware_profile_switches(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
-        self.assertIn('def _audio_name_editor(self, kind: str):', source)
-        self.assertIn('Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)', source)
-        self.assertIn('entry.set_width_chars(28)', source)
-        self.assertIn('editor.append(entry)', source)
-        self.assertIn('editor.append(actions)', source)
-        self.assertIn('output_card.append(self._audio_name_editor("output"))', source)
-        self.assertIn('input_card.append(self._audio_name_editor("input"))', source)
-        self.assertNotIn('output_name_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL', source)
-        self.assertNotIn('input_name_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL', source)
+        audio_backend = (ROOT / "scripts" / "settings" / "audio.py").read_text(encoding="utf-8")
+        self.assertIn('self.audio_hardware_box = Gtk.Box(', source)
+        self.assertIn('Gtk.Switch()', source)
+        self.assertIn('audio.list_hardware_devices()', source)
+        self.assertIn('audio.set_device_profile(', source)
+        self.assertIn('audio.remember_audio_profile(', source)
+        self.assertIn('audio.display_device_name(device)', source)
+        self.assertNotIn('_audio_name_editor', source)
+        self.assertNotIn('Save name', source)
+        self.assertNotIn('Restore hardware name', source)
+        self.assertIn('wpctl', audio_backend)
+        self.assertIn('parse_pipewire_audio_graph', audio_backend)
+        self.assertIn('set-profile', audio_backend)
+        self.assertIn('QPWGraph', audio_backend)
 
     def test_settings_window_has_readable_proportions_and_no_project_footer_branding(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
