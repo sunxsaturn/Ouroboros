@@ -391,8 +391,8 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertIn("background: transparent;", dark)
         self.assertIn("rgba(255, 255, 255, 0.16)", dark)
         self.assertIn("rgba(255, 255, 255, 0.68)", light)
-        self.assertNotRegex(dark, r"(?m)\\bopacity\\s*:")
-        self.assertNotRegex(light, r"(?m)\\bopacity\\s*:")
+        self.assertNotIn("opacity:", dark)
+        self.assertNotIn("opacity:", light)
 
     def test_schema_six_preferences_migrate_to_schema_seven_capsule_style(self):
         state_dir = self.config_home / "arch-hyprland-desktop"
