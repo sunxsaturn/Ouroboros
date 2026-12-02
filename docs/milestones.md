@@ -22,7 +22,7 @@ The 1.0.0 release gate requires the critical M0/M1/M1.1/M2 acceptance checks, do
 - The owner confirmed that REAPER successfully records audio on the physical workstation and accepted the recording runtime step as complete. Playback was not separately confirmed and is not claimed as an independent pass.
 - Settings Audio is being upgraded from user-defined friendly aliases to QPWGraph-matched PipeWire endpoint names. Physical devices now have profile selectors and Enable/Disable switches using WirePlumber; Off selects profile 0, and each card's last active profile is remembered by stable device name.
 - Backend and Settings regression tests cover QPWGraph label parsing, hardware grouping, profile parsing, Off/restore, stale device identity and unavailable profiles.
-- The audio profile UI remains owner-acceptance pending. The exact-head CI run must pass before the updated Settings configuration is deployed to the workstation.
+- Exact-head Physical CI #576 passed **407/407 tests** and all manifest/safety, package/source, shell, installer/deployment dry-run and read-only host acceptance stages. The audio profile UI remains owner-acceptance pending before stable release.
 
 
 | Milestone | Scope | Exit evidence | Status |
