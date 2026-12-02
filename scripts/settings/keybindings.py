@@ -117,18 +117,18 @@ def load_keybindings(root: Path | None = None) -> tuple[Keybinding, ...]:
 
     screenshot_bindings = (
         (
-            r'^\s*hl\.bind\("PRINT",\s*hl\.dsp\.exec_cmd\("hyprshot -m output -m active"\)\)\s*$',
-            "PRINT", "Capture active monitor", "Screenshots",
+            r'^\s*hl\.bind\("Print",\s*hl\.dsp\.exec_cmd\("hyprshot -m output -m active"\)\)\s*$',
+            "Print", "Capture active monitor", "Screenshots",
         ),
         (
-            r'^\s*hl\.bind\(mainMod\s*\.\.\s*" \+ PRINT",\s*'
+            r'^\s*hl\.bind\(mainMod\s*\.\.\s*" \+ Print",\s*'
             r'hl\.dsp\.exec_cmd\("hyprshot -m window -m active"\)\)\s*$',
-            f"{modifier} + PRINT", "Capture active window", "Screenshots",
+            f"{modifier} + Print", "Capture active window", "Screenshots",
         ),
         (
-            r'^\s*hl\.bind\(mainMod\s*\.\.\s*" \+ SHIFT \+ PRINT",\s*'
+            r'^\s*hl\.bind\(mainMod\s*\.\.\s*" \+ SHIFT \+ Print",\s*'
             r'hl\.dsp\.exec_cmd\("hyprshot -m region"\)\)\s*$',
-            f"{modifier} + SHIFT + PRINT", "Select screenshot region", "Screenshots",
+            f"{modifier} + SHIFT + Print", "Select screenshot region", "Screenshots",
         ),
     )
     for pattern, shortcut, action, category in screenshot_bindings:
