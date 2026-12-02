@@ -24,6 +24,21 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertFalse((home / ".config").exists())
             self.assertFalse((home / ".local").exists())
 
+    def test_settings_only_dry_run_does_not_create_user_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config")}
+            result = subprocess.run(
+                [sys.executable, str(DEPLOY), "--settings-only", "--dry-run"],
+                check=False, capture_output=True, text=True, env=env, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("only the Settings app bundle", result.stdout)
+            self.assertNotIn("Waybar files:", result.stdout)
+            self.assertFalse((home / ".config").exists())
+            self.assertFalse((home / ".local").exists())
+
     def test_dry_run_rejects_protected_storage_configuration(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / "home"
@@ -36,6 +51,37 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("/mnt/storage", result.stderr)
             self.assertFalse((home / ".local").exists())
+
+    def test_settings_only_apply_preserves_waybar_wallpaper_and_services(self):
+        import importlib.util
+        from unittest.mock import patch
+
+        spec = importlib.util.spec_from_file_location("deploy_settings_only", DEPLOY)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            waybar = home / ".config/waybar"
+            systemd = home / ".config/systemd/user"
+            applications = home / ".local/share/applications"
+            waybar.mkdir(parents=True)
+            systemd.mkdir(parents=True)
+            applications.mkdir(parents=True)
+            (waybar / "config.jsonc").write_text('{"user":"keep"}\n', encoding="utf-8")
+            (waybar / "style.css").write_text("/* keep Waybar appearance */\n", encoding="utf-8")
+            (systemd / "arch-hyprland-wallpaper.timer").write_text("user timer\n", encoding="utf-8")
+            wallpaper_entry = applications / "org.archhyprland.Wallpaper.desktop"
+            wallpaper_entry.write_text("user wallpaper launcher\n", encoding="utf-8")
+            with patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar") as reload:
+                result = module.deploy(ROOT, home, settings_only=True)
+
+            self.assertTrue((result["release"] / "scripts/settings/app.py").is_file())
+            self.assertTrue((applications / "org.archhyprland.Settings.desktop").is_file())
+            self.assertEqual((waybar / "config.jsonc").read_text(encoding="utf-8"), '{"user":"keep"}\n')
+            self.assertEqual((waybar / "style.css").read_text(encoding="utf-8"), "/* keep Waybar appearance */\n")
+            self.assertEqual((systemd / "arch-hyprland-wallpaper.timer").read_text(encoding="utf-8"), "user timer\n")
+            self.assertEqual(wallpaper_entry.read_text(encoding="utf-8"), "user wallpaper launcher\n")
+            reload.assert_not_called()
 
     def test_apply_deploys_waybar_and_settings_with_backups(self):
         import importlib.util

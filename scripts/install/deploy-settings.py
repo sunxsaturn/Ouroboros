@@ -154,7 +154,7 @@ def reload_waybar() -> None:
                 pass
 
 
-def deploy(project_root: Path, home: Path) -> dict[str, Path]:
+def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[str, Path]:
     if os.geteuid() == 0:
         raise DeploymentError("Run Settings deployment as the normal desktop user, never as root.")
     home = home.resolve(strict=True)
@@ -167,7 +167,10 @@ def deploy(project_root: Path, home: Path) -> dict[str, Path]:
     install_root = _safe_path(home / INSTALL_RELATIVE, home)
     desktop_path = _safe_path(home / DESKTOP_RELATIVE, home)
     waybar_root = _safe_path(config_home / "waybar", home)
-    for directory in (install_root, desktop_path.parent, waybar_root):
+    directories = [install_root, desktop_path.parent]
+    if not settings_only:
+        directories.append(waybar_root)
+    for directory in directories:
         directory.mkdir(parents=True, exist_ok=True, mode=0o755)
 
     payload = {relative: _source_bytes(project_root, relative) for relative in SOURCE_FILES}
@@ -214,20 +217,21 @@ def deploy(project_root: Path, home: Path) -> dict[str, Path]:
         except FileNotFoundError:
             pass
 
-    python = shlex.quote(sys.executable)
-    install_path = shlex.quote(str(current))
-    waybar_config = payload["config/waybar/config.jsonc"].decode("utf-8")
-    waybar_config = waybar_config.replace("@PYTHON@", python).replace("@SETTINGS_ROOT@", install_path)
-    backups: dict[str, Path] = {}
-    for name, data in (
-        ("config.jsonc", waybar_config.encode("utf-8")),
-        ("style.css", payload["config/waybar/themes/dark.css"]),
-        ("style-dark.css", payload["config/waybar/themes/dark.css"]),
-        ("style-light.css", payload["config/waybar/themes/light.css"]),
-    ):
-        backup = _atomic_write(waybar_root / name, data, home)
-        if backup:
-            backups[name] = backup
+    if not settings_only:
+        python = shlex.quote(sys.executable)
+        install_path = shlex.quote(str(current))
+        waybar_config = payload["config/waybar/config.jsonc"].decode("utf-8")
+        waybar_config = waybar_config.replace("@PYTHON@", python).replace("@SETTINGS_ROOT@", install_path)
+        backups: dict[str, Path] = {}
+        for name, data in (
+            ("config.jsonc", waybar_config.encode("utf-8")),
+            ("style.css", payload["config/waybar/themes/dark.css"]),
+            ("style-dark.css", payload["config/waybar/themes/dark.css"]),
+            ("style-light.css", payload["config/waybar/themes/light.css"]),
+        ):
+            backup = _atomic_write(waybar_root / name, data, home)
+            if backup:
+                backups[name] = backup
 
     app_path = current / "scripts/settings/app.py"
     desktop = (
@@ -246,6 +250,12 @@ def deploy(project_root: Path, home: Path) -> dict[str, Path]:
     backup = _atomic_write(desktop_path, desktop.encode("utf-8"), home)
     if backup:
         backups["desktop-entry"] = backup
+
+    if settings_only:
+        print(f"Installed Settings application bundle: {release}")
+        print(f"Installed Settings application menu entry: {desktop_path}")
+        print("Settings-only deployment left Waybar files, Wallpaper launcher and rotation services untouched.")
+        return {"release": release, "desktop": desktop_path}
 
     wallpaper_app = current / "scripts/wallpaper/app.py"
     wallpaper_entry = _safe_path(home / Path(".local/share/applications/org.archhyprland.Wallpaper.desktop"), home)
@@ -291,9 +301,13 @@ def deploy(project_root: Path, home: Path) -> dict[str, Path]:
 
 
 def main() -> int:
-    if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] != "--dry-run"):
-        print("Usage: deploy-settings.py [--dry-run]", file=sys.stderr)
+    args = sys.argv[1:]
+    allowed = {"--dry-run", "--settings-only"}
+    if len(args) != len(set(args)) or not set(args).issubset(allowed):
+        print("Usage: deploy-settings.py [--dry-run] [--settings-only]", file=sys.stderr)
         return 2
+    dry_run = "--dry-run" in args
+    settings_only = "--settings-only" in args
     try:
         if os.geteuid() == 0:
             raise DeploymentError("Run Settings deployment as the normal desktop user.")
@@ -306,17 +320,23 @@ def main() -> int:
         if not config_home.is_absolute():
             raise DeploymentError("XDG_CONFIG_HOME must be an absolute path.")
         config_home = _safe_path(config_home, home)
-        if len(sys.argv) == 2:
-            print("PLAN ONLY — deploy the Settings and Wallpaper apps, Waybar Studio, local rotation units and audio selector.")
-            print(f"Application bundle: {home / INSTALL_RELATIVE}")
-            print(f"Waybar files: {config_home / 'waybar'}")
-            print(f"Desktop entry: {home / DESKTOP_RELATIVE}")
-            print(f"Wallpaper entry: {home / '.local/share/applications/org.archhyprland.Wallpaper.desktop'}")
-            print(f"User services: {config_home / 'systemd/user'}")
-            print("Existing regular Waybar files and desktop entry will be backed up before replacement.")
+        if dry_run:
+            if settings_only:
+                print("PLAN ONLY — deploy only the Settings app bundle and its desktop launcher.")
+                print(f"Application bundle: {home / INSTALL_RELATIVE}")
+                print(f"Settings desktop entry: {home / DESKTOP_RELATIVE}")
+                print("Waybar files, Wallpaper launcher and rotation services will not be changed.")
+            else:
+                print("PLAN ONLY — deploy the Settings and Wallpaper apps, Waybar Studio, local rotation units and audio selector.")
+                print(f"Application bundle: {home / INSTALL_RELATIVE}")
+                print(f"Waybar files: {config_home / 'waybar'}")
+                print(f"Desktop entry: {home / DESKTOP_RELATIVE}")
+                print(f"Wallpaper entry: {home / '.local/share/applications/org.archhyprland.Wallpaper.desktop'}")
+                print(f"User services: {config_home / 'systemd/user'}")
+                print("Existing regular Waybar files and desktop entry will be backed up before replacement.")
             print("No files, directories, settings, services or devices were changed.")
             return 0
-        deploy(root, home)
+        deploy(root, home, settings_only=settings_only)
         return 0
     except (OSError, DeploymentError, UnicodeError) as exc:
         print(f"Settings deployment failed: {exc}", file=sys.stderr)
