@@ -142,6 +142,17 @@ hl.animation({{
     return source.encode("utf-8")
 
 
+def render_runtime_opacity_lua(value: object) -> str:
+    """Build a minimal live Lua update for the two exposed window opacities."""
+    preferences = normalize_preferences(value)
+    return (
+        "hl.config({ decoration = { "
+        f"active_opacity = {preferences['active_opacity']:.2f}, "
+        f"inactive_opacity = {preferences['inactive_opacity']:.2f}"
+        " } })"
+    )
+
+
 def _home_path(home: Path | None = None) -> Path:
     try:
         resolved = (home if home is not None else Path.home()).resolve(strict=True)
@@ -367,6 +378,10 @@ def _hyprctl(arguments: list[str]) -> str:
 def reload_and_verify(value: object) -> None:
     preferences = normalize_preferences(value)
     _hyprctl(["reload"])
+    # Re-apply opacity after the full config has reloaded. This makes the
+    # live effect explicit even when another later-loaded module sets other
+    # decoration values; the same values remain persisted in studio.lua.
+    _hyprctl(["eval", render_runtime_opacity_lua(preferences)])
     expected = {
         "general.layout": ("str", preferences["layout"]),
         "general.gaps_in": ("int", preferences["gaps_in"]),
