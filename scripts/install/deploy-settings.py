@@ -20,6 +20,7 @@ SOURCE_FILES = (
     "scripts/settings/appearance.py",
     "scripts/settings/navigation.py",
     "scripts/settings/notifications.py",
+    "scripts/settings/sddm.py",
     "scripts/settings/updates.py",
     "scripts/settings/app.py",
     "scripts/settings/waybar.py",
