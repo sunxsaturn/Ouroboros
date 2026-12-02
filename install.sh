@@ -40,7 +40,7 @@ if [[ "${ID:-}" != "arch" ]]; then
     exit 3
 fi
 
-for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py scripts/maintenance/project-update-transaction.py scripts/install/deploy-control-center.py scripts/install/deploy-settings.py scripts/maintenance/package-inventory.py manifests/applications.toml systemd/arch-hyprland-desktop-wol.service; do
+for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py scripts/maintenance/project-update-transaction.py scripts/install/deploy-control-center.py scripts/install/deploy-settings.py scripts/install/install-sddm-helper.sh scripts/maintenance/sddm-privileged.py polkit/org.ouroboros.sddm.policy scripts/maintenance/package-inventory.py manifests/applications.toml systemd/arch-hyprland-desktop-wol.service; do
     if [[ ! -f "$ROOT/$required" ]]; then
         echo "Refusing: missing installer component: $required" >&2
         exit 4
@@ -59,6 +59,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
     python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
     python "$ROOT/scripts/maintenance/project-update-transaction.py"
     python "$ROOT/scripts/install/deploy-settings.py" --dry-run
+    bash "$ROOT/scripts/install/install-sddm-helper.sh" --dry-run
     echo "The apply run will deploy the read-only Control Center and the user-level Settings application."
     bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
     bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
@@ -85,7 +86,8 @@ printf '%s\n' \
     "  6. Enable NetworkManager, Bluetooth and SDDM at boot." \
     "  7. Deploy ~/.config/hypr/hyprland.lua through its dedicated transaction." \
     "  8. Install the read-only Control Center in your user application menu." \
-    "  9. Deploy the user-level Settings app, Waybar audio selector and light/dark styles." \
+    "  9. Install the fixed, restricted SDDM Polkit helper (no login-manager restart)." \
+    " 10. Deploy the user-level Settings app, Waybar audio selector and light/dark styles." \
     "" \
     "It will NOT partition or format disks, guess mounts for unknown disks, or access/modify /mnt/storage."
 read -r -p "Continue? [y/N] " answer
@@ -95,6 +97,7 @@ case "$answer" in
 esac
 
 python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
+sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
 python "$ROOT/scripts/install/deploy-control-center.py"
 python "$ROOT/scripts/install/deploy-settings.py"
 
