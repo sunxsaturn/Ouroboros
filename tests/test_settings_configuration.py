@@ -221,6 +221,20 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn('card.append(title)', source)
         self.assertNotIn('profile_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL', source)
 
+    def test_waybar_studio_stacks_fields_and_wraps_preview_labels(self):
+        source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        self.assertIn("def _setting_field(self, text: str, control):", source)
+        self.assertIn("Gtk.Orientation.VERTICAL, spacing=6", source)
+        self.assertIn("self._setting_field(label, control)", source)
+        self.assertIn("self._setting_field(self.waybar_module_labels[key], control)", source)
+        self.assertIn('preset_controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL', source)
+        self.assertIn('order_editor = Gtk.Box(orientation=Gtk.Orientation.VERTICAL', source)
+        self.assertIn('order_actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL', source)
+        self.assertIn("group_orientation = Gtk.Orientation.VERTICAL", source)
+        self.assertIn("label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)", source)
+        self.assertNotIn('preset_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL', source)
+        self.assertNotIn('order_editor = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL', source)
+
     def test_audio_settings_use_qpwgraph_labels_and_hardware_profile_switches(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         audio_backend = (ROOT / "scripts" / "settings" / "audio.py").read_text(encoding="utf-8")
