@@ -23,9 +23,9 @@ Use the tracked keybindings:
 
 | Shortcut | Expected capture |
 |---|---|
-| `Print Screen` | Active monitor |
-| `Super + Print Screen` | Active window |
-| `Super + Shift + Print Screen` | Interactive region selection |
+| `Print` (Print Screen) | Active monitor |
+| `Super + Print` (Print Screen) | Active window |
+| `Super + Shift + Print` (Print Screen) | Interactive region selection |
 
 For each shortcut, confirm that a screenshot is saved in the Pictures directory and copied to the clipboard. Check the resulting image before sharing it; close or hide private windows, notifications and account details first. Hyprshot uses Grim internally as a capture dependency; no separate Grim workflow is required.
 
