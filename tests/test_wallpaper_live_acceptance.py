@@ -82,7 +82,14 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
         self.assertTrue(ready["consumers"]["Waybar"]["matches_accent"])
         self.assertEqual(ready["status"], "ready")
 
-        corrupted = stylesheet.replace("border-color: #08162b", "border-color: #123456", 1)
+        marker = "/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */"
+        block_start = stylesheet.index(marker) + len(marker)
+        block = stylesheet[block_start:]
+        color_marker = "border-color: "
+        color_start = block.index(color_marker) + len(color_marker)
+        color_end = block.index(";", color_start)
+        corrupted_block = block[:color_start] + "#123456" + block[color_end:]
+        corrupted = stylesheet[:block_start] + corrupted_block
         self.assertNotEqual(corrupted, stylesheet)
         style_path.write_text(corrupted, encoding="utf-8")
         with patch.object(engine, "extract_palette", return_value=palette), patch.object(
