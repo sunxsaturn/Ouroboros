@@ -1,0 +1,64 @@
+# M5/M6 Interactive Desktop Acceptance — Alpha.109.5
+
+## Purpose and evidence boundary
+
+This runbook covers the acceptance checks that require the owner's logged-in Hyprland session. GitHub Actions runs as a restricted service account and cannot inspect or control the interactive Wayland session. A green Physical CI result therefore does not replace these checks.
+
+Run the application checks as the normal desktop user from the application menu. Do not use `sudo`, run installer apply commands, change packages, restart the session, or reboot for this acceptance. The protected `/mnt/storage` path remains out of scope.
+
+## 1. Settings
+
+1. Open **Settings** from the application menu.
+2. Confirm the six sections are present: Appearance, Waybar, Hyprland, Audio, Notifications and Updates.
+3. Open **Waybar** and locate **Surface style**.
+4. Select each style and use **Preview**: Capsule, Minimal, Flat and Translucent.
+5. Confirm the preview changes only neutral surface, border, opacity and corner treatment. Chromatic accents must still come only from the currently active wallpaper.
+6. The existing Capsule style is the default. Previewing does not change the running panel. Apply a different style only if you want to keep it; **Restore defaults** restores the project defaults.
+
+Record whether Settings opens, whether all six pages render, and whether each preview is readable in the current light/dark mode. A launch failure should be recorded without repeatedly relaunching the app; the private startup diagnostic is at the user state path documented in the Settings implementation.
+
+## 2. Hyprshot
+
+Use the tracked keybindings:
+
+| Shortcut | Expected capture |
+|---|---|
+| `Print Screen` | Active monitor |
+| `Super + Print Screen` | Active window |
+| `Super + Shift + Print Screen` | Interactive region selection |
+
+For each shortcut, confirm that a screenshot is saved in the Pictures directory and copied to the clipboard. Check the resulting image before sharing it; close or hide private windows, notifications and account details first. Hyprshot uses Grim internally as a capture dependency; no separate Grim workflow is required.
+
+## 3. Wallpapers and live palette synchronization
+
+1. Open **Wallpapers** from the application menu.
+2. Expand **Live-session acceptance** and choose **Run live checks**. This is a read-only readiness check; it does not change the wallpaper, start/reload services, capture the screen or modify preferences.
+3. Confirm the report identifies the selected folder, the current image, a successful image decode, a matching saved/extracted palette, and the configured GTK, Qt, Fuzzel, SwayNC, Hyprland and Waybar consumers.
+4. Choose **Next** once. Confirm the wallpaper changes and that the newly extracted palette updates the desktop accents. Use an image with a clearly different eligible hue so the change is observable.
+5. Check the visible GTK/Settings, Qt, Fuzzel, SwayNC, Hyprland window-border and Waybar surfaces. They should use the same wallpaper-derived accent while retaining the selected Light/Dark mode.
+6. Confirm no yellow, orange or brown accent is published. When an image has no eligible accent, an explicitly marked grayscale fallback derived from that same image is expected; a fixed blue/purple fallback is not.
+7. Note the selected global Light/Dark mode. Change the wallpaper once more and confirm that the mode does not change.
+
+Do not accept the active image's color as a permanent theme or preset. Each wallpaper must supply its own eligible accent, or its own image-derived neutral fallback.
+
+## 4. Timed rotation
+
+The normal target interval is **15 minutes**.
+
+For a faster acceptance observation, temporarily select a 5-minute interval, start automatic rotation, and observe one complete timed transition. Confirm the incoming wallpaper and its palette are published together. Then restore the interval to **15 minutes** and leave rotation in the user's intended active/paused state.
+
+If the selected volume or folder becomes unavailable, rotation should pause and remain paused until the user explicitly resumes it. The application must not silently switch to another folder.
+
+## 5. Record the result
+
+Record only the following non-sensitive evidence:
+
+- Date and whether Settings launched and its six sections rendered.
+- Preview result for Capsule, Minimal, Flat and Translucent.
+- Hyprshot result for monitor, window and region capture, including save and clipboard behavior.
+- Wallpapers live-check result and whether Next changed both image and palette.
+- Whether GTK, Qt, Fuzzel, SwayNC, Hyprland and Waybar showed a consistent palette.
+- Whether Light/Dark stayed selected through wallpaper changes.
+- Whether one 5-minute timed change succeeded, and whether the interval was restored to 15 minutes.
+
+Do not include passwords, account identifiers, QR codes, private library paths, storage UUIDs or screenshots containing personal information. A failed check remains open; do not mark a milestone complete based only on package presence or CI.
