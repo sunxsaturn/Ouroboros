@@ -58,7 +58,7 @@ PAGES = (
         "Login Screen",
         "Installed SDDM greeter themes, test-mode preview, fonts, cursors and optional theme-supported wallpaper backgrounds.",
         "Available",
-        "Discovers installed themes only. Preview launches sddm-greeter in isolated test mode. Apply and Restore use a root-owned, allowlisted Polkit helper with dated backups; authentication, autologin and the running SDDM service are never changed.",
+        "Discovers installed themes only. Preview launches sddm-greeter in isolated --test-mode. Apply and Restore use a root-owned, allowlisted Polkit helper with dated backups; authentication, autologin and the running SDDM service are never changed.",
     ),
     SettingsPage(
         "updates",
