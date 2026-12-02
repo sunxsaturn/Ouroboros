@@ -59,9 +59,9 @@ class AccentPortalTests(unittest.TestCase):
         self.assertEqual(connection.arguments[:2], (
             accent_portal.OBJECT_PATH, "interface-info",
         ))
-        self.assertIs(connection.arguments[2], backend._on_method_call)
-        self.assertIs(connection.arguments[3], backend._on_get_property)
-        self.assertIs(connection.arguments[4], backend._on_set_property)
+        self.assertEqual(connection.arguments[2], backend._on_method_call)
+        self.assertEqual(connection.arguments[3], backend._on_get_property)
+        self.assertEqual(connection.arguments[4], backend._on_set_property)
 
     def test_gio_callbacks_do_not_expect_nonexistent_user_data_argument(self):
         self.assertEqual(len(inspect.signature(accent_portal.AccentPortalBackend._on_method_call).parameters), 8)
