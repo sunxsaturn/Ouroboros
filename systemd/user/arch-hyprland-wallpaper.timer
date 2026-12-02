@@ -1,5 +1,5 @@
 [Unit]
-Description=Check the local wallpaper rotation schedule
+Description=Ouroboros: check the local wallpaper rotation schedule
 
 [Timer]
 OnStartupSec=15s
