@@ -28,6 +28,9 @@ window, .settings-shell { background: @theme_bg_color; color: @theme_fg_color; }
 button { border-radius: 10px; min-height: 42px; padding: 6px 14px; }
 button:focus, row:focus { outline: 2px solid @accent_color; outline-offset: 2px; }
 dropdown, combobox { border-radius: 9px; min-height: 40px; }
+entry { min-height: 42px; padding: 7px 12px; border-radius: 10px; }
+.settings-field-label { font-weight: 650; }
+.settings-field { min-width: 0; }
 separator { background: alpha(@theme_fg_color, 0.18); }
 .dim-label { color: alpha(@theme_fg_color, 0.72); }
 stacksidebar row { border-radius: 10px; margin: 4px 6px; padding: 9px 12px; min-height: 40px; font-size: 1.02rem; }
@@ -242,6 +245,38 @@ class SettingsApplication:
             ))
         return page
 
+    def _audio_name_editor(self, kind: str):
+        """Keep the editable name field and its actions in separate vertical rows."""
+        Gtk = self.Gtk
+        editor = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        editor.add_css_class("settings-field")
+        editor.set_hexpand(True)
+
+        label = self._label("Friendly name")
+        label.add_css_class("settings-field-label")
+        editor.append(label)
+
+        entry = Gtk.Entry()
+        entry.set_hexpand(True)
+        entry.set_width_chars(28)
+        entry.set_max_length(48)
+        entry.set_placeholder_text(
+            "Name this output" if kind == "output" else "Name this microphone"
+        )
+        setattr(self, f"{kind}_name_entry", entry)
+        editor.append(entry)
+
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        actions.set_halign(Gtk.Align.START)
+        actions.append(self._button(
+            "Save name", lambda *_args: self.save_audio_name(kind)
+        ))
+        actions.append(self._button(
+            "Restore hardware name", lambda *_args: self.restore_audio_name(kind)
+        ))
+        editor.append(actions)
+        return editor
+
     def _build_audio_page(self):
         Gtk = self.Gtk
         page = self._page_shell(
@@ -264,16 +299,7 @@ class SettingsApplication:
         output_row.append(self._button("Set default", self.apply_output))
         output_card.append(output_row)
 
-        output_name_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        output_name_row.append(self._label("Friendly name"))
-        self.output_name_entry = Gtk.Entry()
-        self.output_name_entry.set_hexpand(True)
-        self.output_name_entry.set_max_length(48)
-        self.output_name_entry.set_placeholder_text("Name this output")
-        output_name_row.append(self.output_name_entry)
-        output_name_row.append(self._button("Save name", lambda *_args: self.save_audio_name("output")))
-        output_name_row.append(self._button("Restore hardware name", lambda *_args: self.restore_audio_name("output")))
-        output_card.append(output_name_row)
+        output_card.append(self._audio_name_editor("output"))
         page.append(output_card)
 
         input_card = self._card(
@@ -291,16 +317,7 @@ class SettingsApplication:
         input_row.append(self._button("Set default", self.apply_input))
         input_card.append(input_row)
 
-        input_name_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        input_name_row.append(self._label("Friendly name"))
-        self.input_name_entry = Gtk.Entry()
-        self.input_name_entry.set_hexpand(True)
-        self.input_name_entry.set_max_length(48)
-        self.input_name_entry.set_placeholder_text("Name this microphone")
-        input_name_row.append(self.input_name_entry)
-        input_name_row.append(self._button("Save name", lambda *_args: self.save_audio_name("input")))
-        input_name_row.append(self._button("Restore hardware name", lambda *_args: self.restore_audio_name("input")))
-        input_card.append(input_name_row)
+        input_card.append(self._audio_name_editor("input"))
         page.append(input_card)
 
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
