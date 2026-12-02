@@ -1,5 +1,5 @@
 [Unit]
-Description=Advance the selected local wallpaper when due
+Description=Ouroboros: advance the selected local wallpaper when due
 After=graphical-session.target
 
 [Service]
