@@ -38,8 +38,8 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
     def _palette(self):
         return engine.palette_from_pixels([(35, 85, 205)] * 20, "dark", str(self.image.resolve()))
 
-    def _write_consumers(self, accent):
-        colors = appearance._wallpaper_palette_for_mode(self._palette(), "dark")
+    def _write_consumers(self, palette):
+        accent = palette["accent"]
         paths = appearance._user_files()
         config_files = {
             "gtk3_css": f"@define-color accent_bg_color {accent};\n",
@@ -56,12 +56,45 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
             path.write_text(content, encoding="utf-8")
         _config, style_path, _state_path = waybar._paths(self.home)
         style_path.parent.mkdir(parents=True, exist_ok=True)
-        style_path.write_text(f"#clock, #custom-audio {{ color: {accent}; }}\n", encoding="utf-8")
+        waybar.apply_wallpaper_palette(palette, home=self.home, reload=False)
         for version in ("qt5ct", "qt6ct"):
             palette_path = appearance._state_file().parent / "generated" / version / "arch-hyprland.conf"
             palette_path.parent.mkdir(parents=True, exist_ok=True)
             palette_path.write_text(f"[ColorScheme]\nactive_colors = #ff{accent[1:]}\n", encoding="utf-8")
 
+    def test_waybar_acceptance_compares_generated_palette_block_not_raw_hex(self):
+        palette = self._palette()
+        preferences = dict(engine.defaults(), folder=str(self.folder), current=str(self.image), active=False)
+        engine.save_preferences(preferences, self.home)
+        engine._write(
+            engine.palette_path(self.home),
+            (json.dumps(palette, sort_keys=True) + "\n").encode("utf-8"),
+        )
+        self._write_consumers(palette)
+        _config, style_path, _state_path = waybar._paths(self.home)
+        stylesheet = style_path.read_text(encoding="utf-8")
+        self.assertNotIn(palette["accent"], stylesheet)
+        self.assertIn("BEGIN ARCH HYPRLAND WALLPAPER PALETTE", stylesheet)
+        with patch.object(engine, "extract_palette", return_value=palette), patch.object(
+            session, "_portal_accent_matches", return_value=True
+        ):
+            ready = session.collect_wallpaper_state(self.home)
+        self.assertTrue(ready["consumers"]["Waybar"]["matches_accent"])
+        self.assertEqual(ready["status"], "ready")
+
+        corrupted = stylesheet.replace("border-color: #08162b", "border-color: #123456", 1)
+        self.assertNotEqual(corrupted, stylesheet)
+        style_path.write_text(corrupted, encoding="utf-8")
+        with patch.object(engine, "extract_palette", return_value=palette), patch.object(
+            session, "_portal_accent_matches", return_value=True
+        ):
+            stale = session.collect_wallpaper_state(self.home)
+        self.assertFalse(stale["consumers"]["Waybar"]["matches_accent"])
+        self.assertEqual(stale["status"], "needs_attention")
+        self.assertIn(
+            "Waybar does not have the current wallpaper accent in its managed configuration.",
+            stale["blockers"],
+        )
     def test_live_state_check_is_read_only_and_checks_image_palette_and_consumers(self):
         palette = self._palette()
         self.image_time = self.image.stat().st_mtime_ns
@@ -77,7 +110,7 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
             engine.palette_path(self.home),
             (json.dumps(palette, sort_keys=True) + "\n").encode("utf-8"),
         )
-        self._write_consumers(palette["accent"])
+        self._write_consumers(palette)
         prefs_path = engine.preferences_path(self.home)
         palette_path = engine.palette_path(self.home)
         prefs_before = prefs_path.read_bytes()
@@ -150,7 +183,7 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
             engine.palette_path(self.home),
             (json.dumps(palette, sort_keys=True) + "\n").encode("utf-8"),
         )
-        self._write_consumers(palette["accent"])
+        self._write_consumers(palette)
         with patch.object(engine, "extract_palette", return_value=palette), patch.object(
             session, "_portal_accent_matches", return_value=True
         ):
