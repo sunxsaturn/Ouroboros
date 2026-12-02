@@ -61,9 +61,9 @@ hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
 -- Hyprshot screenshots: Print = active monitor, Super+Print = active window,
 -- Super+Shift+Print = interactively selected region. Images save to Pictures
 -- (or XDG_PICTURES_DIR) and are copied to the clipboard.
-hl.bind("PRINT", hl.dsp.exec_cmd("hyprshot -m output -m active"))
-hl.bind(mainMod .. " + PRINT", hl.dsp.exec_cmd("hyprshot -m window -m active"))
-hl.bind(mainMod .. " + SHIFT + PRINT", hl.dsp.exec_cmd("hyprshot -m region"))
+hl.bind("Print", hl.dsp.exec_cmd("hyprshot -m output -m active"))
+hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("hyprshot -m window -m active"))
+hl.bind(mainMod .. " + SHIFT + Print", hl.dsp.exec_cmd("hyprshot -m region"))
 
 -- Window controls and focus navigation.
 hl.bind(mainMod .. " + C", hl.dsp.window.close())
