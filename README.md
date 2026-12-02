@@ -78,6 +78,7 @@ The restricted self-hosted Arch runner has been re-registered and is online; exa
 - [Runner security boundary](docs/runner-security.md)
 - [Physical hardware baseline](docs/hardware-baseline.md)
 - [Clean reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md)
+- [M5/M6 interactive desktop acceptance](docs/qa/m5-m6-desktop-acceptance.md)
 - [M5 visual customization and unified application appearance](docs/m5-visual-customization.md)
 - [Fresh clean-install package acceptance](docs/qa/clean-install-package-acceptance-2026-11-30.md)
 - [Installation strategy](docs/installation-strategy.md)
