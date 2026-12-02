@@ -25,15 +25,15 @@ class KeybindingReferenceTests(unittest.TestCase):
         items = keybindings.load_keybindings(self.root)
         self.assertEqual(len(items), 32)
         self.assertEqual(
-            next(item for item in items if item.shortcut == "PRINT").action,
+            next(item for item in items if item.shortcut == "Print").action,
             "Capture active monitor",
         )
         self.assertEqual(
-            next(item for item in items if item.shortcut == "SUPER + PRINT").action,
+            next(item for item in items if item.shortcut == "SUPER + Print").action,
             "Capture active window",
         )
         self.assertEqual(
-            next(item for item in items if item.shortcut == "SUPER + SHIFT + PRINT").action,
+            next(item for item in items if item.shortcut == "SUPER + SHIFT + Print").action,
             "Select screenshot region",
         )
         self.assertEqual(
@@ -76,8 +76,15 @@ class KeybindingReferenceTests(unittest.TestCase):
             keybindings.load_keybindings(self.root)
 
     def test_rejects_modified_screenshot_binding(self):
-        source = SOURCE.replace('hl.bind("PRINT", hl.dsp.exec_cmd("hyprshot -m output -m active"))',
-                                'hl.bind("PRINT", hl.dsp.exec_cmd("grim"))')
+        source = SOURCE.replace('hl.bind("Print", hl.dsp.exec_cmd("hyprshot -m output -m active"))',
+                                'hl.bind("Print", hl.dsp.exec_cmd("grim"))')
+        self.path.write_text(source, encoding="utf-8")
+        with self.assertRaises(keybindings.KeybindingError):
+            keybindings.load_keybindings(self.root)
+
+    def test_rejects_noncanonical_uppercase_print_keysym(self):
+        source = SOURCE.replace('hl.bind("Print", hl.dsp.exec_cmd("hyprshot -m output -m active"))',
+                                'hl.bind("PRINT", hl.dsp.exec_cmd("hyprshot -m output -m active"))')
         self.path.write_text(source, encoding="utf-8")
         with self.assertRaises(keybindings.KeybindingError):
             keybindings.load_keybindings(self.root)
