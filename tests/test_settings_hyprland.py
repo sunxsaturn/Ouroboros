@@ -143,6 +143,35 @@ class HyprlandStudioTests(unittest.TestCase):
         self.assertEqual(backup[0].read_text(encoding="utf-8"), "-- old module\n")
         self.assertFalse(result["reloaded"])
 
+    def test_window_opacity_is_reapplied_live_and_verified_after_reload(self):
+        preferences = {
+            **hyprland.default_preferences(),
+            "active_opacity": 0.85,
+            "inactive_opacity": 0.70,
+        }
+        runtime_lua = hyprland.render_runtime_opacity_lua(preferences)
+        self.assertIn("active_opacity = 0.85", runtime_lua)
+        self.assertIn("inactive_opacity = 0.70", runtime_lua)
+        responses = ["ok", "ok"]
+        expected = {
+            "general.layout": ("str", preferences["layout"]),
+            "general.gaps_in": ("int", preferences["gaps_in"]),
+            "general.gaps_out": ("int", preferences["gaps_out"]),
+            "general.border_size": ("int", preferences["border_size"]),
+            "decoration.rounding": ("int", preferences["rounding"]),
+            "decoration.active_opacity": ("float", preferences["active_opacity"]),
+            "decoration.inactive_opacity": ("float", preferences["inactive_opacity"]),
+        }
+        responses.extend(json.dumps({kind: value}) for kind, value in expected.values())
+        with patch.object(hyprland, "_hyprctl", side_effect=responses) as command:
+            hyprland.reload_and_verify(preferences)
+        self.assertEqual(command.call_args_list[0].args[0], ["reload"])
+        self.assertEqual(command.call_args_list[1].args[0], ["eval", runtime_lua])
+        self.assertEqual(
+            [call.args[0][1] for call in command.call_args_list[2:]],
+            list(expected),
+        )
+
     def test_failed_live_verification_restores_module_and_preferences(self):
         module_dir = self.config / "hypr" / "arch-hyprland-desktop"
         module_dir.mkdir(parents=True)
