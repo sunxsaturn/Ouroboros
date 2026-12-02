@@ -88,15 +88,17 @@ This closes the live configuration/readiness check for the currently selected wa
 
 After the live readiness checks passed, the owner selected **Next** in Wallpapers and confirmed that the new wallpaper's derived accent propagated visibly across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty. The selected Light/Dark appearance mode remained unchanged.
 
-This closes the manual second-wallpaper accent-transition check for the observed session. It does not establish that the 15-minute automatic scheduler performs the same transition unattended; timed rotation remains open.
+This closes the manual second-wallpaper accent-transition check for the observed session. The owner has also subsequently confirmed that automatic timed rotation updates wallpaper-derived accents together with the rotating images; that separate timed-rotation result is recorded below.
 
 ## 4. Timed rotation
 
-The normal target interval is **15 minutes**.
+<badge>Owner-confirmed — passed 2026-12-01</badge>
 
-For a faster acceptance observation, temporarily select a 5-minute interval, start automatic rotation, and observe one complete timed transition. Confirm the incoming wallpaper and its palette are published together. Then restore the interval to **15 minutes** and leave rotation in the user's intended active/paused state.
+The owner confirmed that automatic wallpaper rotation is functioning and that wallpaper-derived accents update in sync with the rotating images. This closes the timed-rotation and palette-transition acceptance check based on the owner's live confirmation.
 
-If the selected volume or folder becomes unavailable, rotation should pause and remain paused until the user explicitly resumes it. The application must not silently switch to another folder.
+The exact configured interval and number of observed cycles were not specified. The documented normal target remains **15 minutes**, but this record does not independently attest to the interval value.
+
+The pause-on-unavailable-folder behavior remains a documented safety requirement, not part of the reported timed-rotation observation.
 
 ## 5. Record the result
 
