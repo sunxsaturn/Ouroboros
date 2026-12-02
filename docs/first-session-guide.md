@@ -19,15 +19,19 @@ Open **Wallpapers**, select a local image folder and choose sequential or random
 
 The palette is tied to the active image. Apps with their own theme engines may ignore system accent settings. When an image has no eligible chromatic accent, the desktop uses an explicitly marked grayscale fallback.
 
-## 3. Move and arrange windows
+## 3. Use Zsh
+
+Zsh is included in the official base-package manifest. Start it in a terminal with `zsh`. The project does not silently replace your login shell; when you decide to make Zsh the default, verify `/usr/bin/zsh` is listed in `/etc/shells`, then use `chsh -s /usr/bin/zsh` and sign in again. Existing Bash startup files are left untouched.
+
+## 4. Move and arrange windows
 
 Hold **Super** and drag a window with the **left mouse button** to move it within the current workspace. Hold **Super** and drag with the **right mouse button** to resize it. These actions let you arrange windows without changing workspaces. The drag threshold is 10 pixels to avoid accidental movement from small pointer motion.
 
-## 4. Learn the keyboard and mouse controls
+## 5. Learn the keyboard and mouse controls
 
 Open the reference in **Settings → Hyprland → Keyboard and mouse controls** and search by key, action or category. It lists 32 keyboard shortcuts and two mouse gestures. The reference is read-only.
 
-## 5. Capture screenshots
+## 6. Capture screenshots
 
 | Shortcut | Action |
 |---|---|
@@ -37,11 +41,11 @@ Open the reference in **Settings → Hyprland → Keyboard and mouse controls** 
 
 Hyprshot saves captures in Pictures and copies them to the clipboard. Hyprland 0.55 documents the Lua keysym as `Print`; do not use `PRINT`.
 
-## 6. Check the workstation
+## 7. Check the workstation
 
 **Control Center** is intentionally read-only. Its Overview, Quick Start, Desktop, Hardware, System Manager and Recovery pages display status and help; `Ctrl + R` refreshes the report. It does not install packages, modify services, mount disks or run privileged actions.
 
-## 7. Create a configuration snapshot
+## 8. Create a configuration snapshot
 
 Before experimenting with the managed Hyprland configuration, create a verified snapshot:
 
