@@ -34,7 +34,7 @@ class UpdateChecksTests(unittest.TestCase):
         self.assertEqual(updates._read_local_version(self.root),value)
 
     def test_release_selection_uses_semver_not_publication_timestamp(self):
-        (self.root/"VERSION").write_text("1.0.0-beta.1\\n",encoding="utf-8")
+        (self.root/"VERSION").write_text("1.0.0-beta.1\n",encoding="utf-8")
         release=[
             {"tag_name":"1.0.0-beta.10","name":"Beta 10","body":"","published_at":"2026-11-30T00:00:00Z",
              "html_url":"https://github.com/sunxsaturn/arch-hyprland-desktop/releases/tag/1.0.0-beta.10"},
