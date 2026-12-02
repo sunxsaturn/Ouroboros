@@ -33,7 +33,5 @@ fi
 }
 install -D -o root -g root -m 0755 "$HELPER_SOURCE" /usr/libexec/ouroboros-sddm-settings
 install -D -o root -g root -m 0644 "$POLICY_SOURCE" /usr/share/polkit-1/actions/org.ouroboros.sddm.policy
-/usr/bin/python3 -m py_compile "$HELPER_SOURCE"
-rm -rf /usr/libexec/__pycache__
 echo "Installed the restricted Ouroboros SDDM helper and Polkit policy."
 echo "No SDDM config was changed and the SDDM service was not restarted."
