@@ -239,6 +239,23 @@ def _neutral_fallback_color(value: object) -> bool:
     return max(rgb) - min(rgb) <= 5 and 0.22 <= rgb[0] / 255 <= 0.96
 
 
+def _waybar_palette_matches(stylesheet: str, palette: dict[str, object]) -> bool:
+    """Compare Waybar's generated palette block, including derived contrast shades."""
+    begin = "/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */"
+    end = "/* END ARCH HYPRLAND WALLPAPER PALETTE */"
+    if stylesheet.count(begin) != 1 or stylesheet.count(end) != 1:
+        return False
+    start = stylesheet.index(begin) + len(begin)
+    finish = stylesheet.index(end)
+    if finish <= start:
+        return False
+    expected = waybar_settings._wallpaper_palette_css(
+        palette, str(palette.get("mode", "dark"))
+    )
+    if not expected:
+        return False
+    return stylesheet[start:finish].strip() == expected.strip()
+
 def _portal_accent_matches(accent: str, home: Path) -> bool:
     """Verify the selected user portal backend and its live standardized accent value."""
     data_home_value = os.environ.get("XDG_DATA_HOME")
@@ -434,7 +451,10 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
             data = _read_user_file(path, current_home)
             text = data.decode("utf-8", errors="replace") if data is not None else ""
             present = data is not None
-            matches = present and expected[name] in text
+            if name == "Waybar":
+                matches = present and _waybar_palette_matches(text, stored_palette)
+            else:
+                matches = present and expected[name] in text
             if name in optional and optional[name]:
                 consumers[name] = {"installed": False, "configured": present, "matches_accent": matches, "required": False}
             else:
