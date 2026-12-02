@@ -329,7 +329,7 @@ class ControlCenterApplication:
         header = Gtk.HeaderBar()
         title = Gtk.Label(label="Control Center")
         title.add_css_class("app-title")
-        shortcut_hint = Gtk.Label(label="Ctrl+1–6: switch pages  ·  Ctrl+R: refresh")
+        shortcut_hint = Gtk.Label(label="Ouroboros  ·  Ctrl+1–6: switch pages  ·  Ctrl+R: refresh")
         shortcut_hint.add_css_class("app-subtitle")
         title_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         title_area.append(title)
