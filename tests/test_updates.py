@@ -19,9 +19,31 @@ class UpdateChecksTests(unittest.TestCase):
     def tearDown(self): self.temp.cleanup()
     def test_version_comparison(self):
         self.assertEqual(updates.compare_versions("0.1.0-alpha.96","0.1.0-alpha.97"),1)
+        self.assertEqual(updates.compare_versions("0.1.0-alpha.110.5","1.0.0-beta.1"),1)
+        self.assertEqual(updates.compare_versions("1.0.0-beta.9","1.0.0-beta.10"),1)
+        self.assertEqual(updates.compare_versions("1.0.0-beta.10","1.0.0"),1)
+        self.assertEqual(updates.compare_versions("1.0.0-beta.10","1.0.0-beta.2"),-1)
         self.assertEqual(updates.compare_versions("0.1.0-alpha.96","0.1.0"),1)
         self.assertEqual(updates.compare_versions("0.2.0","0.1.9"),-1)
         self.assertIsNone(updates.compare_versions("unknown","0.1.0"))
+        self.assertIsNone(updates._version_parts("1.0.0-beta.01"))
+
+    def test_local_multi_part_alpha_version_is_supported(self):
+        value = "0.1.0-alpha.110.5"
+        (self.root/"VERSION").write_text(value + "\\n",encoding="utf-8")
+        self.assertEqual(updates._read_local_version(self.root),value)
+
+    def test_release_selection_uses_semver_not_publication_timestamp(self):
+        (self.root/"VERSION").write_text("1.0.0-beta.1\\n",encoding="utf-8")
+        release=[
+            {"tag_name":"1.0.0-beta.10","name":"Beta 10","body":"","published_at":"2026-11-30T00:00:00Z",
+             "html_url":"https://github.com/sunxsaturn/arch-hyprland-desktop/releases/tag/1.0.0-beta.10"},
+            {"tag_name":"1.0.0-beta.2","name":"Beta 2","body":"","published_at":"2026-12-01T00:00:00Z",
+             "html_url":"https://github.com/sunxsaturn/arch-hyprland-desktop/releases/tag/1.0.0-beta.2"},
+        ]
+        result=updates.check_project_release(self.root,opener=lambda *a,**k:FakeResponse(release))
+        self.assertEqual(result["latest_version"],"1.0.0-beta.10")
+        self.assertEqual(result["status"],"update_available")
     def test_project_release_update(self):
         release=[{"tag_name":"0.1.0-alpha.97","name":"Alpha 97","body":"Release notes","prerelease":True,
                   "published_at":"2026-12-01T03:00:00Z",
