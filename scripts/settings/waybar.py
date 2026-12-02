@@ -629,9 +629,22 @@ def _surface_style_css(surface_style: str, theme_mode: str) -> str:
         border = "rgba(255, 255, 255, 0.15)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.12)"
         radius = 4
     else:
-        surface = "rgba(255, 255, 255, 0.12)" if theme_mode == "dark" else "rgba(255, 255, 255, 0.82)"
-        border = "rgba(255, 255, 255, 0.20)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.13)"
+        # Translucent means the panel itself is translucent, not only its
+        # module pills. Use background-color with an explicit alpha channel:
+        # Waybar/GTK's opaque-region handling does not reliably honour a
+        # window-level CSS opacity property or a shorthand-only background.
+        panel = "rgba(12, 12, 12, 0.48)" if theme_mode == "dark" else "rgba(246, 246, 246, 0.62)"
+        panel_border = "rgba(255, 255, 255, 0.18)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.16)"
+        surface = "rgba(255, 255, 255, 0.16)" if theme_mode == "dark" else "rgba(255, 255, 255, 0.68)"
+        border = "rgba(255, 255, 255, 0.24)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.15)"
         radius = 14
+        return (
+            "\n/* Translucent neutral Waybar panel and module surfaces. */\n"
+            "window#waybar { background: transparent; "
+            f"background-color: {panel}; border-bottom-color: {panel_border}; }}\n"
+            f"{module_selectors} {{ background: {surface}; border-color: {border}; border-radius: {radius}px; }}\n"
+            f"#workspaces button, #custom-launcher {{ border-radius: {radius}px; }}\n"
+        )
     return (
         f"\n/* {surface_style.title()} neutral Waybar surfaces. */\n"
         f"{module_selectors} {{ background: {surface}; border-color: {border}; border-radius: {radius}px; }}\n"
