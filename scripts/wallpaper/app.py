@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GTK4 local Wallpaper folder, visual previews, rotation and dynamic palette."""
+"""Ouroboros GTK4 Wallpapers app with local previews and dynamic palette rotation."""
 from __future__ import annotations
 import re
 import sys
