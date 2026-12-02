@@ -12,6 +12,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from settings.audio import (  # noqa: E402
     AudioControlError,
     AudioDevice,
+    AudioHardwareDevice,
+    AudioProfile,
     list_devices,
     parse_wpctl_list,
     set_default_device,
@@ -23,6 +25,12 @@ from settings.audio import (  # noqa: E402
     load_device_aliases,
     set_device_alias,
     display_device_name,
+    parse_pipewire_audio_graph,
+    parse_wpctl_devices,
+    parse_wpctl_profiles,
+    list_hardware_devices,
+    set_device_profile,
+    load_preferred_audio_profiles,
 )
 
 
@@ -63,6 +71,141 @@ class AudioDeviceParserTests(unittest.TestCase):
     def test_parser_rejects_invalid_kind(self):
         with self.assertRaises(ValueError):
             parse_wpctl_list(SINKS, "monitor")
+
+
+class AudioHardwareProfileTests(unittest.TestCase):
+    DEVICE_LIST = (
+        "ID\\tNAME\\tTYPE\\n"
+        "47\\talsa_card.usb-XiiSound_H510-PRO\\taudio/device\\n"
+    )
+    PROFILES_ACTIVE = (
+        "Profiles for device 47 (H510-PRO Wireless headset):\\n"
+        "   0  Off [available]  prio=0\\n"
+        " * 1  Analog Stereo Output + Mono Input [unknown]  prio=6501\\n"
+        "   2  Analog Stereo Output [unknown]  prio=6500\\n"
+    )
+    PROFILES_OFF = (
+        "Profiles for device 47 (H510-PRO Wireless headset):\\n"
+        " * 0  Off [available]  prio=0\\n"
+        "   1  Analog Stereo Output + Mono Input [unknown]  prio=6501\\n"
+        "   2  Analog Stereo Output [unknown]  prio=6500\\n"
+    )
+    GRAPH = json.dumps([
+        {
+            "id": 47,
+            "type": "PipeWire:Interface:Device",
+            "info": {"props": {
+                "device.name": "alsa_card.usb-XiiSound_H510-PRO",
+                "device.description": "H510-PRO Wireless headset",
+            }},
+        },
+        {
+            "id": 56,
+            "type": "PipeWire:Interface:Node",
+            "info": {"props": {
+                "media.class": "Audio/Sink",
+                "node.name": "alsa_output.usb-XiiSound_H510-PRO.analog-stereo",
+                "node.description": "H510-PRO Wireless headset Analog Stereo",
+                "device.id": "47",
+            }},
+        },
+        {
+            "id": 57,
+            "type": "PipeWire:Interface:Node",
+            "info": {"props": {
+                "media.class": "Audio/Source",
+                "node.name": "alsa_input.usb-XiiSound_H510-PRO.mono",
+                "node.description": "H510-PRO Wireless headset Mono",
+                "device.id": 47,
+            }},
+        },
+    ])
+
+    def test_wpctl_device_and_profile_parsers_recognize_off_and_unknown(self):
+        devices = parse_wpctl_devices(self.DEVICE_LIST)
+        profiles = parse_wpctl_profiles(self.PROFILES_ACTIVE)
+        self.assertEqual(devices, [(47, "alsa_card.usb-XiiSound_H510-PRO")])
+        self.assertEqual(profiles[1].index, 1)
+        self.assertEqual(profiles[1].availability, "unknown")
+        self.assertTrue(profiles[1].is_active)
+        self.assertEqual(profiles[0].index, 0)
+        self.assertEqual(profiles[0].name, "Off")
+
+    def test_pipewire_labels_match_qpwgraph_description_and_app_prefix_rules(self):
+        hardware, nodes, by_device = parse_pipewire_audio_graph(self.GRAPH)
+        self.assertEqual(hardware[47][1], "H510-PRO Wireless headset")
+        self.assertEqual(
+            nodes["alsa_output.usb-XiiSound_H510-PRO.analog-stereo"][0],
+            "H510-PRO Wireless headset Analog Stereo",
+        )
+        self.assertEqual(
+            by_device[47],
+            ("H510-PRO Wireless headset Analog Stereo", "H510-PRO Wireless headset Mono"),
+        )
+
+    def test_hardware_listing_groups_qpwgraph_endpoints_under_one_profiled_card(self):
+        def runner(argv, **kwargs):
+            if argv[:4] == ["wpctl", "list", "audio", "devices"]:
+                output = self.DEVICE_LIST
+            elif argv == ["pw-dump"]:
+                output = self.GRAPH
+            elif argv == ["wpctl", "get-profile", "47"]:
+                output = self.PROFILES_ACTIVE
+            else:
+                raise AssertionError(f"Unexpected command: {argv}")
+            return subprocess.CompletedProcess(argv, 0, stdout=output, stderr="")
+
+        devices = list_hardware_devices(runner=runner)
+        self.assertEqual(len(devices), 1)
+        self.assertEqual(devices[0].display_name, (
+            "H510-PRO Wireless headset Analog Stereo · H510-PRO Wireless headset Mono"
+        ))
+        self.assertTrue(devices[0].is_enabled)
+
+    def test_disabling_a_card_remembers_profile_and_confirms_off(self):
+        calls = []
+        current_off = False
+
+        def runner(argv, **kwargs):
+            nonlocal current_off
+            calls.append(argv)
+            if argv[:4] == ["wpctl", "list", "audio", "devices"]:
+                output = self.DEVICE_LIST
+            elif argv == ["wpctl", "get-profile", "47"]:
+                output = self.PROFILES_OFF if current_off else self.PROFILES_ACTIVE
+            elif argv == ["wpctl", "set-profile", "47", "0"]:
+                current_off = True
+                output = ""
+            else:
+                raise AssertionError(f"Unexpected command: {argv}")
+            return subprocess.CompletedProcess(argv, 0, stdout=output, stderr="")
+
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            with patch("settings.audio.Path.home", return_value=home), patch.dict(
+                os.environ, {"XDG_CONFIG_HOME": str(home / ".config")}
+            ):
+                set_device_profile(
+                    47, 0, expected_name="alsa_card.usb-XiiSound_H510-PRO", runner=runner
+                )
+                self.assertEqual(
+                    load_preferred_audio_profiles()["alsa_card.usb-XiiSound_H510-PRO"], 1
+                )
+                saved = home / ".config/arch-hyprland-desktop/audio-device-profiles.json"
+                self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
+        self.assertIn(["wpctl", "set-profile", "47", "0"], calls)
+
+    def test_stale_device_identity_and_unavailable_profile_are_rejected(self):
+        calls = []
+
+        def runner(argv, **kwargs):
+            calls.append(argv)
+            output = self.DEVICE_LIST if argv[:4] == ["wpctl", "list", "audio", "devices"] else self.PROFILES_ACTIVE
+            return subprocess.CompletedProcess(argv, 0, stdout=output, stderr="")
+
+        with self.assertRaises(AudioControlError):
+            set_device_profile(47, 0, expected_name="different-card", runner=runner)
+        self.assertFalse(any(call[:2] == ["wpctl", "set-profile"] for call in calls))
 
 
 class AudioDeviceSwitchTests(unittest.TestCase):
@@ -150,9 +293,15 @@ class AudioDeviceSwitchTests(unittest.TestCase):
         set_default.assert_called_once_with("output", 61, runner=subprocess.run)
         self.assertIn("Default output changed to DisplayPort Audio", result)
 
-    def test_run_menu_displays_saved_friendly_names_but_only_switches_device(self):
-        outputs = [AudioDevice(52, "alsa_output.usb-Logitech_H510.analog-stereo", "output", True)]
-        inputs = [AudioDevice(53, "alsa_input.usb-Logitech_H510.mono-fallback", "input", True)]
+    def test_run_menu_uses_qpwgraph_names_instead_of_saved_friendly_aliases(self):
+        outputs = [AudioDevice(
+            52, "alsa_output.usb-Logitech_H510.analog-stereo", "output", True,
+            "H510-PRO Wireless headset Analog Stereo",
+        )]
+        inputs = [AudioDevice(
+            53, "alsa_input.usb-Logitech_H510.mono-fallback", "input", True,
+            "H510-PRO Wireless headset Mono",
+        )]
         aliases = {"output": {outputs[0].name: "Desk Speakers"}, "input": {inputs[0].name: "Studio Mic"}}
         with patch("settings.audio.list_devices", side_effect=[outputs, inputs, outputs]), patch(
             "settings.audio.load_device_aliases", return_value=aliases
@@ -161,24 +310,28 @@ class AudioDeviceSwitchTests(unittest.TestCase):
         ):
             run_menu()
         labels = [label for label, _device_id in dropdown.call_args.args[0]]
-        self.assertTrue(any("Desk Speakers" in label for label in labels))
-        self.assertTrue(any("Studio Mic" in label for label in labels))
+        self.assertTrue(any("H510-PRO Wireless headset Analog Stereo" in label for label in labels))
+        self.assertTrue(any("H510-PRO Wireless headset Mono" in label for label in labels))
+        self.assertFalse(any("Desk Speakers" in label or "Studio Mic" in label for label in labels))
         self.assertFalse(any(label.startswith("RENAME") for label in labels))
 
     def test_aliases_persist_with_private_permissions_and_use_stable_device_names(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary)
-            device = AudioDevice(52, "alsa_output.usb-Logitech_H510.analog-stereo", "output", True)
+            device = AudioDevice(
+                52, "alsa_output.usb-Logitech_H510.analog-stereo", "output", True,
+                "H510-PRO Wireless headset Analog Stereo",
+            )
             with patch("settings.audio.Path.home", return_value=home), patch.dict(
                 os.environ, {"XDG_CONFIG_HOME": str(home / ".config")}
             ):
                 set_device_alias(device, "Desk Speakers")
-                self.assertEqual(display_device_name(device), "Desk Speakers")
+                self.assertEqual(display_device_name(device), "H510-PRO Wireless headset Analog Stereo")
                 self.assertEqual(load_device_aliases()["output"][device.name], "Desk Speakers")
                 saved = home / ".config/arch-hyprland-desktop/audio-device-aliases.json"
                 self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
                 set_device_alias(device, None)
-                self.assertEqual(display_device_name(device), device.name)
+                self.assertEqual(display_device_name(device), "H510-PRO Wireless headset Analog Stereo")
 
     def test_alias_storage_rejects_symlinked_config_path(self):
         with tempfile.TemporaryDirectory() as temporary:
