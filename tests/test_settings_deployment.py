@@ -10,49 +10,50 @@ DEPLOY = ROOT / "scripts" / "install" / "deploy-settings.py"
 
 
 class SettingsDeploymentTests(unittest.TestCase):
-    def test_dbus_activation_catalog_reload_uses_session_bus(self):
+    def test_accent_backend_starts_as_a_supervised_user_service(self):
         import importlib.util
         from unittest.mock import patch
 
-        spec = importlib.util.spec_from_file_location("deploy_settings_dbus", DEPLOY)
+        spec = importlib.util.spec_from_file_location("deploy_settings_backend", DEPLOY)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         completed = subprocess.CompletedProcess(
-            args=["busctl"], returncode=0, stdout="", stderr=""
+            args=["systemctl"], returncode=0, stdout="", stderr=""
         )
         environment = {
             "HOME": "/tmp/test-home",
-            "XDG_DATA_HOME": "/tmp/test-home/.local/share",
             "XDG_RUNTIME_DIR": "/tmp/test-runtime",
             "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/test-bus",
         }
-        with patch.object(module.shutil, "which", return_value="/usr/bin/busctl"), \
+        with patch.object(module.shutil, "which", return_value="/usr/bin/systemctl"), \
              patch.dict(os.environ, environment), \
              patch.object(module.subprocess, "run", return_value=completed) as run:
-            self.assertTrue(module.reload_dbus_activation_catalog())
+            self.assertTrue(module.activate_accent_backend())
 
+        commands = [call.args[0] for call in run.call_args_list]
         self.assertEqual(
-            run.call_args.args[0],
+            commands,
             [
-                "/usr/bin/busctl", "--user", "call",
-                "org.freedesktop.DBus",
-                "/org/freedesktop/DBus",
-                "org.freedesktop.DBus",
-                "ReloadConfig",
+                ["/usr/bin/systemctl", "--user", "daemon-reload"],
+                ["/usr/bin/systemctl", "--user", "enable", "arch-hyprland-accent-portal.service"],
+                ["/usr/bin/systemctl", "--user", "restart", "arch-hyprland-accent-portal.service"],
             ],
         )
-        self.assertEqual(run.call_args.kwargs["timeout"], 8)
-        self.assertFalse(run.call_args.kwargs["shell"])
+        self.assertTrue(all(call.kwargs["timeout"] == 22 for call in run.call_args_list))
+        self.assertTrue(all(call.kwargs["env"]["DBUS_SESSION_BUS_ADDRESS"] == environment["DBUS_SESSION_BUS_ADDRESS"] for call in run.call_args_list))
 
-    def test_dbus_activation_catalog_reload_fails_closed_without_busctl(self):
+    def test_accent_backend_activation_fails_closed_without_systemd_session(self):
         import importlib.util
         from unittest.mock import patch
 
-        spec = importlib.util.spec_from_file_location("deploy_settings_no_busctl", DEPLOY)
+        spec = importlib.util.spec_from_file_location("deploy_settings_no_systemd", DEPLOY)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         with patch.object(module.shutil, "which", return_value=None):
-            self.assertFalse(module.reload_dbus_activation_catalog())
+            self.assertFalse(module.activate_accent_backend())
+        with patch.object(module.shutil, "which", return_value="/usr/bin/systemctl"), \
+             patch.dict(os.environ, {"XDG_RUNTIME_DIR": ""}):
+            self.assertFalse(module.activate_accent_backend())
 
     def test_dry_run_does_not_create_user_files(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -130,7 +131,7 @@ class SettingsDeploymentTests(unittest.TestCase):
                 "XDG_CONFIG_HOME": str(home / ".config"),
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_DATA_DIRS": "/opt/test/share:/usr/local/share:/usr/share",
-            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar") as reload, patch.object(module, "reload_dbus_activation_catalog", return_value=True) as dbus_reload, patch.object(module, "reload_desktop_portal", return_value=False) as portal_reload:
+            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar") as reload, patch.object(module, "activate_accent_backend", return_value=True) as backend_start, patch.object(module, "reload_desktop_portal", return_value=False) as portal_reload:
                 result = module.deploy(ROOT, home, settings_only=True)
 
             self.assertTrue((result["release"] / "scripts/settings/app.py").is_file())
@@ -139,7 +140,15 @@ class SettingsDeploymentTests(unittest.TestCase):
             descriptor = home / ".local/share/xdg-desktop-portal/portals/archhyprland.portal"
             service = home / ".local/share/dbus-1/services/org.freedesktop.impl.portal.desktop.archhyprland.service"
             self.assertIn("org.freedesktop.impl.portal.Settings", descriptor.read_text(encoding="utf-8"))
-            self.assertIn("accent_portal.py", service.read_text(encoding="utf-8"))
+            service_text = service.read_text(encoding="utf-8")
+            self.assertIn("accent_portal.py", service_text)
+            self.assertIn("SystemdService=arch-hyprland-accent-portal.service", service_text)
+            backend_unit = systemd / "arch-hyprland-accent-portal.service"
+            backend_unit_text = backend_unit.read_text(encoding="utf-8")
+            self.assertIn("Type=dbus", backend_unit_text)
+            self.assertIn("BusName=org.freedesktop.impl.portal.desktop.archhyprland", backend_unit_text)
+            self.assertIn("Restart=on-failure", backend_unit_text)
+            self.assertIn("WantedBy=default.target", backend_unit_text)
             dropin = home / ".config/systemd/user/xdg-desktop-portal.service.d/20-arch-hyprland-accent.conf"
             dropin_text = dropin.read_text(encoding="utf-8")
             self.assertIn("XDG_DATA_DIRS=", dropin_text)
@@ -150,7 +159,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             portal_backups = list(portal_config.parent.glob("hyprland-portals.conf.backup.*"))
             self.assertEqual(len(portal_backups), 1)
             self.assertTrue(portal_reload.called)
-            self.assertTrue(dbus_reload.called)
+            self.assertTrue(backend_start.called)
             settings_backups = list(applications.glob("org.archhyprland.Settings.desktop.backup.*"))
             self.assertEqual(len(settings_backups), 1)
             self.assertEqual(settings_backups[0].read_text(encoding="utf-8"), "old Settings launcher\n")
@@ -179,7 +188,7 @@ class SettingsDeploymentTests(unittest.TestCase):
                 "XDG_CONFIG_HOME": str(home / ".config"),
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_DATA_DIRS": "/opt/test/share:/usr/local/share:/usr/share",
-            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar"), patch.object(module, "reload_dbus_activation_catalog", return_value=True), patch.object(module, "reload_desktop_portal"):
+            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar"), patch.object(module, "activate_accent_backend", return_value=True), patch.object(module, "reload_desktop_portal"):
                 module.deploy(ROOT, home)
 
             config_data = json.loads((waybar / "config.jsonc").read_text(encoding="utf-8"))
