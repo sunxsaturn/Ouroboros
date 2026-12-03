@@ -95,3 +95,14 @@ Record each result and date in the physical acceptance evidence. A failed launch
 
 - The owner confirmed that REAPER is successfully recording audio on the physical workstation and explicitly accepted this runtime step as complete.
 - This closes the owner-accepted REAPER runtime gate. Playback was not separately reported and is therefore not claimed as an independently verified test.
+
+## Final owner-operated runtime acceptance — 2026-12-03
+
+The owner completed the remaining M1 application runtime checks on the physical workstation and confirmed that **all installed applications work correctly**.
+
+- Hyprshot: active-monitor, active-window and region shortcuts work; screenshots save correctly.
+- REAPER: recording and playback both work through the selected audio output.
+- Spotify: audio playback works.
+- The owner explicitly confirmed the complete installed application set is working. This closes the outstanding application runtime checks recorded in the earlier historical sections above.
+
+**M1/M1.1 owner runtime acceptance: PASS.** This is owner-reported live runtime evidence, separate from package/source CI and the historical clean-install package record.
