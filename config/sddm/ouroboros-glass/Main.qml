@@ -128,7 +128,7 @@ Item {
                 hoverColor: "#aebbd0"
                 menuColor: "#171b24"
                 textColor: "#f4f5f7"
-                arrowColor: "#f4f5f7"
+                arrowColor: "#38ffffff"
                 arrowIcon: Qt.resolvedUrl("arrow-down.svg")
                 font.pixelSize: 14
             }
