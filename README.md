@@ -22,7 +22,7 @@ curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.s
 
 See the [complete installation guide](docs/installation.md) for the full stage list, first-session setup and safety boundaries.
 
-After installation, open **Wallpapers** and select the personal local image folder to use for rotation; the installer intentionally does not guess a folder or mount a data disk. The optional read-only `python scripts/ci/host_m1_complete_acceptance.py` command is for package/source acceptance evidence, not an installation step. See [M1/M1.1 acceptance](docs/qa/m1-complete-install-acceptance.md) and the [clean-reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md). The project installer does not partition or format disks, and `/mnt/storage` remains out of scope.
+After installation, open **Wallpapers** and select the local image folder to use for rotation. Eligible data filesystems attached during installation are discovered automatically and mounted persistently below `/mnt`. The optional read-only `python scripts/ci/host_m1_complete_acceptance.py` command is for package/source acceptance evidence, not an installation step. See [M1/M1.1 acceptance](docs/qa/m1-complete-install-acceptance.md) and the [clean-reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md). The project installer does not partition or format disks, and `/mnt/storage` remains out of scope.
 
 ## Application delivery policy
 
