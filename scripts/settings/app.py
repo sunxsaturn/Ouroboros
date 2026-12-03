@@ -157,6 +157,7 @@ class SettingsApplication:
         self.hyprland_monitor_dropdown = None
         self.hyprland_monitor_mode_dropdown = None
         self.hyprland_monitor_scale = None
+        self.hyprland_monitor_scale_values = []
         self.hyprland_monitor_position = None
         self.hyprland_monitor_status = None
         self.hyprland_input_controls = {}
@@ -1453,8 +1454,7 @@ class SettingsApplication:
         card.append(top)
         grid = Gtk.Grid(column_spacing=14, row_spacing=10)
         self.hyprland_monitor_mode_dropdown = Gtk.DropDown.new_from_strings(["Detecting modes…"])
-        self.hyprland_monitor_scale = Gtk.SpinButton.new_with_range(0.50, 3.00, 0.05)
-        self.hyprland_monitor_scale.set_digits(2)
+        self.hyprland_monitor_scale = Gtk.DropDown.new_from_strings(["Select a mode first"])
         self.hyprland_monitor_position = Gtk.DropDown.new_from_strings([
             "Automatic", "Place to the right", "Place to the left"
         ])
@@ -1467,8 +1467,8 @@ class SettingsApplication:
         )
         card.append(self.hyprland_monitor_status)
         self.hyprland_monitor_dropdown.connect("notify::selected", self._on_hyprland_monitor_selected)
-        self.hyprland_monitor_mode_dropdown.connect("notify::selected", self.apply_hyprland_monitor)
-        self.hyprland_monitor_scale.connect("value-changed", self.apply_hyprland_monitor)
+        self.hyprland_monitor_mode_dropdown.connect("notify::selected", self._on_hyprland_monitor_mode_selected)
+        self.hyprland_monitor_scale.connect("notify::selected", self.apply_hyprland_monitor)
         self.hyprland_monitor_position.connect("notify::selected", self.apply_hyprland_monitor)
         self.refresh_hyprland_monitors()
         return card
@@ -1530,6 +1530,8 @@ class SettingsApplication:
                 self.hyprland_monitor_dropdown.set_model(self.Gtk.StringList.new(["No connected displays"]))
                 self.hyprland_monitor_dropdown.set_selected(0)
                 self.hyprland_monitor_mode_dropdown.set_model(self.Gtk.StringList.new(["No available modes"]))
+                self.hyprland_monitor_scale_values = []
+                self.hyprland_monitor_scale.set_model(self.Gtk.StringList.new(["No compatible scales"]))
                 for control in (self.hyprland_monitor_mode_dropdown, self.hyprland_monitor_scale, self.hyprland_monitor_position):
                     control.set_sensitive(False)
                 self.hyprland_monitor_status.set_text("No connected displays were reported by Hyprland.")
@@ -1572,13 +1574,54 @@ class SettingsApplication:
             modes = monitor["available_modes"]
             self.hyprland_monitor_mode_dropdown.set_model(self.Gtk.StringList.new(modes))
             self.hyprland_monitor_mode_dropdown.set_selected(modes.index(mode) if mode in modes else 0)
-            self.hyprland_monitor_scale.set_value(float(scale))
+            selected_mode = self.hyprland_monitor_mode_dropdown.get_selected()
+            self._set_hyprland_monitor_scale_options(modes[selected_mode], float(scale))
             self.hyprland_monitor_position.set_selected({"auto": 0, "auto-right": 1, "auto-left": 2}[position])
             self.hyprland_monitor_status.set_text(
                 f"{monitor['output']}: {len(modes)} available modes. Changes are persistent and apply immediately."
             )
         finally:
             self._syncing_controls = False
+
+    def _set_hyprland_monitor_scale_options(self, mode, preferred_scale):
+        values = hyprland.available_monitor_scales(mode)
+        if not values:
+            raise hyprland.HyprlandSettingsError("No compatible display scale is available.")
+        self.hyprland_monitor_scale_values = values
+        labels = [f"{value:.2f}" for value in values]
+        self.hyprland_monitor_scale.set_model(self.Gtk.StringList.new(labels))
+        index = next(
+            (i for i, value in enumerate(values) if abs(value - preferred_scale) < 1e-7),
+            next((i for i, value in enumerate(values) if abs(value - 1.0) < 1e-7), 0),
+        )
+        self.hyprland_monitor_scale.set_selected(index)
+
+    def _on_hyprland_monitor_mode_selected(self, *_args):
+        if self._syncing_controls:
+            return
+        monitor = self._selected_hyprland_monitor()
+        if monitor is None:
+            return
+        modes = monitor["available_modes"]
+        mode_index = self.hyprland_monitor_mode_dropdown.get_selected()
+        if mode_index >= len(modes):
+            return
+        scale_index = self.hyprland_monitor_scale.get_selected()
+        preferred = (
+            self.hyprland_monitor_scale_values[scale_index]
+            if scale_index < len(self.hyprland_monitor_scale_values)
+            else float(monitor["scale"])
+        )
+        was_syncing = self._syncing_controls
+        self._syncing_controls = True
+        try:
+            self._set_hyprland_monitor_scale_options(modes[mode_index], preferred)
+        except hyprland.HyprlandSettingsError as exc:
+            self.hyprland_monitor_status.set_text(str(exc))
+            return
+        finally:
+            self._syncing_controls = was_syncing
+        self.apply_hyprland_monitor()
 
     def apply_hyprland_monitor(self, *_args):
         if self._syncing_controls:
@@ -1592,11 +1635,15 @@ class SettingsApplication:
         if mode_index >= len(modes) or position_index not in (0, 1, 2):
             self.hyprland_monitor_status.set_text("Choose a valid display mode and position.")
             return
+        scale_index = self.hyprland_monitor_scale.get_selected()
+        if scale_index >= len(self.hyprland_monitor_scale_values):
+            self.hyprland_monitor_status.set_text("Choose a compatible display scale.")
+            return
         profile = {
             "output": monitor["output"],
             "mode": modes[mode_index],
             "position": ("auto", "auto-right", "auto-left")[position_index],
-            "scale": round(self.hyprland_monitor_scale.get_value(), 2),
+            "scale": self.hyprland_monitor_scale_values[scale_index],
         }
         try:
             profiles = [

@@ -51,6 +51,23 @@ def normalize_monitor_mode(value: object) -> str:
     return f"{width}x{height}@{refresh_text}"
 
 
+def available_monitor_scales(mode: object) -> list[float]:
+    normalized = normalize_monitor_mode(mode)
+    match = re.fullmatch(r"([0-9]+)x([0-9]+)@[0-9]+(?:\.[0-9]+)?", normalized)
+    if match is None:
+        raise HyprlandSettingsError("The selected display mode has an invalid resolution.")
+    width, height = int(match.group(1)), int(match.group(2))
+    scales = []
+    for step in range(51):
+        scale = round(0.5 + step * 0.05, 2)
+        logical_width, logical_height = width / scale, height / scale
+        if math.isclose(logical_width, round(logical_width), rel_tol=0.0, abs_tol=1e-7) and math.isclose(
+            logical_height, round(logical_height), rel_tol=0.0, abs_tol=1e-7
+        ):
+            scales.append(scale)
+    return scales
+
+
 def normalize_monitor_profiles(value: object) -> list[dict[str, object]]:
     if not isinstance(value, list) or len(value) > 16:
         raise HyprlandSettingsError("Display profiles must be a list containing at most 16 outputs.")
@@ -78,16 +95,9 @@ def normalize_monitor_profiles(value: object) -> list[dict[str, object]]:
         step = round((scale - 0.5) / 0.05)
         if not math.isclose(scale, 0.5 + step * 0.05, rel_tol=0.0, abs_tol=1e-7):
             raise HyprlandSettingsError("Display scale must use 0.05 increments.")
-        resolution = re.fullmatch(r"([0-9]+)x([0-9]+)@[0-9]+(?:\\.[0-9]+)?", mode)
-        if resolution is None:
-            raise HyprlandSettingsError("The selected display mode has an invalid resolution.")
-        width, height = int(resolution.group(1)), int(resolution.group(2))
-        logical_width, logical_height = width / scale, height / scale
-        if not math.isclose(logical_width, round(logical_width), rel_tol=0.0, abs_tol=1e-7) or not math.isclose(
-            logical_height, round(logical_height), rel_tol=0.0, abs_tol=1e-7
-        ):
+        if scale not in available_monitor_scales(mode):
             raise HyprlandSettingsError(
-                f"Scale {scale:.2f} does not divide {width}×{height} into whole logical pixels."
+                f"Scale {scale:.2f} does not divide the selected display resolution into whole logical pixels."
             )
         result.append({"output": output, "mode": mode, "position": position, "scale": round(scale, 2)})
     return result

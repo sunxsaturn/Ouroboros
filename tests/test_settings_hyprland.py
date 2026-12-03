@@ -247,6 +247,14 @@ class HyprlandStudioTests(unittest.TestCase):
         self.assertEqual(migrated["monitors"], [])
         self.assertEqual(migrated["input"]["accel_profile"], "adaptive")
 
+    def test_monitor_scale_choices_only_include_whole_logical_pixel_dimensions(self):
+        valid = hyprland.available_monitor_scales("1920x1080@60")
+        self.assertIn(1.0, valid)
+        self.assertIn(1.25, valid)
+        self.assertIn(1.5, valid)
+        self.assertNotIn(1.4, valid)
+        self.assertEqual(valid, sorted(set(valid)))
+
     def test_monitor_mode_and_profiles_are_strictly_bounded(self):
         self.assertEqual(hyprland.normalize_monitor_mode("2560x1440@155.00Hz"), "2560x1440@155")
         valid = [{"output": "DP-2", "mode": "2560x1440@155", "position": "auto", "scale": 1.0}]
