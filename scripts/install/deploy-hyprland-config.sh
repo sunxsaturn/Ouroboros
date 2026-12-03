@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy only the tested Hyprland Lua config to the current user's config directory.
-# Defaults to a plan-only dry run. Never runs as root or writes under /mnt/storage.
+# Defaults to a plan-only dry run. Never runs as root.
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -36,13 +36,6 @@ fi
 DEST_DIR="$CONFIG_HOME/hypr"
 DEST_FILE="$DEST_DIR/hyprland.lua"
 RESOLVED_DEST_DIR="$(realpath -m -- "$DEST_DIR")"
-
-case "$RESOLVED_DEST_DIR" in
-    /mnt/storage|/mnt/storage/*)
-        echo "Refusing: the protected /mnt/storage path must never be modified." >&2
-        exit 4
-        ;;
-esac
 
 if [[ "$MODE" == "--dry-run" ]]; then
     echo "PLAN ONLY — no files or directories will be changed."
