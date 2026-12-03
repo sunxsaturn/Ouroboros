@@ -171,7 +171,7 @@ def _launch(
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             close_fds=True, start_new_session=True, shell=False,
         )
-    except OSError:
+    except (OSError, subprocess.SubprocessError):
         return False
     return True
 
@@ -204,10 +204,15 @@ def run_startup(
     if not _run_optional(["systemctl", "--user", "start", "arch-hyprland-accent-portal.service"], runner):
         reports.append("WARNING: wallpaper accent portal could not be started.")
 
-    reports.append(_prepare_wallpaper(
-        current_home, directories=wallpaper_directories,
-        wait_seconds=wallpaper_wait_seconds, sleep=sleep, monotonic=monotonic,
-    ))
+    try:
+        reports.append(_prepare_wallpaper(
+            current_home, directories=wallpaper_directories,
+            wait_seconds=wallpaper_wait_seconds, sleep=sleep, monotonic=monotonic,
+        ))
+    except (OSError, ValueError, engine.WallpaperError, subprocess.SubprocessError) as exc:
+        # Wallpaper is optional for a usable session. A daemon/SSD failure must
+        # never prevent the panel, launcher or other session applications.
+        reports.append(f"ERROR: wallpaper setup failed; continuing without changing the desktop startup: {exc}")
 
     try:
         state = appearance.ensure_default_mode(root=root)
