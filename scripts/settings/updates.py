@@ -155,12 +155,12 @@ def check_updates(project_root: Path,runner: Callable=subprocess.run,opener: Cal
     report["flatpak"]=check_flatpak_updates(runner)
     return report
 
-def main():
+def main(argv=None):
     import argparse
     parser=argparse.ArgumentParser(description="Read-only project, Arch and Flathub update checks.")
     parser.add_argument("--json",action="store_true")
     parser.add_argument("--indicator",action="store_true",help="print a compact icon-only Waybar update indicator")
-    args=parser.parse_args()
+    args=parser.parse_args(argv)
     report=check_updates(Path(__file__).resolve().parents[2])
     if args.indicator:
         sources = (report["project"], report["arch"], report["flatpak"])
