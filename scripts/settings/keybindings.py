@@ -463,23 +463,6 @@ def filter_keybindings(
         if needle in " ".join((item.shortcut, item.action, item.category)).casefold()
     )
 
-        )
-        for direction in ("left", "right", "up", "down")
-    )
-    for line in source[legacy_start:legacy_end].splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("--") or stripped in allowed_lines:
-            continue
-        if any(pattern.fullmatch(stripped) for pattern in focus_patterns):
-            continue
-        raise KeybindingError(
-            "Custom executable code exists inside the legacy shortcut section; move it outside that section before editing."
-        )
-
-    modifier = modifier_match.group(1)
-    return {item.binding_id: item.shortcut.replace("SUPER", modifier) for item in SPECS}
-
-
 def _command_labels(source: str) -> dict[str, str]:
     values: dict[str, str] = {}
     for variable in ("terminal", "fileManager", "menu"):
