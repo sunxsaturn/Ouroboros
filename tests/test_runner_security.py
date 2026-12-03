@@ -29,6 +29,8 @@ class SelfHostedRunnerSecurityTests(unittest.TestCase):
         self.assertIn("systemctl --user enable --now", script)
         self.assertIn('GH_CONFIG_DIR="$STAGING/gh-auth"', script)
         self.assertIn('rm -rf -- "$GH_CONFIG_DIR"', script)
+        self.assertIn('ldd "$STAGING/bin/Runner.Listener"', script)
+        self.assertIn("stat -c '%a'", script)
         self.assertNotIn("sudo systemctl", script)
         self.assertNotIn("sudo ./run.sh", script)
 
