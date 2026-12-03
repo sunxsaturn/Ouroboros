@@ -55,14 +55,14 @@ def validate() -> list[str]:
     if config.get("storage", {}).get("manifest") != "manifests/storage-mounts.local.tsv":
         raise ValueError("storage manifest must use the ignored machine-local allowlist")
     display = config.get("display", {})
-    if display.get("mode_policy") != "fixed-reference-target":
-        raise ValueError("display mode policy must describe the fixed reference workstation target")
-    if display.get("connector_policy") != "fixed-reference-output":
-        raise ValueError("display connector policy must describe the fixed reference output")
-    if display.get("output") != "DP-2":
-        raise ValueError("display output must match the reference workstation")
-    if (display.get("width"), display.get("height"), display.get("refresh_rate_hz")) != (2560, 1440, 155):
-        raise ValueError("display mode must match the 2560x1440@155 reference target")
+    if display.get("mode_policy") != "highest-resolution-then-highest-refresh-at-that-resolution":
+        raise ValueError("display mode policy must select the highest resolution, then refresh at that resolution")
+    if display.get("selection_timing") != "hyprland-start-after-mode-enumeration":
+        raise ValueError("display selection must wait until Hyprland has enumerated connected outputs")
+    if display.get("connector_policy") != "runtime-detected":
+        raise ValueError("display connectors must be detected at runtime, not hardcoded")
+    if display.get("fallback_mode") != "preferred":
+        raise ValueError("display startup must retain the safe preferred-mode fallback")
     if config.get("keyboard", {}).get("layout") != "us" or config.get("keyboard", {}).get("variant") != "intl":
         raise ValueError("keyboard baseline must remain us(intl)")
     if config.get("session", {}).get("automatic_screen_off") is not False:
