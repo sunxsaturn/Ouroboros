@@ -155,9 +155,15 @@ def _prepare_wallpaper(
                 engine.set_rotation_active(True, home)
                 return "The saved image was unavailable; a replacement was applied and rotation resumed."
             return "The saved wallpaper image is unavailable; the selected library remains paused."
-        if preferences["folder"] and (preferences["active"] or recover_paused_rotation):
+        if preferences["folder"] and (
+            preferences["active"]
+            or recover_paused_rotation
+            or (not preferences["current"] and not preferences["last_error"])
+        ):
+            # A previous first-login attempt may have saved the folder before
+            # awww failed to apply its first image. Retry that incomplete setup.
             engine.set_rotation_active(True, home)
-            return "Resumed the saved wallpaper library and its rotation."
+            return "Resumed or completed setup of the saved wallpaper library."
         return "No active wallpaper was selected; saved preferences were preserved."
     except (OSError, ValueError, engine.WallpaperError) as exc:
         return f"Wallpaper setup needs attention: {exc}"
