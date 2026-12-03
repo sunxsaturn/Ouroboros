@@ -1,0 +1,62 @@
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PHYSICAL_WORKFLOW = ROOT / ".github" / "workflows" / "physical-ci.yml"
+RUNNER_SETUP = ROOT / "scripts" / "runner" / "setup-arch-runner.sh"
+RUNTIME_ACCEPTANCE = ROOT / "scripts" / "ci" / "host_runtime_acceptance.py"
+
+
+class SelfHostedRunnerSecurityTests(unittest.TestCase):
+    def test_physical_runner_never_receives_pull_request_workflows(self):
+        workflow = PHYSICAL_WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("branches: [main]", workflow)
+        self.assertNotIn("pull_request:", workflow)
+        self.assertIn("if: github.ref == 'refs/heads/main'", workflow)
+        self.assertIn("arch-desktop", workflow)
+        self.assertIn("persist-credentials: false", workflow)
+        self.assertIn("contents: read", workflow)
+
+    def test_runner_setup_is_unprivileged_and_verifies_official_archive(self):
+        script = RUNNER_SETUP.read_text(encoding="utf-8")
+        self.assertIn('[[ $EUID -ne 0 ]]', script)
+        self.assertIn("sha256sum --check --status", script)
+        self.assertIn("actions/runners/registration-token", script)
+        self.assertIn("UMask=0077", script)
+        self.assertIn("NoNewPrivileges=yes", script)
+        self.assertIn("CapabilityBoundingSet=", script)
+        self.assertIn("RestrictSUIDSGID=yes", script)
+        self.assertIn("LockPersonality=yes", script)
+        self.assertIn("RestrictRealtime=yes", script)
+        self.assertIn("RestrictNamespaces=yes", script)
+        self.assertIn("SystemCallArchitectures=native", script)
+        self.assertIn('systemd-analyze --user verify "$SERVICE_FILE"', script)
+        self.assertIn('mv -f -- "$SERVICE_TMP" "$SERVICE_FILE"', script)
+        self.assertIn("WantedBy=graphical-session.target", script)
+        self.assertIn("systemctl --user is-active --quiet graphical-session.target", script)
+        self.assertIn("systemctl --user is-active --quiet ouroboros-github-runner.service", script)
+        self.assertIn("systemctl --user enable --now", script)
+        self.assertIn('GH_CONFIG_DIR="$STAGING/gh-auth"', script)
+        self.assertIn('rm -rf -- "$GH_CONFIG_DIR"', script)
+        self.assertIn('ldd "$STAGING/bin/Runner.Listener"', script)
+        self.assertIn("stat -c '%a'", script)
+        self.assertNotIn("sudo systemctl", script)
+        self.assertNotIn("sudo ./run.sh", script)
+
+    def test_physical_runtime_acceptance_is_present_and_read_only(self):
+        script = RUNTIME_ACCEPTANCE.read_text(encoding="utf-8")
+        self.assertIn("arch-hyprland-waybar.service", script)
+        self.assertIn("pipewire.service", script)
+        self.assertIn("wireplumber.service", script)
+        self.assertIn("monitor", script)
+        self.assertIn("wpctl", script)
+        self.assertIn("engine.scan_folder", script)
+        self.assertNotIn('["sudo"', script)
+        self.assertNotIn('["mount"', script)
+        self.assertNotIn('["mkfs', script)
+
+
+if __name__ == "__main__":
+    unittest.main()
