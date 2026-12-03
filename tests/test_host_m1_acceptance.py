@@ -6,9 +6,18 @@ from scripts.ci import host_m1_acceptance as host
 
 
 class M1HostAcceptanceTests(unittest.TestCase):
-    def test_repository_list_accepts_only_official_sets(self):
+    def test_repository_list_requires_official_sets_but_allows_user_repositories(self):
         self.assertEqual(host.OFFICIAL_REPOSITORIES, {"core", "extra", "multilib"})
         self.assertTrue(host.REQUIRED_REPOSITORIES <= host.OFFICIAL_REPOSITORIES)
+        completed = subprocess.CompletedProcess(
+            args=["pacman-conf", "--repo-list"], returncode=0,
+            stdout="core\\nextra\\nmultilib\\nchaotic-aur\\n", stderr=""
+        )
+        with patch.object(host, "run_read_only", return_value=completed):
+            self.assertEqual(
+                host.read_repository_set(),
+                {"core", "extra", "multilib", "chaotic-aur"},
+            )
 
     def test_package_inventory_parser_accepts_unique_rows(self):
         self.assertEqual(host.parse_package_names("bash 5.2\nlinux 6.1\n"), {"bash", "linux"})
