@@ -13,6 +13,32 @@ class WallpaperEngineTests(unittest.TestCase):
              "WAYLAND_DISPLAY":"wayland-1","XDG_RUNTIME_DIR":str(self.home/"runtime")})
         self.env.start(); self.addCleanup(self.env.stop)
     def tearDown(self): self.tmp.cleanup()
+    def test_first_login_selects_known_library_and_enables_15_minute_rotation(self):
+        image = self.folder / "first.png"
+        image.write_bytes(b"image")
+        with patch.object(engine, "set_rotation_active", return_value=engine.defaults()) as activate:
+            self.assertTrue(engine.initialize_default_library(
+                home=self.home, directories=[self.folder]
+            ))
+        saved = engine.load_preferences(self.home)
+        self.assertEqual(saved["folder"], str(self.folder.resolve()))
+        self.assertEqual(saved["interval_seconds"], 900)
+        self.assertEqual(saved["order"], "random")
+        activate.assert_called_once_with(True, self.home)
+
+    def test_first_login_does_not_override_existing_wallpaper_preferences(self):
+        existing = engine.defaults()
+        engine.save_preferences(existing, self.home)
+        candidate = self.home / "Pictures"
+        candidate.mkdir()
+        (candidate / "desktop.png").write_bytes(b"image")
+        with patch.object(engine, "set_rotation_active") as activate:
+            self.assertFalse(engine.initialize_default_library(
+                home=self.home, directories=[candidate]
+            ))
+        self.assertEqual(engine.load_preferences(self.home), existing)
+        activate.assert_not_called()
+
     def test_startup_restore_reapplies_saved_image_without_advancing_rotation(self):
         image=self.folder/"saved.png"; image.write_bytes(b"image")
         original={

@@ -43,8 +43,23 @@ hl.config({
         active_opacity = 1.0,
         inactive_opacity = 1.0,
         shadow = { enabled = true },
-        blur = { enabled = true, size = 3, passes = 1 },
+        blur = { enabled = true, size = 8, passes = 2 },
     },
+})
+
+-- Frosted-glass layer surfaces: Waybar and Fuzzel keep 60% opaque
+-- Obsidian surfaces while Hyprland blurs the wallpaper beneath them.
+hl.layer_rule({
+    name = "ouroboros-waybar-glass",
+    match = { namespace = "waybar" },
+    blur = true,
+    ignore_alpha = 0.1,
+})
+hl.layer_rule({
+    name = "ouroboros-fuzzel-glass",
+    match = { namespace = "fuzzel" },
+    blur = true,
+    ignore_alpha = 0.1,
 })
 
 -- Optional validated visual overrides written by Hyprland Studio in Settings.
@@ -133,6 +148,12 @@ hl.window_rule({
 -- Keep it inside the session start hook so it inherits the live Wayland/D-Bus session.
 -- Start the full user desktop stack on every new Hyprland session.
 hl.on("hyprland.start", function()
+    -- Complete first-run personalization in the live user session. These
+    -- operations are idempotent and preserve saved appearance/wallpaper choices.
+    hl.exec_cmd("systemctl --user daemon-reload")
+    hl.exec_cmd("systemctl --user start arch-hyprland-accent-portal.service")
+    hl.exec_cmd("python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/appearance.py --ensure-default")
+    hl.exec_cmd("python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/engine.py --initialize")
     -- Monitors are enumerable only after the compositor's start event.
     hl.exec_cmd("python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/monitor_auto.py")
     hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")

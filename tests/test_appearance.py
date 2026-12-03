@@ -65,6 +65,22 @@ class AppearanceControllerTests(unittest.TestCase):
         module = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         definitions = [node.name for node in module.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
         self.assertEqual(definitions.count("get_effective_palette_mode"), 1)
+    def test_first_run_default_applies_dark_once(self):
+        result = appearance.ensure_default_mode(runner=self.runner, root=ROOT)
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["mode"], "dark")
+        self.assertEqual(appearance.get_mode(runner=self.runner), "dark")
+
+    def test_first_run_default_preserves_existing_user_choice(self):
+        appearance.set_mode("light", runner=self.runner, root=ROOT)
+        calls_before = len(self.runner_calls)
+        result = appearance.ensure_default_mode(runner=self.runner, root=ROOT)
+        calls_after = len(self.runner_calls)
+        self.assertFalse(result["changed"])
+        self.assertEqual(result["mode"], "light")
+        self.assertEqual(calls_after, calls_before)
+        self.assertEqual(appearance.get_mode(runner=self.runner), "light")
+
     def test_set_dark_sets_gsettings_and_portal_value(self):
         result = appearance.set_mode("dark", runner=self.runner, root=ROOT)
         self.assertEqual(self.values["color-scheme"], "'prefer-dark'")

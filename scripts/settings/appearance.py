@@ -1046,6 +1046,19 @@ def set_mode(mode: str, *, runner: RUNNER = subprocess.run, root: Path | None = 
     }
 
 
+def ensure_default_mode(*, runner: RUNNER = subprocess.run, root: Path | None = None) -> dict[str, object]:
+    """Apply the dark first-run profile once, without replacing a saved user choice."""
+    state = _load_state()
+    if state is not None:
+        mode = state.get("mode")
+        if mode not in MODE_TO_GSETTINGS:
+            raise AppearanceError("The saved appearance preference is invalid.")
+        return {"mode": mode, "changed": False}
+    result = set_mode("dark", runner=runner, root=root)
+    result["changed"] = True
+    return result
+
+
 def apply_wallpaper_palette(
     palette: object,
     *,
@@ -1112,6 +1125,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--get", action="store_true", help="show the current preference")
     group.add_argument("--set", choices=tuple(MODE_TO_GSETTINGS), help="set the global preference")
+    group.add_argument("--ensure-default", action="store_true", help="apply the dark first-run profile only when no preference has been saved")
     args = parser.parse_args(argv)
     try:
         if args.get:
@@ -1119,6 +1133,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Appearance: {mode}")
             portal = get_portal_color_scheme()
             print(f"XDG portal color-scheme: {portal if portal is not None else 'unavailable'}")
+            return 0
+        if args.ensure_default:
+            result = ensure_default_mode()
+            if result["changed"]:
+                print("First-run dark appearance profile applied.")
+            else:
+                print(f"Existing appearance preference preserved: {result['mode']}.")
             return 0
         result = set_mode(args.set)
         print(f"Appearance preference set to {result['mode']}; resolved palette: {result['palette']}.")
