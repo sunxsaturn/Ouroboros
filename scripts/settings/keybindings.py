@@ -12,7 +12,6 @@ import subprocess
 import tempfile
 
 
-PROTECTED = Path("/mnt/storage")
 START_MARKER = "-- >>> Ouroboros managed keybindings >>>"
 END_MARKER = "-- <<< Ouroboros managed keybindings <<<"
 LEGACY_START = "-- Core application shortcuts."
@@ -98,8 +97,6 @@ def _home_path(home: Path | None) -> Path:
         resolved = (home if home is not None else Path.home()).resolve(strict=True)
     except OSError as exc:
         raise KeybindingError("The user's home directory is unavailable.") from exc
-    if resolved == PROTECTED or PROTECTED in resolved.parents:
-        raise KeybindingError("The protected /mnt/storage path cannot be used.")
     return resolved
 
 
@@ -112,8 +109,6 @@ def _config_path(root: Path | None, home: Path | None) -> Path:
     if not config_home.is_absolute():
         raise KeybindingError("XDG_CONFIG_HOME must be an absolute path.")
     absolute = Path(os.path.abspath(config_home))
-    if absolute == PROTECTED or PROTECTED in absolute.parents:
-        raise KeybindingError("The protected /mnt/storage path cannot be used.")
     if absolute == current_home or current_home not in absolute.parents:
         raise KeybindingError("Hyprland configuration must remain inside the user's home.")
     current = current_home
