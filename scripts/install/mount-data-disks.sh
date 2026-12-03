@@ -9,8 +9,8 @@ MODE="${1:---dry-run}"
 
 # Keep fstab fields to a conservative token grammar. Whitespace, separators,
 # comments and shell metacharacters must never become extra fstab columns.
-FSTYPE_PATTERN='^(ext2|ext3|ext4|btrfs|xfs|vfat|exfat|ntfs3|f2fs|jfs)
-OPTIONS_PATTERN='^[A-Za-z0-9][A-Za-z0-9@._=:+-]*(,[A-Za-z0-9][A-Za-z0-9@._=:+-]*){0,31}
+FSTYPE_PATTERN='^(ext2|ext3|ext4|btrfs|xfs|vfat|exfat|ntfs3|f2fs|jfs)$'
+OPTIONS_PATTERN='^[A-Za-z0-9][A-Za-z0-9@._=:+-]*(,[A-Za-z0-9][A-Za-z0-9@._=:+-]*){0,31}$'
 MAX_OPTIONS_LENGTH=256
 
 # Validate the manifest path lexically before any filesystem operation.
