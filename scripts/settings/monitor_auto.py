@@ -107,15 +107,11 @@ def studio_monitor_outputs(state: object) -> set[str]:
 def load_studio_monitor_profiles(home: Path | None = None) -> dict[str, str]:
     """Read saved Studio profiles without following symlinks or leaving the home."""
     current_home = (home or Path.home()).resolve(strict=True)
-    if current_home == Path("/mnt/storage") or Path("/mnt/storage") in current_home.parents:
-        raise MonitorAutoError("Refusing to inspect the protected /mnt/storage path.")
     config_value = os.environ.get("XDG_CONFIG_HOME")
     config_home = Path(config_value) if config_value else current_home / ".config"
     if not config_home.is_absolute():
         raise MonitorAutoError("XDG_CONFIG_HOME must be an absolute path.")
     config_home = Path(os.path.abspath(config_home))
-    if config_home == Path("/mnt/storage") or Path("/mnt/storage") in config_home.parents:
-        raise MonitorAutoError("Refusing to inspect the protected /mnt/storage path.")
     if config_home != current_home and current_home not in config_home.parents:
         raise MonitorAutoError("Refusing to inspect Studio preferences outside the user's home.")
     state_path = config_home / "arch-hyprland-desktop" / "hyprland-studio.json"
