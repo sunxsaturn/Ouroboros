@@ -81,7 +81,6 @@ FONT_CANDIDATES = (
     "Inter",
 )
 NERD_FONT_CANDIDATES = ("Symbols Nerd Font", "Symbols Nerd Font Mono")
-PROTECTED = Path("/mnt/storage")
 
 
 class WaybarSettingsError(RuntimeError):
@@ -361,15 +360,11 @@ def _home_path(home: Path | None = None) -> Path:
         resolved = value.resolve(strict=True)
     except OSError as exc:
         raise WaybarSettingsError("The user's home directory is unavailable.") from exc
-    if resolved == PROTECTED or PROTECTED in resolved.parents:
-        raise WaybarSettingsError("Refusing to use the protected /mnt/storage path.")
     return resolved
 
 
 def _safe_path(path: Path, home: Path) -> Path:
     absolute = Path(os.path.abspath(os.fspath(path)))
-    if absolute == PROTECTED or PROTECTED in absolute.parents:
-        raise WaybarSettingsError("Refusing to access or modify the protected /mnt/storage path.")
     if absolute == home or home not in absolute.parents:
         raise WaybarSettingsError("Refusing a Waybar settings path outside the user's home.")
     current = home
@@ -378,8 +373,6 @@ def _safe_path(path: Path, home: Path) -> Path:
         if current.is_symlink():
             raise WaybarSettingsError("Refusing a symlink in the Waybar settings path.")
     resolved = absolute.resolve(strict=False)
-    if resolved == PROTECTED or PROTECTED in resolved.parents:
-        raise WaybarSettingsError("Refusing to access or modify the protected /mnt/storage path.")
     if resolved == home or home not in resolved.parents:
         raise WaybarSettingsError("Refusing a Waybar settings path outside the user's home.")
     return absolute
