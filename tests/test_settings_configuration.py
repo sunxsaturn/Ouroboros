@@ -35,7 +35,6 @@ class SettingsConfigurationTests(unittest.TestCase):
             "memory": "▤",
             "temperature": "♨",
             "disk": "▣",
-            "network": "⌁",
             "bluetooth": "ᛒ",
             "custom/audio": "{text}",
             "custom/notifications": "{icon}",
@@ -45,6 +44,9 @@ class SettingsConfigurationTests(unittest.TestCase):
         for module, icon_format in expected.items():
             with self.subTest(module=module):
                 self.assertEqual(config[module]["format"], icon_format)
+        self.assertEqual(config["network"]["format-wifi"], "⌁")
+        self.assertEqual(config["network"]["format-ethernet"], "↔")
+        self.assertEqual(config["network"]["format-disconnected"], "×")
         self.assertIn("--page updates", config["custom/updates"]["on-click"])
         self.assertIn("--indicator", config["custom/updates"]["exec"])
         audio_source = (ROOT / "scripts" / "settings" / "audio.py").read_text(encoding="utf-8")
@@ -280,7 +282,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn("Network / transfer speed", settings_app)
         self.assertIn("System temperature", settings_app)
         self.assertIn("self.waybar_module_labels[key] for key in waybar.MODULE_KEYS", settings_app)
-        self.assertIn("return self.app.run(sys.argv)", settings_app)
+        self.assertIn("return self.app.run(argv if argv is not None else [sys.argv[0]])", settings_app)
         self.assertIn("def move_module(", (ROOT / "scripts/settings/waybar.py").read_text(encoding="utf-8"))
         self.assertIn("MODULE_ORDER_PRESETS", (ROOT / "scripts/settings/waybar.py").read_text(encoding="utf-8"))
         self.assertIn('pcall(require, "arch-hyprland-desktop.palette")', config)
