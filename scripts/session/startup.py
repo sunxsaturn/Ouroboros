@@ -258,6 +258,12 @@ def run_startup(
         if waybar_started:
             reports.append("Waybar started under its supervised systemd user service.")
         else:
+            # Stop a flapping unit before falling back to a directly supervised
+            # process; otherwise a delayed systemd restart could create two bars.
+            _run_optional(
+                ["systemctl", "--user", "stop", "arch-hyprland-waybar.service"],
+                runner, timeout=8,
+            )
             waybar_started = _launch(
                 ["waybar", "--config", str(waybar_config), "--style", str(waybar_style)],
                 which=which, launcher=launcher,
