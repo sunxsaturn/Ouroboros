@@ -1,2 +1,0 @@
-# UUID<TAB>mountpoint<TAB>filesystem<TAB>options
-17245c0f-83b2-4f51-ae23-fedac9c1c7c0	/mnt/SSD SATA	ext4	defaults,noatime,nofail,x-systemd.device-timeout=10s

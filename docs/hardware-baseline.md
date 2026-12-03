@@ -8,7 +8,7 @@
 | GPU | AMD Radeon RX 6750 XT, 12 GB | Pending PCI/device and driver check |
 | Memory | 32 GB DDR5 | Pending inventory |
 | Motherboard | Gigabyte B650M GAMING WIFI | Pending DMI/PCI inventory |
-| Display | 2560×1440 at 155 Hz | Pending connector/EDID/mode check |
+| Display | DP-2, 2560×1440 at 155 Hz | Reference target; verify current connector and EDID before deploying the fixed Lua mode |
 | Current OS | Arch Linux | Reported current project host; confirm via collector |
 | Session | Hyprland on Wayland | Desktop boot confirmed; confirm via collector |
 

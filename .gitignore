@@ -11,3 +11,6 @@ venv/
 *.iso
 .hardware-baseline.txt
 .DS_Store
+
+# Machine-specific storage identifiers and mount targets must never be committed.
+manifests/storage-mounts.local.tsv

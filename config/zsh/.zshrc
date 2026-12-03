@@ -1,0 +1,37 @@
+# >>> Ouroboros managed Zsh configuration >>>
+# Offline defaults; existing user configuration outside this block is preserved.
+umask 077
+
+HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
+HISTSIZE=10000
+SAVEHIST=10000
+mkdir -p -- "${HISTFILE:h}" "${XDG_CACHE_HOME:-$HOME/.cache}/zsh" 2>/dev/null
+
+setopt APPEND_HISTORY
+setopt HIST_IGNORE_DUPS
+setopt HIST_SAVE_NO_DUPS
+setopt HIST_REDUCE_BLANKS
+setopt SHARE_HISTORY
+setopt AUTO_CD
+setopt INTERACTIVE_COMMENTS
+setopt NO_BEEP
+
+autoload -Uz compinit
+compinit -C -d "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
+
+autoload -Uz colors && colors
+PROMPT='%F{blue}%n@%m%f %F{cyan}%~%f %# '
+
+alias ll='ls -lah --color=auto'
+alias la='ls -A --color=auto'
+alias l='ls -CF --color=auto'
+alias ..='cd ..'
+alias ...='cd ../..'
+alias update='sudo pacman -Syu'
+alias settings='gtk-launch org.archhyprland.Settings 2>/dev/null || true'
+alias wallpapers='gtk-launch org.archhyprland.Wallpaper 2>/dev/null || true'
+
+bindkey -e
+bindkey '^[[A' history-search-backward
+bindkey '^[[B' history-search-forward
+# <<< Ouroboros managed Zsh configuration <<<

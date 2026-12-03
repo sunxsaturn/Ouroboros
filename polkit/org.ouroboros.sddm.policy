@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Ouroboros</vendor>
+  <vendor_url>https://github.com/sunxsaturn/arch-hyprland-desktop</vendor_url>
+  <action id="org.ouroboros.sddm.apply">
+    <description>Configure the Ouroboros SDDM login screen</description>
+    <message>Authentication is required to update the installed SDDM theme and appearance settings.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/ouroboros-sddm-settings</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">apply</annotate>
+  </action>
+  <action id="org.ouroboros.sddm.restore">
+    <description>Restore the previous Ouroboros SDDM settings</description>
+    <message>Authentication is required to restore the saved SDDM configuration.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/ouroboros-sddm-settings</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">restore</annotate>
+  </action>
+</policyconfig>

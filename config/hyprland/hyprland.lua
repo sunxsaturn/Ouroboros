@@ -11,6 +11,8 @@ hl.monitor({
 
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
+-- Native Qt5/Qt6 platform themes for the shared desktop appearance.
+hl.env("QT_QPA_PLATFORMTHEME", "qt5ct:qt6ct")
 
 hl.config({
     input = {
@@ -22,6 +24,10 @@ hl.config({
         touchpad = {
             natural_scroll = false,
         },
+    },
+    binds = {
+        -- Avoid mistaking small pointer movement for an intentional window drag.
+        drag_threshold = 10,
     },
     general = {
         gaps_in = 5,
@@ -40,23 +46,53 @@ hl.config({
     },
 })
 
+-- Optional validated visual overrides written by Hyprland Studio in Settings.
+-- The base desktop remains usable when no Studio preferences have been applied.
+pcall(require, "arch-hyprland-desktop.studio")
+-- Wallpaper owns only the generated active/inactive border accent module.
+pcall(require, "arch-hyprland-desktop.palette")
+
 local mainMod = "SUPER"
 local terminal = "kitty"
 local fileManager = "thunar"
 local menu = "fuzzel"
+local browser = "firefox"
 
 -- Core application shortcuts.
-hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))
+hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
-hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
+hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(menu))
+hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(browser))
+
+-- Hyprshot screenshots: Print = active monitor, Super+Print = active window,
+-- Super+Shift+Print = interactively selected region. Images save to Pictures
+-- (or XDG_PICTURES_DIR) and are copied to the clipboard.
+hl.bind("Print", hl.dsp.exec_cmd("hyprshot -m output -m active"))
+hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("hyprshot -m window -m active"))
+hl.bind(mainMod .. " + SHIFT + Print", hl.dsp.exec_cmd("hyprshot -m region"))
 
 -- Window controls and focus navigation.
-hl.bind(mainMod .. " + C", hl.dsp.window.close())
+hl.bind(mainMod .. " + Q", hl.dsp.window.close())
+-- Native wallpaper-accented session and power menu.
+hl.bind(mainMod .. " + SHIFT + X", hl.dsp.exec_cmd("python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/power_menu/app.py"))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
+
+-- Fn-row media keys are delivered as standard XF86 keysyms by keyboard firmware.
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"), { repeating = true, locked = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { repeating = true, locked = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
+hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
+hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
 hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
 hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
 hl.bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }))
 hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }))
+
+-- Hyprland 0.55 Lua mouse dispatchers.
+-- Super + left-drag moves a window; Super + right-drag resizes it.
+hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 for i = 1, 10 do
     local key = i % 10
@@ -65,6 +101,42 @@ for i = 1, 10 do
 end
 
 -- Start the panel on every new Hyprland session.
+-- Keep the requested applications on their assigned workspaces.
+-- Discord and Steam must not switch workspace or take initial focus.
+hl.window_rule({
+    name = "firefox-workspace",
+    match = { initial_class = "(?i)^(firefox|navigator)$" },
+    workspace = "1",
+})
+hl.window_rule({
+    name = "spotify-workspace",
+    match = { initial_class = "(?i)^spotify$" },
+    workspace = "1",
+})
+hl.window_rule({
+    name = "discord-workspace",
+    match = { initial_class = "(?i)^(discord|com[.]discordapp[.]Discord)$" },
+    workspace = "2 silent",
+    no_initial_focus = true,
+})
+hl.window_rule({
+    name = "steam-workspace",
+    match = { initial_class = "(?i)^(steam|steamwebhelper)$" },
+    workspace = "2 silent",
+    no_initial_focus = true,
+})
+
+-- Start the Polkit authentication agent explicitly. The package is part of the
+-- fixed base manifest, but its desktop autostart entry targets desktop environments
+-- that Ouroboros does not use. Without this process, pkexec has no graphical prompt.
+-- Keep it inside the session start hook so it inherits the live Wayland/D-Bus session.
+-- Start the full user desktop stack on every new Hyprland session.
 hl.on("hyprland.start", function()
+    hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
     hl.exec_cmd("waybar")
+    hl.exec_cmd("easyeffects --service-mode --hide-window")
+    hl.exec_cmd("flatpak run com.discordapp.Discord")
+    hl.exec_cmd("steam -silent")
+    hl.exec_cmd("firefox")
+    hl.exec_cmd("spotify-launcher")
 end)

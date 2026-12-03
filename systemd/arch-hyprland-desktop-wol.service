@@ -1,5 +1,5 @@
 [Unit]
-Description=Enable magic-packet Wake-on-LAN on the primary wired interface
+Description=Ouroboros: enable magic-packet Wake-on-LAN on the primary wired interface
 BindsTo=sys-subsystem-net-devices-enp8s0.device
 After=sys-subsystem-net-devices-enp8s0.device
 

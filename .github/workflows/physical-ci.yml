@@ -4,10 +4,14 @@ on:
   push:
     branches:
       - main
+      - m4/control-center-alpha.62
   pull_request:
     branches:
       - main
       - m1/native-first-acceptance-alpha.60-stack
+      - m3/recovery-drills-alpha.17
+      - m4/control-center-alpha.62
+      - qa/clean-install-package-acceptance-alpha.72
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
@@ -20,7 +24,9 @@ concurrency:
 jobs:
   validate:
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' &&
+       (github.ref == 'refs/heads/main' ||
+        github.ref == 'refs/heads/m4/control-center-alpha.62')) ||
       (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        github.event.pull_request.user.login == 'sunxsaturn')
@@ -28,10 +34,11 @@ jobs:
       - self-hosted
       - linux
       - x64
+      - arch-desktop
     timeout-minutes: 15
     steps:
       - name: Check out source without persisting credentials
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -41,19 +48,48 @@ jobs:
       - name: Run automated tests
         run: python -m unittest discover -s tests -v
 
-      - name: Preflight native audio profile without changes
-        run: python scripts/install/install_applications.py --dry-run --profile audio
+      - name: Preflight complete workstation application set without changes
+        run: python scripts/install/install_applications.py --dry-run --flatpak-will-be-installed
 
       - name: Validate shell syntax
-        run: bash -n install.sh scripts/install/*.sh
+        run: bash -n install.sh scripts/install/*.sh scripts/ci/reconfigure-physical-runner.sh scripts/ci/complete-physical-runner-service.sh
+
+
+      - name: Exercise project-update journal CLI in a disposable home
+        run: |
+          temp_home="$(mktemp -d)"
+          trap 'rm -rf "$temp_home"' EXIT
+          HOME="$temp_home" PYTHONDONTWRITEBYTECODE=1 \
+            python scripts/maintenance/project-update-transaction.py --status
+          HOME="$temp_home" PYTHONDONTWRITEBYTECODE=1 \
+            python scripts/maintenance/project-update-transaction.py
+          test ! -e "$temp_home/.local/share/arch-hyprland-desktop/project-transactions"
+
+      - name: Exercise Control Center deployment dry-run without writes
+        run: |
+          temp_home="$(mktemp -d)"
+          trap 'rm -rf "$temp_home"' EXIT
+          HOME="$temp_home" PYTHONDONTWRITEBYTECODE=1 \
+            python scripts/install/deploy-control-center.py --dry-run
+          test ! -e "$temp_home/.local"
 
       - name: Exercise installer dry-runs without privileges
         run: |
           bash scripts/install/install-base.sh --dry-run
           bash scripts/install/enable-wol.sh --dry-run
           bash scripts/install/enable-core-services.sh --dry-run
-          bash scripts/install/mount-data-disks.sh --dry-run
           temp_config="$(mktemp -d)"
           trap 'rm -rf "$temp_config"' EXIT
+          printf '%s\t%s\t%s\t%s\n' \
+            '11111111-2222-4333-8444-555555555555' \
+            '/mnt/arch-hyprland-desktop-ci-test' 'ext4' 'defaults,nofail' > "$temp_config/storage-mounts.tsv"
+          OUROBOROS_STORAGE_MANIFEST="$temp_config/storage-mounts.tsv" \
+            bash scripts/install/mount-data-disks.sh --dry-run
           HOME="$temp_config" XDG_CONFIG_HOME="$temp_config/.config" \
             bash scripts/install/deploy-hyprland-config.sh --dry-run
+
+      - name: Verify current physical Arch host package/source baseline (read-only)
+        run: python scripts/ci/host_m1_acceptance.py
+
+      - name: Report live Wallpaper acceptance readiness without changing the desktop
+        run: python scripts/ci/check_wallpaper_live_session.py

@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Install the fixed, root-owned SDDM helper, policy and Ouroboros Glass theme.
+set -Eeuo pipefail
+PATH=/usr/bin:/bin
+export PATH
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+MODE="${1:---dry-run}"
+
+[[ "$MODE" == "--dry-run" || "$MODE" == "--apply" ]] || {
+  echo "Usage: $0 [--dry-run|--apply]" >&2
+  exit 2
+}
+HELPER_SOURCE="$ROOT/scripts/maintenance/sddm-privileged.py"
+POLICY_SOURCE="$ROOT/polkit/org.ouroboros.sddm.policy"
+THEME_SOURCE="$ROOT/config/sddm/ouroboros-glass"
+THEME_TARGET="/usr/share/sddm/themes/ouroboros-glass"
+for source in "$HELPER_SOURCE" "$POLICY_SOURCE" \
+  "$THEME_SOURCE" "$THEME_SOURCE/metadata.desktop" \
+  "$THEME_SOURCE/theme.conf" "$THEME_SOURCE/Main.qml" \
+  "$THEME_SOURCE/arrow-down.svg" "$THEME_SOURCE/.ouroboros-managed"; do
+  [[ ! -L "$source" ]] || {
+    echo "Refusing a symlinked SDDM installation source: $source" >&2
+    exit 3
+  }
+done
+[[ -f "$HELPER_SOURCE" && -f "$POLICY_SOURCE" &&
+   -d "$THEME_SOURCE" && -f "$THEME_SOURCE/metadata.desktop" &&
+   -f "$THEME_SOURCE/theme.conf" && -f "$THEME_SOURCE/Main.qml" &&
+   -f "$THEME_SOURCE/arrow-down.svg" &&
+   -f "$THEME_SOURCE/.ouroboros-managed" ]] || {
+  echo "Refusing: the SDDM helper, policy or Ouroboros Glass theme source is incomplete." >&2
+  exit 3
+}
+if [[ "$MODE" == "--dry-run" ]]; then
+  echo "PLAN ONLY — install the fixed root-owned SDDM helper:"
+  echo "  /usr/libexec/ouroboros-sddm-settings (root:root, 0755)"
+  echo "  /usr/share/polkit-1/actions/org.ouroboros.sddm.policy (root:root, 0644)"
+  echo "  $THEME_TARGET (root:root, 0755; QML files 0644)"
+  echo "The theme reads the boot-safe wallpaper snapshot from /var/lib/sddm/ouroboros."
+  echo "No SDDM configuration or running service will be changed."
+  exit 0
+fi
+[[ $EUID -eq 0 ]] || {
+  echo "Refusing: run --apply with sudo." >&2
+  exit 4
+}
+[[ -r /etc/os-release ]] && grep -qE '^ID=arch$' /etc/os-release || {
+  echo "Refusing: this helper installer supports Arch Linux only." >&2
+  exit 4
+}
+if [[ -e "$THEME_TARGET" || -L "$THEME_TARGET" ]]; then
+  [[ ! -L "$THEME_TARGET" && -d "$THEME_TARGET" &&
+     -f "$THEME_TARGET/.ouroboros-managed" && ! -L "$THEME_TARGET/.ouroboros-managed" ]] || {
+    echo "Refusing to overwrite an unowned or symlinked SDDM theme: $THEME_TARGET" >&2
+    exit 5
+  }
+  for name in metadata.desktop theme.conf Main.qml arrow-down.svg .ouroboros-managed; do
+    target_file="$THEME_TARGET/$name"
+    [[ ! -L "$target_file" && ( ! -e "$target_file" || -f "$target_file" ) ]] || {
+      echo "Refusing an unexpected or symlinked managed theme file: $target_file" >&2
+      exit 5
+    }
+  done
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  backup="$THEME_TARGET.backup.$stamp"
+  suffix=0
+  while [[ -e "$backup" || -L "$backup" ]]; do
+    suffix=$((suffix + 1))
+    backup="$THEME_TARGET.backup.$stamp.$suffix"
+  done
+  cp -a -- "$THEME_TARGET" "$backup"
+  echo "Preserved existing managed theme: $backup"
+fi
+install -d -o root -g root -m 0755 "$THEME_TARGET"
+for name in metadata.desktop theme.conf Main.qml arrow-down.svg .ouroboros-managed; do
+  install -o root -g root -m 0644 "$THEME_SOURCE/$name" "$THEME_TARGET/$name"
+done
+chown root:root "$THEME_TARGET"
+chmod 0755 "$THEME_TARGET"
+install -D -o root -g root -m 0755 "$HELPER_SOURCE" /usr/libexec/ouroboros-sddm-settings
+install -D -o root -g root -m 0644 "$POLICY_SOURCE" /usr/share/polkit-1/actions/org.ouroboros.sddm.policy
+# Give only the invoking desktop user write access to the root-owned snapshot
+# directory. SDDM can read snapshots via the directory's 0755 permissions.
+desktop_uid="${SUDO_UID:-}"
+[[ "$desktop_uid" =~ ^[1-9][0-9]*$ ]] || {
+  echo "Refusing: run this installer through sudo from a non-root desktop user." >&2
+  exit 6
+}
+command -v setfacl >/dev/null 2>&1 || {
+  echo "Refusing: install the Arch 'acl' package before enabling wallpaper sync." >&2
+  exit 6
+}
+# /var/lib/sddm is commonly 0750 sddm:sddm. Grant the invoking user
+# traversal only (no directory listing) so they can reach the dedicated
+# snapshot directory without exposing other SDDM state.
+[[ -d /var/lib/sddm && ! -L /var/lib/sddm ]] || {
+  echo "Refusing: /var/lib/sddm must be an existing, non-symlink directory." >&2
+  exit 6
+}
+setfacl -m "u:${desktop_uid}:--x" /var/lib/sddm
+install -d -o root -g root -m 0755 /var/lib/sddm/ouroboros
+setfacl -b /var/lib/sddm/ouroboros
+chmod 0755 /var/lib/sddm/ouroboros
+setfacl -m "u:${desktop_uid}:rwx" /var/lib/sddm/ouroboros
+echo "Installed the restricted Ouroboros SDDM helper, Polkit policy and Ouroboros Glass theme."
+echo "The active desktop wallpaper will be copied to the SDDM snapshot automatically; only the invoking user can update it."
+echo "No SDDM configuration was changed and the SDDM service was not restarted."

@@ -4,16 +4,51 @@
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
-MANIFEST="$ROOT/manifests/storage-mounts.tsv"
+MANIFEST="${OUROBOROS_STORAGE_MANIFEST:-$ROOT/manifests/storage-mounts.local.tsv}"
 MODE="${1:---dry-run}"
+
+# Validate the manifest path lexically before any filesystem operation.
+# This rejects the protected path before -f, read, or any path resolution can
+# inspect it. Symlink components are refused to prevent indirect traversal.
+validate_manifest_path() {
+    local candidate="$1" current="/" component
+    local -a components=()
+
+    if [[ "$candidate" != /* ]]; then
+        echo "Refusing: storage manifest path must be absolute." >&2
+        exit 4
+    fi
+
+    IFS='/' read -r -a components <<< "$candidate"
+    for component in "${components[@]}"; do
+        case "$component" in
+            "") continue ;;
+            "."|"..")
+                echo "Refusing: storage manifest path contains a dot component." >&2
+                exit 4
+                ;;
+        esac
+        current="${current%/}/$component"
+        if [[ "$current" == "/mnt/storage" ]]; then
+            echo "Refusing: the protected /mnt/storage path must never be accessed." >&2
+            exit 4
+        fi
+        if [[ -L "$current" ]]; then
+            echo "Refusing: symlink components in the storage manifest path are not allowed." >&2
+            exit 4
+        fi
+    done
+}
+
+validate_manifest_path "$MANIFEST"
 
 if [[ "$MODE" != "--dry-run" && "$MODE" != "--apply" ]] || (( $# > 1 )); then
     echo "Usage: $0 [--dry-run|--apply]" >&2
     exit 2
 fi
 if [[ ! -f "$MANIFEST" ]]; then
-    echo "Missing storage allowlist: $MANIFEST" >&2
-    exit 2
+    echo "No machine-local storage allowlist is configured; no disks will be inspected or changed."
+    exit 0
 fi
 if [[ "$MODE" == "--apply" ]]; then
     if [[ ! -r /etc/os-release ]] || ! grep -qE '^ID=arch$' /etc/os-release; then
@@ -31,11 +66,13 @@ declare -A SEEN_TARGET=()
 declare -a UUIDS=() TARGETS=() FSTYPES=() OPTIONS=()
 while IFS=$'\t' read -r uuid target fstype options || [[ -n "${uuid:-}" ]]; do
     [[ -z "${uuid:-}" || "$uuid" == \#* ]] && continue
-    if [[ -z "${target:-}" || -z "${fstype:-}" || -z "${options:-}" ]]; then
-        echo "Invalid storage manifest row for UUID: $uuid" >&2
+    if [[ -z "${target:-}" || -z "${fstype:-}" || -z "${options:-}" ||
+          ! "$uuid" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]]; then
+        echo "Invalid storage allowlist row; expected a UUID, direct /mnt target, filesystem type and options." >&2
         exit 4
     fi
-    if [[ ! "$target" =~ ^/mnt/[^/]+$ || "$target" == /mnt/storage ]]; then
+    target_name="${target#/mnt/}"
+    if [[ ! "$target" =~ ^/mnt/[^/]+$ || "$target" == /mnt/storage || "$target_name" == "." || "$target_name" == ".." ]]; then
         echo "Refusing protected or unsupported mount target: $target" >&2
         exit 4
     fi
@@ -59,6 +96,7 @@ fi
 
 if [[ "$MODE" == "--dry-run" ]]; then
     echo "PLAN ONLY — no directories, filesystems, or mount configuration will be changed."
+    echo "A machine-local storage allowlist is present; device identifiers and mount paths are withheld from output."
 fi
 
 for i in "${!UUIDS[@]}"; do
@@ -66,7 +104,7 @@ for i in "${!UUIDS[@]}"; do
     escaped_target="${target// /\\040}"
 
     if [[ "$MODE" == "--dry-run" ]]; then
-        printf 'Would mount UUID=%s (%s) at %s with options %s\n' "$uuid" "$fstype" "$target" "$options"
+        printf 'Would configure one explicitly allowlisted data mount (filesystem type: %s); private identifiers and mount paths withheld.\n' "$fstype"
         continue
     fi
 
@@ -124,7 +162,7 @@ for i in "${!UUIDS[@]}"; do
             ((suffix += 1))
             backup="/etc/fstab.backup.$stamp.$suffix"
         done
-        temp_fstab="$(mktemp /etc/.fstab.fenrir.XXXXXX)"
+        temp_fstab="$(mktemp /etc/.fstab.arch-hyprland-desktop.XXXXXX)"
         trap 'rm -f -- "${temp_fstab:-}"' EXIT
         cp -a /etc/fstab "$backup"
         cat /etc/fstab > "$temp_fstab"

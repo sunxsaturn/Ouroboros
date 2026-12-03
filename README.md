@@ -1,53 +1,107 @@
-# Arch Hyprland Desktop
+# Ouroboros
 
-A reliability-first, reproducible Arch Linux + Hyprland desktop. **GitHub is the source of truth.**
+An independent, reliability-first Arch Linux + Hyprland desktop environment. **GitHub is the source of truth.**
 
-> **Supported installer:** the canonical `install.sh` launcher fetches version `0.1.0-alpha.61` from `m1/native-first-acceptance-alpha.60-stack`. The default `main` branch contains an earlier development snapshot; do not use its older direct-clone instructions or invoke its legacy `install.sh` for a new workstation. The Alpha.61 complete application set still requires fresh clean-install/runtime compatibility validation and this alpha is not a production release.
+**Status: Stable — Ouroboros 1.0.0 is complete.**
+**Current version: `1.0.0`.** The owner has accepted the planned 1.0 scope.
 
-## Package delivery policy
+Ouroboros provides one fixed Arch workstation installation, Hyprland desktop configuration, Settings, Wallpapers and a read-only Control Center. The wallpaper system derives desktop accent colors from the active image and synchronizes them across supported desktop surfaces while preserving the selected Light/Dark mode. The installer prioritizes official Arch packages and uses Flathub only for declared fallbacks; AUR is not used.
 
-**Priority 1 — native official Arch packages. Priority 2 — Flatpak from the official Flathub remote. AUR is never permitted.**
+**1.0 acceptance:** M1–M6 owner-operated acceptance is recorded in the milestone and QA documentation. Recovery is accepted only within its documented configuration backup/restore scope; whole-system, package, service, mount or boot rollback is not claimed. See the [Ouroboros 1.0.0 release record](docs/releases/1.0.0.md) and [milestones](docs/milestones.md).
 
-The supported installer selects one fixed complete workstation application set. Suitable native packages are installed from official Arch repositories; Flathub is used only for explicitly declared fallback applications. No AUR helper, PKGBUILD, AUR build, or third-party native repository is permitted. The fixed set includes Flatpak as a required base package, validates the approved Flathub remote and fallback app IDs, and does not silently widen sandbox permissions.
+**Ouroboros naming:** the product name and local install directory are Ouroboros. The GitHub repository still has the historical `arch-hyprland-desktop` slug, and installed app IDs, systemd unit names and user-data paths still use legacy technical identifiers. Those are compatibility interfaces; changing them requires a tested migration rather than a global text replacement. The clone URL below remains the currently valid GitHub URL until the repository itself is renamed in GitHub Settings.
+## Installation
 
-## Supported installation
-
-On the target Arch Linux installation, open a terminal as your normal desktop user (not root) and run this exact command:
+On a clean Arch installation, bootstrap Git and Python, clone the stable default branch, then run the unified installer. The clone destination is named `Ouroboros`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/install/install.sh | bash
+sudo pacman -S --needed git python && git clone --depth=1 --branch main https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/Ouroboros" && cd "$HOME/Ouroboros" && bash install.sh --dry-run && bash install.sh --apply
 ```
 
-This is the **only supported default installation command**. The launcher installs its Git/Python prerequisites, creates a unique fresh checkout, fetches the pinned installer source branch, validates it, and starts the complete apply workflow as the normal desktop user. It preserves all existing project folders and connects the installer's confirmation prompt to the real TTY.
+`install.sh` is the complete installation entry point. It preflights every package and deployment bundle before any system change, then installs the base system packages and all 16 declared applications, configures services and Wake-on-LAN, deploys the Hyprland Lua desktop profile and default keybindings, installs Settings (including editable keybindings, Waybar/Hyprland Studio, audio, network, notifications, Login Screen and Updates), Power Menu, Wallpapers and wallpaper services, the read-only Control Center, SDDM helper/theme, wallpaper accent portal and Zsh. No separate feature installer or post-install deployment command is required. The installer asks for explicit confirmation before applying changes.
 
-Run the command as your normal desktop user from an interactive terminal. The current user must have a writable home directory under `/home` and working `sudo` access. Do not prefix the command with `sudo` or open a root shell. The installer first prints an application preflight report; that list is not the completed installation. At the later `Continue? [y/N]` prompt, enter `y` to begin the complete transaction.
+See the [complete installation guide](docs/installation.md) for the full stage list, first-session setup and safety boundaries.
 
-See [the installation and troubleshooting guide](docs/installation.md) for the exact stages, prerequisites, recovery guidance, and safety boundaries.
+After installation, open **Wallpapers** and select the personal local image folder to use for rotation; the installer intentionally does not guess a folder or mount a data disk. The optional read-only `python scripts/ci/host_m1_complete_acceptance.py` command is for package/source acceptance evidence, not an installation step. See [M1/M1.1 acceptance](docs/qa/m1-complete-install-acceptance.md) and the [clean-reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md). The project installer does not partition or format disks, and `/mnt/storage` remains out of scope.
 
-## Complete fixed workstation application set
+## Application delivery policy
 
-Every normal installation selects all 15 declared applications automatically. There are no profiles, optional groups, or application-selection choices.
+**Official Arch packages first; Flathub only as a declared fallback; AUR is forbidden.**
 
-| Application | Delivery |
-|---|---|
-| Firefox stable | Official Arch `extra/firefox` |
-| EasyEffects | Official Arch `extra/easyeffects` |
-| qpwgraph | Official Arch `extra/qpwgraph` |
-| Guitarix | Official Arch `extra/guitarix` |
-| Calf plugins | Official Arch `extra/calf` |
-| Steam 32-bit Mesa support | Official Arch `multilib/lib32-mesa` |
-| Steam 32-bit Vulkan/RADV support | Official Arch `multilib/lib32-vulkan-radeon` |
-| Steam | Official Arch `multilib/steam` |
-| Prism Launcher | Official Arch `extra/prismlauncher` |
-| Spotify launcher | Official Arch `extra/spotify-launcher` |
-| REAPER | Official Arch `extra/reaper` |
-| RPCS3 | Flathub fallback |
-| Heroic Games Launcher | Flathub fallback |
-| Discord | Flathub fallback |
-| Whatsie | Flathub fallback |
+All 16 applications in `manifests/applications.toml` are selected on every normal installation. Native packages are pinned to the official `core`, `extra` and `multilib` repositories. Twelve applications use official native packages, including Hyprshot; the four applications without a suitable declared native package use fixed Flathub references. The installer validates repository provenance, Flatpak origin and remotes before package changes. It does not widen sandbox permissions automatically.
 
-The install transaction also configures the declared base audio/system components, Wake-on-LAN and core services, and only explicitly allowlisted data disks. It never partitions or formats disks, never accesses or modifies `/mnt/storage`, and never reboots automatically.
+See [the complete workstation application set](docs/applications.md).
 
-## Backup and recovery (initial M3 foundation)
+See [Wallpaper accent coverage and application compatibility](docs/appearance-accent-coverage.md) for the shared portal integration, directly managed applications and known limitations.
 
-The maintenance tool snapshots only the project-managed Hyprland Lua configuration, stores snapshots under `~/.local/share/arch-hyprland-desktop/backups`, and verifies SHA-256 checksums. It never runs with `sudo`. Restore is plan-only by default; `--apply` is required to write the allowlisted file. See [M3 backup and recovery](docs/maintenance/m3-backup-recovery.md) and [M2 hardware acceptance](docs/qa/m2-hardware-acceptance.md). This initial tool is not a whole-system backup and does not back up packages, secrets, application data, system configuration or external volumes.
+## Control Center
+
+Control Center is a native GTK4, read-only application with six pages: Overview, Quick Start, Desktop, Hardware, System Manager and Recovery. Quick Start provides an offline first-session walkthrough for Settings, Wallpapers, the 34 keyboard and mouse controls, Hyprshot, read-only status checks and verified configuration snapshots. It launches from the desktop application menu after user-local deployment.
+
+- The layout adapts between one and two status-card columns.
+- `Ctrl+1` through `Ctrl+6` navigate the pages; `Ctrl+R` refreshes status.
+- Keyboard focus has a visible border.
+- Light/dark appearance follows the desktop's GTK system color-scheme preference and updates while the app is open (GTK 4.20+).
+- Text uses relative sizing. Optional isolated preview modes are available for light and high-contrast visual review.
+- The application is unprivileged and read-only. It provides no package, service, mount, disk, boot or configuration mutation.
+
+The user has accepted the light palette and both dark/high-contrast and light/high-contrast previews on the physical Arch workstation. Screen-reader functionality is not a project requirement.
+
+See [Control Center design, behavior and safety boundaries](docs/m4-control-center.md).
+
+## Settings and Wallpapers
+
+The project has one **Settings** application with KDE-inspired, native Hyprland categories: **Appearance, Network, Waybar, Hyprland, Keybindings, Audio, Notifications, Login Screen and Updates**. Supported controls apply immediately; there are no Apply buttons. Writes are validated, backed up and rolled back where the backend supports it.
+
+- **Network** manages saved NetworkManager profiles, Wi-Fi state and access points. The page exposes profile/network name, IPv6 mode, Ethernet speed negotiation, speed and duplex. **All NetworkManager options** opens the native profile editor for advanced properties. Settings never reads or stores connection secrets.
+- **Keybindings** is now editable. Change a shortcut string, press Enter, and Ouroboros validates duplicates and key names, saves a backup, reloads Hyprland and rolls back if reload fails.
+- **Waybar** has seven previewable surface treatments: Capsule, Minimal, Flat, Translucent, Islands, Outline and Compact. The clock is the only text module and uses a large 24 px date/time display; every other shipped module stays icon-only, with details in tooltips. The Updates glyph opens Settings directly on the Updates page. The update check remains read-only.
+- **Audio** uses PipeWire/WirePlumber and QPWGraph-matched device names. Left-click the Waybar audio glyph for continuous 0–100% sliders and mute controls for each playback endpoint and microphone. Right-click opens the device selector; scrolling adjusts default playback in five-percent steps. Audio services are not restarted and active streams are not moved.
+- **Login Screen** includes Ouroboros Glass, a custom SDDM theme with translucent credential fields. Settings can copy the current wallpaper into a root-owned system snapshot so the greeter can load it at boot even when the original wallpaper volume is not mounted. Theme changes take effect at the next greeter start; authentication and session policy are not modified.
+
+Existing Waybar module placement, ordering, custom modules and non-presentation options are preserved during the icon-only migration. Wallpaper-derived accents remain the sole chromatic source; yellow, orange and brown remain excluded. Advanced Hyprland monitor/input editors remain in development. Zsh is deployed as the account default login shell together with a backed-up, offline `~/.zshrc` configuration.
+
+The **Wallpapers** application provides a local folder picker, paginated image previews, immediate first-image application, configurable rotation interval/order, pause/resume, next/previous controls and a user-level systemd timer with awww. On every timed or manual wallpaper change, it extracts a fresh palette from the incoming image and updates GTK3/GTK4, Qt 5/6, Waybar, Fuzzel, SwayNC and Hyprland accents without changing the selected System/Light/Dark mode. The scheduler polls every 15 seconds. Failed wallpaper/palette publication attempts restore the last-known-good image and palette. The application follows the global Light/Dark appearance and uses the current wallpaper as its accent source. The user confirmed Wallpapers is working after deployment on 2026-12-01. The user visually approved the current wallpaper/Waybar rendering on 2026-12-01; the green/teal accents are only the palette extracted from that image, never a permanent theme choice. On 2026-12-01, the owner confirmed that a manual wallpaper change updates visible accents across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty without changing the Light/Dark mode, and that automatic rotation updates wallpaper-derived accents in sync. The exact configured interval and number of observed cycles were not recorded. It scans only the selected folder; there is no online search, discovery or automatic acquisition.
+
+The existing Control Center remains read-only. See [M5 Settings and desktop customization](docs/m5-visual-customization.md) and [M6 Wallpaper system](docs/m6-wallpaper-system.md).
+
+## Screenshots
+
+Hyprshot is included in every complete workstation installation. **Print Screen** captures the active monitor; **Super + Print Screen** captures the active window; **Super + Shift + Print Screen** opens interactive region selection. Screenshots are saved in the Pictures directory and copied to the clipboard. Hyprshot uses Grim as an automatically installed runtime dependency, so Grim remains present underneath the Hyprshot workflow.
+
+## System and storage safety
+
+The installer does not partition, format, repair or guess disks. Persistent data mounts are configured only from a machine-local UUID allowlist. The protected path `/mnt/storage` is never read, traversed, mounted or modified by project operations.
+
+The Hyprland deployment target is the single Lua configuration, `config/hyprland/hyprland.lua`. The deployer uses a dry-run by default, backs up an existing regular file before replacement, rejects symlinks and refuses any destination under `/mnt/storage`.
+
+## Backup, recovery and diagnostics
+
+The M3 tooling creates private, checksummed snapshots of the project-managed Hyprland Lua configuration, supports explicit restore, records interrupted restore intent, and exposes a private project-update journal. Diagnostics are allowlisted, bounded and best-effort redacted; reports are not saved or uploaded automatically.
+
+This is not a whole-system backup or rollback engine. Package transactions, Flatpak changes, services, mounts, boot state and system upgrades are not automatically reversed.
+
+See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md).
+
+## Project status and validation
+
+**Ouroboros 1.0.0 owner acceptance is complete.** The owner confirmed the full application suite, physical graphics/video hardware, hardware revalidation and reboot, Settings/customization features, bounded configuration backup/restore, and the wallpaper rotation/accent behavior. The acceptance scope and limitations are recorded in the [1.0.0 release record](docs/releases/1.0.0.md) and [milestones](docs/milestones.md).
+
+The latest exact-head installer-complete Physical CI run [#752](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/47041120352) passed. This automated result is separate from the owner-operated live desktop and hardware confirmations.
+
+- [Supported Installation](docs/installation.md)
+- [First-session guide](docs/first-session-guide.md)
+- [Ouroboros 1.0.0 release record](docs/releases/1.0.0.md)
+- [Project milestones and acceptance](docs/milestones.md)
+- [Quality-assurance strategy](docs/quality-assurance.md)
+- [Runner security boundary](docs/runner-security.md)
+- [Physical hardware baseline](docs/hardware-baseline.md)
+- [Clean reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md)
+- [M1/M1.1 application acceptance](docs/qa/m1-complete-install-acceptance.md)
+- [M2 hardware acceptance](docs/qa/m2-hardware-acceptance.md)
+- [M5/M6 desktop acceptance](docs/qa/m5-m6-desktop-acceptance.md)
+- [M3 backup and recovery scope](docs/maintenance/m3-backup-recovery.md)
+
+## Contributing
+
+Keep changes small, tested, documented and non-destructive by default. Do not bypass the fixed manifest, repository provenance checks, read-only UI boundary or protected-storage policy. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
