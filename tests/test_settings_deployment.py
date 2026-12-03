@@ -227,7 +227,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             from scripts.settings import keybindings
             tracked_profile = home / ".local/lib/arch-hyprland-desktop/settings/current/config/hyprland/hyprland.lua"
             self.assertTrue(tracked_profile.is_file())
-            self.assertEqual(len(keybindings.load_keybindings(tracked_profile.parents[2])), 41)
+            self.assertEqual(len(keybindings.load_keybindings(tracked_profile.parents[2])), 42)
             wallpaper_bundle = home / ".local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper"
             self.assertTrue((wallpaper_bundle / "engine.py").is_file())
             self.assertTrue((wallpaper_bundle / "session.py").is_file())
