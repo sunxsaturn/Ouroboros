@@ -176,10 +176,10 @@ class BackupRecoveryTests(unittest.TestCase):
             self.assertEqual(result.returncode, 4)
             self.assertIn("outside", result.stderr)
 
-    def test_backup_scope_is_exact_and_excludes_storage(self):
+    def test_backup_scope_is_exact_and_has_no_path_specific_storage_exclusion(self):
         source = TOOL.read_text(encoding="utf-8")
         self.assertIn('ALLOWED_RELATIVE_PATHS = (".config/hypr/hyprland.lua",)', source)
-        self.assertIn('Path("/mnt/storage")', source)
+        self.assertNotIn('Path("/mnt/storage")', source)
         self.assertIn("PLAN ONLY", source)
         self.assertIn('restore.add_argument("--apply"', source)
 
