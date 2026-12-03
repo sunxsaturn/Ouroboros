@@ -474,6 +474,7 @@ class SettingsApplication:
             )
         finally:
             self._network_syncing = False
+        self._on_network_connection_selected()
         return False
 
     def _run_network_action(self, operation, description):
@@ -499,6 +500,145 @@ class SettingsApplication:
             name="settings-network-action",
             daemon=True,
         ).start()
+
+    def _on_network_connection_selected(self, *_args):
+        if self._network_syncing:
+            return
+        item = self._selected_network_connection()
+        if item is None:
+            self.network_profile_settings = None
+            if self.network_profile_status is not None:
+                self.network_profile_status.set_text("Choose a saved connection to edit its properties.")
+            if self.network_profile_editor_button is not None:
+                self.network_profile_editor_button.set_sensitive(False)
+            return
+        import threading
+        from gi.repository import GLib
+
+        uuid = item["uuid"]
+        def worker():
+            try:
+                properties = network.connection_properties(uuid)
+                error = ""
+            except Exception as exc:
+                properties = None
+                error = f"{type(exc).__name__}: {exc}"
+            GLib.idle_add(self._render_network_profile, uuid, properties, error)
+
+        threading.Thread(
+            target=worker,
+            name="settings-network-profile",
+            daemon=True,
+        ).start()
+
+    def _render_network_profile(self, uuid, properties, error=""):
+        item = self._selected_network_connection()
+        if item is None or item["uuid"] != uuid:
+            return False
+        if error or properties is None:
+            self.network_profile_settings = None
+            self.network_profile_status.set_text(f"Could not read profile properties: {error or 'unknown error'}")
+            self.network_profile_editor_button.set_sensitive(True)
+            return False
+        self._network_syncing = True
+        try:
+            self.network_profile_settings = dict(properties)
+            wireless = properties["type"] == "802-11-wireless"
+            displayed_name = properties["ssid"] if wireless and properties["ssid"] else properties["name"]
+            self.network_profile_initial_name = displayed_name
+            self.network_profile_name_entry.set_text(displayed_name)
+            ipv6 = properties.get("ipv6_method", "auto")
+            if ipv6 not in network.IPV6_METHODS:
+                ipv6 = "auto"
+            self.network_ipv6_dropdown.set_selected(network.IPV6_METHODS.index(ipv6))
+            ethernet = properties["type"] == "802-3-ethernet"
+            auto = properties.get("auto_negotiate", "") in {"yes", "true", "1"}
+            self.network_auto_negotiate_switch.set_active(auto)
+            self.network_auto_negotiate_switch.set_sensitive(ethernet)
+            speed_values = (10, 100, 1000, 2500, 5000, 10000, 20000, 25000, 40000, 50000, 100000)
+            try:
+                speed = int(properties.get("speed", ""))
+            except (TypeError, ValueError):
+                speed = -1
+            speed_index = speed_values.index(speed) + 1 if speed in speed_values else 0
+            self.network_speed_dropdown.set_selected(speed_index)
+            duplex = properties.get("duplex", "").casefold()
+            self.network_duplex_dropdown.set_selected({"half": 1, "full": 2}.get(duplex, 0))
+            self.network_speed_dropdown.set_sensitive(ethernet and not auto)
+            self.network_duplex_dropdown.set_sensitive(ethernet and not auto)
+            self.network_profile_status.set_text(
+                f"{properties['type']} · IPv6 {ipv6}"
+                + (f" · {'automatic' if auto else 'manual'} Ethernet negotiation" if ethernet else "")
+                + " · Advanced properties are available in NetworkManager's full editor."
+            )
+            self.network_profile_editor_button.set_sensitive(True)
+        finally:
+            self._network_syncing = False
+        return False
+
+    def apply_network_profile_settings(self, *_args):
+        if self._network_syncing or self.network_busy or not self.network_profile_settings:
+            return
+        item = self._selected_network_connection()
+        if item is None:
+            return
+        current = self.network_profile_settings
+        name_text = self.network_profile_name_entry.get_text().strip()
+        name = name_text if name_text != self.network_profile_initial_name else None
+        ipv6_index = self.network_ipv6_dropdown.get_selected()
+        ipv6 = network.IPV6_METHODS[ipv6_index] if 0 <= ipv6_index < len(network.IPV6_METHODS) else None
+        if ipv6 == current.get("ipv6_method", "auto"):
+            ipv6 = None
+        ethernet = current.get("type") == "802-3-ethernet"
+        current_auto = current.get("auto_negotiate", "") in {"yes", "true", "1"}
+        requested_auto = self.network_auto_negotiate_switch.get_active() if ethernet else None
+        auto = requested_auto if ethernet and requested_auto != current_auto else None
+        speed = None
+        duplex = None
+        if ethernet and not self.network_auto_negotiate_switch.get_active():
+            speed_values = (10, 100, 1000, 2500, 5000, 10000, 20000, 25000, 40000, 50000, 100000)
+            speed_index = self.network_speed_dropdown.get_selected()
+            duplex_index = self.network_duplex_dropdown.get_selected()
+            if speed_index <= 0 or not 0 <= speed_index - 1 < len(speed_values) or duplex_index not in {1, 2}:
+                self.network_profile_status.set_text("Select a manual Ethernet speed and duplex before disabling auto-negotiation.")
+                return
+            speed = speed_values[speed_index - 1]
+            duplex = ("", "half", "full")[duplex_index]
+            try:
+                existing_speed = int(current.get("speed", ""))
+            except (TypeError, ValueError):
+                existing_speed = -1
+            if speed == existing_speed:
+                speed = None
+            if duplex == current.get("duplex", "").casefold():
+                duplex = None
+            # NetworkManager requires speed and duplex together when auto-negotiation is off.
+            if auto is False and (speed is None or duplex is None):
+                speed = speed_values[speed_index - 1]
+                duplex = ("", "half", "full")[duplex_index]
+            if current_auto and auto is False and (speed is None or duplex is None):
+                self.network_profile_status.set_text("Choose a manual link speed and duplex; both are required when auto-negotiation is off.")
+                return
+        if name is None and ipv6 is None and auto is None and speed is None and duplex is None:
+            return
+        def operation():
+            updated = network.update_connection(
+                item["uuid"], name=name, ipv6_method=ipv6,
+                auto_negotiate=auto, speed=speed, duplex=duplex,
+            )
+            return f"Saved {updated['name']} profile settings."
+        self._run_network_action(operation, f"Saving NetworkManager profile {item['name']}…")
+
+    def open_network_profile_editor(self, *_args):
+        item = self._selected_network_connection()
+        if item is None:
+            self._update_status("Choose a saved connection first.")
+            return
+        try:
+            message = network.open_connection_editor(item["uuid"])
+            self._update_status(message)
+        except (network.NetworkControlError, OSError, ValueError) as exc:
+            self._update_status(f"Could not open the full NetworkManager editor: {exc}")
 
     def _finish_network_action(self, message, error):
         self.network_busy = False
