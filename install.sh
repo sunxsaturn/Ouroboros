@@ -103,6 +103,7 @@ for required in \
     scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh \
     scripts/install/deploy-control-center.py scripts/install/deploy-settings.py \
     scripts/install/install-sddm-helper.sh \
+    scripts/ci/compile_python_sources.py scripts/ci/validate_manifest.py \
     scripts/maintenance/config-deploy-transaction.py \
     scripts/maintenance/project-update-transaction.py \
     scripts/maintenance/backup-recovery.py scripts/maintenance/package-inventory.py \
@@ -272,6 +273,14 @@ done
 run_phase "Reload the user service manager" systemctl --user daemon-reload
 run_phase "Enable supervised Waybar service" systemctl --user enable arch-hyprland-waybar.service
 run_phase "Verify supervised Waybar service is enabled" systemctl --user is-enabled --quiet arch-hyprland-waybar.service
+run_phase "Enable graphical-session wallpaper restoration" systemctl --user enable arch-hyprland-wallpaper-restore.service
+run_phase "Verify graphical-session wallpaper restoration is enabled" systemctl --user is-enabled --quiet arch-hyprland-wallpaper-restore.service
+for binary in waybar awww-daemon zsh fastfetch firefox steam spotify-launcher flatpak easyeffects python3; do
+    if ! command -v "$binary" >/dev/null 2>&1; then
+        echo "Installation incomplete: required desktop executable is missing: $binary" >&2
+        exit 6
+    fi
+done
 run_phase "Verify installed startup Python sources compile" python -m py_compile \
     "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py" \
     "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/engine.py"
