@@ -4,6 +4,43 @@
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+# Also work when this file is streamed directly from the official GitHub URL.
+# In that case, fetch the complete repository before running the normal installer.
+if [[ ! -f "$ROOT/manifests/base.txt" || ! -f "$ROOT/scripts/install/install-base.sh" ]]; then
+    if (( EUID == 0 )); then
+        echo "Refusing: run the Ouroboros installer as your normal desktop user, without sudo." >&2
+        exit 3
+    fi
+    if [[ ! -r /etc/os-release ]]; then
+        echo "Refusing: cannot identify the operating system." >&2
+        exit 3
+    fi
+    # shellcheck disable=SC1091
+    . /etc/os-release
+    if [[ "${ID:-}" != "arch" ]]; then
+        echo "Refusing: Ouroboros supports Arch Linux only." >&2
+        exit 3
+    fi
+    if ! command -v git >/dev/null 2>&1 || ! command -v python >/dev/null 2>&1; then
+        if ! command -v sudo >/dev/null 2>&1; then
+            echo "Refusing: install git and python, and make sudo available, before bootstrapping." >&2
+            exit 3
+        fi
+        sudo pacman -S --needed git python
+    fi
+    if ! command -v git >/dev/null 2>&1 || ! command -v python >/dev/null 2>&1; then
+        echo "Refusing: git and python are required to download and run the complete installer." >&2
+        exit 3
+    fi
+    WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ouroboros-bootstrap.XXXXXXXX")"
+    trap 'rm -rf -- "$WORK_DIR"' EXIT
+    echo "Downloading the complete Ouroboros installer..."
+    git clone --depth 1 --branch main https://github.com/sunxsaturn/ouroboros.git "$WORK_DIR/source"
+    bash "$WORK_DIR/source/install.sh" "$@"
+    exit $?
+fi
+
 MODE="--apply"
 MODE_SET=0
 
