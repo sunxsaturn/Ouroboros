@@ -256,6 +256,7 @@ class HyprlandStudioTests(unittest.TestCase):
             [{**valid[0], "mode": "preferred; exec bad"}],
             [{**valid[0], "position": "0x0; exec bad"}],
             [{**valid[0], "scale": 3.1}],
+            [{**valid[0], "mode": "1920x1080@60", "scale": 1.4}],
             [valid[0], valid[0]],
         )
         for profile in invalid:
@@ -294,6 +295,22 @@ class HyprlandStudioTests(unittest.TestCase):
         self.assertIn("2560x1440@155", parsed[0]["available_modes"])
         self.assertIn("1920x1080@60", parsed[0]["available_modes"])
         self.assertNotIn("bad;exec", parsed[0]["available_modes"])
+
+
+    def test_monitor_inventory_query_includes_inactive_outputs(self):
+        monitor = {
+            "name": "DP-3", "width": 1920, "height": 1080,
+            "refreshRate": 60.0, "scale": 1.0, "x": 0, "y": 0,
+            "availableModes": ["1920x1080@60.000Hz"],
+        }
+        with patch.object(hyprland, "_hyprctl", return_value=json.dumps([monitor])) as command:
+            inventory = hyprland.get_connected_monitors()
+        self.assertEqual(command.call_args.args[0], ["-j", "monitors", "all"])
+        self.assertEqual(inventory[0]["output"], "DP-3")
+        self.assertIn("1920x1080@60", inventory[0]["available_modes"])
+
+    def test_monitor_mode_normalization_preserves_three_decimal_refresh_rate(self):
+        self.assertEqual(hyprland.normalize_monitor_mode("1920x1080@59.951Hz"), "1920x1080@59.951")
 
     def test_lua_renderer_emits_validated_monitor_and_input_profiles(self):
         preferences = hyprland.default_preferences()

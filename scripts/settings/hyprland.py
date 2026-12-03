@@ -47,7 +47,7 @@ def normalize_monitor_mode(value: object) -> str:
     width, height, refresh = int(match.group(1)), int(match.group(2)), float(match.group(3))
     if not 320 <= width <= 16384 or not 200 <= height <= 16384 or not 1 <= refresh <= 1000:
         raise HyprlandSettingsError("The display mode is outside the supported hardware limits.")
-    refresh_text = f"{refresh:.2f}".rstrip("0").rstrip(".")
+    refresh_text = f"{refresh:.3f}".rstrip("0").rstrip(".")
     return f"{width}x{height}@{refresh_text}"
 
 
@@ -78,6 +78,17 @@ def normalize_monitor_profiles(value: object) -> list[dict[str, object]]:
         step = round((scale - 0.5) / 0.05)
         if not math.isclose(scale, 0.5 + step * 0.05, rel_tol=0.0, abs_tol=1e-7):
             raise HyprlandSettingsError("Display scale must use 0.05 increments.")
+        resolution = re.fullmatch(r"([0-9]+)x([0-9]+)@[0-9]+(?:\.[0-9]+)?", mode)
+        if resolution is None:
+            raise HyprlandSettingsError("The selected display mode has an invalid resolution.")
+        width, height = int(resolution.group(1)), int(resolution.group(2))
+        logical_width, logical_height = width / scale, height / scale
+        if not math.isclose(logical_width, round(logical_width), rel_tol=0.0, abs_tol=1e-7) or not math.isclose(
+            logical_height, round(logical_height), rel_tol=0.0, abs_tol=1e-7
+        ):
+            raise HyprlandSettingsError(
+                f"Scale {scale:.2f} does not divide {width}×{height} into whole logical pixels."
+            )
         result.append({"output": output, "mode": mode, "position": position, "scale": round(scale, 2)})
     return result
 
@@ -156,7 +167,8 @@ def parse_monitor_inventory(raw: object) -> list[dict[str, object]]:
 
 
 def get_connected_monitors() -> list[dict[str, object]]:
-    return parse_monitor_inventory(_hyprctl(["-j", "monitors"]))
+    # Include connected but inactive outputs so the editor can configure them too.
+    return parse_monitor_inventory(_hyprctl(["-j", "monitors", "all"]))
 
 
 def default_preferences() -> dict[str, object]:
