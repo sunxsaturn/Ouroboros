@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ SCRIPT = ROOT / "scripts" / "install" / "discover-data-disks.py"
 SPEC = importlib.util.spec_from_file_location("discover_data_disks", SCRIPT)
 assert SPEC and SPEC.loader
 MODULE = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = MODULE
 SPEC.loader.exec_module(MODULE)
 
 
