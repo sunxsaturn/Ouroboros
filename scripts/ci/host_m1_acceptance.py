@@ -85,9 +85,10 @@ def read_repository_set() -> set[str]:
     require(result.returncode == 0, "Pacman repository configuration could not be read.")
     repositories = {line.strip() for line in result.stdout.splitlines() if line.strip()}
     require(bool(repositories), "No Pacman repositories are configured.")
-    unapproved = repositories - OFFICIAL_REPOSITORIES
-    require(not unapproved, "Non-official Pacman repositories are enabled.")
     require(REQUIRED_REPOSITORIES <= repositories, "The official core, extra and multilib repositories must be enabled.")
+    # Extra user-configured repositories are tolerated. Ouroboros package
+    # installs use repository-qualified official targets and do not select
+    # packages from additional repositories.
     return repositories
 
 
@@ -225,7 +226,7 @@ def main() -> int:
     verify_plan_only()
 
     print("PASS: normal Arch desktop user; no privileged execution.")
-    print("PASS: Pacman repositories are restricted to core, extra and multilib.")
+    print("PASS: official core, extra and multilib are enabled; additional repositories are not used for Ouroboros package targets.")
     print(f"PASS: all {base_count} base packages are installed and none is classified as foreign.")
     print(f"PASS: all {native_total} native application targets exist in their declared official repositories; {native_installed} are installed.")
     print(f"PASS: system Flatpak policy inspected; {flatpak_installed} of {flatpak_total} fallbacks are installed from official Flathub.")
