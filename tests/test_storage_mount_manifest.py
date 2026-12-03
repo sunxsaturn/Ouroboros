@@ -42,7 +42,7 @@ class StorageMountManifestTests(unittest.TestCase):
         for filesystem in ("fuse.sshfs", "ntfs", "ntfs-3g", "overlay", "ext4;touch"):
             with self.subTest(filesystem=filesystem):
                 result = self.run_manifest(
-                    f"{UUID}\\t/mnt/data-disk\\t{filesystem}\\tdefaults,nofail\\n"
+                    f"{UUID}\t/mnt/data-disk\t{filesystem}\tdefaults,nofail\n"
                 )
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("filesystem type syntax", result.stderr)
@@ -57,14 +57,14 @@ class StorageMountManifestTests(unittest.TestCase):
         for options in accepted:
             with self.subTest(options=options):
                 result = self.run_manifest(
-                    f"{UUID}\\t/mnt/data-disk\\text4\\t{options}\\n"
+                    f"{UUID}\t/mnt/data-disk\text4\t{options}\n"
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
         for options in ("defaults,user", "defaults,users", "defaults,bind", "defaults,rbind",
                         "defaults,loop", "defaults,offset=4096", "defaults,x-systemd.requires=evil.service"):
             with self.subTest(options=options):
                 result = self.run_manifest(
-                    f"{UUID}\\t/mnt/data-disk\\text4\\t{options}\\n"
+                    f"{UUID}\t/mnt/data-disk\text4\t{options}\n"
                 )
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("unsupported or privileged mount option", result.stderr)
