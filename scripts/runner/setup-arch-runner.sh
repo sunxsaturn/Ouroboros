@@ -40,7 +40,7 @@ for protected in "$HOME/.local" "$HOME/.local/share" "$RUNNER_PARENT" "$HOME/.co
     [[ ! -L "$protected" ]] || fail "Refusing a symlinked runner path: $protected"
 done
 
-for executable in curl tar sha256sum python systemctl; do
+for executable in curl tar sha256sum python systemctl stat ldd; do
     command -v "$executable" >/dev/null 2>&1 || fail "Required command is missing: $executable"
 done
 
@@ -89,7 +89,14 @@ EOF
 if [[ -e "$RUNNER_DIR" || -L "$RUNNER_DIR" ]]; then
     [[ ! -L "$RUNNER_DIR" && -d "$RUNNER_DIR" && -O "$RUNNER_DIR" ]] || fail "The existing runner directory is unsafe."
     for private_file in .runner .credentials .credentials_rsaparams; do
-        [[ ! -L "$RUNNER_DIR/$private_file" ]] || fail "The existing runner credential is a symlink: $private_file"
+        if [[ -e "$RUNNER_DIR/$private_file" || -L "$RUNNER_DIR/$private_file" ]]; then
+            [[ ! -L "$RUNNER_DIR/$private_file" && -f "$RUNNER_DIR/$private_file" && -O "$RUNNER_DIR/$private_file" ]] || \
+                fail "The existing runner credential is unsafe: $private_file"
+            if [[ "$private_file" != ".runner" ]]; then
+                [[ "$(stat -c '%a' "$RUNNER_DIR/$private_file")" == "600" ]] || \
+                    fail "The existing runner credential is not private (expected mode 600): $private_file"
+            fi
+        fi
     done
     if [[ -f "$RUNNER_DIR/.runner" && -f "$RUNNER_DIR/.credentials" && -f "$RUNNER_DIR/.credentials_rsaparams" && -x "$RUNNER_DIR/run.sh" ]]; then
         echo "An Ouroboros runner is already registered. Reusing it."
@@ -154,7 +161,9 @@ echo "Downloading official GitHub Actions runner v$VERSION..."
 curl --fail --location --silent --show-error --retry 3 --retry-all-errors "$URL" --output "$ARCHIVE"
 printf '%s  %s\n' "$SHA256" "$ARCHIVE" | sha256sum --check --status || fail "Runner archive failed its published SHA-256 check."
 tar -xzf "$ARCHIVE" -C "$STAGING"
-[[ -x "$STAGING/config.sh" && -x "$STAGING/run.sh" ]] || fail "The official runner archive is incomplete."
+[[ -x "$STAGING/config.sh" && -x "$STAGING/run.sh" && -x "$STAGING/bin/Runner.Listener" ]] || fail "The official runner archive is incomplete."
+MISSING_LIBRARIES="$(ldd "$STAGING/bin/Runner.Listener" 2>/dev/null | awk '/not found/ {print $1}' | sort -u)"
+[[ -z "$MISSING_LIBRARIES" ]] || fail "Runner runtime libraries are missing: $MISSING_LIBRARIES. Install the listed official Arch library packages, then retry."
 
 # The registration token expires after one hour; hold it only in this process.
 if ! REGISTRATION_TOKEN="$(gh_cli api --method POST "repos/$REPOSITORY/actions/runners/registration-token" --jq .token 2>/dev/null)" || [[ -z "$REGISTRATION_TOKEN" ]]; then
