@@ -4,11 +4,11 @@
 
 **Phase:** Stable release candidate  
 **Version:** `1.0.0`  
-**Owner acceptance:** M0–M6 accepted within the documented scope. The stable source is on default branch `main`, and the GitHub [v1.0.0 release/tag](https://github.com/sunxsaturn/arch-hyprland-desktop/releases/tag/v1.0.0) is published.
+**Owner acceptance:** M0–M6 accepted within the documented scope. The stable source is on default branch `main`, and the GitHub [v1.0.0 release/tag](https://github.com/sunxsaturn/Ouroboros/releases/tag/v1.0.0) is published.
 
 The owner completed the physical-workstation acceptance checks on 2026-12-03. All installed applications work; OpenGL on the RX 6750 XT and AV1 hardware encode/decode were confirmed; post-reinstall hardware integrations and a full reboot were confirmed; Settings, audio profiles, Network, SDDM, keybindings, Waybar themes/module editor and Hyprland Studio were accepted; and the documented configuration backup/test-restore exercise passed.
 
-**Latest post-merge Physical CI:** run [#759](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/47041773133) passed on published `main` commit `3c3e72d91837d085ba4e18f031b13e93ade5d982`. The integrated PR validation [#757](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/47041709439) and installer validation [#752](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/47041120352) also passed. These automated checks do not replace the separately recorded owner-operated live GUI/hardware evidence.
+**Latest post-merge Physical CI:** run [#759](https://github.com/sunxsaturn/Ouroboros/actions/runs/47041773133) passed on published `main` commit `3c3e72d91837d085ba4e18f031b13e93ade5d982`. The integrated PR validation [#757](https://github.com/sunxsaturn/Ouroboros/actions/runs/47041709439) and installer validation [#752](https://github.com/sunxsaturn/Ouroboros/actions/runs/47041120352) also passed. These automated checks do not replace the separately recorded owner-operated live GUI/hardware evidence.
 
 **Accepted:** M0 installer foundation; M1/M1.1 fixed complete application set and owner-confirmed runtime; M2 physical hardware and reboot; M3 bounded configuration backup/restore; M4 read-only Control Center; M5 Settings and desktop customization; M6 local Wallpapers and wallpaper-derived accent synchronization.
 
@@ -408,4 +408,4 @@ The base package manifest now explicitly includes `acl`, required for the SDDM w
 
 ## Stable publication
 
-Ouroboros 1.0.0 is published on the default `main` branch and as the GitHub [v1.0.0 Release/tag](https://github.com/sunxsaturn/arch-hyprland-desktop/releases/tag/v1.0.0). Post-merge Physical CI #759 and the follow-up Main Physical CI #761 both passed. The source `VERSION` is `1.0.0`.
+Ouroboros 1.0.0 is published in the renamed `sunxsaturn/Ouroboros` repository on default branch `main` and as the GitHub [v1.0.0 Release/tag](https://github.com/sunxsaturn/Ouroboros/releases/tag/v1.0.0). Post-merge Physical CI #759, Main Physical CI #761, and Main Physical CI #764 all passed. The source `VERSION` is `1.0.0`.
