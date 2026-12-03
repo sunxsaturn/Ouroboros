@@ -1,6 +1,6 @@
 [desktop]
-name = "Arch Hyprland Desktop"
-release_channel = "alpha"
+name = "Ouroboros"
+release_channel = "stable"
 
 [display]
 width = 2560
