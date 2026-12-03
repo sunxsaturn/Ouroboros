@@ -307,7 +307,7 @@ def _sync_sddm_background(path):
                 raise WallpaperError("Active wallpaper changed while being copied.")
         finally:
             os.close(fd)
-        valid=(data.startswith(b"\\x89PNG\\r\\n\\x1a\\n") or data.startswith(b"\\xff\\xd8\\xff") or (data.startswith(b"RIFF") and data[8:12]==b"WEBP"))
+        valid=(data.startswith(b"\x89PNG\r\n\x1a\n") or data.startswith(b"\xff\xd8\xff") or (data.startswith(b"RIFF") and data[8:12]==b"WEBP"))
         if not valid: raise WallpaperError("Active wallpaper is not a valid PNG, JPEG or WebP file.")
         if target.is_symlink() or (target.exists() and not target.is_file()):
             raise WallpaperError("Refusing an unsafe SDDM snapshot target.")
