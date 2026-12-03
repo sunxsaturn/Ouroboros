@@ -100,6 +100,7 @@ class SettingsDeploymentTests(unittest.TestCase):
 
     def test_settings_only_apply_preserves_waybar_wallpaper_and_services(self):
         import importlib.util
+        import json
         from unittest.mock import patch
 
         spec = importlib.util.spec_from_file_location("deploy_settings_only", DEPLOY)
@@ -113,7 +114,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             waybar.mkdir(parents=True)
             systemd.mkdir(parents=True)
             applications.mkdir(parents=True)
-            (waybar / "config.jsonc").write_text('{"user":"keep"}\n', encoding="utf-8")
+            (waybar / "config.jsonc").write_text('{"position":"bottom","modules-left":["custom/user"],"modules-center":["clock"],"modules-right":["tray"],"custom/audio":{},"custom/updates":{},"user":"keep"}\n', encoding="utf-8")
             (waybar / "style.css").write_text("/* keep Waybar appearance */\n", encoding="utf-8")
             (systemd / "arch-hyprland-wallpaper.timer").write_text("user timer\n", encoding="utf-8")
             (systemd / "arch-hyprland-wallpaper-restore.service").write_text("user restore unit\n", encoding="utf-8")
@@ -164,12 +165,17 @@ class SettingsDeploymentTests(unittest.TestCase):
             settings_backups = list(applications.glob("org.archhyprland.Settings.desktop.backup.*"))
             self.assertEqual(len(settings_backups), 1)
             self.assertEqual(settings_backups[0].read_text(encoding="utf-8"), "old Settings launcher\n")
-            self.assertEqual((waybar / "config.jsonc").read_text(encoding="utf-8"), '{"user":"keep"}\n')
+            waybar_config = json.loads((waybar / "config.jsonc").read_text(encoding="utf-8"))
+            self.assertEqual(waybar_config["position"], "bottom")
+            self.assertEqual(waybar_config["modules-left"], ["custom/user"])
+            self.assertIn("custom/power-menu", waybar_config["modules-right"])
+            self.assertIn("scripts/power_menu/app.py", waybar_config["custom/power-menu"]["on-click"])
+            self.assertEqual(waybar_config["user"], "keep")
             self.assertEqual((waybar / "style.css").read_text(encoding="utf-8"), "/* keep Waybar appearance */\n")
             self.assertEqual((systemd / "arch-hyprland-wallpaper.timer").read_text(encoding="utf-8"), "user timer\n")
             self.assertEqual((systemd / "arch-hyprland-wallpaper-restore.service").read_text(encoding="utf-8"), "user restore unit\n")
             self.assertEqual(wallpaper_entry.read_text(encoding="utf-8"), "user wallpaper launcher\n")
-            reload.assert_not_called()
+            reload.assert_called_once()
 
     def test_apply_deploys_waybar_and_settings_with_backups(self):
         import importlib.util
@@ -204,6 +210,8 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertIn("--menu", config_data["custom/audio"]["on-click-right"])
             self.assertIn("--volume-up", config_data["custom/audio"]["on-scroll-up"])
             self.assertIn("--volume-down", config_data["custom/audio"]["on-scroll-down"])
+            self.assertIn("custom/power-menu", config_data["modules-right"])
+            self.assertIn("scripts/power_menu/app.py", config_data["custom/power-menu"]["on-click"])
             self.assertTrue((waybar / "style-dark.css").is_file())
             self.assertTrue((waybar / "style-light.css").is_file())
             self.assertEqual(old_style.read_text(encoding="utf-8"), "/* user stylesheet */\n")
@@ -286,7 +294,7 @@ class SettingsDeploymentTests(unittest.TestCase):
         self.assertEqual(rendered["height"], 44)
         self.assertEqual(rendered["modules-left"], existing["modules-left"])
         self.assertEqual(rendered["modules-center"], existing["modules-center"])
-        self.assertEqual(rendered["modules-right"], [*existing["modules-right"], "custom/updates"])
+        self.assertEqual(rendered["modules-right"], [*existing["modules-right"], "custom/updates", "custom/power-menu"])
         self.assertEqual(rendered["custom/example"], existing["custom/example"])
         self.assertEqual(rendered["custom/private"], existing["custom/private"])
         self.assertEqual(rendered["custom/audio"]["format"], "{text}")
@@ -303,6 +311,8 @@ class SettingsDeploymentTests(unittest.TestCase):
         self.assertIn("--volume-down", rendered["custom/audio"]["on-scroll-down"])
         self.assertEqual(rendered["custom/updates"]["format"], "{text}")
         self.assertIn("--indicator", rendered["custom/updates"]["exec"])
+        self.assertIn("scripts/power_menu/app.py", rendered["custom/power-menu"]["on-click"])
+        self.assertEqual(rendered["custom/power-menu"]["format"], "⏻")
         self.assertIn("--page updates", rendered["custom/updates"]["on-click"])
         self.assertEqual(rendered["clock"]["format"], "{:%a %d %b  %H:%M}")
         self.assertEqual(rendered["network"]["format-wifi"], "⌁")
