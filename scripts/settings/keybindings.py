@@ -246,9 +246,9 @@ def _defaults(source: str) -> dict[str, str]:
         'hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })',
         'hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })',
         "for i = 1, 10 do",
-        "    local key = i % 10",
-        '    hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))',
-        '    hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))',
+        "local key = i % 10",
+        'hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))',
+        'hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))',
         "end",
     }
     allowed_lines.update(
