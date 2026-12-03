@@ -91,6 +91,7 @@
   "custom/audio": {
     "exec": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --status",
     "return-type": "json",
+    "format": "{text}",
     "interval": 3,
     "on-click": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --volume",
     "on-click-right": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --menu",
@@ -135,6 +136,7 @@
   "custom/updates": {
     "exec": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/updates.py --indicator",
     "return-type": "json",
+    "format": "{text}",
     "interval": 1800,
     "on-click": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/app.py --page updates",
     "tooltip": true,
