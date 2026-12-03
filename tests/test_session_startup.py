@@ -183,7 +183,7 @@ class SessionStartupTests(unittest.TestCase):
                 next_change=0,
                 last_error="Rotation paused: selected folder is unavailable.",
             )
-            raw = (json.dumps(saved) + "\\n").encode("utf-8")
+            raw = (json.dumps(saved) + "\n").encode("utf-8")
             with (
                 patch.object(startup.engine, "_read", return_value=raw),
                 patch.object(startup, "_wait_for_image_folder", return_value=folder.resolve()),
