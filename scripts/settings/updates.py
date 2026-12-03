@@ -159,9 +159,25 @@ def main():
     import argparse
     parser=argparse.ArgumentParser(description="Read-only project, Arch and Flathub update checks.")
     parser.add_argument("--json",action="store_true")
+    parser.add_argument("--indicator",action="store_true",help="print a compact icon-only Waybar update indicator")
     args=parser.parse_args()
     report=check_updates(Path(__file__).resolve().parents[2])
-    if args.json: print(json.dumps(report,indent=2,sort_keys=True))
+    if args.indicator:
+        sources = (report["project"], report["arch"], report["flatpak"])
+        pending = any(item.get("status") in {"update_available", "updates"} for item in sources)
+        errors = [item.get("message", "check unavailable") for item in sources
+                  if item.get("status") in {"unavailable", "error"}]
+        if pending:
+            icon, state = "↑", "updates-available"
+            detail = "Updates are available."
+        elif errors:
+            icon, state = "!", "updates-warning"
+            detail = "Some update sources could not be checked: " + " ".join(errors)
+        else:
+            icon, state = "↻", "updates-current"
+            detail = "No updates are currently reported."
+        print(json.dumps({"text": icon, "tooltip": detail, "class": state}, ensure_ascii=False))
+    elif args.json: print(json.dumps(report,indent=2,sort_keys=True))
     else:
         print(f"Checked at: {report['checked_at']}")
         for key in ("project","arch","flatpak"):
