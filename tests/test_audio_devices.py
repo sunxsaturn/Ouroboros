@@ -475,6 +475,12 @@ class AudioVolumeControlTests(unittest.TestCase):
         self.assertIn(["wpctl", "set-volume", "52", "1.00"], calls)
 
 
+    def test_waybar_volume_command_opens_the_continuous_slider(self):
+        from settings import audio
+        with patch.object(audio, "run_volume_slider") as open_slider:
+            self.assertEqual(audio.main(["--volume"]), 0)
+        open_slider.assert_called_once_with()
+
     def test_waybar_volume_menu_selects_a_specific_output_and_level(self):
         from settings import audio
         output_device = audio.parse_wpctl_list(SINKS, "output")[0]
