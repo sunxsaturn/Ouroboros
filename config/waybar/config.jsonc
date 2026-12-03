@@ -9,7 +9,8 @@
   "modules-center": ["mpris", "clock"],
   "modules-right": [
     "cpu", "memory", "temperature", "disk", "network", "bluetooth",
-    "custom/audio", "custom/notifications", "hyprland/language", "idle_inhibitor", "tray"
+    "custom/audio", "custom/notifications", "hyprland/language",
+    "idle_inhibitor", "custom/updates", "tray"
   ],
   "custom/launcher": {
     "format": "≡",
@@ -19,63 +20,71 @@
   "hyprland/workspaces": {
     "disable-scroll": true,
     "all-outputs": true,
-    "format": "{name}",
+    "format": "{icon}",
+    "format-icons": {
+      "active": "●",
+      "default": "○",
+      "urgent": "!"
+    },
+    "tooltip": true,
     "on-click": "activate"
   },
   "hyprland/window": {
-    "format": "{title}",
-    "max-length": 48,
-    "separate-outputs": true
+    "format": "▣",
+    "max-length": 1,
+    "separate-outputs": true,
+    "tooltip": true
   },
   "mpris": {
-    "format": "{player_icon} {title}",
-    "format-paused": "{status_icon} {title}",
+    "format": "{player_icon}",
+    "format-paused": "{status_icon}",
     "player-icons": {"default": "♫", "spotify": "♫"},
     "status-icons": {"paused": "Ⅱ"},
-    "max-length": 30,
+    "max-length": 1,
     "tooltip": true
   },
   "clock": {
-    "format": "◷ {:%a %d %b  %H:%M}",
+    "format": "◷",
     "tooltip-format": "{:%A, %d %B %Y  %H:%M:%S}"
   },
   "cpu": {
     "interval": 3,
-    "format": "◉ {usage}%",
-    "tooltip": true
+    "format": "◉",
+    "tooltip": "CPU usage",
+    "tooltip-format": "CPU usage: {usage}%"
   },
   "memory": {
     "interval": 5,
-    "format": "▤ {}%",
-    "tooltip": true
+    "format": "▤",
+    "tooltip-format": "Memory usage: {}%"
   },
   "temperature": {
     "interval": 10,
     "critical-threshold": 82,
-    "format": "♨ {temperatureC}°",
-    "format-critical": "♨ {temperatureC}°",
-    "tooltip": true
+    "format": "♨",
+    "format-critical": "♨",
+    "tooltip-format": "CPU temperature: {temperatureC}°C"
   },
   "disk": {
     "interval": 60,
     "path": "/",
-    "format": "▣ {percentage_used}%",
+    "format": "▣",
     "tooltip-format": "Root filesystem: {used} / {total} ({percentage_used}%)"
   },
   "network": {
     "interval": 2,
-    "format-wifi": "NET ↓{bandwidthDownBytesCompact} ↑{bandwidthUpBytesCompact}",
-    "format-ethernet": "NET ↓{bandwidthDownBytesCompact} ↑{bandwidthUpBytesCompact}",
-    "format-disconnected": "NET off",
-    "tooltip-format-wifi": "{essid} · {ipaddr} · {signalStrength}%",
+    "format-wifi": "⌁",
+    "format-ethernet": "↔",
+    "format-disconnected": "×",
+    "tooltip-format-wifi": "{essid} · {ipaddr} · {signalStrength}% · ↓{bandwidthDownBytesCompact} ↑{bandwidthUpBytesCompact}",
     "tooltip-format-ethernet": "{ifname} · {ipaddr} · ↓{bandwidthDownBytesCompact} ↑{bandwidthUpBytesCompact}",
     "tooltip-format-disconnected": "Network disconnected",
-    "max-length": 24
+    "max-length": 1
   },
   "bluetooth": {
-    "format": "BT",
-    "format-disabled": "BT off",
-    "format-connected": "BT {num_connections}",
+    "format": "ᛒ",
+    "format-disabled": "ᛒ",
+    "format-connected": "ᛒ",
     "tooltip-format": "{controller_alias}\n{device_enumerate}",
     "tooltip": true
   },
@@ -91,7 +100,7 @@
     "escape": true
   },
   "custom/notifications": {
-    "format": "{} {icon}",
+    "format": "{icon}",
     "format-icons": {
       "notification": "●",
       "none": "○",
@@ -111,13 +120,25 @@
     "tooltip": true
   },
   "hyprland/language": {
-    "format": "KB {short}",
-    "tooltip": true
+    "format": "⌨",
+    "tooltip": true,
+    "tooltip-format": "{short}"
   },
   "idle_inhibitor": {
-    "format": "IDLE {icon}",
-    "format-icons": {"activated": "ON", "deactivated": "OFF"},
+    "format": "{icon}",
+    "format-icons": {
+      "activated": "◉",
+      "deactivated": "○"
+    },
     "tooltip": true
+  },
+  "custom/updates": {
+    "exec": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/updates.py --indicator",
+    "return-type": "json",
+    "interval": 1800,
+    "on-click": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/app.py --page updates",
+    "tooltip": true,
+    "escape": true
   },
   "tray": {
     "spacing": 8,
