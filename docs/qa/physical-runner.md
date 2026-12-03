@@ -15,7 +15,7 @@ The physical runner is persistent and executes workflow code as the normal deskt
 - The runner starts only inside the graphical Hyprland session and stops with that session.
 - The runner setup downloads the official GitHub Actions runner release and verifies its published SHA-256 checksum before extraction.
 - The registration token is short-lived and held only in the setup process; it is not written to disk or printed.
-- The service runs under the desktop user's systemd user manager with a private umask, no-new-privileges, no capabilities, no SUID/SGID execution, restricted namespaces, and native-only syscall architecture.
+- The service runs under the desktop user's systemd user manager with a private umask, no-new-privileges, no capabilities, no SUID/SGID execution, restricted namespaces, and native-only syscall architecture. Setup verifies the user session target and confirms the runner service is enabled and active before reporting success.
 
 This is a deliberate tradeoff: the physical job can inspect the real display, Waybar, PipeWire/WirePlumber and wallpaper daemon, but it is not an isolated sandbox. Keep the main branch under owner control and do not merge unreviewed workflow changes.
 
