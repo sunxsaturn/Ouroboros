@@ -10,6 +10,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 from datetime import datetime, timezone
 
 PROTECTED = Path("/mnt/storage")
@@ -633,6 +634,89 @@ def _css_gaps_match(value: object, target: int) -> bool:
     )
 
 
+def wait_for_monitor_profiles(
+    profiles: list[dict[str, object]],
+    timeout_seconds: float = 8.0,
+    poll_interval: float = 0.15,
+) -> None:
+    """Wait for Hyprland to finish applying monitor modes before verifying them.
+
+    A successful config reload can return while DRM/KMS is still switching the
+    output. Reading the previous mode immediately can trigger a false rollback
+    (and a visible black-screen flash). Poll only the compositor's read-only
+    monitor inventory and accept the transaction once every requested output
+    reports its expected enabled state, resolution, refresh rate and scale.
+    """
+    if not profiles:
+        return
+    if (
+        isinstance(timeout_seconds, bool)
+        or not isinstance(timeout_seconds, (int, float))
+        or not math.isfinite(float(timeout_seconds))
+        or timeout_seconds < 0
+        or isinstance(poll_interval, bool)
+        or not isinstance(poll_interval, (int, float))
+        or not math.isfinite(float(poll_interval))
+        or poll_interval <= 0
+    ):
+        raise HyprlandSettingsError("Monitor verification timing values are invalid.")
+
+    deadline = time.monotonic() + float(timeout_seconds)
+    last_problem = "Hyprland has not reported the requested monitor state yet."
+    while True:
+        try:
+            connected = {item["output"]: item for item in get_connected_monitors()}
+            problems = []
+            for profile in profiles:
+                output = profile["output"]
+                active = connected.get(output)
+                if active is None:
+                    problems.append(f"output {output} is not currently reported")
+                    continue
+                if not active["enabled"]:
+                    problems.append(f"output {output} is still disabled")
+                    continue
+                match = re.fullmatch(
+                    r"([0-9]+)x([0-9]+)@([0-9]+(?:\.[0-9]+)?)",
+                    profile["mode"],
+                )
+                if match is None:
+                    problems.append(f"requested mode for {output} is invalid")
+                    continue
+                width, height, refresh = int(match.group(1)), int(match.group(2)), float(match.group(3))
+                if active["width"] != width or active["height"] != height:
+                    problems.append(
+                        f"{output} reports {active['width']}x{active['height']}, expected {width}x{height}"
+                    )
+                    continue
+                if not math.isclose(
+                    float(active["refresh_rate"]), refresh, rel_tol=0.0, abs_tol=0.15
+                ):
+                    problems.append(
+                        f"{output} reports {active['refresh_rate']:.3f} Hz, expected {refresh:.3f} Hz"
+                    )
+                    continue
+                if not math.isclose(
+                    float(active["scale"]), float(profile["scale"]), rel_tol=0.0, abs_tol=0.01
+                ):
+                    problems.append(
+                        f"{output} reports scale {active['scale']:.2f}, expected {float(profile['scale']):.2f}"
+                    )
+            if not problems:
+                return
+            last_problem = "; ".join(problems)
+        except (HyprlandSettingsError, OSError, ValueError, TypeError) as exc:
+            last_problem = str(exc) or type(exc).__name__
+
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise HyprlandSettingsError(
+                f"Hyprland did not settle into the requested display mode within "
+                f"{float(timeout_seconds):.1f} seconds: {last_problem}."
+            )
+        time.sleep(min(float(poll_interval), remaining))
+
+
 def reload_and_verify(value: object) -> None:
     preferences = normalize_preferences(value)
     _hyprctl(["reload"])
@@ -681,31 +765,7 @@ def reload_and_verify(value: object) -> None:
             )
 
     if preferences["monitors"]:
-        connected = {item["output"]: item for item in get_connected_monitors()}
-        for profile in preferences["monitors"]:
-            active = connected.get(profile["output"])
-            if active is None:
-                raise HyprlandSettingsError(
-                    f"Configured output {profile['output']} disappeared before its mode could be verified."
-                )
-            if not active["enabled"]:
-                raise HyprlandSettingsError(
-                    f"Hyprland did not enable the configured output {profile['output']}."
-                )
-            match = re.fullmatch(r"([0-9]+)x([0-9]+)@([0-9]+(?:\.[0-9]+)?)", profile["mode"])
-            if not match:
-                raise HyprlandSettingsError("A saved display mode could not be verified.")
-            width, height, refresh = int(match.group(1)), int(match.group(2)), float(match.group(3))
-            if active["width"] != width or active["height"] != height or not math.isclose(
-                float(active["refresh_rate"]), refresh, rel_tol=0.0, abs_tol=0.15
-            ):
-                raise HyprlandSettingsError(
-                    f"Hyprland did not activate {profile['mode']} on {profile['output']}."
-                )
-            if not math.isclose(float(active["scale"]), float(profile["scale"]), rel_tol=0.0, abs_tol=0.01):
-                raise HyprlandSettingsError(
-                    f"Hyprland did not apply scale {profile['scale']:.2f} on {profile['output']}."
-                )
+        wait_for_monitor_profiles(preferences["monitors"])
 
 
 def apply_settings(

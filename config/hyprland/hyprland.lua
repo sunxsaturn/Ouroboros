@@ -1,9 +1,10 @@
 -- Arch Hyprland Desktop
 -- Physical workstation baseline: AOC Q27G2, 2560x1440 at 155 Hz.
 -- This profile targets the primary display used by the reference workstation.
+-- Match by monitor description so the profile survives DisplayPort renumbering.
 
 hl.monitor({
-    output   = "DP-2",
+    output   = "desc:AOC Q27G2SG4",
     mode     = "2560x1440@155",
     position = "auto",
     scale    = 1,

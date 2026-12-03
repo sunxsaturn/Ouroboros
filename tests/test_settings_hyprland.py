@@ -376,6 +376,57 @@ class HyprlandStudioTests(unittest.TestCase):
         self.assertIn("natural_scroll = true", rendered)
         self.assertIn("tap_to_click = false", rendered)
 
+    def test_monitor_verification_waits_for_drm_mode_switch_to_settle(self):
+        profile = [{
+            "output": "DP-1",
+            "mode": "2560x1440@155",
+            "position": "auto",
+            "scale": 1.0,
+        }]
+        old_inventory = [{
+            "output": "DP-1", "enabled": True, "width": 2560, "height": 1440,
+            "refresh_rate": 59.951, "scale": 1.0,
+        }]
+        applied_inventory = [{
+            "output": "DP-1", "enabled": True, "width": 2560, "height": 1440,
+            "refresh_rate": 154.99, "scale": 1.0,
+        }]
+        with (
+            patch.object(
+                hyprland, "get_connected_monitors",
+                side_effect=[old_inventory, applied_inventory],
+            ) as inventory,
+            patch.object(hyprland.time, "sleep") as sleep,
+        ):
+            hyprland.wait_for_monitor_profiles(
+                profile, timeout_seconds=1.0, poll_interval=0.01
+            )
+        self.assertEqual(inventory.call_count, 2)
+        sleep.assert_called_once()
+
+    def test_monitor_verification_times_out_with_last_observed_mode(self):
+        profile = [{
+            "output": "DP-1",
+            "mode": "2560x1440@155",
+            "position": "auto",
+            "scale": 1.0,
+        }]
+        old_inventory = [{
+            "output": "DP-1", "enabled": True, "width": 2560, "height": 1440,
+            "refresh_rate": 59.951, "scale": 1.0,
+        }]
+        with patch.object(hyprland, "get_connected_monitors", return_value=old_inventory):
+            with self.assertRaisesRegex(
+                hyprland.HyprlandSettingsError,
+                "59.951 Hz, expected 155.000 Hz",
+            ):
+                hyprland.wait_for_monitor_profiles(profile, timeout_seconds=0.0)
+
+    def test_primary_monitor_profile_uses_description_not_displayport_port(self):
+        config = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
+        self.assertIn('output   = "desc:AOC Q27G2SG4"', config)
+        self.assertNotIn('output   = "DP-2"', config)
+
     def test_saved_monitor_verification_checks_active_mode_and_scale(self):
         prefs = hyprland.default_preferences()
         prefs["monitors"] = [{
