@@ -540,10 +540,18 @@ def set_rotation_active(active,home=None):
             _run(["systemctl","--user","daemon-reload"])
             _run(["systemctl","--user","start","arch-hyprland-awww.service"])
             _run(["systemctl","--user","enable","--now","arch-hyprland-wallpaper.timer"])
-        except WallpaperError:
-            prefs["active"]=False; save_preferences(prefs,home); raise
+        except WallpaperError as exc:
+            # Persist the reason so the next graphical login can distinguish a
+            # transient daemon/DBus failure from a deliberate user pause.
+            prefs["active"]=False
+            prefs["last_error"]=f"Rotation paused: {exc}"
+            save_preferences(prefs,home)
+            raise
     else:
-        prefs["active"]=False; prefs["next_change"]=0; save_preferences(prefs,home)
+        prefs["active"]=False
+        prefs["next_change"]=0
+        prefs["last_error"]=""
+        save_preferences(prefs,home)
         _run(["systemctl","--user","disable","--now","arch-hyprland-wallpaper.timer"])
     return prefs
 
