@@ -54,10 +54,8 @@ for repository in "${REPOSITORIES[@]}"; do
         core) HAS_CORE=1 ;;
         extra) HAS_EXTRA=1 ;;
         multilib) ;;
-        *)
-            echo "Refusing: non-approved Pacman repository is enabled: $repository" >&2
-            exit 4
-            ;;
+        # Other configured repositories are not used for Ouroboros targets.
+        *) ;;
     esac
 done
 if (( HAS_CORE == 0 || HAS_EXTRA == 0 )); then
@@ -75,17 +73,26 @@ else
         exit 4
     fi
 fi
+declare -a PACMAN_TARGETS=()
 for package in "${PACKAGES[@]}"; do
     if awk -v name="$package" '$1 == name { found=1 } END { exit !found }' <<< "$FOREIGN_OUTPUT"; then
         echo "Refusing: base package target is installed as a foreign package: $package" >&2
         exit 4
     fi
-    if ! pacman -Si "$package" >/dev/null 2>&1; then
-        echo "Refusing: base package is unavailable from the approved official repositories: $package" >&2
+    official_target=""
+    for repository in core extra multilib; do
+        if pacman -Si "$repository/$package" >/dev/null 2>&1; then
+            official_target="$repository/$package"
+            break
+        fi
+    done
+    if [[ -z "$official_target" ]]; then
+        echo "Refusing: base package is unavailable from the official core/extra/multilib repositories: $package" >&2
         exit 4
     fi
+    PACMAN_TARGETS+=("$official_target")
 done
 
-printf 'This will run an interactive system upgrade and install %d official-repository packages.\n' "${#PACKAGES[@]}"
+printf 'This will run an interactive system upgrade and install %d explicitly qualified official-repository packages.\n' "${#PACMAN_TARGETS[@]}"
 echo 'This base-package phase does not partition or format disks. The unified installer handles eligible data-volume mounts in its separate storage stage.'
-pacman -Syu --needed "${PACKAGES[@]}"
+pacman -Syu --needed "${PACMAN_TARGETS[@]}"
