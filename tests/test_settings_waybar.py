@@ -189,7 +189,7 @@ class WaybarSettingsTests(unittest.TestCase):
                 waybar.MODULE_IDS[key]
                 for key in waybar.MODULE_ORDER_PRESETS[profile]
                 if positions[key] == "right"
-            ] + ["custom/power-menu", "custom/example"]
+            ] + ["custom/example"]
             self.assertEqual(rendered["modules-right"], expected)
 
     def test_layout_presets_are_curated_and_preserve_non_layout_preferences(self):
@@ -230,9 +230,9 @@ class WaybarSettingsTests(unittest.TestCase):
         expected_right = [
             waybar.MODULE_IDS[key] for key in sequence
             if waybar.default_preferences()["module_positions"][key] == "right"
-        ] + ["custom/power-menu", "custom/example"]
+        ] + ["custom/example"]
         self.assertEqual(result["modules-right"], expected_right)
-        self.assertEqual(result["modules-left"], ["custom/launcher", "hyprland/workspaces", "hyprland/window"])
+        self.assertEqual(result["modules-left"], ["custom/launcher", "custom/power-menu", "hyprland/workspaces", "hyprland/window"])
         self.assertEqual(result["modules-center"], ["clock", "mpris"])
 
     def test_manual_module_reorder_stays_inside_its_current_group(self):
@@ -461,9 +461,9 @@ class WaybarSettingsTests(unittest.TestCase):
         expected_right = [
             waybar.MODULE_IDS[key] for key in waybar.MODULE_ORDER_PRESETS["project"]
             if expected_positions[key] == "right"
-        ] + ["custom/power-menu", "custom/example"]
+        ] + ["custom/example"]
         self.assertEqual(saved["modules-right"], expected_right)
-        self.assertEqual(saved["modules-left"], ["custom/launcher", "hyprland/workspaces", "hyprland/window"])
+        self.assertEqual(saved["modules-left"], ["custom/launcher", "custom/power-menu", "hyprland/workspaces", "hyprland/window"])
         self.assertEqual(saved["modules-center"], ["clock", "mpris"])
         self.assertEqual(saved["clock"]["format"], "{:%H:%M}")
         self.assertEqual(saved["custom/example"]["format"], "Safe status")
