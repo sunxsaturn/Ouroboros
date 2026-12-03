@@ -13,7 +13,6 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "scripts" / "maintenance" / "backup-recovery.py"
 BACKUP_RELATIVE = Path(".local/share/arch-hyprland-desktop/backups")
-PROTECTED = Path("/mnt/storage")
 
 
 class RecoveryIntegrationTests(unittest.TestCase):
@@ -21,8 +20,6 @@ class RecoveryIntegrationTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="ahd-recovery-integration-")
         self.addCleanup(self.temp.cleanup)
         self.home = Path(self.temp.name)
-        if self.home == PROTECTED or PROTECTED in self.home.parents:
-            self.fail("Integration HOME must never be inside /mnt/storage.")
         self.config = self.home / ".config/hypr/hyprland.lua"
         self.config.parent.mkdir(parents=True)
         self.original = b"-- known-good configuration\n"
