@@ -32,3 +32,14 @@ The installer has a plan-only mode. A physical reboot is not part of installatio
 ## Public repository privacy correction (alpha.55)
 
 The former tracked storage allowlist contained a machine-specific filesystem UUID and mount path. It has been removed from the current branch tree. Machine-local values now belong only in the ignored `manifests/storage-mounts.local.tsv`. The installer treats a missing local allowlist as a safe no-op. CI exercises the parser using synthetic values in a disposable directory, and dry-run output never prints UUIDs, mount paths or mount options. Removing the file from the current tree does not erase prior Git history; the old identifier should be considered publicly disclosed.
+
+
+## Machine-local mount-manifest field validation
+
+The storage installer accepts a deliberately conservative field grammar before constructing an fstab entry:
+
+- Filesystem type: 1–32 ASCII letters, digits, dots, underscores, plus signs or hyphens; the first character must be alphanumeric.
+- Mount options: at most 256 characters and 32 comma-separated tokens. Each token may contain only ASCII letters, digits, dots, underscores, equals signs, colons, plus signs or hyphens.
+- Whitespace, tabs, line breaks, comment markers, backslashes, slashes and shell metacharacters are rejected in both fields.
+
+This is intentionally narrower than the full fstab/mount option grammar. Add an option only after reviewing the specific need and extending the validator and regression tests. The installer still uses a machine-local UUID allowlist, verifies the actual filesystem type, validates the final fstab with `findmnt`, and keeps the protected `/mnt/storage` path out of scope.
