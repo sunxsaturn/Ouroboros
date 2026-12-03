@@ -8,7 +8,7 @@
 
 The owner completed the physical-workstation acceptance checks on 2026-12-03. All installed applications work; OpenGL on the RX 6750 XT and AV1 hardware encode/decode were confirmed; post-reinstall hardware integrations and a full reboot were confirmed; Settings, audio profiles, Network, SDDM, keybindings, Waybar themes/module editor and Hyprland Studio were accepted; and the documented configuration backup/test-restore exercise passed.
 
-**Latest exact-head Physical CI:** run [#752](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/47041120352) passed on the installer-complete 1.0.0 candidate. It validates the current unified install preflight and regression suite. It does not replace the separately recorded owner-operated live GUI/hardware evidence.
+**Latest post-merge Physical CI:** run [#759](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/47041773133) passed on published `main` commit `3c3e72d91837d085ba4e18f031b13e93ade5d982`. The integrated PR validation [#757](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/47041709439) and installer validation [#752](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/47041120352) also passed. These automated checks do not replace the separately recorded owner-operated live GUI/hardware evidence.
 
 **Accepted:** M0 installer foundation; M1/M1.1 fixed complete application set and owner-confirmed runtime; M2 physical hardware and reboot; M3 bounded configuration backup/restore; M4 read-only Control Center; M5 Settings and desktop customization; M6 local Wallpapers and wallpaper-derived accent synchronization.
 
@@ -404,3 +404,8 @@ The exact-head Physical CI run **#47038635166** passed on commit `5845a3f1bbe4b5
 The single `install.sh` entry point is the complete clean-install orchestrator. Before asking for confirmation or applying changes, it checks all installer source assets and runs non-mutating dry-runs for base packages, all fixed applications, Hyprland, Control Center, Settings/Wallpapers, SDDM, Wake-on-LAN, core services and allowlisted mounts. The normal apply path then deploys the same components; no separate Settings, keybinding, application, wallpaper, Control Center or SDDM installation command is required.
 
 The base package manifest now explicitly includes `acl`, required for the SDDM wallpaper snapshot ACL setup. A regression test protects this dependency. A second test protects the full-bundle preflight contract, and the Power Menu desktop launcher is generated with valid desktop-entry line breaks.
+
+
+## Stable publication
+
+Ouroboros 1.0.0 source is merged into the default `main` branch and post-merge Physical CI #759 passed. The source `VERSION` is `1.0.0`. The GitHub Release/tag entry `v1.0.0` remains to be published separately.
