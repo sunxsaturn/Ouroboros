@@ -99,4 +99,34 @@ class UpdateChecksTests(unittest.TestCase):
         self.assertEqual(report["arch"]["status"],"none")
         self.assertEqual(report["flatpak"]["status"],"none")
 
+    def test_waybar_indicator_is_icon_only_and_reports_updates(self):
+        from io import StringIO
+        report = {
+            "project": {"status": "update_available", "message": "Project update available."},
+            "arch": {"status": "none", "message": "No Arch updates."},
+            "flatpak": {"status": "none", "message": "No Flatpak updates."},
+        }
+        output = StringIO()
+        with patch.object(updates, "check_updates", return_value=report), patch("sys.stdout", output):
+            self.assertEqual(updates.main(["--indicator"]), 0)
+        payload = json.loads(output.getvalue())
+        self.assertEqual(payload["text"], "↑")
+        self.assertIn("updates are available", payload["tooltip"].lower())
+        self.assertEqual(payload["class"], "updates-available")
+
+    def test_waybar_indicator_reports_unavailable_sources_without_panel_text(self):
+        from io import StringIO
+        report = {
+            "project": {"status": "unavailable", "message": "offline"},
+            "arch": {"status": "none", "message": "No Arch updates."},
+            "flatpak": {"status": "none", "message": "No Flatpak updates."},
+        }
+        output = StringIO()
+        with patch.object(updates, "check_updates", return_value=report), patch("sys.stdout", output):
+            self.assertEqual(updates.main(["--indicator"]), 0)
+        payload = json.loads(output.getvalue())
+        self.assertEqual(payload["text"], "!")
+        self.assertEqual(payload["class"], "updates-warning")
+        self.assertNotIn("offline", payload["text"])
+
 if __name__=="__main__": unittest.main()
