@@ -3,11 +3,15 @@
 # Run as normal user, never as root.
 set -euo pipefail
 
-ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SOURCE_PATH="${BASH_SOURCE[0]:-}"
+ROOT=""
+if [[ -n "$SOURCE_PATH" ]]; then
+    ROOT="$(cd -- "$(dirname -- "$SOURCE_PATH")" && pwd)"
+fi
 
 # Also work when this file is streamed directly from the official GitHub URL.
 # In that case, fetch the complete repository before running the normal installer.
-if [[ ! -f "$ROOT/manifests/base.txt" || ! -f "$ROOT/scripts/install/install-base.sh" ]]; then
+if [[ -z "$ROOT" || ! -f "$ROOT/manifests/base.txt" || ! -f "$ROOT/scripts/install/install-base.sh" ]]; then
     if (( EUID == 0 )); then
         echo "Refusing: run the Ouroboros installer as your normal desktop user, without sudo." >&2
         exit 3
