@@ -16,7 +16,7 @@ class NetworkSettingsTests(unittest.TestCase):
                 network.wifi_enabled()
 
     def test_nmcli_escaped_fields_are_parsed_without_splitting_ssid_colons(self):
-        self.assertEqual(network._split_row(r"wifi\\:home:uuid:type:device"), ["wifi:home", "uuid", "type", "device"])
+        self.assertEqual(network._split_row(r"wifi\:home:uuid:type:device"), ["wifi:home", "uuid", "type", "device"])
 
     def test_saved_connection_activation_requires_uuid(self):
         with self.assertRaises(network.NetworkControlError):
@@ -49,7 +49,7 @@ class NetworkSettingsTests(unittest.TestCase):
         self.assertIn("ipv6.method", modify)
 
     def test_ethernet_speed_negotiation_speed_and_duplex_are_profile_scoped(self):
-        before = "Wired\n802-3-ethernet\n\n\nyes\n\n\nauto\n"
+        before = "Wired\n802-3-ethernet\n\nyes\n\n\nauto\n"
         after = "Wired\n802-3-ethernet\n\n\nno\n1000\nfull\nauto\n"
         with patch.object(network, "_nmcli", side_effect=[before, "", after]) as run:
             values = network.update_connection(
