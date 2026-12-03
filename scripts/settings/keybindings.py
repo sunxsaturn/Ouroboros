@@ -162,13 +162,74 @@ def _managed_shortcuts(source: str) -> dict[str, str] | None:
 
 
 def _defaults(source: str) -> dict[str, str]:
-    """Validate the legacy block shape and import the shipped default shortcuts."""
+    """Validate the tracked legacy declarations before offering editable defaults."""
     for marker in (LEGACY_START, LEGACY_END):
         if source.count(marker) != 1:
             raise KeybindingError("The tracked Hyprland profile does not contain one supported keybinding section.")
     if source.index(LEGACY_END) < source.index(LEGACY_START):
         raise KeybindingError("The tracked Hyprland keybinding section is malformed.")
-    modifier_match = re.search(r'^local mainMod = "([A-Z]+)"
+    modifier_match = re.search(r'^local mainMod = "([A-Z]+)"$', source, re.MULTILINE)
+    if not modifier_match or modifier_match.group(1) not in MODIFIERS:
+        raise KeybindingError("The main modifier declaration is not recognized.")
+    for variable in ("terminal", "fileManager", "menu"):
+        if not re.search(rf'^local {variable} = "[A-Za-z0-9_.+-]+"$', source, re.MULTILINE):
+            raise KeybindingError(f"The {variable} command declaration is not recognized.")
+    required = (
+        'hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))',
+        'hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))',
+        'hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))',
+        'hl.bind("Print", hl.dsp.exec_cmd("hyprshot -m output -m active"))',
+        'hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("hyprshot -m window -m active"))',
+        'hl.bind(mainMod .. " + SHIFT + Print", hl.dsp.exec_cmd("hyprshot -m region"))',
+        'hl.bind(mainMod .. " + C", hl.dsp.window.close())',
+        'hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))',
+        'hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })',
+        'hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })',
+    )
+    if any(declaration not in source for declaration in required):
+        raise KeybindingError("The tracked Hyprland profile has modified or missing binding declarations.")
+    for direction in ("left", "right", "up", "down"):
+        declaration = f'hl.bind(mainMod .. " + {direction}", hl.dsp.focus({{ direction = "{direction}" }}))'
+        if declaration not in source:
+            raise KeybindingError("The tracked Hyprland profile has modified focus bindings.")
+    loop = "\n".join((
+        "for i = 1, 10 do",
+        "    local key = i % 10",
+        '    hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))',
+        '    hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))',
+        "end",
+    ))
+    if loop not in source:
+        raise KeybindingError("The tracked Hyprland profile has a modified workspace binding loop.")
+    modifier = modifier_match.group(1)
+    return {
+        item.binding_id: item.shortcut.replace("SUPER", modifier)
+        for item in SPECS
+    }
+
+
+def _command_labels(source: str) -> dict[str, str]:
+    values: dict[str, str] = {}
+    for variable in ("terminal", "fileManager", "menu"):
+        match = re.search(rf'^local {variable} = "([A-Za-z0-9_.+-]+)"$', source, re.MULTILINE)
+        if match is None:
+            raise KeybindingError(f"The {variable} command declaration is not recognized.")
+        values[variable] = match.group(1)
+    return values
+
+
+def _items(shortcuts: dict[str, str], source: str) -> tuple[Keybinding, ...]:
+    commands = _command_labels(source)
+    labels = {
+        "terminal": f"Open terminal ({commands['terminal']})",
+        "file-manager": f"Open file manager ({commands['fileManager']})",
+        "launcher": f"Open application launcher ({commands['menu']})",
+    }
+    return tuple(
+        Keybinding(item.binding_id, shortcuts[item.binding_id],
+                   labels.get(item.binding_id, item.action), item.category)
+        for item in SPECS
+    )
 
 def _render_block(shortcuts: dict[str, str]) -> str:
     lines = [
