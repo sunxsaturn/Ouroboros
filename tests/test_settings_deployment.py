@@ -261,6 +261,11 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertIn("Categories=Settings;DesktopSettings;", wallpaper_text)
             units = home / ".config/systemd/user"
             self.assertTrue((units / "arch-hyprland-awww.service").is_file())
+            waybar_service = units / "arch-hyprland-waybar.service"
+            self.assertTrue(waybar_service.is_file())
+            waybar_service_text = waybar_service.read_text(encoding="utf-8")
+            self.assertIn("ExecStart=/usr/bin/waybar", waybar_service_text)
+            self.assertIn("Restart=on-failure", waybar_service_text)
             self.assertTrue((units / "arch-hyprland-wallpaper.service").is_file())
             self.assertTrue((units / "arch-hyprland-wallpaper.timer").is_file())
             restore_unit = units / "arch-hyprland-wallpaper-restore.service"
