@@ -195,7 +195,7 @@ def _managed_shortcuts(source: str) -> dict[str, str] | None:
             raise KeybindingError("The managed keybinding block contains an unknown or duplicated entry.")
         found[binding_id] = _validate_shortcut(shortcut, binding_id)
     if set(found) != set(SPEC_BY_ID):
-        raise KeybindingError("The managed keybinding block does not contain all 41 controls.")
+        raise KeybindingError("The managed keybinding block does not contain all 42 controls.")
     if len({value.casefold() for value in found.values()}) != len(found):
         raise KeybindingError("Two actions use the same shortcut.")
     if block != _render_block(found):
