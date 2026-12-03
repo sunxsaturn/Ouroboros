@@ -20,6 +20,8 @@ sudo pacman -S --needed git python && git clone --depth=1 --branch main https://
 
 `install.sh` is the complete installation entry point. It preflights every package and deployment bundle before any system change, then installs the base system packages and all 16 declared applications, configures services and Wake-on-LAN, deploys the Hyprland Lua desktop profile and default keybindings, installs Settings (including editable keybindings, Waybar/Hyprland Studio, audio, network, notifications, Login Screen and Updates), Power Menu, Wallpapers and wallpaper services, the read-only Control Center, SDDM helper/theme, wallpaper accent portal and Zsh. No separate feature installer or post-install deployment command is required. The installer asks for explicit confirmation before applying changes.
 
+See the [complete installation guide](docs/installation.md) for the full stage list, first-session setup and safety boundaries.
+
 After installation, open **Wallpapers** and select the personal local image folder to use for rotation; the installer intentionally does not guess a folder or mount a data disk. The optional read-only `python scripts/ci/host_m1_complete_acceptance.py` command is for package/source acceptance evidence, not an installation step. See [M1/M1.1 acceptance](docs/qa/m1-complete-install-acceptance.md) and the [clean-reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md). The project installer does not partition or format disks, and `/mnt/storage` remains out of scope.
 
 ## Application delivery policy
