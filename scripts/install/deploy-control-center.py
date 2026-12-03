@@ -110,7 +110,7 @@ def deploy(project_root: Path, home: Path) -> Path:
         "[Desktop Entry]\n"
         "Version=1.0\n"
         "Type=Application\n"
-        "Name=Arch Hyprland Control Center\n"
+        "Name=Control Center\n"
         "Comment=Read-only workstation status and recovery visibility\n"
         f'Exec="{escaped_python}" "{escaped_app}"\n'
         "Terminal=false\n"

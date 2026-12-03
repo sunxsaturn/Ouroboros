@@ -48,3 +48,14 @@ The protected `/mnt/storage` path remains out of scope. The existing SATA wallpa
 ## Exit decision
 
 M2 remains **in progress** for a dedicated OpenGL renderer report and post-reinstall hardware revalidation. Wake-on-LAN is confirmed working by the user on 2026-11-30. GPU/Vulkan, display, keyboard, functional audio playback/capture, network link, allowlisted volume mount and WOL configuration/persistence have been confirmed in the recorded evidence.
+
+## Final owner-operated hardware acceptance — 2026-12-03
+
+The owner confirmed the previously outstanding checks on the physical workstation:
+
+- OpenGL renderer: confirmed using the discrete RX 6750 XT.
+- Hardware video acceleration: encoding and decoding, including AV1, confirmed working.
+- Post-reinstall hardware revalidation: graphics, audio, network and hardware integrations were rechecked and confirmed working.
+- Full reboot: SDDM, Hyprland, Waybar, wallpaper rotation and audio all started and worked correctly.
+
+**M2 owner acceptance: PASS.** These are owner-confirmed runtime results; this record does not claim independently collected command output beyond the evidence already cited in earlier sections.

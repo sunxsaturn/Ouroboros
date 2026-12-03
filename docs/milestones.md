@@ -1,29 +1,63 @@
+# Project Milestones and Release Readiness
+
+## Current release status
+
+**Phase:** Beta  
+**Version:** `1.0.0-beta.1`  
+**Stable release:** `1.0.0` is not yet released.
+
+Ouroboros has entered Beta. The focus is now stabilization, regression prevention, physical application/runtime acceptance, remaining hardware evidence, recovery assurance and release documentation—not adding features merely to increase scope.
+
+**Latest Beta exact-head validation (2026-12-01):** Physical CI #544 passed with **399 automated tests** on the consolidated Beta head. Manifest/safety validation, shell syntax, installer and deployment dry-runs passed; read-only host checks confirmed **43/43 base packages** and **16/16 applications** from approved sources. Application runtime and final hardware gates remain separate.
+
+- **Accepted:** M0 installer foundation, M4 read-only Control Center, and M6 Wallpapers with owner-confirmed live readiness, visible second-wallpaper accent synchronization and automatic timed rotation.
+- **In progress:** M1/M1.1 application runtime compatibility, M2 final hardware evidence, and M5 Settings/desktop customization and explicit update/recovery workflow.
+- **Recovery boundary:** the M3 backup/recovery foundation has passed its defined tests; whole-system rollback, package rollback, service rollback and privileged apply paths are not claimed.
+
+The 1.0.0 release gate requires the critical M0/M1/M1.1/M2 acceptance checks, documented recovery behavior, and no unresolved critical/high-severity defects. CI success alone does not close physical runtime or hardware checks.
+
+
+### Beta implementation update — 2026-12-02
+
+- The owner confirmed that REAPER successfully records audio on the physical workstation and accepted the recording runtime step as complete. Playback was not separately confirmed and is not claimed as an independent pass.
+- Settings Audio is being upgraded from user-defined friendly aliases to QPWGraph-matched PipeWire endpoint names. Physical devices now have profile selectors and Enable/Disable switches using WirePlumber; Off selects profile 0, and each card's last active profile is remembered by stable device name.
+- Backend and Settings regression tests cover QPWGraph label parsing, hardware grouping, profile parsing, Off/restore, stale device identity and unavailable profiles.
+- Exact-head Physical CI #576 passed **407/407 tests** and all manifest/safety, package/source, shell, installer/deployment dry-run and read-only host acceptance stages. The audio profile UI remains owner-acceptance pending before stable release.
+
+
 | Milestone | Scope | Exit evidence | Status |
 |---|---|---|---|
 | M0 | Installer foundation, safety policies, tests and physical-runner CI | Main-branch CI passes; physical desktop boots into Hyprland | Complete |
-| M1 | Complete workstation applications | One fixed application set; all manifest entries included; no application-selection option; package provenance and installer preflight | Single-set implementation passed; fresh physical clean-install package/source acceptance passed on 2026-11-30 (40/40 base packages; 15/15 applications from approved sources); application GUI/runtime compatibility remains in progress |
-| M1.1 | Native-first application layer | Only official `core`/`extra`/`multilib` Pacman repositories; installed native targets not foreign; Flathub only from the official remote with verified installed origin; AUR forbidden; clean-install and application compatibility evidence | Package/source gate passed on the freshly reinstalled physical workstation on 2026-11-30: 40/40 base packages, 11/11 official native apps, 4/4 Flathub apps; application runtime and hardware revalidation remain in progress |
-| M2 | Physical workstation hardware integration | AMD GPU/Vulkan/VA-API, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — 2026-11-30 host report records both AMD GPUs, RADV, VA-API, QHD/155 Hz, H510-PRO playback/capture and network; the five Alpha.70 base additions are installed and CI #310 confirms 40/40 base packages; user-confirmed Wake-on-LAN now works (2026-11-30); dedicated OpenGL renderer evidence and post-reinstall hardware revalidation remain |
+| M1 | Complete workstation applications | One fixed application set; all manifest entries included; no application-selection option; package provenance and installer preflight | Historical clean-install evidence passed on 2026-11-30 (40 base packages and 15 application records). The current 16-entry set (12 official native plus 4 Flathub) and 43-package base manifest passed the read-only physical-host check in Physical CI #470; application GUI/runtime acceptance remains in progress |
+| M1.1 | Native-first application layer | Only official `core`/`extra`/`multilib` Pacman repositories; installed native targets not foreign; Flathub only from the official remote with verified installed origin; AUR forbidden; clean-install and application compatibility evidence | Historical 2026-11-30 clean-install result: 40/40 base packages, 11/11 native apps and 4/4 Flathub apps. Current Physical CI #470 confirmed 43/43 base packages and all 16 current application records (12 native, 4 Flathub) from approved sources; runtime compatibility remains open |
+| M2 | Physical workstation hardware integration | AMD GPU/Vulkan/VA-API, display, audio playback/capture, network, keyboard, allowlisted volume and persistent WOL checks | In progress — user confirmed external Wake-on-LAN works on 2026-11-30; dedicated OpenGL renderer evidence and post-reinstall hardware revalidation remain. Earlier physical evidence records both AMD GPUs, RADV, VA-API, QHD/155 Hz, H510-PRO playback/capture and network |
 | M3 | Backup, recovery, rollback and diagnostics | Verified backup, restore drill, failed-config-update rollback, project-update journal, and redacted diagnostics | Defined Alpha.59 scope passed: Physical CI #190 (156 tests) and consolidated read-only live-desktop acceptance; whole-system rollback and privileged apply paths remain unclaimed |
 | M4 | Control Center and System Manager | Read-only GUI, responsive layout, keyboard navigation, system-adaptive appearance and recovery visibility | Alpha.68 integrated and visually accepted; Physical CI #295 passed (221 tests), portal dependency regression passed in #296; no privileged UI actions are in scope |
-| M5 | Settings app and complete desktop customization | Global appearance; Waybar themes/layouts/icons/fonts; modular Hyprland configuration; audio; SwayNC theme synchronization; project/OS/Flathub updates; compatibility and safe-apply evidence | M5 scope revised: one central Settings app, with a separate local-folder Wallpaper app in M6; implementation tracked in PR #24 |
-| M6 | Local-folder Wallpaper app and dynamic desktop palette | User-selected folders, configurable rotation, no search/discovery, deterministic palette extraction and theme synchronization | Planned; see `docs/m6-wallpaper-system.md` |
+| M5 | Settings app and complete desktop customization | Global appearance; Waybar themes/layouts/icons/fonts; modular Hyprland configuration; audio; SwayNC theme synchronization; project/OS/Flathub updates; compatibility and safe-apply evidence | Alpha.109.5 adds a four-style neutral Waybar surface gallery with schema-7 migration and preserves wallpaper-only accents; Alpha.109.3 adds Hyprshot to the required official application set, integrates monitor/window/region screenshot shortcuts, removes hardcoded chromatic starter accents, and labels the three desktop apps Settings, Wallpapers and Control Center. Exact-head Physical CI #470 passed 372 tests; the host check confirmed 43 base packages and 16 applications from approved sources. Settings relaunch, full theme gallery, optional audio meters/mute, advanced Hyprland monitor/input/keybindings, SwayNC live acceptance and explicit update apply/recovery remain open |
+| M6 | Local-folder Wallpapers app and wallpaper-driven desktop palette | User-selected folder, configurable rotation, pause/next/previous, no search/discovery, deterministic palette extraction and synchronized project-owned themes | **PASS — owner-confirmed 2026-12-01.** Live readiness checks passed with 26 image files and all configured consumer interfaces ready; a second wallpaper visibly propagated its derived accent across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty without changing Light/Dark mode; automatic timed rotation and wallpaper-derived accents were confirmed to update together. The exact configured interval and observed cycle count were not recorded; the normal target remains 15 minutes. Qt 5/6 and XDG Desktop Portal reported interface/configuration readiness, not separate visual acceptance. No search/discovery/acquisition is in scope, and no manual accent override is allowed |
 
 ## M5 — Settings and desktop customization
 
-The product direction is one central Settings application. There is no separate Customization app. Settings is intended to manage global appearance, Waybar themes/layouts/icons/fonts, modular Hyprland configuration, audio, notification styling and updates. The complete scope is defined in [M5 — Settings and Desktop Customization](m5-visual-customization.md).
+The product direction is one central Settings application. There is no standalone Customization app. Settings is intended to manage global appearance, Waybar themes/layouts/icons/fonts, modular Hyprland configuration, audio, notification styling and updates. The Settings scope and acceptance plan are in [M5 — Settings and Desktop Customization](m5-visual-customization.md).
 
-The Settings app should provide a cohesive desktop experience comparable in completeness to established Hyprland dotfile distributions, with modular configuration, selectable themes, useful presets, font/icon choices, keybinding guidance and safe user-controlled settings. JaKooLit and HyDE are inspiration, not code or assets to copy.
+Alpha.74 contains the initial appearance/audio foundation. Alpha.75 adds a persistent six-section Settings sidebar. Alpha.83 implemented the Waybar Studio core; Alpha.84 extends it with left/center/right placement for workspaces, clock, CPU, memory, audio and tray, optional hiding for CPU/memory/tray, curated clock formats, duplicate-managed-module rejection and schema-1 preference migration. The controller persists preferences and atomically publishes validated config and light/dark styles with backups/rollback, while reloading Waybar without restarting audio. Exact-head Alpha.83 Physical CI #393 passed 280 tests and the 43-package host check. Alpha.84 needs its own exact-head CI and live GUI acceptance. Drag-reorder, additional presets, modular Hyprland Studio, SwayNC synchronization, optional audio meter/mute controls and Updates remain planned.
 
-The Waybar audio input/output selector remains part of Settings. Optional audio level meter and output/microphone mute controls are desirable additions. SwayNC should share the global light/dark and future wallpaper-derived accent tokens. The Updates page should keep project releases, Pacman and Flatpak updates distinct and require explicit approval.
+The separate Wallpaper application is M6. It must let the user choose local folders and rotate only those images on a configurable interval. There is no internet search, discovery engine or automatic acquisition. Each wallpaper change will generate a constrained palette to coordinate accents across supported desktop components while preserving the user's System/Light/Dark mode.
 
-The separate Wallpaper application is M6. It must let the user choose local folders and rotate only those images on a configurable interval. There will be no internet search, discovery engine or automatic acquisition. Each wallpaper change will generate a constrained palette to coordinate accents across supported desktop components while preserving the chosen System/Light/Dark mode.
+## Alpha.105 — Waybar custom ordering
+
+Waybar Studio now stores a deterministic sequence for all six managed modules. The order editor moves a selected module one step earlier or later only within its current visible group. It does not reorder unmanaged custom modules, and it rejects hidden/unknown modules and invalid sequences. The four existing order profiles remain available and load their corresponding sequence.
+
+- Preference schema 5 migrates schema 1–4 while preserving the previously selected order profile.
+- The in-app preview uses the exact saved/pending sequence.
+- Apply still publishes config, styles and private preference state transactionally with dated backups and rollback.
+- Exact-head Physical CI is pending.
 
 ## Alpha.70 — physical desktop package baseline
 
 The fixed official-Arch base manifest now includes five additional packages confirmed on the physical workstation: `hyprlock`, `swaync`, `awww`, `alsa-utils` and `libva-utils`. Regression tests require all five in the base manifest and explicitly prohibit `hypridle`, preserving the no-automatic-screen-off and no-inactivity-lock policy. The plan-only base installer must list every addition. Physical runner CI validates repository availability/preflight and runs the read-only live-host M1 source/package acceptance. That checks the current workstation only and does not replace a clean-install rehearsal. The owner has made the same physical workstation available for a controlled OS reinstall; see [the clean-reinstall rehearsal](qa/clean-reinstall-rehearsal.md) for disk, data and runner safeguards.
 
-The initial physical evidence and updated M2 record are linked from the README. The new clean-install package/source pass is recorded in [fresh physical clean-install acceptance](qa/clean-install-package-acceptance-2026-11-30.md). VA-API capability evidence is recorded; the user confirmed Wake-on-LAN works on 2026-11-30. A dedicated OpenGL renderer report and post-reinstall hardware revalidation remain outstanding. Application runtime checks are not yet complete.
+The initial physical evidence and updated M2 record are linked from the README. The new clean-install package/source pass is recorded in [fresh physical clean-install acceptance](qa/clean-install-package-acceptance-2026-11-30.md). VA-API capability evidence is recorded; the user has confirmed Wake-on-LAN is working. A dedicated OpenGL renderer report and post-reinstall hardware revalidation remain outstanding. Application runtime checks are not yet complete.
 
 ## Alpha.69 — strict post-install acceptance
 
@@ -43,7 +77,7 @@ This is a major project priority and a strict project rule:
 6. Use one fixed Flathub remote and explicit app IDs/branches.
 7. No sandbox permissions are broadened automatically. Every required permission must be justified and tested.
 
-The application manifest contains one fixed complete-workstation set that references every declared application. There are no alternate profiles, optional application groups or profile-selection arguments. All 15 applications are always selected. The manifest permits only `official` and `flatpak` sources. Unknown sources, including `aur`, are rejected. If an official package is unavailable and no Flathub fallback is declared, preflight blocks rather than searching for an AUR package.
+The application manifest contains one fixed complete-workstation set that references every declared application. There are no alternate profiles, optional application groups or profile-selection arguments. All 16 applications are always selected. The manifest permits only `official` and `flatpak` sources. Unknown sources, including `aur`, are rejected. If an official package is unavailable and no Flathub fallback is declared, preflight blocks rather than searching for an AUR package.
 
 Acceptance requires deterministic manifest validation, clean-install bootstrap, official package availability checks, app/branch verification, update behavior, explicit user approval, reproducible CI coverage and physical testing of audio, GPU, gamepad, external library and desktop integration. Green unit-test and preflight runs validate automation, not complete application compatibility.
 
@@ -288,3 +322,86 @@ The M4 implementation is integrated on the M4 branch. Its overarching PR remains
 a draft stacked on the M1/M1.1 integration branch; this does not close the separate
 M1 clean-install and application-compatibility gates or declare the complete
 desktop installer release-ready.
+
+
+## Alpha.106.1 — GTK application startup correction
+
+The Settings GTK application now passes `sys.argv` to `Gtk.Application.run` instead of an empty argument list. A regression assertion guards the startup call. The failure mode under investigation was a clean immediate process exit without a window. Exact-head Physical CI and live GUI launch confirmation remain required.
+
+## Alpha.106 — searchable Hyprland shortcut reference
+
+The Settings / Hyprland Studio page now displays a searchable, read-only reference for the 29 shortcuts in the tracked Hyprland Lua profile. It covers application launch, close/float, directional focus and workspace actions. Modifier and application labels are sourced from the configuration. The parser recognizes only the supported profile structure and rejects symlinked or malformed configuration. Search is case-insensitive across shortcut, action and category.
+
+The parser is included in the user-local Settings bundle. Regression tests cover the complete shortcut count, workspace 10 key mapping, dynamic modifier/application labels, search, invalid bindings, unsupported modifiers, changed workspace loop and symlink refusal. No keyboard hook, key capture, configuration write, command execution or compositor reload is added. Safe keybinding editing remains future work. Alpha.106 exact-head Physical CI #46722492803 passed. Owner-operated visual acceptance remains required.
+
+
+## Alpha.107 — expanded Waybar and Waybar-anchored audio selection
+
+The panel grows from six managed modules to 16: application launcher, Hyprland workspaces, active-window title, MPRIS, CPU, memory, temperature, root-disk usage, network throughput, Bluetooth, audio devices, SwayNC notifications/DND, keyboard layout, idle inhibitor and tray. Settings exposes per-module visibility/left-center-right placement, four layout/order presets, and a custom sequence editor. Preference schema 6 migrates existing saved schemas 1–5 and retains user-defined modules during config merging. The disk widget targets only `/`; no battery/backlight is enabled for the desktop and no idle-lock/screen-off service is introduced.
+
+The audio indicator displays current playback and microphone defaults. Clicking it opens a one-stage Fuzzel dropdown anchored to the current Waybar edge. The combined list distinguishes `OUTPUT` and `MIC` choices and marks current defaults. Choosing a row revalidates the current device list and changes only the selected default via WirePlumber; no audio service is restarted and existing streams are not moved.
+
+Alpha.107 requires exact-head Physical CI, followed by live GUI review of panel density, module visibility/order, network/temperature reporting and the anchored audio selector on the active Wayland session.
+
+
+## Alpha.107.1 — compatibility and audio-popup path correction
+
+The first Alpha.107 CI run exposed six automated-test regressions. The follow-up restores the existing 10 px default module padding, retains the prior clock/audio wallpaper CSS selector while extending accent styling to new indicators, aligns the Fuzzel label-spacing test with its numeric identifier separator, and rejects non-user-owned/symlinked paths when positioning the Waybar-anchored popup. A fresh exact-head Physical CI run is required.
+
+
+## Alpha.107.2 — audio popup import correction
+
+The Alpha.107.1 run exposed a missing standard-library `os` import in the safe Waybar popup-position helper. The import is added without changing popup behavior or its user-path/symlink protections. Fresh exact-head Physical CI is required.
+
+
+### Alpha.107.2 physical CI — passed
+
+Exact-head Physical CI run #46729995104 passed on the self-hosted Arch workstation. **351 unit tests passed**. Manifest and safety validation, complete application source preflight, shell syntax, project-update journal CLI checks, Control Center deployment dry-run, installer dry-runs, read-only physical host package/source baseline and wallpaper session-readiness check all passed. This validates automation and the host baseline, not interactive Waybar rendering or actual audio-menu selection; those remain owner-operated Wayland acceptance checks.
+
+
+## Alpha.109 — Hyprshot screenshot integration
+
+Hyprshot is now part of the one required workstation application set as official `extra/hyprshot` (12 official native applications plus the existing four Flathub fallbacks). The tracked Hyprland profile binds **Print Screen** to the active monitor, **Super + Print Screen** to the active window, and **Super + Shift + Print Screen** to an interactively selected region. The Settings shortcut reference validates and displays all 32 shipped shortcuts. Grim remains an automatic Hyprshot runtime dependency; it is not installed as a separate user-facing application. Package/source preflight, full automated tests and exact-head Physical CI are required before this milestone is accepted.
+
+
+## Alpha.109.1 — Settings startup resilience and strictly wallpaper-derived accents
+
+Settings now treats GSettings/portal appearance lookup as optional during startup and defaults to the user's System preference when lookup fails. Exceptions during GTK page construction produce a selectable diagnostic window; failures before the window exists are written privately to `$XDG_STATE_HOME/arch-hyprland-desktop/settings-startup.log` (or the standard user state directory) and sent through `notify-send` when available. The Waybar and Hyprland Settings previews consume the active wallpaper palette, not a hardcoded accent. Notifications no longer generates a purple/blue palette when no wallpaper is active; it uses an explicitly marked neutral grayscale fallback. No manual accent override or screenshot-color lock is permitted. The owner subsequently confirmed a second wallpaper's derived accent visibly synchronized across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty without changing Light/Dark mode, and confirmed that automatic timed rotation updates the derived accents together with the images. The exact configured rotation interval and observed cycle count were not recorded.
+
+
+## Alpha.109.2 — neutral Qt and Fuzzel starter palettes
+
+The source Qt 5/6 color schemes and Fuzzel Light/Dark themes previously contained fixed blue/purple accents. Their RGB channels are now grayscale in the shipped templates. When an active wallpaper palette is available, the appearance bridge replaces the documented Qt accent roles and Fuzzel color fields with tokens extracted from that image. This prevents first-launch or pre-sync surfaces from showing a preset hue and preserves the strict rule: the active wallpaper is the only source of chromatic accent colors. New regression tests parse the Qt/Fuzzel starter files and verify their colors are neutral.
+
+
+## Alpha.109.3 — concise desktop application names
+
+The desktop menu labels and visible window headings are now **Settings**, **Wallpapers** and **Control Center**. Previous branded names and the wallpaper-studio label are removed from user-facing desktop UI. Existing application IDs, desktop-entry filenames, install directories, settings/state paths and service identifiers remain unchanged, preserving existing launchers and saved preferences. Regression tests assert the concise menu names and live window headings.
+
+Exact-head Physical CI run **#470 passed on 2026-12-01 with 372 tests**. The read-only host acceptance confirmed 43/43 declared base packages, 12/12 official native application packages and 4/4 Flathub fallbacks. The isolated CI wallpaper probe correctly could not inspect the interactive user's Wayland session; owner-operated live-session, second-wallpaper visual and timed-rotation acceptance were subsequently confirmed on 2026-12-01 (see the M6 milestone record and [interactive acceptance runbook](qa/m5-m6-desktop-acceptance.md)).
+
+
+## Alpha.109.5 — neutral Waybar surface-style gallery
+
+Settings now offers four previewable Waybar surface treatments: Capsule (the unchanged default), Minimal, Flat and Translucent. The styles change only surface opacity, border and corner treatment; no preset hue is added. The active wallpaper remains the sole source of chromatic accent tokens. Saved Waybar preferences advance to schema 7, with safe migration from schemas 1–6. The feature has focused validation for style enum boundaries, light/dark rendering, no prohibited or preset colors, migration and Settings UI wiring. Exact-head Physical CI is required before acceptance; live appearance still needs a visual review on the interactive desktop.
+
+## Alpha.109.4 — installation and acceptance documentation alignment
+
+The clean-install example and operator runbook now point to the current M5/M6 integration branch rather than the superseded M4 branch. Current acceptance criteria use the 16-entry fixed application manifest (12 official native packages and 4 Flathub fallbacks). The 2026-11-30 clean-install transcript remains historical evidence for the 15-entry set at that time; it is not retroactively relabeled as a 16-entry clean install. The README, version file and milestone status now describe the same tested integration state.
+
+## Final 1.0.0 owner acceptance — 2026-12-03
+
+**Release decision:** the owner has declared the Ouroboros project complete and accepted the 1.0 feature set. The owner-operated checks below supersede older historical status notes in this document that still describe these same checks as pending.
+
+| Area | Final owner result |
+|---|---|
+| M1 — workstation applications | PASS — all installed applications confirmed working; Hyprshot capture/save, REAPER record/playback and Spotify playback explicitly confirmed |
+| M2 — physical hardware | PASS — OpenGL on RX 6750 XT, AV1 hardware encode/decode, post-reinstall hardware revalidation and full reboot/startup confirmed |
+| M3 — backup/recovery | PASS within documented scope — test configuration backup and restore confirmed; not a whole-system rollback guarantee |
+| M5 — Settings/customization | PASS — Waybar seven themes and module editor, Hyprland Studio, keybindings, audio controls/profiles, appearance, notifications, network, SDDM, Updates and keyboard input confirmed |
+| M6 — wallpapers | PASS — owner previously confirmed manual and timed rotation with wallpaper-derived accent synchronization |
+| Startup | PASS — full reboot confirmed SDDM, Hyprland, Waybar, wallpaper rotation and audio working |
+
+The exact-head Physical CI run **#47038635166** passed on commit `5845a3f1bbe4b586c234045ec60995f777ff9ebd` with all workflow stages successful. The owner-operated acceptance above is separate evidence and is not inferred from CI.
+
+**Release scope and limitations:** Ouroboros 1.0.0 is the completed release of the documented Arch Linux + Hyprland workstation project. Recovery remains limited to the explicitly documented configuration scope; it does not promise whole-system/package/service rollback. The wallpaper rotation target remains 15 minutes; the exact observed interval and cycle count were not recorded. No future feature work is implied by this completion record.

@@ -17,7 +17,7 @@ The self-hosted runner's restrictions and limitations are documented in [runner 
 Acceptance is performed on the intended physical Arch workstation. Required evidence includes:
 
 - A clean-install rehearsal on an explicitly selected, dedicated target machine.
-- The exact fixed base manifest and all 15 applications resolve from their approved sources.
+- The exact fixed base manifest and all 16 application records (12 native applications plus 4 Flathub fallbacks) resolve from their approved sources.
 - Official native packages are not foreign; Flathub fallbacks use the canonical Flathub remote and origin.
 - The installer dry-run is plan-only and the apply workflow is explicitly approved.
 - The desktop boots into Hyprland and the complete application set runs as expected.
@@ -40,7 +40,7 @@ Acceptance exercises the exact allowlisted Hyprland Lua configuration, private s
 
 ## M4 — Control Center
 
-Acceptance covers five-page rendering, read-only probe boundaries, responsive layout, keyboard shortcuts, visible focus, user-local application-menu deployment and system-adaptive light/dark appearance. The live workstation has accepted both high-contrast preview combinations. The Control Center remains unprivileged and read-only.
+Acceptance covers six-page rendering, read-only probe boundaries, responsive layout, keyboard shortcuts, visible focus, user-local application-menu deployment and system-adaptive light/dark appearance. The live workstation has accepted both high-contrast preview combinations. The Control Center remains unprivileged and read-only.
 
 ## Release gate
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only status model for the Arch Hyprland Control Center.
+"""Read-only status model for the Ouroboros Control Center.
 
 Every external command is fixed in PROBES. No shell, root helper, arbitrary
 arguments, package transaction, service mutation, mount inspection or disk

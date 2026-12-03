@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Safe, allowlisted snapshots for Arch Hyprland Desktop.
+"""Safe, allowlisted configuration snapshots for Ouroboros.
 
 Only the project-managed Hyprland Lua config is included in this first M3
 increment. Restore is plan-only unless --apply is supplied. No sudo, package

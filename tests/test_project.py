@@ -54,7 +54,7 @@ class ProjectManifestTests(unittest.TestCase):
                 f"{private_uuid}\t{private_target}\text4\tdefaults,nofail\n",
                 encoding="utf-8",
             )
-            env = {**os.environ, "ARCH_HYPRLAND_DESKTOP_STORAGE_MANIFEST": str(manifest)}
+            env = {**os.environ, "OUROBOROS_STORAGE_MANIFEST": str(manifest)}
             result = subprocess.run(
                 ["bash", str(ROOT / "scripts" / "install" / "mount-data-disks.sh"), "--dry-run"],
                 check=False, capture_output=True, text=True, env=env,
@@ -67,7 +67,7 @@ class ProjectManifestTests(unittest.TestCase):
 
     def test_storage_installer_without_local_allowlist_is_safe_noop(self):
         with tempfile.TemporaryDirectory() as temp_dir:
-            env = {**os.environ, "ARCH_HYPRLAND_DESKTOP_STORAGE_MANIFEST": str(Path(temp_dir) / "absent.tsv")}
+            env = {**os.environ, "OUROBOROS_STORAGE_MANIFEST": str(Path(temp_dir) / "absent.tsv")}
             result = subprocess.run(
                 ["bash", str(ROOT / "scripts" / "install" / "mount-data-disks.sh"), "--dry-run"],
                 check=False, capture_output=True, text=True, env=env,
@@ -75,11 +75,58 @@ class ProjectManifestTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("no disks will be inspected or changed", result.stdout)
 
+    def test_storage_installer_rejects_manifest_under_protected_path_before_reading(self):
+        env = {**os.environ, "OUROBOROS_STORAGE_MANIFEST": "/mnt/storage/never-open-this.tsv"}
+        result = subprocess.run(
+            ["bash", str(ROOT / "scripts" / "install" / "mount-data-disks.sh"), "--dry-run"],
+            check=False, capture_output=True, text=True, env=env,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("protected /mnt/storage", result.stderr)
+
+    def test_storage_installer_rejects_symlinked_manifest_parent(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            redirect = Path(temp_dir) / "protected-link"
+            redirect.symlink_to("/mnt/storage", target_is_directory=True)
+            manifest = redirect / "never-open-this.tsv"
+            env = {**os.environ, "OUROBOROS_STORAGE_MANIFEST": str(manifest)}
+            result = subprocess.run(
+                ["bash", str(ROOT / "scripts" / "install" / "mount-data-disks.sh"), "--dry-run"],
+                check=False, capture_output=True, text=True, env=env,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("symlink components", result.stderr)
+
+    def test_storage_installer_rejects_dotdot_manifest_path(self):
+        env = {**os.environ, "OUROBOROS_STORAGE_MANIFEST": "/tmp/../mnt/storage/never-open-this.tsv"}
+        result = subprocess.run(
+            ["bash", str(ROOT / "scripts" / "install" / "mount-data-disks.sh"), "--dry-run"],
+            check=False, capture_output=True, text=True, env=env,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("dot component", result.stderr)
+
+    def test_storage_installer_rejects_dot_mount_target(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            manifest = Path(temp_dir) / "storage.tsv"
+            manifest.write_text(
+                "11111111-2222-4333-8444-555555555555\t/mnt/..\text4\tdefaults,nofail\n",
+                encoding="utf-8",
+            )
+            env = {**os.environ, "OUROBOROS_STORAGE_MANIFEST": str(manifest)}
+            result = subprocess.run(
+                ["bash", str(ROOT / "scripts" / "install" / "mount-data-disks.sh"), "--dry-run"],
+                check=False, capture_output=True, text=True, env=env,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("protected or unsupported mount target", result.stderr)
+
     def test_storage_installer_rejects_protected_target(self):
         script = (ROOT / "scripts" / "install" / "mount-data-disks.sh").read_text(encoding="utf-8")
         self.assertIn('"$target" == /mnt/storage', script)
         self.assertIn("^/mnt/[^/]+$", script)
         self.assertIn("mount target is not empty", script)
+        self.assertIn('"$target_name" == "." || "$target_name" == ".."', script)
         self.assertIn("findmnt --verify", script)
 
     def test_hyprland_enables_numlock_by_default(self):

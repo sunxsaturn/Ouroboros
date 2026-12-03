@@ -18,6 +18,7 @@ Any other source, including `aur`, is rejected. All native package targets are p
 
 | Application | Package / app ID | Source |
 |---|---|---|
+| Hyprshot screenshot utility | `hyprshot` | Official `extra` |
 | Firefox stable | `firefox` | Official `extra` |
 | EasyEffects | `easyeffects` | Official `extra` |
 | qpwgraph | `qpwgraph` | Official `extra` |
@@ -34,11 +35,13 @@ Any other source, including `aur`, is rejected. All native package targets are p
 | Whatsie | `com.ktechpit.whatsie` | Flathub |
 | REAPER | `reaper` | Official `extra` |
 
+Hyprshot is the required Hyprland screenshot utility. Its official Arch package automatically installs its runtime dependencies, including Grim for pixel capture, Slurp for interactive selection, jq, libnotify and wl-clipboard. These are dependencies, not separate user-facing screenshot applications. **Print Screen** captures the active monitor, **Super + Print Screen** captures the active window, and **Super + Shift + Print Screen** selects a region. Captures are saved under the Pictures location (or `XDG_PICTURES_DIR`) and copied to the clipboard.
+
 Spotify is delivered through the official `extra/spotify-launcher` package, which fetches and launches Spotify's upstream Linux client. The base system includes `pipewire-jack`, the official PipeWire JACK compatibility layer required by native Guitarix and useful for REAPER.
 
 ## Source and safety validation
 
-`manifests/applications.toml` contains one fixed `workstation` set referencing all 15 application records. The installer rejects missing or unknown application references, invalid package names, invalid app IDs, unsupported sources and unapproved repositories.
+`manifests/applications.toml` contains one fixed `workstation` set referencing all 16 application records. The installer rejects missing or unknown application references, invalid package names, invalid app IDs, unsupported sources and unapproved repositories.
 
 Before installation, native packages are checked against their exact enabled official repositories, including when already installed. Installed native targets classified by Pacman as foreign are rejected. The installer rejects any configured Pacman repository outside `core`, `extra` and `multilib`. This checks the active repository configuration and current sync-database classification; it is not cryptographic proof of a package's original installation history.
 

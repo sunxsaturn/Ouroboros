@@ -69,16 +69,17 @@ class KeyboardShortcutTests(unittest.TestCase):
         }
         self.application._refresh = mock.Mock()
 
-    def test_fixed_actions_have_one_refresh_and_five_page_shortcuts(self):
+    def test_fixed_actions_have_one_refresh_and_six_page_shortcuts(self):
         self.application._install_keyboard_actions()
 
         expected = {
             "app.refresh-status": ("<Primary>r",),
             "app.show-overview": ("<Primary>1",),
-            "app.show-desktop": ("<Primary>2",),
-            "app.show-hardware": ("<Primary>3",),
-            "app.show-manager": ("<Primary>4",),
-            "app.show-recovery": ("<Primary>5",),
+            "app.show-quick-start": ("<Primary>2",),
+            "app.show-desktop": ("<Primary>3",),
+            "app.show-hardware": ("<Primary>4",),
+            "app.show-manager": ("<Primary>5",),
+            "app.show-recovery": ("<Primary>6",),
         }
         self.assertEqual(self.application.application.accelerators, expected)
         self.assertEqual(

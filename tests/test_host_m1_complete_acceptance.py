@@ -14,7 +14,7 @@ import host_m1_complete_acceptance as acceptance  # noqa: E402
 class CompleteInstallAcceptanceTests(unittest.TestCase):
     def run_with_host_mocks(
         self,
-        native: tuple[int, int] = (11, 11),
+        native: tuple[int, int] = (12, 12),
         flatpak: tuple[int, int] = (4, 4),
         manifest: dict | None = None,
     ) -> dict[str, int]:
@@ -23,7 +23,7 @@ class CompleteInstallAcceptanceTests(unittest.TestCase):
             patch.object(acceptance.baseline, "read_repository_set", return_value={"core", "extra", "multilib"}),
             patch.object(acceptance.baseline, "read_installed_packages", return_value=set()),
             patch.object(acceptance.baseline, "read_foreign_packages", return_value=set()),
-            patch.object(acceptance.baseline, "verify_base_manifest", return_value=35),
+            patch.object(acceptance.baseline, "verify_base_manifest", return_value=44),
             patch.object(acceptance.baseline, "verify_native_applications", return_value=native),
             patch.object(acceptance.baseline, "verify_flatpak_sources", return_value=flatpak),
             patch.object(acceptance.baseline, "verify_plan_only"),
@@ -38,16 +38,16 @@ class CompleteInstallAcceptanceTests(unittest.TestCase):
                     return acceptance.perform_acceptance()
             return acceptance.perform_acceptance()
 
-    def test_accepts_exact_complete_15_application_set(self) -> None:
+    def test_accepts_exact_complete_16_application_set(self) -> None:
         result = self.run_with_host_mocks()
         self.assertEqual(
             result,
-            {"base": 35, "applications": 15, "native": 11, "flatpak": 4},
+            {"base": 44, "applications": 16, "native": 12, "flatpak": 4},
         )
 
     def test_rejects_missing_native_application_package(self) -> None:
         with self.assertRaises(acceptance.baseline.AcceptanceError):
-            self.run_with_host_mocks(native=(11, 10))
+            self.run_with_host_mocks(native=(12, 11))
 
     def test_rejects_missing_flathub_application(self) -> None:
         with self.assertRaises(acceptance.baseline.AcceptanceError):

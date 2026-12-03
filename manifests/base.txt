@@ -19,6 +19,7 @@ pipewire-alsa
 pipewire-audio
 pipewire-jack
 pipewire-pulse
+playerctl
 polkit
 polkit-gnome
 python-gobject
@@ -37,6 +38,9 @@ xdg-desktop-portal-gtk
 xdg-desktop-portal-hyprland
 zsh
 fuzzel
+qt6ct
+qt5ct
+gsettings-desktop-schemas
 gtk4
 linux
 linux-firmware

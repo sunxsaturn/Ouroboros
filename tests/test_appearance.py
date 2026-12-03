@@ -1,0 +1,294 @@
+from pathlib import Path
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from settings import appearance, waybar  # noqa: E402
+
+
+class AppearanceControllerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.home = Path(self.temp.name) / "home"
+        self.home.mkdir()
+        self.config = self.home / ".config"
+        self.state = self.home / ".local" / "state"
+        self.values = {
+            "color-scheme": "'default'",
+            "gtk-theme": "'Adwaita'",
+        }
+        self.keys = set(self.values)
+        self.runner_calls = []
+
+        def runner(argv, **kwargs):
+            self.runner_calls.append(argv)
+            if argv[:3] == ["gsettings", "list-keys", appearance.SCHEMA]:
+                return subprocess.CompletedProcess(argv, 0, stdout="\n".join(sorted(self.keys)) + "\n", stderr="")
+            if argv[:3] == ["gsettings", "get", appearance.SCHEMA]:
+                return subprocess.CompletedProcess(argv, 0, stdout=self.values[argv[3]] + "\n", stderr="")
+            if argv[:3] == ["gsettings", "set", appearance.SCHEMA]:
+                self.values[argv[3]] = argv[4]
+                return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+            if argv and argv[0] == "gdbus":
+                value = {"default": 0, "'prefer-dark'": 1, "'prefer-light'": 2}.get(self.values["color-scheme"], 0)
+                return subprocess.CompletedProcess(argv, 0, stdout=f"(<uint32 {value}>,)\n", stderr="")
+            return subprocess.CompletedProcess(argv, 1, stdout="", stderr="unexpected command")
+
+        self.runner = runner
+        self.env = patch.dict(os.environ, {
+            "HOME": str(self.home),
+            "XDG_CONFIG_HOME": str(self.config),
+            "XDG_STATE_HOME": str(self.state),
+        })
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.reload = patch.object(appearance, "_reload_waybar")
+        self.reload.start()
+        self.addCleanup(self.reload.stop)
+        self.which = patch.object(appearance.shutil, "which", return_value=None)
+        self.which.start()
+        self.addCleanup(self.which.stop)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_set_dark_sets_gsettings_and_portal_value(self):
+        result = appearance.set_mode("dark", runner=self.runner, root=ROOT)
+        self.assertEqual(self.values["color-scheme"], "'prefer-dark'")
+        self.assertEqual(self.values["gtk-theme"], "'Adwaita'")
+        self.assertEqual(result["portal"], 1)
+        self.assertEqual(appearance.get_mode(runner=self.runner), "dark")
+
+    def test_system_restores_original_user_settings(self):
+        appearance.set_mode("dark", runner=self.runner, root=ROOT)
+        result = appearance.set_mode("system", runner=self.runner, root=ROOT)
+        self.assertEqual(self.values["color-scheme"], "'default'")
+        self.assertEqual(self.values["gtk-theme"], "'Adwaita'")
+        self.assertEqual(result["palette"], "light")
+        self.assertEqual(appearance.get_mode(runner=self.runner), "system")
+
+    def test_failed_qt_update_rolls_back_gtk_and_settings(self):
+        with patch.object(
+            appearance,
+            "_write_qt_palette",
+            side_effect=appearance.AppearanceError("simulated Qt write failure"),
+        ):
+            with self.assertRaises(appearance.AppearanceError):
+                appearance.set_mode("dark", runner=self.runner, root=ROOT)
+        self.assertEqual(self.values["color-scheme"], "'default'")
+        self.assertEqual(self.values["gtk-theme"], "'Adwaita'")
+        gtk3 = self.config / "gtk-3.0" / "settings.ini"
+        self.assertFalse(gtk3.exists())
+
+    def test_saved_waybar_theme_and_typography_survive_global_appearance_changes(self):
+        waybar_root = self.config / "waybar"
+        waybar_root.mkdir(parents=True)
+        state_root = self.config / "arch-hyprland-desktop"
+        state_root.mkdir(parents=True)
+        preferences = waybar.default_preferences()
+        preferences.update({"theme": "light", "font_family": "DejaVu Sans", "font_size": 17})
+        state_file = state_root / "waybar.json"
+        state_file.write_text(json.dumps({"schema": 1, **preferences}), encoding="utf-8")
+        managed_state = {
+            "files": {
+                "waybar": {
+                    "exists": True,
+                    "content": "",
+                    "mode": 0o600,
+                    "last_written_sha256": "",
+                }
+            }
+        }
+        with patch.object(waybar, "available_fonts", return_value=("Noto Sans", "DejaVu Sans")), patch.object(
+            waybar, "available_nerd_font", return_value=None
+        ):
+            appearance._write_waybar_fallback_palette("dark", ROOT, managed_state)
+        stylesheet = (waybar_root / "style.css").read_text(encoding="utf-8")
+        self.assertIn("rgba(246, 246, 246", stylesheet)
+        self.assertIn('font-family: "DejaVu Sans", sans-serif;', stylesheet)
+        self.assertIn("font-size: 17px;", stylesheet)
+
+    def wallpaper_palette(self):
+        return {
+            "schema": 1,
+            "source": "/home/test/Wallpapers/blue.png",
+            "mode": "dark",
+            "accent": "#285ec7",
+            "secondary": "#7556b5",
+            "surface_tint": "#101a33",
+            "border": "#1c315a",
+            "focus": "#285ec7",
+            "foreground": "#edf1ff",
+            "accent_foreground": "#ffffff",
+            "fallback_used": False,
+        }
+
+
+    def test_image_derived_neutral_fallback_is_preserved_by_shared_appearance(self):
+        palette = {
+            "schema": 1,
+            "source": "/home/test/Wallpapers/no-eligible-hue.png",
+            "mode": "dark",
+            "accent": "#a0a0a0",
+            "secondary": "#a8a8a8",
+            "fallback_used": True,
+        }
+        normalized = appearance._wallpaper_palette_for_mode(palette, "dark")
+        self.assertEqual(normalized["accent"], "#a0a0a0")
+        self.assertEqual(normalized["secondary"], "#a8a8a8")
+        self.assertTrue(normalized["fallback_used"])
+        self.assertFalse(appearance._eligible_accent(normalized["accent"]))
+
+    def test_wallpaper_palette_updates_gtk_fuzzel_swaync_and_hyprland_without_changing_mode(self):
+        palette = self.wallpaper_palette()
+        before = dict(self.values)
+        with patch.object(appearance.shutil, "which", return_value=None):
+            result = appearance.apply_wallpaper_palette(palette, runner=self.runner, root=ROOT)
+        self.assertEqual(self.values, before)
+        self.assertEqual(result["mode"], "system")
+        self.assertEqual(result["palette"], "light")
+        gtk3 = self.config / "gtk-3.0" / "gtk.css"
+        gtk4 = self.config / "gtk-4.0" / "gtk.css"
+        swaync = self.config / "swaync" / "style.css"
+        hypr = self.config / "hypr" / "arch-hyprland-desktop" / "palette.lua"
+        fuzzel = self.config / "fuzzel" / "fuzzel.ini"
+        kitty_config = self.config / "kitty" / "kitty.conf"
+        kitty_palette = self.config / "kitty" / "arch-hyprland-accent.conf"
+        for path in (gtk3, gtk4, swaync, hypr, fuzzel, kitty_config, kitty_palette):
+            self.assertTrue(path.is_file(), str(path))
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        gtk_css = gtk4.read_text(encoding="utf-8")
+        self.assertIn("@define-color accent_bg_color #285ec7;", gtk_css)
+        self.assertIn("button.suggested-action", gtk_css)
+        self.assertIn("prompt = 285ec7ff", fuzzel.read_text(encoding="utf-8"))
+        self.assertIn('active_border = { colors = {"rgba(285ec7ff)"', hypr.read_text(encoding="utf-8"))
+        self.assertIn(".notification", swaync.read_text(encoding="utf-8"))
+        self.assertIn("include ./arch-hyprland-accent.conf", kitty_config.read_text(encoding="utf-8"))
+        self.assertIn("cursor #285ec7", kitty_palette.read_text(encoding="utf-8"))
+        self.assertIn("active_tab_background #285ec7", kitty_palette.read_text(encoding="utf-8"))
+
+    def test_wallpaper_palette_rejects_prohibited_hues_and_rolls_back_partial_outputs(self):
+        palette = self.wallpaper_palette()
+        palette["accent"] = "#e0a020"
+        palette["secondary"] = "#c06020"
+        normalized = appearance._wallpaper_palette_for_mode(palette, "dark")
+        self.assertTrue(normalized["fallback_used"])
+        accent = appearance._hex_rgb(normalized["accent"])
+        secondary = appearance._hex_rgb(normalized["secondary"])
+        self.assertEqual(accent[0], accent[1])
+        self.assertEqual(accent[1], accent[2])
+        self.assertEqual(secondary[0], secondary[1])
+        self.assertEqual(secondary[1], secondary[2])
+        self.assertNotEqual(normalized["accent"], "#7567d6")
+        self.assertNotEqual(normalized["secondary"], "#4f78c9")
+
+        existing = self.config / "gtk-4.0" / "gtk.css"
+        existing.parent.mkdir(parents=True)
+        existing.write_text("/* user's original CSS */\n", encoding="utf-8")
+        with patch.object(appearance.shutil, "which", return_value=None), patch.object(
+            appearance, "_write_qt_palette", side_effect=appearance.AppearanceError("simulated Qt failure")
+        ):
+            with self.assertRaises(appearance.AppearanceError):
+                appearance.apply_wallpaper_palette(self.wallpaper_palette(), runner=self.runner, root=ROOT)
+        self.assertEqual(existing.read_text(encoding="utf-8"), "/* user's original CSS */\n")
+        self.assertFalse((self.config / "swaync" / "style.css").exists())
+
+    def test_wallpaper_palette_managed_css_preserves_user_rules_and_replaces_only_generated_block(self):
+        path = self.config / "gtk-4.0" / "gtk.css"
+        path.parent.mkdir(parents=True)
+        path.write_text("/* hand-written rule */\nbutton { padding: 4px; }\n", encoding="utf-8")
+        state = {"files": {"gtk4_css": {"exists": True, "content": "", "mode": 0o600, "last_written_sha256": ""}}}
+        palette = appearance._wallpaper_palette_for_mode(self.wallpaper_palette(), "dark")
+        appearance._managed_css(path, "gtk4_css", appearance._gtk_accent_css(palette), state)
+        first = path.read_text(encoding="utf-8")
+        self.assertIn("/* hand-written rule */", first)
+        self.assertIn("padding: 4px", first)
+        replacement = dict(palette, accent="#b52b50")
+        appearance._managed_css(path, "gtk4_css", appearance._gtk_accent_css(replacement), state)
+        second = path.read_text(encoding="utf-8")
+        self.assertIn("#b52b50", second)
+        self.assertNotIn("#285ec7", second)
+        self.assertEqual(second.count("BEGIN ARCH HYPRLAND GTK4_CSS WALLPAPER ACCENTS"), 1)
+
+    def test_qt_palette_roles_use_wallpaper_accent_pair(self):
+        state = {"files": {"qt6": {"exists": False, "content": "", "mode": 0o600, "last_written_sha256": ""}}}
+        palette = appearance._wallpaper_palette_for_mode(self.wallpaper_palette(), "dark")
+        with patch.object(appearance.shutil, "which", return_value="/usr/bin/qt6ct"):
+            self.assertTrue(appearance._write_qt_palette("6", "dark", ROOT, "dark", state, palette))
+        generated = self.state / "arch-hyprland-desktop" / "generated" / "qt6ct" / "arch-hyprland.conf"
+        parser = __import__("configparser").ConfigParser(interpolation=None)
+        parser.read(generated, encoding="utf-8")
+        roles = parser["ColorScheme"]["active_colors"].split(", ")
+        self.assertEqual(roles[12], "#ff285ec7")
+        self.assertEqual(roles[20], "#ff285ec7")
+        self.assertEqual(roles[14], "#ff7556b5")
+        self.assertEqual(len(roles), 22)
+        self.assertEqual(roles[21], "#ff285ec7")
+
+    def test_kitty_accent_block_preserves_user_options_and_replaces_only_managed_include(self):
+        path = self.config / "kitty" / "kitty.conf"
+        path.parent.mkdir(parents=True)
+        path.write_text("font_size 13\nbackground #101010\n", encoding="utf-8")
+        palette = appearance._wallpaper_palette_for_mode(self.wallpaper_palette(), "dark")
+        state = {"files": {
+            "kitty_config": {"exists": True, "content": "", "mode": 0o600, "last_written_sha256": ""},
+            "kitty_accent": {"exists": False, "content": "", "mode": 0o600, "last_written_sha256": ""},
+        }}
+        appearance._write_kitty_accent(palette, state)
+        first = path.read_text(encoding="utf-8")
+        self.assertIn("font_size 13", first)
+        self.assertIn("background #101010", first)
+        self.assertEqual(first.count("include ./arch-hyprland-accent.conf"), 1)
+        replacement = dict(palette, accent="#b52b50")
+        appearance._write_kitty_accent(replacement, state)
+        second = path.read_text(encoding="utf-8")
+        self.assertEqual(second.count("include ./arch-hyprland-accent.conf"), 1)
+        generated = (self.config / "kitty" / "arch-hyprland-accent.conf").read_text(encoding="utf-8")
+        self.assertIn("cursor #b52b50", generated)
+        self.assertNotIn("cursor #285ec7", generated)
+
+    def test_appearance_state_is_private(self):
+        appearance.set_mode("light", runner=self.runner, root=ROOT)
+        state_file = self.state / "arch-hyprland-desktop" / "appearance.json"
+        self.assertTrue(state_file.is_file())
+        self.assertEqual(state_file.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(json.loads(state_file.read_text())["mode"], "light")
+
+    def test_invalid_mode_is_rejected(self):
+        with self.assertRaises(ValueError):
+            appearance.set_mode("sepia", runner=self.runner, root=ROOT)
+
+    def test_protected_storage_config_home_is_refused(self):
+        with patch.dict(os.environ, {"XDG_CONFIG_HOME": "/mnt/storage/forbidden"}):
+            with self.assertRaises(appearance.AppearanceError):
+                appearance._config_home()
+
+    def test_qt_configuration_preserves_existing_sections_and_uses_custom_palette(self):
+        qt_root = self.config / "qt6ct"
+        qt_root.mkdir(parents=True)
+        config_file = qt_root / "qt6ct.conf"
+        config_file.write_text("[Appearance]\nicon_theme=Papirus\n\n[Interface]\nmenus_have_icons=true\n", encoding="utf-8")
+        state = {"files": {"qt6": {"exists": True, "content": "", "mode": 0o600, "last_written_sha256": ""}}}
+        with patch.object(appearance.shutil, "which", return_value="/usr/bin/qt6ct"):
+            written = appearance._write_qt_palette("6", "dark", ROOT, "dark", state)
+        self.assertTrue(written)
+        value = config_file.read_text(encoding="utf-8")
+        self.assertIn("icon_theme = Papirus", value)
+        self.assertIn("menus_have_icons = true", value)
+        self.assertIn("custom_palette = true", value)
+        self.assertIn("arch-hyprland.conf", value)
+        palette = self.state / "arch-hyprland-desktop" / "generated" / "qt6ct" / "arch-hyprland.conf"
+        self.assertTrue(palette.is_file())
+        self.assertEqual(palette.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn("#ffffb", palette.read_text(encoding="utf-8").lower())
+
+
+if __name__ == "__main__":
+    unittest.main()

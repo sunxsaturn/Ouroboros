@@ -252,6 +252,49 @@ class SystemManagerBoundaryTests(unittest.TestCase):
         self.assertEqual(application.snapshot, refreshed)
         self.assertEqual(set(application.pages), {page_id for page_id, *_ in control_center_app.PAGES})
 
+    def test_quick_start_page_renders_the_six_offline_onboarding_cards(self):
+        class Widget:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+                self.children = []
+                self.classes = set()
+
+            def add_css_class(self, value):
+                self.classes.add(value)
+
+            def append(self, child):
+                self.children.append(child)
+
+            def set_selectable(self, value):
+                self.selectable = value
+
+        class FlowBox(Widget):
+            def set_selection_mode(self, value): self.selection_mode = value
+            def set_homogeneous(self, value): self.homogeneous = value
+            def set_min_children_per_line(self, value): self.minimum = value
+            def set_max_children_per_line(self, value): self.maximum = value
+            def set_row_spacing(self, value): self.row_spacing = value
+            def set_column_spacing(self, value): self.column_spacing = value
+
+        class FakeGtk:
+            class Orientation: VERTICAL = 'vertical'
+            class SelectionMode: NONE = 'none'
+
+        FakeGtk.Box = Widget
+        FakeGtk.Label = Widget
+        FakeGtk.FlowBox = FlowBox
+        application = object.__new__(control_center_app.ControlCenterApplication)
+        application.Gtk = FakeGtk
+        application.snapshot = manager.StatusSnapshot(())
+        page = application._build_page('quick-start', 'Quick Start', 'Guide.', 'Quick Start')
+        cards = next(child for child in page.children if isinstance(child, FlowBox))
+        self.assertEqual(len(cards.children), 6)
+        values = [card.children[1].kwargs['label'] for card in cards.children]
+        self.assertEqual(values, ['Settings', 'Wallpapers', '32 searchable bindings', 'Hyprshot', 'Read-only Control Center', 'Hyprland configuration only'])
+        details = [card.children[2].kwargs['label'] for card in cards.children]
+        self.assertTrue(any('15 minutes' in detail for detail in details))
+        self.assertTrue(any('preview-only' in detail for detail in details))
+        self.assertIn('Ctrl+1–6', (ROOT / 'scripts/control_center/app.py').read_text(encoding='utf-8'))
     def test_user_deployment_installs_versioned_app_and_menu_entry(self):
         deploy_path = ROOT / "scripts" / "install" / "deploy-control-center.py"
         spec = importlib.util.spec_from_file_location("control_center_deploy_test", deploy_path)
@@ -267,7 +310,12 @@ class SystemManagerBoundaryTests(unittest.TestCase):
                 target.write_text("test payload: " + relative, encoding="utf-8")
             menu = module.deploy(source, home)
             self.assertTrue(menu.is_file())
-            self.assertIn("Arch Hyprland Control Center", menu.read_text(encoding="utf-8"))
+            entry = menu.read_text(encoding="utf-8")
+            self.assertIn("Name=Control Center", entry)
+            self.assertNotIn("Name=Arch Hyprland", entry)
+            app_source = (ROOT / "scripts" / "control_center" / "app.py").read_text(encoding="utf-8")
+            self.assertIn('self.window.set_title("Control Center")', app_source)
+            self.assertIn('title = Gtk.Label(label="Control Center")', app_source)
             current = home / module.INSTALL_RELATIVE / "current"
             self.assertTrue(current.is_symlink())
             self.assertTrue((current / "scripts/control_center/app.py").is_file())

@@ -46,10 +46,10 @@ This stage installs the operating system only. The repository installer does not
 
 ## Stage B — install the fixed workstation system
 
-Use the integrated M4 branch after the Alpha.71 documentation change has merged to it. The project installer is run as the normal desktop user, not as root:
+Use the current M5/M6 integration branch for the complete workstation rehearsal. The project installer is run as the normal desktop user, not as root:
 
 ```bash
-sudo pacman -S --needed extra/git core/python && git clone --depth=1 --branch m4/control-center-alpha.62 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/arch-hyprland-desktop" && cd "$HOME/arch-hyprland-desktop" && python scripts/ci/validate_manifest.py && bash install.sh --dry-run
+sudo pacman -S --needed extra/git core/python && git clone --depth=1 --branch m5/unified-appearance-audio-alpha.74 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/Ouroboros" && cd "$HOME/Ouroboros" && python scripts/ci/validate_manifest.py && bash install.sh --dry-run
 ```
 
 Review the plan. Then, as a separate deliberate action:
@@ -58,7 +58,7 @@ Review the plan. Then, as a separate deliberate action:
 bash install.sh --apply
 ```
 
-The apply operation upgrades Arch and installs the fixed desktop baseline and all 15 declared applications (11 official native packages and 4 Flathub fallbacks), configures the declared services, and deploys the project-managed Hyprland configuration. It requires explicit confirmation. It does not partition or format disks, and it does not access or modify `/mnt/storage`.
+The apply operation upgrades Arch and installs the fixed desktop baseline and all 16 declared application records (12 official native packages and 4 Flathub fallbacks), configures the declared services, and deploys the project-managed Hyprland configuration. It requires explicit confirmation. It does not partition or format disks, and it does not access or modify `/mnt/storage`.
 
 Do not run the apply command on the old installation to simulate a fresh install. Run it only after Stage A has completed successfully.
 
@@ -74,9 +74,9 @@ The final checker is read-only. It must confirm:
 
 - every declared base package is installed and not classified as foreign;
 - only official Pacman repositories `core`, `extra` and `multilib` are enabled;
-- all 11 native applications are installed from their declared official repositories;
+- all 12 native application packages are installed from their declared official repositories;
 - all 4 Flatpak applications are installed system-wide from the canonical Flathub remote;
-- all 15 applications are represented by the fixed manifest;
+- all 16 application records are represented by the fixed manifest;
 - base, application and unified-installer dry-runs remain plan-only.
 
 A passing unit suite or package-source checker does not prove that graphical applications launch or that all hardware works.

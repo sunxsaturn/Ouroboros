@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GTK4 read-only Control Center for Arch Hyprland Desktop."""
+"""GTK4 read-only Control Center for Ouroboros."""
 from __future__ import annotations
 
 import argparse
@@ -80,10 +80,20 @@ CSS_PREFERENCES = b"""
 
 PAGES = (
     ("overview", "Overview", "The current workstation at a glance.", "Overview"),
+    ("quick-start", "Quick Start", "A short guide to your first Ouroboros desktop session.", "Quick Start"),
     ("desktop", "Desktop", "Hyprland and connected display information.", "Desktop"),
     ("hardware", "Hardware", "Read-only audio subsystem status.", "Hardware"),
     ("manager", "System Manager", "Service and package status without privileged actions.", "System Manager"),
     ("recovery", "Recovery", "Read-only restore-journal visibility.", "Recovery"),
+)
+
+QUICK_START_ITEMS = (
+    StatusItem("Quick Start", "Personalize the desktop", "Settings", "Configure appearance, Waybar, Hyprland, audio and notifications. Updates checks are read-only."),
+    StatusItem("Quick Start", "Choose a wallpaper folder", "Wallpapers", "Choose a local image folder and rotation behavior. The normal interval is 15 minutes; supported desktop accents follow each image."),
+    StatusItem("Quick Start", "Find a keyboard shortcut", "32 searchable bindings", "Search the read-only Settings shortcut reference by key, action or category."),
+    StatusItem("Quick Start", "Capture the screen", "Hyprshot", "Print Screen captures the active monitor; Super + Print Screen captures the active window; Super + Shift + Print Screen selects a region."),
+    StatusItem("Quick Start", "Check workstation status", "Read-only Control Center", "Overview, Desktop, Hardware, System Manager and Recovery show status. Ctrl + R refreshes the report without changing services or packages."),
+    StatusItem("Quick Start", "Create a safety snapshot", "Hyprland configuration only", "Run python scripts/maintenance/backup-recovery.py create before experimenting. Restore is preview-only unless --apply is supplied."),
 )
 
 
@@ -289,7 +299,7 @@ class ControlCenterApplication:
     def _activate(self, application):
         Gtk = self.Gtk
         self.window = Gtk.ApplicationWindow(application=application)
-        self.window.set_title("Arch Hyprland Control Center")
+        self.window.set_title("Control Center")
         self.window.set_default_size(1040, 720)
 
         display = self.Gdk.Display.get_default()
@@ -317,9 +327,9 @@ class ControlCenterApplication:
         shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         shell.add_css_class("app-shell")
         header = Gtk.HeaderBar()
-        title = Gtk.Label(label="Arch Hyprland Control Center")
+        title = Gtk.Label(label="Control Center")
         title.add_css_class("app-title")
-        shortcut_hint = Gtk.Label(label="Ctrl+1–5: switch pages  ·  Ctrl+R: refresh")
+        shortcut_hint = Gtk.Label(label="Ouroboros  ·  Ctrl+1–6: switch pages  ·  Ctrl+R: refresh")
         shortcut_hint.add_css_class("app-subtitle")
         title_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         title_area.append(title)
@@ -360,7 +370,8 @@ class ControlCenterApplication:
         self.window.present()
 
     def _build_page(self, page_id: str, title: str, description: str, group: str):
-        page = _page(self.Gtk, title, description, self.snapshot.for_group(group))
+        items = QUICK_START_ITEMS if page_id == "quick-start" else self.snapshot.for_group(group)
+        page = _page(self.Gtk, title, description, items)
         if page_id == "manager":
             notice = self.Gtk.Label(
                 label=(

@@ -1,0 +1,11 @@
+[Unit]
+Description=Ouroboros: check the local wallpaper rotation schedule
+
+[Timer]
+OnStartupSec=15s
+OnUnitActiveSec=15s
+AccuracySec=1s
+Unit=arch-hyprland-wallpaper.service
+
+[Install]
+WantedBy=timers.target

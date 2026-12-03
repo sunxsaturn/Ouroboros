@@ -7,7 +7,7 @@ packages = [
   "firefox", "easyeffects", "qpwgraph", "guitarix", "calf-plugins",
   "steam-32bit-mesa", "steam-32bit-vulkan-radeon", "steam",
   "rpcs3", "prismlauncher", "heroic-games-launcher",
-  "discord", "spotify", "whatsie", "reaper",
+  "discord", "spotify", "whatsie", "reaper", "hyprshot",
 ]
 
 [packages.firefox]
@@ -79,4 +79,9 @@ app_id = "com.ktechpit.whatsie"
 [packages.reaper]
 source = "official"
 package = "reaper"
+repository = "extra"
+
+[packages.hyprshot]
+source = "official"
+package = "hyprshot"
 repository = "extra"

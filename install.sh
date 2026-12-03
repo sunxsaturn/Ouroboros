@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-command orchestrator for the Arch Hyprland desktop.
+# Ouroboros one-command Arch Linux + Hyprland workstation installer.
 # Run as normal user, never as root.
 set -euo pipefail
 
@@ -40,7 +40,7 @@ if [[ "${ID:-}" != "arch" ]]; then
     exit 3
 fi
 
-for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py scripts/maintenance/project-update-transaction.py scripts/install/deploy-control-center.py scripts/maintenance/package-inventory.py manifests/applications.toml systemd/arch-hyprland-desktop-wol.service; do
+for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh scripts/maintenance/config-deploy-transaction.py scripts/maintenance/project-update-transaction.py scripts/install/deploy-control-center.py scripts/install/deploy-settings.py scripts/install/install-sddm-helper.sh scripts/maintenance/sddm-privileged.py scripts/settings/network.py config/zsh/.zshrc polkit/org.ouroboros.sddm.policy scripts/maintenance/package-inventory.py manifests/applications.toml systemd/arch-hyprland-desktop-wol.service; do
     if [[ ! -f "$ROOT/$required" ]]; then
         echo "Refusing: missing installer component: $required" >&2
         exit 4
@@ -54,16 +54,19 @@ fi
 APP_ARGS=(--flatpak-will-be-installed)
 
 if [[ "$MODE" == "--dry-run" ]]; then
-    echo "PLAN ONLY — no packages, files, disks, or services will be changed."
+    echo "OUROBOROS PLAN ONLY — no packages, files, disks, or services will be changed."
     bash "$ROOT/scripts/install/install-base.sh" --dry-run
     python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
     python "$ROOT/scripts/maintenance/project-update-transaction.py"
-    echo "The apply run will deploy the read-only Control Center into your local application menu."
+    python "$ROOT/scripts/install/deploy-settings.py" --dry-run
+    bash "$ROOT/scripts/install/install-sddm-helper.sh" --dry-run
+    echo "The apply run will deploy the read-only Control Center and the user-level Settings application."
     bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
     bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
     bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
     echo "Selected application set: complete workstation (all declared applications)"
     echo "The apply run upgrades Arch, installs the base and selected applications, configures Wake-on-LAN, core services and only explicitly allowlisted data disks, then deploys the Hyprland Lua config as its final stage."
+    echo "The managed Hyprland profile includes the requested Super/media shortcuts and per-app workspace/autostart rules."
     echo "Applications use official native Arch packages first; Flathub is used only for declared fallbacks. AUR is never used."
     echo "A private pre-change package inventory and phase journal are retained. The journal tracks completed stages; it does not automatically roll back packages, services or mounts."
     echo "The installer never partitions or formats disks and never accesses or modifies /mnt/storage."
@@ -84,6 +87,8 @@ printf '%s\n' \
     "  6. Enable NetworkManager, Bluetooth and SDDM at boot." \
     "  7. Deploy ~/.config/hypr/hyprland.lua through its dedicated transaction." \
     "  8. Install the read-only Control Center in your user application menu." \
+    "  9. Install the fixed, restricted SDDM Polkit helper (no login-manager restart)." \
+    " 10. Deploy the user-level Settings app, Waybar audio selector and light/dark styles." \
     "" \
     "It will NOT partition or format disks, guess mounts for unknown disks, or access/modify /mnt/storage."
 read -r -p "Continue? [y/N] " answer
@@ -93,10 +98,12 @@ case "$answer" in
 esac
 
 python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
+sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
 python "$ROOT/scripts/install/deploy-control-center.py"
+python "$ROOT/scripts/install/deploy-settings.py"
 
 echo
-echo "Installation completed."
+echo "Ouroboros installation completed."
 echo "Any configured machine-local data-disk allowlist has been processed; without one, disk setup is safely skipped."
 echo "Reboot when convenient to start the configured graphical session."
 echo "No reboot was initiated."
