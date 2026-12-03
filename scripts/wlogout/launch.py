@@ -70,7 +70,7 @@ def main() -> int:
         layout = ROOT / "config/wlogout/layout"
         if layout.is_symlink() or not layout.is_file():
             raise RuntimeError("The shipped wlogout layout is missing or unsafe.")
-        return subprocess.run([executable, "-p", "layer-shell", "-l", str(layout), "-s", str(style)],
+        return subprocess.run([executable, "-p", "layer-shell", "-l", str(layout), "-C", str(style)],
                               stdin=subprocess.DEVNULL, check=False, shell=False).returncode
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"Could not open the Ouroboros power menu: {exc}", file=sys.stderr)
