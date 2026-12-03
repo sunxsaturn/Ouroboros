@@ -211,8 +211,6 @@ def run_startup(
     _run_optional(["systemctl", "--user", "daemon-reload"], runner)
     if imported and not _run_optional(["systemctl", "--user", "import-environment", *imported], runner):
         reports.append("WARNING: the graphical environment could not be imported into the user service manager.")
-    if not _run_optional(["systemctl", "--user", "start", "graphical-session.target"], runner):
-        reports.append("WARNING: graphical-session.target could not be started; direct application fallbacks remain available.")
     if not _run_optional(["systemctl", "--user", "start", "arch-hyprland-accent-portal.service"], runner):
         reports.append("WARNING: wallpaper accent portal could not be started.")
 
@@ -233,6 +231,11 @@ def run_startup(
         reports.append(f"Applied the saved {state['mode']} appearance profile.")
     except (OSError, ValueError, appearance.AppearanceError, KeyError) as exc:
         reports.append(f"ERROR: appearance setup failed: {exc}")
+
+    # Start desktop-session units only after wallpaper and appearance have
+    # completed, so the supervised panel never races its stylesheet/palette.
+    if not _run_optional(["systemctl", "--user", "start", "graphical-session.target"], runner):
+        reports.append("WARNING: graphical-session.target could not be started; direct application fallbacks remain available.")
 
     monitor_script = root / "scripts" / "settings" / "monitor_auto.py"
     if monitor_script.is_file():
