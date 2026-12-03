@@ -77,6 +77,14 @@ while IFS=$'\t' read -r uuid target fstype options || [[ -n "${uuid:-}" ]]; do
         echo "Invalid storage allowlist row; expected a UUID, direct /mnt target, filesystem type and options." >&2
         exit 4
     fi
+    if [[ ! "$fstype" =~ $FSTYPE_PATTERN ]]; then
+        echo "Refusing unsafe or unsupported filesystem type in the storage allowlist." >&2
+        exit 4
+    fi
+    if (( ${#options} > MAX_OPTIONS_LENGTH )) || [[ ! "$options" =~ $OPTIONS_PATTERN ]]; then
+        echo "Refusing unsafe mount-option syntax; use up to 32 comma-separated fstab option tokens." >&2
+        exit 4
+    fi
     IFS=',' read -r -a option_tokens <<< "$options"
     declare -A SEEN_OPTION=()
     for option in "${option_tokens[@]}"; do

@@ -17,17 +17,10 @@ class StorageMountManifestTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             manifest = Path(temporary) / "storage-mounts.tsv"
             manifest.write_text(row, encoding="utf-8")
-            environment = {
-                **os.environ,
-                "OUROBOROS_STORAGE_MANIFEST": str(manifest),
-            }
+            environment = {**os.environ, "OUROBOROS_STORAGE_MANIFEST": str(manifest)}
             return subprocess.run(
                 ["bash", str(SCRIPT), "--dry-run"],
-                capture_output=True,
-                text=True,
-                check=False,
-                timeout=10,
-                env=environment,
+                capture_output=True, text=True, check=False, timeout=10, env=environment,
             )
 
     def test_valid_local_mount_options_pass_plan_only_preflight(self):
@@ -45,7 +38,7 @@ class StorageMountManifestTests(unittest.TestCase):
                     f"{UUID}\t/mnt/data-disk\t{filesystem}\tdefaults,nofail\n"
                 )
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn("filesystem type syntax", result.stderr)
+                self.assertIn("filesystem type", result.stderr)
 
     def test_known_safe_mount_options_are_accepted_and_privileged_options_rejected(self):
         accepted = (
@@ -60,8 +53,10 @@ class StorageMountManifestTests(unittest.TestCase):
                     f"{UUID}\t/mnt/data-disk\text4\t{options}\n"
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
-        for options in ("defaults,user", "defaults,users", "defaults,bind", "defaults,rbind",
-                        "defaults,loop", "defaults,offset=4096", "defaults,x-systemd.requires=evil.service"):
+        for options in (
+            "defaults,user", "defaults,users", "defaults,bind", "defaults,rbind",
+            "defaults,loop", "defaults,offset=4096", "defaults,x-systemd.requires=evil.service",
+        ):
             with self.subTest(options=options):
                 result = self.run_manifest(
                     f"{UUID}\t/mnt/data-disk\text4\t{options}\n"
@@ -76,7 +71,7 @@ class StorageMountManifestTests(unittest.TestCase):
                     f"{UUID}\t/mnt/data-disk\t{filesystem}\tdefaults,nofail\n"
                 )
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn("filesystem type syntax", result.stderr)
+                self.assertIn("filesystem type", result.stderr)
 
     def test_unsafe_mount_option_whitespace_and_delimiters_are_rejected(self):
         for options in (
@@ -84,7 +79,7 @@ class StorageMountManifestTests(unittest.TestCase):
             "defaults\tuid=1000",
             "defaults#comment",
             "defaults;touch",
-            "defaults\\nuid=1000",
+            "defaults\\\\nuid=1000",
             "defaults,/tmp/file",
             "defaults," + "x" * 250,
             ",".join(["defaults"] * 33),
