@@ -27,7 +27,7 @@ After confirmation, the installer:
 
 1. Captures a private pre-change Pacman package inventory and creates a private phase journal.
 2. Upgrades Arch and installs the official-repository base manifest, including ACL utilities required by the SDDM wallpaper snapshot helper.
-3. Installs the entire fixed application manifest: 16 applications, with official Arch packages preferred and Flathub used only for the four declared fallbacks. AUR and third-party native repositories are not used.
+3. Installs the entire fixed application manifest: 16 applications, with official Arch packages preferred and Flathub used only for the four declared fallbacks. AUR is not used. Ouroboros selects base and native application packages only through explicitly qualified official Arch repository targets; Pacman's full-system upgrade still honors the repositories configured on the host.
 4. Configures Wake-on-LAN and discovers every eligible attached data filesystem, adding UUID-based persistent mounts to `/etc/fstab`.
 5. Enables NetworkManager, Bluetooth and SDDM for boot.
 6. Deploys the managed Hyprland Lua desktop configuration, including automatic display selection. When Hyprland starts, after the compositor enumerates each connected display's advertised modes, Ouroboros selects the highest resolution and then the highest refresh rate available at that resolution. The initial `preferred` mode is a safe fallback. A saved Hyprland Studio display profile always takes precedence; if a requested mode cannot be verified, the helper restores that display's previous mode. The same deployment includes default keyboard shortcuts, media keys, window management, workspace rules, startup applications and Power Menu binding.
@@ -50,7 +50,7 @@ Open **Settings** to customize the desktop. Supported changes apply immediately.
 
 ## Application source policy
 
-The fixed list is in `manifests/applications.toml`; every entry is installed on every normal installation. Native packages are pinned to official `core`, `extra` and `multilib` repositories. Only explicitly declared fallback applications use the canonical Flathub remote. The installer refuses AUR and unapproved Pacman repositories and does not silently widen Flatpak permissions.
+The fixed list is in `manifests/applications.toml`; every entry is installed on every normal installation. Native packages are pinned to official `core`, `extra` and `multilib` repositories. Only explicitly declared fallback applications use the canonical Flathub remote. The installer refuses AUR package sources and does not silently widen Flatpak permissions. Additional Pacman repositories may remain configured, but Ouroboros package targets are explicitly qualified to official Arch repositories; the normal full-system upgrade follows the host's Pacman configuration.
 
 ## Storage and safety boundaries
 
