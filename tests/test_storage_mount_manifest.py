@@ -52,7 +52,7 @@ class StorageMountManifestTests(unittest.TestCase):
         for filesystem, options in accepted:
             with self.subTest(filesystem=filesystem, options=options):
                 result = self.run_manifest(
-                    f"{UUID}\\t/mnt/data-disk\\t{filesystem}\\t{options}\\n"
+                    f"{UUID}\t/mnt/data-disk\t{filesystem}\t{options}\n"
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
         rejected = (
@@ -71,7 +71,7 @@ class StorageMountManifestTests(unittest.TestCase):
         for filesystem, options in rejected:
             with self.subTest(filesystem=filesystem, options=options):
                 result = self.run_manifest(
-                    f"{UUID}\\t/mnt/data-disk\\t{filesystem}\\t{options}\\n"
+                    f"{UUID}\t/mnt/data-disk\t{filesystem}\t{options}\n"
                 )
                 self.assertNotEqual(result.returncode, 0)
 
