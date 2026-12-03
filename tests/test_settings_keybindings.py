@@ -50,7 +50,10 @@ class KeybindingSettingsTests(unittest.TestCase):
         self.assertEqual(len(keybindings.filter_keybindings(items, "APPLICATIONS")), 3)
 
     def test_rejects_changed_legacy_declarations_before_allowing_edits(self):
-        damaged = SOURCE.replace('"+ Q"', '"+ T"')
+        damaged = SOURCE.replace(
+            'hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))',
+            'hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(terminal))',
+        )
         self.config.write_text(damaged, encoding="utf-8")
         with self.assertRaises(keybindings.KeybindingError):
             keybindings.load_keybindings(home=self.home)
@@ -63,10 +66,11 @@ class KeybindingSettingsTests(unittest.TestCase):
         items = keybindings.load_keybindings(ROOT)
         with self.assertRaises(keybindings.KeybindingError):
             keybindings._validate_shortcut("SUPER ; touch /tmp/x", "terminal")
-        values = {item.binding_id: item.shortcut for item in items}
-        values["terminal"] = values["file-manager"]
         with self.assertRaises(keybindings.KeybindingError):
-            keybindings._render_block(values)  # duplicate check is enforced by apply_binding
+            keybindings.apply_binding(
+                "terminal", "SUPER + E", home=self.home,
+                runner=lambda argv, **kwargs: subprocess.CompletedProcess(argv, 0, "", ""),
+            )
 
     def test_apply_saves_backup_and_reloads_hyprland(self):
         calls = []
