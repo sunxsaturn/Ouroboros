@@ -1,8 +1,9 @@
 """Safe user-level NetworkManager controls for Ouroboros Settings.
 
-The module never reads connection secrets or changes connection profiles. It
-lists active devices and saved profiles, toggles the Wi-Fi radio, and activates
-or deactivates an existing profile by its validated UUID.
+The module never reads or stores connection secrets. It lists active devices
+and saved profiles, toggles the Wi-Fi radio, activates/deactivates validated
+profiles, and edits bounded NetworkManager properties by profile UUID. The full
+interactive editor remains available for every advanced connection property.
 """
 from __future__ import annotations
 
@@ -289,7 +290,7 @@ def update_connection(
 
 
 def open_connection_editor(uuid: str) -> str:
-    """Open NetworkManager's native editor in a terminal, exposing every profile field."""
+    """Open nmcli's complete interactive profile editor, exposing every NetworkManager field."""
     uuid = _validate_uuid(uuid)
     terminal = shutil.which("kitty", path="/usr/bin:/bin") or shutil.which("foot", path="/usr/bin:/bin")
     nmcli = shutil.which("nmcli", path="/usr/bin:/bin")
