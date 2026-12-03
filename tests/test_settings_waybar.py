@@ -394,6 +394,27 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertNotIn("opacity:", dark)
         self.assertNotIn("opacity:", light)
 
+    def test_schema_seven_preferences_migrate_updates_without_losing_saved_layout(self):
+        state_dir = self.config_home / "arch-hyprland-desktop"
+        state_dir.mkdir(parents=True, exist_ok=True)
+        legacy = waybar.default_preferences()
+        legacy["module_sequence"] = [key for key in legacy["module_sequence"] if key != "updates"]
+        legacy["module_positions"].pop("updates")
+        legacy["module_positions"]["network"] = "left"
+        legacy["module_positions"]["cpu"] = "hidden"
+        legacy["module_order"] = "custom"
+        (state_dir / "waybar.json").write_text(
+            json.dumps({"schema": 7, **legacy}), encoding="utf-8"
+        )
+        migrated = waybar.load_preferences(
+            home=self.home, fonts=FONTS, nerd_font=NERD_FONT
+        )
+        self.assertIn("updates", migrated["module_sequence"])
+        self.assertEqual(migrated["module_positions"]["updates"], "right")
+        self.assertEqual(migrated["module_positions"]["network"], "left")
+        self.assertEqual(migrated["module_positions"]["cpu"], "hidden")
+        self.assertEqual(migrated["module_order"], "custom")
+
     def test_schema_six_preferences_migrate_to_schema_seven_capsule_style(self):
         state_dir = self.config_home / "arch-hyprland-desktop"
         state_dir.mkdir(parents=True, exist_ok=True)
