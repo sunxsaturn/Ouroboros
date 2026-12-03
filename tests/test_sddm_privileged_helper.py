@@ -87,6 +87,34 @@ class SDDMPrivilegedHelperTests(unittest.TestCase):
                 with self.assertRaises(helper.Refusal):
                     helper._read_user_image(str(link), os.getuid())
 
+    def test_image_reader_accepts_owned_wallpaper_outside_home_on_a_mounted_volume(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            home = root / "home"
+            mounted_volume = root / "wallpapers"
+            home.mkdir()
+            mounted_volume.mkdir()
+            image = mounted_volume / "current.png"
+            image.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + b"\\x00" * 16)
+            payload, suffix = helper._read_user_image(str(image), os.getuid())
+            self.assertEqual(suffix, ".png")
+            self.assertEqual(payload, image.read_bytes())
+
+    def test_ouroboros_glass_theme_uses_boot_safe_background_and_translucent_fields(self):
+        theme = ROOT / "config" / "sddm" / "ouroboros-glass"
+        metadata = (theme / "metadata.desktop").read_text(encoding="utf-8")
+        config = (theme / "theme.conf").read_text(encoding="utf-8")
+        qml = (theme / "Main.qml").read_text(encoding="utf-8")
+        self.assertIn("Name=Ouroboros Glass", metadata)
+        self.assertIn("ConfigFile=theme.conf", metadata)
+        self.assertIn("background=/var/lib/sddm/ouroboros/background.png", config)
+        self.assertIn("source: config.background", qml)
+        self.assertIn('color: "#4dffffff"', qml)
+        self.assertIn("echoMode: TextInput.Password", qml)
+        self.assertIn("sddm.login(username.text, password.text, session.currentIndex)", qml)
+
     def test_polkit_actions_are_unique_and_bound_to_the_fixed_helper(self):
         policy = ROOT / "polkit" / "org.ouroboros.sddm.policy"
         root = ET.parse(policy).getroot()
@@ -117,6 +145,8 @@ class SDDMPrivilegedHelperTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PLAN ONLY", result.stdout)
         self.assertIn("/usr/libexec/ouroboros-sddm-settings", result.stdout)
+        self.assertIn("/usr/share/sddm/themes/ouroboros-glass", result.stdout)
+        self.assertIn("/var/lib/sddm/ouroboros", result.stdout)
         self.assertIn("No SDDM configuration", result.stdout)
 
     def test_privileged_helper_source_compiles(self):
