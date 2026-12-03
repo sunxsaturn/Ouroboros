@@ -44,9 +44,6 @@ def _safe_user_path(path: Path) -> Path:
     """Reject symlinks and paths outside the home before resolving anything."""
     home = _home()
     candidate = Path(os.path.abspath(os.fspath(path)))
-    protected = Path("/mnt/storage")
-    if candidate == protected or protected in candidate.parents:
-        raise AppearanceError("Refusing to access or modify the protected /mnt/storage path.")
     if candidate == home or home not in candidate.parents:
         raise AppearanceError("Refusing an appearance path outside the user's home directory.")
 
@@ -60,8 +57,6 @@ def _safe_user_path(path: Path) -> Path:
         raise AppearanceError("Refusing an appearance path outside the user's home directory.") from exc
 
     resolved = candidate.resolve(strict=False)
-    if resolved == protected or protected in resolved.parents:
-        raise AppearanceError("Refusing to access or modify the protected /mnt/storage path.")
     if resolved == home or home not in resolved.parents:
         raise AppearanceError("Refusing an appearance path outside the user's home directory.")
     return candidate
