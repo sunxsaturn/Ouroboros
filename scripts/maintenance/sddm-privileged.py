@@ -203,7 +203,7 @@ def _read_user_image(path_value: object, uid: int) -> tuple[bytes, str] | None:
         current = current / part
         if current.is_symlink():
             fail("Background image paths cannot contain symlinks.")
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0)
     fd = os.open(absolute, flags)
     try:
         info = os.fstat(fd)
