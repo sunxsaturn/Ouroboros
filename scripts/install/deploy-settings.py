@@ -799,6 +799,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
             backups[f"systemd-{name}"] = backup
     systemctl = shutil.which("systemctl")
     restore_enabled = False
+    waybar_enabled = False
     if systemctl:
         try:
             subprocess.run([systemctl, "--user", "daemon-reload"], stdin=subprocess.DEVNULL,
