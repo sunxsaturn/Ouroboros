@@ -65,7 +65,7 @@ window#waybar {
   padding: 0 10px;
   margin: 4px 2px;
 }
-#clock { color: #ffffff; font-weight: 700; }
+#clock { color: #ffffff; font-size: 24px; font-weight: 800; letter-spacing: 0.3px; padding-left: 14px; padding-right: 14px; }
 #custom-audio { color: #ffffff; font-size: 15px; }
 #custom-audio.audio-warning, #custom-audio.audio-error { color: #f2f2f2; }
 #idle_inhibitor.activated { color: #ffffff; }
