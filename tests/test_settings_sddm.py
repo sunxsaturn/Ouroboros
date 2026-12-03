@@ -35,6 +35,26 @@ class SDDMSettingsTests(unittest.TestCase):
         self.assertEqual(found[0].background_section, "General")
         self.assertEqual(found[0].background_key, "background")
 
+    def test_theme_discovery_excludes_installer_backup_directories(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            theme = root / "ouroboros-glass"
+            backup = root / "ouroboros-glass.backup.20261203T034748Z"
+            for directory in (theme, backup):
+                directory.mkdir()
+                (directory / "metadata.desktop").write_text(
+                    "[SddmGreeterTheme]\\nName=Ouroboros Glass\\nConfigFile=theme.conf\\n",
+                    encoding="utf-8",
+                )
+                (directory / "theme.conf").write_text(
+                    "[General]\\nbackground=default.png\\n",
+                    encoding="utf-8",
+                )
+            with patch.object(sddm, "THEME_ROOT", root):
+                found = sddm.list_themes()
+        self.assertEqual([item.name for item in found], ["ouroboros-glass"])
+        self.assertEqual([item.display_name for item in found], ["Ouroboros Glass"])
+
     def test_theme_without_background_key_is_still_selectable(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
