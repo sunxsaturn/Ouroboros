@@ -1451,7 +1451,8 @@ class SettingsApplication:
             line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
             shortcut = Gtk.Entry()
             shortcut.set_text(binding.shortcut)
-            shortcut.set_placeholder_text("SUPER + Q")
+            shortcut.set_placeholder_text("SUPER + SHIFT + P")
+            shortcut.set_tooltip_text("Type modifiers + key, then press Enter to save and reload Hyprland.")
             shortcut.set_width_chars(22)
             shortcut.set_hexpand(False)
             shortcut.connect("activate", self.apply_keybinding_edit, binding.binding_id)
@@ -1611,11 +1612,11 @@ class SettingsApplication:
     def _build_keybindings_page(self):
         page = self._page_shell(
             "Keybindings",
-            "Search every keyboard shortcut and mouse gesture shipped with this desktop profile. This reference is read-only; it never captures input or changes your Hyprland configuration.",
+            "Customize the keyboard shortcuts and mouse gestures used by this desktop. Edit any shortcut field and press Enter to save it, create a dated backup and reload Hyprland immediately. Duplicate or unsupported combinations are rejected; a failed reload restores the previous configuration.",
         )
         page.append(self._build_hyprland_keybindings_card())
         page.append(self._label(
-            "This is a searchable reference for the shipped keyboard and mouse shortcuts. It is read-only; editing and rebinding remain disabled until a validated, recoverable Hyprland keybinding transaction is ready.",
+            "Example: SUPER + SHIFT + P. Changes take effect immediately after a successful Hyprland reload.",
             css_class="settings-status",
         ))
         return page
