@@ -670,17 +670,17 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
 
     backups: dict[str, Path] = {}
     python = shlex.quote(sys.executable)
-        install_path = shlex.quote(str(current))
-        waybar_config = payload["config/waybar/config.jsonc"].decode("utf-8")
-        waybar_config = waybar_config.replace("@PYTHON@", python).replace("@SETTINGS_ROOT@", install_path)
-        config_path = waybar_root / "config.jsonc"
-        existing_config = None
-        if config_path.exists() or config_path.is_symlink():
-            existing_config = _read_user_regular(config_path, home)
-        merged_config = _merge_waybar_config(waybar_config.encode("utf-8"), existing_config)
-        backup = _atomic_write(config_path, merged_config, home)
-        if backup:
-            backups["config.jsonc"] = backup
+    install_path = shlex.quote(str(current))
+    waybar_config = payload["config/waybar/config.jsonc"].decode("utf-8")
+    waybar_config = waybar_config.replace("@PYTHON@", python).replace("@SETTINGS_ROOT@", install_path)
+    config_path = waybar_root / "config.jsonc"
+    existing_config = None
+    if config_path.exists() or config_path.is_symlink():
+        existing_config = _read_user_regular(config_path, home)
+    merged_config = _merge_waybar_config(waybar_config.encode("utf-8"), existing_config)
+    backup = _atomic_write(config_path, merged_config, home)
+    if backup:
+        backups["config.jsonc"] = backup
     # Keep already-installed stylesheets exactly as they are. The new
     # theme gallery writes them only during a full desktop deployment or
     # when the user selects a theme; Settings-only updates the config alone.
