@@ -869,13 +869,18 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
     for section, zone in zip(sections, MODULE_ZONES):
         unmanaged = [
             item for item in original_sections[section]
-            if item not in managed_ids
+            if item not in managed_ids and item != "custom/power-menu"
         ]
         managed = [
             MODULE_IDS[key] for key in sequence
             if positions[key] == zone
         ]
         result[section] = managed + unmanaged
+    # Keep the fixed Power Menu control beside the app launcher regardless
+    # of the user's configurable module order and placement preferences.
+    left = result["modules-left"]
+    launcher_index = left.index("custom/launcher") if "custom/launcher" in left else -1
+    left.insert(launcher_index + 1, "custom/power-menu")
     clock_format = {
         "compact_24": "%H:%M",
         "standard_24": "%a %d %b  %H:%M",
