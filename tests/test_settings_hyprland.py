@@ -212,11 +212,12 @@ class HyprlandStudioTests(unittest.TestCase):
             patch.object(hyprland, "reload_and_verify", side_effect=hyprland.HyprlandSettingsError("simulated rejection")),
             patch.object(hyprland, "_hyprctl", return_value="ok"),
         ):
-            with self.assertRaises(hyprland.HyprlandSettingsError):
+            with self.assertRaises(hyprland.HyprlandSettingsError) as raised:
                 hyprland.apply_settings(
                     {**hyprland.default_preferences(), "gaps_in": 9},
                     home=self.home,
                 )
+        self.assertIn("simulated rejection", str(raised.exception))
         self.assertEqual(module.read_text(encoding="utf-8"), "-- last known good\n")
         self.assertEqual(json.loads(state.read_text(encoding="utf-8")), old_state)
 
