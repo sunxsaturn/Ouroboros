@@ -51,7 +51,7 @@ class BindingSpec:
 SPECS = (
     BindingSpec("terminal", "SUPER + Return", "Open terminal", "Applications", "hl.dsp.exec_cmd(terminal)"),
     BindingSpec("file-manager", "SUPER + E", "Open file manager", "Applications", "hl.dsp.exec_cmd(fileManager)"),
-    BindingSpec("launcher", "SUPER + D", "Open application launcher", "Applications", "hl.dsp.exec_cmd(menu)")
+    BindingSpec("launcher", "SUPER + D", "Open application launcher", "Applications", "hl.dsp.exec_cmd(menu)"),
     BindingSpec("firefox", "SUPER + R", "Open Firefox", "Applications", "hl.dsp.exec_cmd(browser)"),
     BindingSpec("screenshot-monitor", "Print", "Capture active monitor", "Screenshots", 'hl.dsp.exec_cmd("hyprshot -m output -m active")'),
     BindingSpec("screenshot-window", "SUPER + Print", "Capture active window", "Screenshots", 'hl.dsp.exec_cmd("hyprshot -m window -m active")'),
