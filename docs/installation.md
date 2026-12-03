@@ -5,10 +5,10 @@
 On a clean Arch Linux installation, run the following from an interactive terminal as your normal desktop user:
 
 ```bash
-sudo pacman -S --needed git python && git clone --depth 1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/Ouroboros" && bash "$HOME/Ouroboros/install.sh"
+curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash
 ```
 
-Do not run the installer as root and do not prefix `install.sh` with `sudo`. The script uses `sudo` only for privileged Arch package and system-service operations. By default, it runs the complete preflight and asks once before applying changes. To preview only, run `bash "$HOME/Ouroboros/install.sh" --dry-run`.
+Run this as your normal desktop user, never as root. The streamed entry point downloads the full repository into a temporary directory, ensures Git/Python are installed, runs the complete preflight, and asks once before applying changes. To preview only, append `-s -- --dry-run` before `| bash`.
 
 ## Required starting state
 
