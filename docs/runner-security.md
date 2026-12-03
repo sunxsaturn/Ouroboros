@@ -2,7 +2,7 @@
 
 ## Current state — Ouroboros 1.0.0 (2026-12-03)
 
-Ouroboros 1.0.0 is published and the restricted, unprivileged Arch Physical CI runner is online. Exact-head Main Physical CI [#766](https://github.com/sunxsaturn/Ouroboros/actions/runs/47046170261) passed on the stable main commit `13cdc0a4a5da80a40b3a4e1591e96e35ed8eb9d9`. The runner has also executed the current owner-authored pull-request checks. Its service account remains isolated from the interactive desktop account and graphical Wayland session; therefore, a green CI result does not prove interactive desktop behavior or visual acceptance.
+Ouroboros 1.0.0 is published and the restricted, unprivileged Arch Physical CI runner is online. Exact-head Main Physical CI [#766](https://github.com/sunxsaturn/Ouroboros/actions/runs/47046150088) passed on the stable main commit `13cdc0a4a5da80a40b3a4e1591e96e35ed8eb9d9`. The runner has also executed the current owner-authored pull-request checks. Its service account remains isolated from the interactive desktop account and graphical Wayland session; therefore, a green CI result does not prove interactive desktop behavior or visual acceptance.
 
 The Physical CI workflow is deliberately restricted:
 
