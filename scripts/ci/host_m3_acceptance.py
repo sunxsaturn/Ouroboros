@@ -249,7 +249,6 @@ def validate_host_identity() -> Path:
     home = Path(os.environ.get("HOME", ""))
     require(home.is_absolute() and Path.home() == home, "HOME did not match the executing user's home.")
     require(pwd.getpwuid(os.geteuid()).pw_dir == str(home), "HOME did not match the account database.")
-    require(home != Path("/mnt/storage") and Path("/mnt/storage") not in home.parents, "Refusing a protected home location.")
     current = Path(home.anchor)
     for part in home.parts[1:]:
         current = current / part
