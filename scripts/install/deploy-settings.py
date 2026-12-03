@@ -290,7 +290,17 @@ def _merge_waybar_config(default_data: bytes, existing_data: bytes | None) -> by
             raise DeploymentError(
                 f"The existing Waybar {section} contains duplicate modules; it was left untouched."
             )
-    for module_name in ("custom/audio", "custom/updates", "custom/power-menu"):
+    # Power Menu is a fixed left-side control beside the app launcher.
+    # Relocate an older copy rather than leaving duplicates in the right group.
+    for section in ("modules-left", "modules-center", "modules-right"):
+        result[section] = [
+            item for item in result[section] if item != "custom/power-menu"
+        ]
+    left = result["modules-left"]
+    launcher_index = left.index("custom/launcher") if "custom/launcher" in left else -1
+    left.insert(launcher_index + 1, "custom/power-menu")
+
+    for module_name in ("custom/audio", "custom/updates"):
         if not any(
             module_name in result[section]
             for section in ("modules-left", "modules-center", "modules-right")
