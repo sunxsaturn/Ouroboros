@@ -229,14 +229,24 @@ def _merge_waybar_config(default_data: bytes, existing_data: bytes | None) -> by
             merged.update(result[key])
             result[key] = merged
 
-    # The audio module is an intentional feature upgrade: preserve every user
-    # option except its click/scroll actions, which now open the mixer, retain
-    # the device selector on right-click, and adjust default output volume.
+    # Module geometry and custom properties remain user-owned. The shipped
+    # presentation formats are intentionally icon-only, so update only format
+    # and format-icons keys while preserving every other module option.
+    for module_name, default_module in defaults.items():
+        if not isinstance(default_module, dict) or not isinstance(result.get(module_name), dict):
+            continue
+        merged_module = dict(result[module_name])
+        for field, value in default_module.items():
+            if field == "format" or field.startswith("format-") or field == "format-icons":
+                merged_module[field] = value
+        result[module_name] = merged_module
+
+    # The audio module uses the live 0–100 volume slider on left-click,
+    # retains the device chooser on right-click and keeps scroll adjustment.
     default_audio = defaults.get("custom/audio")
     existing_audio = result.get("custom/audio")
     if isinstance(default_audio, dict) and isinstance(existing_audio, dict):
-        merged_audio = dict(default_audio)
-        merged_audio.update(existing_audio)
+        merged_audio = dict(existing_audio)
         for action in ("exec", "return-type", "on-click",
                        "on-click-right", "on-scroll-up", "on-scroll-down"):
             if action in default_audio:
@@ -244,6 +254,17 @@ def _merge_waybar_config(default_data: bytes, existing_data: bytes | None) -> by
         result["custom/audio"] = merged_audio
     elif not isinstance(existing_audio, dict):
         raise DeploymentError("The existing custom/audio module is not an object; it was left untouched.")
+
+    default_updates = defaults.get("custom/updates")
+    existing_updates = result.get("custom/updates")
+    if isinstance(default_updates, dict) and isinstance(existing_updates, dict):
+        merged_updates = dict(existing_updates)
+        for action in ("exec", "return-type", "interval", "on-click", "tooltip", "escape"):
+            if action in default_updates:
+                merged_updates[action] = default_updates[action]
+        result["custom/updates"] = merged_updates
+    elif not isinstance(existing_updates, dict):
+        raise DeploymentError("The existing custom/updates module is not an object; it was left untouched.")
 
     for section in ("modules-left", "modules-center", "modules-right"):
         modules = result.get(section)
@@ -255,12 +276,13 @@ def _merge_waybar_config(default_data: bytes, existing_data: bytes | None) -> by
             raise DeploymentError(
                 f"The existing Waybar {section} contains duplicate modules; it was left untouched."
             )
-    if not any(
-        "custom/audio" in result[section]
-        for section in ("modules-left", "modules-center", "modules-right")
-    ):
-        # Add the new mixer entry without reordering any existing module.
-        result["modules-right"] = [*result["modules-right"], "custom/audio"]
+    for module_name in ("custom/audio", "custom/updates"):
+        if not any(
+            module_name in result[section]
+            for section in ("modules-left", "modules-center", "modules-right")
+        ):
+            # Add new fixed indicators without reordering existing entries.
+            result["modules-right"] = [*result["modules-right"], module_name]
     return (json.dumps(result, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
