@@ -150,6 +150,7 @@ hl.window_rule({
 hl.on("hyprland.start", function()
     -- Complete first-run personalization in the live user session. These
     -- operations are idempotent and preserve saved appearance/wallpaper choices.
+    hl.exec_cmd("systemctl --user daemon-reload")
     hl.exec_cmd("systemctl --user start arch-hyprland-accent-portal.service")
     hl.exec_cmd("python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/appearance.py --ensure-default")
     hl.exec_cmd("python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/engine.py --initialize")
