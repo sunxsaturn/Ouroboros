@@ -31,7 +31,7 @@ Complete these checks in the graphical session after the read-only package accep
 
 | Application | Runtime check |
 |---|---|
-| Hyprshot | **PENDING — verify Print Screen active-monitor capture, Super + Print Screen active-window capture, and Super + Shift + Print Screen region selection; confirm save and clipboard behavior** |
+| Hyprshot | **PASS — owner confirmed active-monitor, active-window and region shortcuts work and captures save correctly (2026-12-03).**
 | Firefox | **PASS — operator confirmed it runs normally on 2026-11-30** |
 | EasyEffects | **PASS — operator confirmed it opens and works with the active audio setup on 2026-11-30** |
 | qpwgraph | **PASS — operator confirmed it opens and displays the audio graph on 2026-11-30** |
@@ -42,9 +42,9 @@ Complete these checks in the graphical session after the read-only package accep
 | Prism Launcher | **PASS — operator confirmed the main window opens normally on 2026-11-30** |
 | Heroic Games Launcher | **PASS — operator confirmed it opens and works normally on 2026-11-30** |
 | Discord | **PASS — operator confirmed it opens normally on 2026-11-30**; voice testing is separate |
-| Spotify | **PASS — operator confirmed the application opens and works normally on 2026-11-30**; audio playback verification remains separate |
+| Spotify | **PASS — owner confirmed the application works and music playback is audible on the selected output (2026-12-03).** |
 | Whatsie | **PASS — operator confirmed it opens and works normally on 2026-11-30** |
-| REAPER | **PASS — owner confirmed REAPER records audio successfully on 2026-12-02 and considers the runtime gate complete. Playback was not separately reported.** |
+| REAPER | **PASS — owner confirmed successful recording and playback through the selected output (2026-12-03).** |
 
 ### Steam — AMD Vulkan and game launch
 
@@ -88,7 +88,7 @@ Record each result and date in the physical acceptance evidence. A failed launch
 
 **Clean physical installation and package/source acceptance: PASS.** The owner reinstalled Arch on the reference physical workstation, ran the complete unified installer, and the read-only checker reported all 40 base packages and all 15 applications installed from approved sources. The operator-supplied evidence is recorded in [Fresh Physical Clean-Install Package Acceptance](clean-install-package-acceptance-2026-11-30.md).
 
-**Application runtime acceptance: IN PROGRESS.** The checker does not launch applications. The historical Alpha.71 clean-install record covers the original 15 application records. The current Alpha.109.3 set contains 16 manifest entries (12 native plus 4 Flathub), and exact-head Physical CI #470 confirmed all 16 on the physical Arch host alongside all 43 declared base packages. Hyprshot launch and its three screenshot shortcuts remain pending operator confirmation; the other application-level GUI/integration checks remain tracked in the table above. Complete the graphical launch and integration checklist before closing M1/M1.1.
+**Historical application runtime status on 2026-11-30: IN PROGRESS.** The owner subsequently completed the graphical runtime checks and confirmed on 2026-12-03 that all installed applications work. The final owner-operated runtime acceptance is recorded below. CI/package-source validation remains distinct from live application behavior.
 
 
 ### Owner-operated REAPER audio acceptance — 2026-12-02
