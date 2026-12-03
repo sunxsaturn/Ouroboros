@@ -457,22 +457,21 @@ class HyprlandStudioTests(unittest.TestCase):
         responses.append(json.dumps(inventory))
         with patch.object(hyprland, "_hyprctl", side_effect=responses):
             hyprland.reload_and_verify(prefs)
-        responses[-1] = json.dumps([{
+        mismatched_inventory = [{
             **inventory[0], "width": 1920, "height": 1080,
             "refreshRate": 60.0, "scale": 1.0,
             "availableModes": ["1920x1080@60.00Hz"],
-        }])
-        with patch.object(hyprland, "_hyprctl", side_effect=responses):
-            with self.assertRaises(hyprland.HyprlandSettingsError):
-                hyprland.reload_and_verify(prefs)
-        responses[-1] = json.dumps([{**inventory[0], "disabled": True}])
-        with patch.object(hyprland, "_hyprctl", side_effect=responses):
-            with self.assertRaisesRegex(hyprland.HyprlandSettingsError, "did not enable"):
-                hyprland.reload_and_verify(prefs)
-        responses[-1] = json.dumps([])
-        with patch.object(hyprland, "_hyprctl", side_effect=responses):
-            with self.assertRaisesRegex(hyprland.HyprlandSettingsError, "disappeared"):
-                hyprland.reload_and_verify(prefs)
+        }]
+        with patch.object(hyprland, "get_connected_monitors", return_value=mismatched_inventory):
+            with self.assertRaisesRegex(hyprland.HyprlandSettingsError, "1920x1080"):
+                hyprland.wait_for_monitor_profiles(prefs["monitors"], timeout_seconds=0.0)
+        disabled_inventory = [{**inventory[0], "enabled": False}]
+        with patch.object(hyprland, "get_connected_monitors", return_value=disabled_inventory):
+            with self.assertRaisesRegex(hyprland.HyprlandSettingsError, "still disabled"):
+                hyprland.wait_for_monitor_profiles(prefs["monitors"], timeout_seconds=0.0)
+        with patch.object(hyprland, "get_connected_monitors", return_value=[]):
+            with self.assertRaisesRegex(hyprland.HyprlandSettingsError, "not currently reported"):
+                hyprland.wait_for_monitor_profiles(prefs["monitors"], timeout_seconds=0.0)
 
 
 if __name__ == "__main__":

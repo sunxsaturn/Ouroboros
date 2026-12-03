@@ -218,7 +218,7 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertIn('CONFIG_RELATIVE = Path(".config/hypr/hyprland.lua")', transaction)
         self.assertIn('SOURCE_RELATIVE = Path("config/hyprland/hyprland.lua")', transaction)
         lua = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
-        self.assertIn('output   = "DP-2"', lua)
+        self.assertIn('output   = "desc:AOC Q27G2SG4"', lua)
         self.assertIn('mode     = "2560x1440@155"', lua)
         for obsolete in ("hyprland.conf", "input.conf", "monitors.conf"):
             self.assertFalse((ROOT / "config" / "hyprland" / obsolete).exists())
