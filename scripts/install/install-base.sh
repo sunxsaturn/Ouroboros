@@ -18,7 +18,8 @@ mapfile -t PACKAGES < <(sed 's/#.*//' "$MANIFEST" | awk 'NF { print $1 }')
 if (( ${#PACKAGES[@]} == 0 )); then echo 'Package manifest is empty.' >&2; exit 2; fi
 
 if [[ "$MODE" == "--dry-run" ]]; then
-    echo 'PLAN ONLY — no packages will be installed.'
+    echo 'PLAN ONLY — no packages will be installed or Pacman configuration changed.'
+    echo 'Apply phase automatically disables enabled Arch testing repositories and preserves a .ouroboros-backup copy of each changed config file.'
     printf 'Target packages (%d):\n' "${#PACKAGES[@]}"
     printf '  %s\n' "${PACKAGES[@]}"
     echo 'Apply only on a newly installed Arch system with: sudo bash scripts/install/install-base.sh --apply'
@@ -33,10 +34,12 @@ if (( EUID != 0 )); then
     echo 'Refusing: run --apply with sudo on the intended Arch installation.' >&2
     exit 3
 fi
-if ! command -v pacman >/dev/null 2>&1 || ! command -v pacman-conf >/dev/null 2>&1; then
+if ! command -v pacman >/dev/null 2>&1 || ! command -v pacman-conf >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
     echo 'Refusing: pacman and pacman-conf are required to verify official package sources.' >&2
     exit 3
 fi
+
+python3 "$ROOT/scripts/install/disable-testing-repositories.py" || exit $?
 
 REPOSITORY_OUTPUT="$(pacman-conf --repo-list 2>/dev/null)" || {
     echo 'Refusing: configured Pacman repositories could not be inspected.' >&2
@@ -54,8 +57,14 @@ for repository in "${REPOSITORIES[@]}"; do
         core) HAS_CORE=1 ;;
         extra) HAS_EXTRA=1 ;;
         multilib) ;;
-        # Other configured repositories are not used for Ouroboros targets.
-        *) ;;
+        *-testing|testing)
+            echo "Refusing: Arch testing repository remained enabled after automatic disablement: $repository" >&2
+            exit 4
+            ;;
+        *)
+            echo "Refusing: unapproved Pacman repository is enabled: $repository" >&2
+            exit 4
+            ;;
     esac
 done
 if (( HAS_CORE == 0 || HAS_EXTRA == 0 )); then
