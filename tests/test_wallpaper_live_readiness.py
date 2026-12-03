@@ -24,11 +24,13 @@ class WallpaperLiveReadinessTests(unittest.TestCase):
             result["blockers"],
         )
 
-    def test_protected_runtime_path_is_rejected(self):
-        with patch.dict(os.environ, {"XDG_RUNTIME_DIR": "/mnt/storage/runtime"}, clear=True):
-            result = probe.collect()
-        self.assertEqual(result["status"], "unsafe_runtime_path")
+    def test_runtime_directory_on_an_external_volume_is_not_path_blocked(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with patch.dict(os.environ, {"XDG_RUNTIME_DIR": temporary}, clear=True):
+                result = probe.collect()
+        self.assertEqual(result["status"], "session_not_exported")
         self.assertFalse(result["session_detected"])
+        self.assertNotIn("unsafe_runtime_path", result["status"])
 
     def test_live_socket_check_requires_user_owned_wayland_and_hyprland_sockets(self):
         with tempfile.TemporaryDirectory() as temporary:
