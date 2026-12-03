@@ -50,6 +50,7 @@ class SelfHostedRunnerSecurityTests(unittest.TestCase):
         self.assertIn("trap on_error ERR", script)
         self.assertIn("CURRENT_STAGE", script)
         self.assertIn("run_limited()", script)
+        self.assertIn('printf \'%s (timeout: %ss)\\n\' "$description" "$seconds" >&2', script)
         self.assertIn("timeout --foreground --signal=TERM --kill-after=10", script)
         self.assertIn("--connect-timeout 15 --max-time 180", script)
         self.assertIn("--progress-bar", script)
