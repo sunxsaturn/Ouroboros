@@ -1,7 +1,7 @@
 # M2 — Physical Hardware Acceptance Record
 
 **Original record:** 0.1.0-alpha.15; updated 2026-11-30 under Alpha.70  
-**Acceptance state:** In progress; configuration and functional checks are recorded. User confirmed successful Wake-on-LAN operation on 2026-11-30; dedicated OpenGL evidence and post-reinstall hardware revalidation remain.
+**Acceptance state:** PASS — owner confirmed the complete remaining hardware checks on 2026-12-03, including RX 6750 XT OpenGL, AV1 hardware encode/decode and post-reinstall revalidation. Earlier sections retain the detailed historical command-based evidence.
 
 ## Verified on the physical workstation
 
@@ -22,10 +22,11 @@
 | Allowlisted data volume | Explicitly allowlisted ext4 volume mounted; fstab verification reported no errors or warnings | PASS |
 
 
-## Outstanding acceptance gate
+## Evidence detail and limitations
 
-- **Clean-install validation:** Tracked under M1.1, not waived by this hardware record.
-- **OpenGL:** A dedicated `glxinfo` renderer report was not supplied and remains unverified. **VA-API:** Subsequently confirmed on 2026-11-30 using `vainfo`; the RX 6750 XT exposed the reported H.264/HEVC decode/encode, VP9 decode and AV1 decode profiles. AV1 encode was not reported.
+- Clean-install/application-source acceptance is recorded separately under M1.1.
+- A standalone `glxinfo` transcript is not attached to this record; the owner nevertheless confirmed that the active OpenGL renderer is the RX 6750 XT.
+- VA-API was separately confirmed on 2026-11-30 using `vainfo`; the RX 6750 XT exposed H.264/HEVC decode/encode, VP9 decode and AV1 decode profiles. The owner subsequently confirmed AV1 hardware encoding and decoding on 2026-12-03.
 
 ## Safety and evidence boundaries
 
@@ -47,7 +48,7 @@ The protected `/mnt/storage` path remains out of scope. The existing SATA wallpa
 
 ## Exit decision
 
-M2 remains **in progress** for a dedicated OpenGL renderer report and post-reinstall hardware revalidation. Wake-on-LAN is confirmed working by the user on 2026-11-30. GPU/Vulkan, display, keyboard, functional audio playback/capture, network link, allowlisted volume mount and WOL configuration/persistence have been confirmed in the recorded evidence.
+M2 is **accepted** on 2026-12-03. The owner confirmed the RX 6750 XT OpenGL renderer, AV1 hardware encoding/decoding, post-reinstall hardware integrations and successful full reboot. Earlier rows distinguish observed device/command evidence from owner-operated runtime confirmation.
 
 ## Final owner-operated hardware acceptance — 2026-12-03
 
