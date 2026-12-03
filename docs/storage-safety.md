@@ -36,10 +36,11 @@ The former tracked storage allowlist contained a machine-specific filesystem UUI
 
 ## Machine-local mount-manifest field validation
 
-The storage installer accepts a deliberately conservative field grammar before constructing an fstab entry:
+The storage installer accepts a deliberately conservative allowlist before constructing an fstab entry:
 
-- Filesystem type: 1–32 ASCII letters, digits, dots, underscores, plus signs or hyphens; the first character must be alphanumeric.
-- Mount options: at most 256 characters and 32 comma-separated tokens. Each token may contain only ASCII letters, digits, dots, underscores, equals signs, colons, plus signs or hyphens.
+- Filesystem type must be one of the supported kernel filesystems: `ext2`, `ext3`, `ext4`, `btrfs`, `xfs`, `vfat`, `exfat`, `ntfs3`, `f2fs` or `jfs`. External mount helpers and arbitrary filesystem types are not accepted.
+- Mount options are limited to 256 characters and 32 comma-separated tokens. Only reviewed generic flags, selected ownership/mask values, Btrfs subvolume/compression fields and bounded systemd device/mount timeouts are accepted.
+- Duplicate options and unrecognized options are rejected. In particular, user-controlled mount-helper modes such as `user`, `users`, `bind`, `rbind`, `loop`, and arbitrary `x-systemd.*` dependencies are not accepted.
 - Whitespace, tabs, line breaks, comment markers, backslashes, slashes and shell metacharacters are rejected in both fields.
 
-This is intentionally narrower than the full fstab/mount option grammar. Add an option only after reviewing the specific need and extending the validator and regression tests. The installer still uses a machine-local UUID allowlist, verifies the actual filesystem type, validates the final fstab with `findmnt`, and keeps the protected `/mnt/storage` path out of scope.
+This grammar is intentionally narrower than the full fstab/mount option grammar. Add an option only after reviewing the specific need and extending the validator and regression tests. The installer still uses a machine-local UUID allowlist, verifies the actual filesystem type, validates the final fstab with `findmnt`, and keeps the protected `/mnt/storage` path out of scope.

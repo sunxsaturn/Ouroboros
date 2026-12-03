@@ -38,6 +38,37 @@ class StorageMountManifestTests(unittest.TestCase):
         self.assertIn("PLAN ONLY", result.stdout)
         self.assertIn("Would configure one explicitly allowlisted data mount", result.stdout)
 
+    def test_only_supported_kernel_filesystems_are_allowed(self):
+        for filesystem in ("fuse.sshfs", "ntfs", "ntfs-3g", "overlay", "ext4;touch"):
+            with self.subTest(filesystem=filesystem):
+                result = self.run_manifest(
+                    f"{UUID}\\t/mnt/data-disk\\t{filesystem}\\tdefaults,nofail\\n"
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("filesystem type syntax", result.stderr)
+
+    def test_known_safe_mount_options_are_accepted_and_privileged_options_rejected(self):
+        accepted = (
+            "defaults,noatime,nofail,x-systemd.device-timeout=10s",
+            "defaults,uid=1000,gid=1000,umask=0022",
+            "defaults,ro,nodev,nosuid,noexec",
+            "defaults,subvol=@,subvolid=5,compress=zstd",
+        )
+        for options in accepted:
+            with self.subTest(options=options):
+                result = self.run_manifest(
+                    f"{UUID}\\t/mnt/data-disk\\text4\\t{options}\\n"
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+        for options in ("defaults,user", "defaults,users", "defaults,bind", "defaults,rbind",
+                        "defaults,loop", "defaults,offset=4096", "defaults,x-systemd.requires=evil.service"):
+            with self.subTest(options=options):
+                result = self.run_manifest(
+                    f"{UUID}\\t/mnt/data-disk\\text4\\t{options}\\n"
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("unsupported or privileged mount option", result.stderr)
+
     def test_invalid_filesystem_type_delimiters_are_rejected(self):
         for filesystem in ("ext4 other", "ext4#comment", "ext4;touch", "ext4/evil", "x" * 33):
             with self.subTest(filesystem=filesystem):
