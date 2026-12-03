@@ -1868,7 +1868,7 @@ class SettingsApplication:
 
         background_card = self._card(
             "Theme background",
-            "Optional. Available only when the selected theme's own configuration declares a background key. Images are copied to a greeter-readable system location; the original remains in your home folder.",
+            "Ouroboros Glass uses a protected system snapshot of the current desktop wallpaper. The snapshot is stored for the SDDM greeter at boot, so the wallpaper volume does not have to be mounted for the login screen.",
         )
         background_row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.sddm_background_entry = Gtk.Entry()
@@ -1879,8 +1879,13 @@ class SettingsApplication:
             "Choose image…", self.choose_sddm_background
         )
         background_row.append(self.sddm_background_button)
+        self.sddm_current_wallpaper_button = self._button(
+            "Use current desktop wallpaper for the login screen",
+            self.apply_current_wallpaper_to_login_screen,
+        )
+        background_row.append(self.sddm_current_wallpaper_button)
         self.sddm_background_hint = self._label(
-            "PNG, JPEG and WebP only. The privileged helper rejects symlinks, files outside your home and /mnt/storage.",
+            "The selected wallpaper is copied into /var/lib/sddm/ouroboros as a root-owned boot-safe image. Translucent credential fields are part of the Ouroboros Glass theme.",
             css_class="settings-status",
         )
         background_row.append(self.sddm_background_hint)
@@ -1973,6 +1978,31 @@ class SettingsApplication:
             else:
                 message = f"{theme.display_name} does not declare a background key; no theme files will be edited."
             self.sddm_background_hint.set_text(message)
+
+    def apply_current_wallpaper_to_login_screen(self, *_args):
+        try:
+            preferences = wallpaper_engine.load_preferences()
+            current = preferences.get("current", "")
+            image = Path(current) if isinstance(current, str) and current else None
+            if image is None or image.is_symlink() or not image.is_file():
+                raise ValueError("No valid current desktop wallpaper is selected.")
+            theme_index = next(
+                (index for index, theme in enumerate(self.sddm_themes)
+                 if theme.name == "ouroboros-glass" and theme.supports_background),
+                None,
+            )
+            if theme_index is None:
+                raise ValueError("The Ouroboros Glass theme is not installed. Run the unified deployment command first.")
+            self._syncing_controls = True
+            try:
+                self.sddm_background_entry.set_text(str(image))
+                self.sddm_theme_dropdown.set_selected(theme_index)
+            finally:
+                self._syncing_controls = False
+            self._on_sddm_theme_selected()
+            self.apply_sddm_settings()
+        except (wallpaper_engine.WallpaperError, OSError, ValueError) as exc:
+            self.sddm_status.set_text(f"Current wallpaper was not applied to the login screen: {exc}")
 
     def choose_sddm_background(self, *_args):
         Gtk = self.Gtk
