@@ -304,7 +304,7 @@ class SettingsDeploymentTests(unittest.TestCase):
         self.assertEqual(rendered["custom/updates"]["format"], "{text}")
         self.assertIn("--indicator", rendered["custom/updates"]["exec"])
         self.assertIn("--page updates", rendered["custom/updates"]["on-click"])
-        self.assertEqual(rendered["clock"]["format"], "◷")
+        self.assertEqual(rendered["clock"]["format"], "{:%a %d %b  %H:%M}")
         self.assertEqual(rendered["network"]["format-wifi"], "⌁")
 
     def test_waybar_deployment_rejects_jsonc_without_modifying_it(self):
