@@ -17,9 +17,9 @@ The installer skips:
 - Swap devices and partitions.
 - Devices without a recognized filesystem UUID, unformatted partitions, and unsupported filesystem types.
 - Locked encrypted containers; an unlocked mapper volume with a supported filesystem can be discovered.
-- Filesystems already mounted outside `/mnt`, because those are currently owned by the operating system or the user's session.
+- System-owned filesystems mounted outside `/mnt`. Filesystems auto-mounted by the desktop under `/run/media` or `/media` are still discovered and added to fstab; they are not double-mounted during the current session, and the stable `/mnt` mount takes effect on the next boot.
 
-Removable devices connected during installation are included when they expose a supported filesystem and are not already mounted elsewhere. Disks connected only after installation are not retroactively added; rerun the installer after connecting them.
+Removable devices connected during installation are included when they expose a supported filesystem, including devices already auto-mounted by the desktop under `/run/media` or `/media`. A volume already mounted elsewhere by the desktop is left in place for the current session while its persistent `/mnt` entry is prepared for the next boot. Disks connected only after installation are not retroactively added; rerun the installer after connecting them.
 
 ## Boot and failure behavior
 
