@@ -87,13 +87,14 @@ See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md
 
 **Ouroboros 1.0.0 owner acceptance is complete.** The owner confirmed the full application suite, physical graphics/video hardware, hardware revalidation and reboot, Settings/customization features, bounded configuration backup/restore, and the wallpaper rotation/accent behavior. The acceptance scope and limitations are recorded in the [1.0.0 release record](docs/releases/1.0.0.md) and [milestones](docs/milestones.md).
 
-The latest exact-head Main Physical CI run [#764](https://github.com/sunxsaturn/Ouroboros/actions/runs/47043170261) passed. This automated result is separate from the owner-operated live desktop and hardware confirmations.
+The latest exact-head Main Physical CI run [#766](https://github.com/sunxsaturn/Ouroboros/actions/runs/47046150088) passed. This automated result is separate from the owner-operated live desktop and hardware confirmations.
 
 - [Supported Installation](docs/installation.md)
 - [First-session guide](docs/first-session-guide.md)
 - [Ouroboros 1.0.0 release record](docs/releases/1.0.0.md)
 - [Project milestones and acceptance](docs/milestones.md)
 - [Quality-assurance strategy](docs/quality-assurance.md)
+- [Repository governance and main-branch protection](docs/repository-governance.md)
 - [Runner security boundary](docs/runner-security.md)
 - [Physical hardware baseline](docs/hardware-baseline.md)
 - [Clean reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md)

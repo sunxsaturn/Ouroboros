@@ -45,14 +45,25 @@ jobs:
       - name: Validate project manifests and safety defaults
         run: python scripts/ci/validate_manifest.py
 
+      - name: Compile every Python source without writing bytecode
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          for path in (Path("scripts"), Path("tests")):
+              for source in path.rglob("*.py"):
+                  compile(source.read_text(encoding="utf-8"), str(source), "exec")
+          PY
+
       - name: Run automated tests
         run: python -m unittest discover -s tests -v
 
       - name: Preflight complete workstation application set without changes
         run: python scripts/install/install_applications.py --dry-run --flatpak-will-be-installed
 
-      - name: Validate shell syntax
-        run: bash -n install.sh scripts/install/*.sh scripts/ci/reconfigure-physical-runner.sh scripts/ci/complete-physical-runner-service.sh
+      - name: Validate shell syntax for every project script
+        run: |
+          mapfile -d '' shell_scripts < <(find . -type f -name "*.sh" -not -path "./.git/*" -print0)
+          bash -n "${shell_scripts[@]}"
 
 
       - name: Exercise project-update journal CLI in a disposable home
@@ -75,6 +86,7 @@ jobs:
 
       - name: Exercise installer dry-runs without privileges
         run: |
+          bash install.sh --dry-run
           bash scripts/install/install-base.sh --dry-run
           bash scripts/install/enable-wol.sh --dry-run
           bash scripts/install/enable-core-services.sh --dry-run

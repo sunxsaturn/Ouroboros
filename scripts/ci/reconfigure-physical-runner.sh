@@ -5,7 +5,7 @@ set -Eeuo pipefail
 umask 077
 
 readonly REPO_OWNER="sunxsaturn"
-readonly REPO_NAME="arch-hyprland-desktop"
+readonly REPO_NAME="Ouroboros"
 readonly REPO_URL="https://github.com/${REPO_OWNER}/${REPO_NAME}"
 readonly RUNNER_USER="arch-hyprland-ci"
 readonly RUNNER_HOME="/var/lib/${RUNNER_USER}"
