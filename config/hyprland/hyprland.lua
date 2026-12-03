@@ -148,8 +148,14 @@ hl.window_rule({
 -- Keep it inside the session start hook so it inherits the live Wayland/D-Bus session.
 -- Start the full user desktop stack on every new Hyprland session.
 hl.on("hyprland.start", function()
-    -- One ordered initializer prevents Waybar from racing the appearance
-    -- stylesheet, wallpaper mount, wallpaper palette and user services.
-    hl.exec_cmd("python3 ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py")
+    -- Use an absolute HOME path: Hyprland's asynchronous exec API does not
+    -- guarantee shell tilde expansion. One process owns ordered initialization.
+    local home = os.getenv("HOME")
+    if home and home ~= "" then
+        local startup = home .. "/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py"
+        hl.exec_cmd("/usr/bin/python3 " .. string.format("%q", startup))
+    else
+        hl.exec_cmd("notify-send 'Ouroboros startup' 'HOME is unavailable; session personalization did not start.'")
+    end
     hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
 end)
