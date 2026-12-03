@@ -11,10 +11,10 @@
 
 | Check | Result | Evidence |
 |---|---|---|
-| Manifest and safety validation | Passed | [Static validation run](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46294959761) |
+| Manifest and safety validation | Passed | [Static validation run](https://github.com/sunxsaturn/Ouroboros/actions/runs/46294959761) |
 | Automated unit tests | Passed, 22 tests | Same static validation run |
 | Shell syntax | Passed | Same static validation run |
-| Application profile availability preflight | Passed | [Physical CI run](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46294959794) |
+| Application profile availability preflight | Passed | [Physical CI run](https://github.com/sunxsaturn/Ouroboros/actions/runs/46294959794) |
 | Dependency resolution preflight | Passed | Same physical CI run |
 | Installer component dry-runs | Passed | Same physical CI run |
 
@@ -53,7 +53,7 @@ source validation before the installer can proceed:
 **Physical CI #199 passed** on commit `8563035ad527d2225ab6e057ccf6b9831cb02ea3`:
 175/175 automated tests, manifest validation (33 unique base packages), native-audio
 preflight, shell syntax, project-update CLI smoke tests in a disposable home, and
-installer component dry-runs. See [Physical CI #199](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46335033180).
+installer component dry-runs. See [Physical CI #199](https://github.com/sunxsaturn/Ouroboros/actions/runs/46335033180).
 
 The consolidated read-only live-host acceptance is:
 `python scripts/ci/host_m1_acceptance.py`.
