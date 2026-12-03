@@ -2,27 +2,19 @@
 
 ## Current release status
 
-**Phase:** Beta  
-**Version:** `1.0.0-beta.1`  
-**Stable release:** `1.0.0` is not yet released.
+**Phase:** Stable release candidate  
+**Version:** `1.0.0`  
+**Owner acceptance:** M0–M6 accepted within the documented scope. Default-branch publication and the GitHub release/tag are the final publication steps.
 
-Ouroboros has entered Beta. The focus is now stabilization, regression prevention, physical application/runtime acceptance, remaining hardware evidence, recovery assurance and release documentation—not adding features merely to increase scope.
+The owner completed the physical-workstation acceptance checks on 2026-12-03. All installed applications work; OpenGL on the RX 6750 XT and AV1 hardware encode/decode were confirmed; post-reinstall hardware integrations and a full reboot were confirmed; Settings, audio profiles, Network, SDDM, keybindings, Waybar themes/module editor and Hyprland Studio were accepted; and the documented configuration backup/test-restore exercise passed.
 
-**Latest Beta exact-head validation (2026-12-01):** Physical CI #544 passed with **399 automated tests** on the consolidated Beta head. Manifest/safety validation, shell syntax, installer and deployment dry-runs passed; read-only host checks confirmed **43/43 base packages** and **16/16 applications** from approved sources. Application runtime and final hardware gates remain separate.
+**Latest exact-head Physical CI:** run [#752](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/47041120352) passed on the installer-complete 1.0.0 candidate. It validates the current unified install preflight and regression suite. It does not replace the separately recorded owner-operated live GUI/hardware evidence.
 
-- **Accepted:** M0 installer foundation, M4 read-only Control Center, and M6 Wallpapers with owner-confirmed live readiness, visible second-wallpaper accent synchronization and automatic timed rotation.
-- **In progress:** M1/M1.1 application runtime compatibility, M2 final hardware evidence, and M5 Settings/desktop customization and explicit update/recovery workflow.
-- **Recovery boundary:** the M3 backup/recovery foundation has passed its defined tests; whole-system rollback, package rollback, service rollback and privileged apply paths are not claimed.
+**Accepted:** M0 installer foundation; M1/M1.1 fixed complete application set and owner-confirmed runtime; M2 physical hardware and reboot; M3 bounded configuration backup/restore; M4 read-only Control Center; M5 Settings and desktop customization; M6 local Wallpapers and wallpaper-derived accent synchronization.
 
-The 1.0.0 release gate requires the critical M0/M1/M1.1/M2 acceptance checks, documented recovery behavior, and no unresolved critical/high-severity defects. CI success alone does not close physical runtime or hardware checks.
+**Recovery boundary:** backup/restore is limited to the allowlisted Hyprland configuration. No whole-system, package, service, mount, boot or arbitrary application-data rollback is claimed.
 
-
-### Beta implementation update — 2026-12-02
-
-- The owner confirmed that REAPER successfully records audio on the physical workstation and accepted the recording runtime step as complete. Playback was not separately confirmed and is not claimed as an independent pass.
-- Settings Audio is being upgraded from user-defined friendly aliases to QPWGraph-matched PipeWire endpoint names. Physical devices now have profile selectors and Enable/Disable switches using WirePlumber; Off selects profile 0, and each card's last active profile is remembered by stable device name.
-- Backend and Settings regression tests cover QPWGraph label parsing, hardware grouping, profile parsing, Off/restore, stale device identity and unavailable profiles.
-- Exact-head Physical CI #576 passed **407/407 tests** and all manifest/safety, package/source, shell, installer/deployment dry-run and read-only host acceptance stages. The audio profile UI remains owner-acceptance pending before stable release.
+The stable clean-install workflow is documented in [Supported Installation](installation.md). All delivered application, Settings, keybinding, Control Center, Power Menu, Wallpapers, SDDM and service setup is included in the single `install.sh` entry point. The personal wallpaper folder remains a deliberate user choice.
 
 
 | Milestone | Scope | Exit evidence | Status |
