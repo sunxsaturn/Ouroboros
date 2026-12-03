@@ -165,9 +165,25 @@ class SettingsConfigurationTests(unittest.TestCase):
             page,
         )
         self.assertIn(
-            'self._connect_live_control(self.sddm_font_dropdown, "notify::selected", self.apply_sddm_settings)',
+            'self._connect_live_control(self.sddm_font_dropdown, "notify::selected", self._schedule_sddm_apply)',
             page,
         )
+
+    def test_sddm_privileged_actions_are_debounced_and_run_off_the_gtk_thread(self):
+        source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        self.assertIn("GLib.timeout_add(450, self._apply_sddm_settings_debounced)", source)
+        self.assertIn("threading.Thread(", source)
+        self.assertIn("GLib.idle_add(complete, result, error)", source)
+        self.assertIn("self.sddm_busy", source)
+        apply_start = source.index("    def apply_sddm_settings(")
+        restore_start = source.index("    def restore_sddm_settings(", apply_start)
+        finish = source.index("    def _activate_safely(", restore_start)
+        apply_source = source[apply_start:restore_start]
+        restore_source = source[restore_start:finish]
+        self.assertIn("self._start_sddm_operation(", apply_source)
+        self.assertNotIn("result = sddm.apply_settings(payload)", apply_source)
+        self.assertIn("self._start_sddm_operation(", restore_source)
+        self.assertNotIn("result = sddm.restore_defaults()", restore_source)
 
     def test_settings_editors_apply_changes_without_manual_apply_buttons(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")

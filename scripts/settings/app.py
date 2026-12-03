@@ -6,6 +6,7 @@ import argparse
 import shutil
 import subprocess
 import sys
+import threading
 import traceback
 from pathlib import Path
 
@@ -173,6 +174,10 @@ class SettingsApplication:
         self.sddm_background_button = None
         self.sddm_background_hint = None
         self.sddm_status = None
+        self.sddm_restore_button = None
+        self.sddm_action_controls = []
+        self.sddm_busy = False
+        self.sddm_apply_source_id = 0
         self.updates_checked_label = None
         try:
             self.notification_preferences = notifications.load_preferences()
@@ -1910,7 +1915,8 @@ class SettingsApplication:
         page.append(background_card)
 
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        actions.append(self._button("Restore previous settings", self.restore_sddm_settings))
+        self.sddm_restore_button = self._button("Restore previous settings", self.restore_sddm_settings)
+        actions.append(self.sddm_restore_button)
         page.append(actions)
 
         self.sddm_status = self._label(
@@ -1924,9 +1930,19 @@ class SettingsApplication:
         self.refresh_sddm()
         # Changing the theme dropdown only changes the preview selection.
         # SDDM activation is privileged and must be an explicit user action.
-        self._connect_live_control(self.sddm_font_dropdown, "notify::selected", self.apply_sddm_settings)
-        self._connect_live_control(self.sddm_cursor_dropdown, "notify::selected", self.apply_sddm_settings)
-        self._connect_live_control(self.sddm_cursor_size, "value-changed", self.apply_sddm_settings)
+        self.sddm_action_controls = [
+            self.sddm_theme_dropdown,
+            self.sddm_font_dropdown,
+            self.sddm_cursor_dropdown,
+            self.sddm_cursor_size,
+            self.sddm_activate_button,
+            self.sddm_background_button,
+            self.sddm_current_wallpaper_button,
+            self.sddm_restore_button,
+        ]
+        self._connect_live_control(self.sddm_font_dropdown, "notify::selected", self._schedule_sddm_apply)
+        self._connect_live_control(self.sddm_cursor_dropdown, "notify::selected", self._schedule_sddm_apply)
+        self._connect_live_control(self.sddm_cursor_size, "value-changed", self._schedule_sddm_apply)
         return page
 
     def refresh_sddm(self):
@@ -2064,6 +2080,78 @@ class SettingsApplication:
         except (sddm.SDDMSettingsError, OSError, ValueError) as exc:
             self.sddm_status.set_text(f"Could not preview SDDM theme: {exc}")
 
+    def _schedule_sddm_apply(self, *_args):
+        """Coalesce rapid font/cursor edits into one authorization request."""
+        if self._syncing_controls or self.sddm_busy:
+            return
+        from gi.repository import GLib
+
+        if self.sddm_apply_source_id:
+            GLib.source_remove(self.sddm_apply_source_id)
+        self.sddm_apply_source_id = GLib.timeout_add(450, self._apply_sddm_settings_debounced)
+
+    def _apply_sddm_settings_debounced(self):
+        self.sddm_apply_source_id = 0
+        self.apply_sddm_settings()
+        return False
+
+    def _start_sddm_operation(self, operation, success_message: str, after_success=None):
+        """Run privileged SDDM work off the GTK thread and return results on the UI loop."""
+        if self.sddm_busy:
+            return
+        from gi.repository import GLib
+
+        if self.sddm_apply_source_id:
+            GLib.source_remove(self.sddm_apply_source_id)
+            self.sddm_apply_source_id = 0
+
+        previous_sensitivity = []
+        for control in self.sddm_action_controls:
+            if control is None:
+                continue
+            previous_sensitivity.append((control, control.get_sensitive()))
+            control.set_sensitive(False)
+
+        self.sddm_busy = True
+        self.sddm_status.set_text(
+            "Waiting for administrator authorization. Settings remains responsive while this operation runs."
+        )
+
+        def complete(result: str, error: str):
+            self.sddm_busy = False
+            for control, was_sensitive in previous_sensitivity:
+                control.set_sensitive(was_sensitive)
+            if error:
+                self.sddm_status.set_text(f"SDDM operation failed: {error}")
+            else:
+                self.sddm_status.set_text(f"{result} {success_message}")
+                if after_success is not None:
+                    try:
+                        after_success()
+                    except Exception as exc:
+                        self.sddm_status.set_text(
+                            f"SDDM settings were saved, but the page could not refresh: {type(exc).__name__}: {exc}"
+                        )
+            return False
+
+        def worker():
+            try:
+                result = operation()
+                error = ""
+            except Exception as exc:
+                result = ""
+                error = f"{type(exc).__name__}: {exc}"
+            GLib.idle_add(complete, result, error)
+
+        try:
+            threading.Thread(
+                target=worker,
+                name="settings-sddm-authorization",
+                daemon=True,
+            ).start()
+        except (OSError, RuntimeError) as exc:
+            complete("", f"Could not start the background operation: {exc}")
+
     def apply_sddm_settings(self, *_args):
         theme = self._selected_sddm_theme()
         if theme is None:
@@ -2080,24 +2168,21 @@ class SettingsApplication:
             "cursor_size": self.sddm_cursor_size.get_value_as_int(),
             "background": self.sddm_background_entry.get_text().strip(),
         }
-        try:
-            result = sddm.apply_settings(payload)
-            self.sddm_status.set_text(
-                f"{result} Saved immediately; it will appear at the next greeter start. Authentication and session policy were not changed."
-            )
-        except (sddm.SDDMSettingsError, OSError, ValueError) as exc:
-            self.sddm_status.set_text(f"SDDM settings were not applied: {exc}")
+        self._start_sddm_operation(
+            lambda: sddm.apply_settings(payload),
+            "Saved immediately; it will appear at the next greeter start. Authentication and session policy were not changed.",
+        )
 
     def restore_sddm_settings(self, *_args):
-        try:
-            result = sddm.restore_defaults()
-            self.sddm_status.set_text(
-                f"{result} Restored; the next greeter start will use these settings. Authentication and session policy were not changed."
-            )
+        def refresh_after_restore():
             self.refresh_sddm()
             self.sddm_background_entry.set_text("")
-        except (sddm.SDDMSettingsError, OSError, ValueError) as exc:
-            self.sddm_status.set_text(f"SDDM restore stopped safely: {exc}")
+
+        self._start_sddm_operation(
+            sddm.restore_defaults,
+            "Restored; the next greeter start will use these settings. Authentication and session policy were not changed.",
+            after_success=refresh_after_restore,
+        )
 
     def _activate_safely(self, _app):
         """Keep the application visible and expose a diagnostic if a page fails to build."""

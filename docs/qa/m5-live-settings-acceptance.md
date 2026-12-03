@@ -42,6 +42,7 @@ Run these checks after deploying the current branch from a logged-in Hyprland se
 ## Login Screen
 - Confirm installer backup directories are not shown as duplicate theme choices.
 - Select Ouroboros Glass and confirm selection alone does not request administrator authorization or change SDDM. Preview it in test mode; this must not replace the active greeter.
+- Change font, cursor theme and cursor size rapidly. Confirm the changes are coalesced into one Polkit request, the Settings window remains responsive during authorization, and only one privileged request can run at a time.
 - Click Activate selected theme and authorize the change. Click Use current desktop wallpaper for the login screen. Confirm the Polkit helper copies it to /var/lib/sddm/ouroboros and the selected theme uses that image with translucent username/password fields.
 - Do not restart SDDM during an active session. At the next planned reboot, verify the image loads before user login, even when the original wallpaper volume is not mounted.
 - Confirm autologin, account authentication and session selection are unchanged.
