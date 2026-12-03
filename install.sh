@@ -4,7 +4,7 @@
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-MODE="--dry-run"
+MODE="--apply"
 MODE_SET=0
 
 while (( $# )); do
@@ -19,7 +19,7 @@ while (( $# )); do
             shift
             ;;
         *)
-            echo "Usage: bash install.sh [--dry-run|--apply]" >&2
+            echo "Usage: bash install.sh [--dry-run]" >&2
             exit 2
             ;;
     esac
@@ -113,7 +113,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
     echo "Applications use official native Arch packages first; Flathub is used only for declared fallbacks. AUR is never used."
     echo "A private pre-change package inventory and phase journal are retained. Package, Flatpak, service and mount changes are not automatically rolled back."
     echo "The installer never partitions or formats disks and never accesses or modifies /mnt/storage."
-    echo "Review the plan, then run: bash install.sh --apply"
+    echo "To install, run bash install.sh without --dry-run; it will repeat preflight and ask for confirmation."
     exit 0
 fi
 
