@@ -312,14 +312,8 @@ def _alias_config_path(*, create: bool = False) -> Path | None:
     if not requested.is_absolute():
         raise AudioControlError("XDG_CONFIG_HOME must be an absolute path.")
     config_home = Path(os.path.abspath(os.fspath(requested)))
-    protected = Path("/mnt/storage")
-    if (
-        config_home == home
-        or home not in config_home.parents
-        or config_home == protected
-        or protected in config_home.parents
-    ):
-        raise AudioControlError("Audio aliases must be stored in a user-owned config directory, not protected storage.")
+    if config_home == home or home not in config_home.parents:
+        raise AudioControlError("Audio aliases must be stored inside the user's home directory.")
 
     current = home
     try:
@@ -810,7 +804,6 @@ def status_data_for_kind(kind: str, runner: Runner = subprocess.run) -> dict[str
 
 def _fuzzel_position() -> tuple[str, list[str]]:
     """Place the device picker just below or above the configured Waybar edge."""
-    protected = Path("/mnt/storage")
     try:
         home = Path.home().resolve(strict=True)
         config_home_value = os.environ.get("XDG_CONFIG_HOME")
@@ -818,12 +811,7 @@ def _fuzzel_position() -> tuple[str, list[str]]:
         if not requested.is_absolute():
             raise OSError("XDG_CONFIG_HOME is not absolute")
         config_home = Path(os.path.abspath(os.fspath(requested)))
-        if (
-            config_home == protected
-            or protected in config_home.parents
-            or config_home == home
-            or home not in config_home.parents
-        ):
+        if config_home == home or home not in config_home.parents:
             raise OSError("Waybar config path is outside the permitted home directory")
         current = home
         for component in config_home.relative_to(home).parts:
