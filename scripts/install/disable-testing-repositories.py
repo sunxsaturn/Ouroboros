@@ -28,13 +28,13 @@ def config_files(path: Path, seen: set[Path]) -> list[Path]:
         lines = path.read_text(encoding="utf-8").splitlines()
     except (OSError, UnicodeError) as exc:
         raise RuntimeError(f"cannot read Pacman config {path}: {exc}") from exc
-    in_section = False
+    section_name = None
     for line in lines:
         section = SECTION.match(line)
         if section:
-            in_section = True
+            section_name = section.group(1).strip().lower()
             continue
-        if in_section or line.lstrip().startswith("#"):
+        if section_name != "options" or line.lstrip().startswith("#"):
             continue
         match = INCLUDE.match(line)
         if match:
