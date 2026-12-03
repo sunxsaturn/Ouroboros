@@ -13,13 +13,29 @@ SPEC.loader.exec_module(startup)
 
 
 class SessionStartupTests(unittest.TestCase):
-    def test_waybar_is_started_after_wallpaper_and_appearance_with_explicit_files(self):
+    def _home(self, temporary):
+        home = Path(temporary) / "home"
+        config = home / ".config" / "waybar"
+        config.mkdir(parents=True)
+        (config / "config.jsonc").write_text("{}", encoding="utf-8")
+        (config / "style.css").write_text("/* glass */", encoding="utf-8")
+        return home, config
+
+    def _appearance_patches(self, events):
+        return (
+            patch.object(
+                startup.appearance, "ensure_default_mode",
+                return_value={"mode": "dark", "changed": False},
+            ),
+            patch.object(
+                startup.appearance, "set_mode",
+                side_effect=lambda mode, root: events.append(("appearance", mode)),
+            ),
+        )
+
+    def test_waybar_service_starts_after_wallpaper_and_appearance(self):
         with tempfile.TemporaryDirectory() as temporary:
-            home = Path(temporary) / "home"
-            config = home / ".config" / "waybar"
-            config.mkdir(parents=True)
-            (config / "config.jsonc").write_text("{}", encoding="utf-8")
-            (config / "style.css").write_text("/* glass */", encoding="utf-8")
+            home, _config = self._home(temporary)
             events = []
 
             def fake_optional(command, runner, timeout=12):
@@ -30,31 +46,124 @@ class SessionStartupTests(unittest.TestCase):
                 events.append(("launch", list(command)))
                 return True
 
+            ensure_patch, appearance_patch = self._appearance_patches(events)
             with (
-                patch.object(startup, "_prepare_wallpaper", side_effect=lambda *a, **k: events.append(("wallpaper", None)) or "ready"),
-                patch.object(startup.appearance, "ensure_default_mode", return_value={"mode": "dark", "changed": False}) as ensure,
-                patch.object(startup.appearance, "set_mode", side_effect=lambda mode, root: events.append(("appearance", mode))) as apply,
+                patch.object(startup, "_prepare_wallpaper",
+                             side_effect=lambda *a, **k: events.append(("wallpaper", None)) or "ready"),
+                ensure_patch as ensure,
+                appearance_patch as apply,
                 patch.object(startup, "_run_optional", side_effect=fake_optional),
                 patch.object(startup, "_launch", side_effect=fake_launch),
+                patch.object(startup, "_log"),
             ):
                 result = startup.run_startup(
-                    home=home,
-                    project_root=ROOT,
-                    wallpaper_directories=[],
-                    wallpaper_wait_seconds=0,
+                    home=home, project_root=ROOT,
+                    wallpaper_directories=[], wallpaper_wait_seconds=0,
                 )
 
             labels = [event[0] for event in events]
             self.assertLess(labels.index("wallpaper"), labels.index("appearance"))
-            self.assertLess(labels.index("appearance"), labels.index("launch"))
-            waybar = next(event[1] for event in events if event[0] == "launch")
-            self.assertEqual(waybar[:2], ["waybar", "--config"])
-            self.assertEqual(waybar[2], str(config / "config.jsonc"))
-            self.assertEqual(waybar[3], "--style")
-            self.assertEqual(waybar[4], str(config / "style.css"))
+            waybar_index = next(
+                i for i, event in enumerate(events)
+                if event[0] == "run" and event[1][:4] == [
+                    "systemctl", "--user", "restart", "arch-hyprland-waybar.service"
+                ]
+            )
+            self.assertGreater(waybar_index, labels.index("appearance"))
             ensure.assert_called_once()
             apply.assert_called_once_with("dark", root=ROOT)
             self.assertEqual(result["status"], "started")
+
+    def test_waybar_has_direct_fallback_when_systemd_service_fails(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home, config = self._home(temporary)
+            launched = []
+
+            def fake_optional(command, runner, timeout=12):
+                if command[:4] == [
+                    "systemctl", "--user", "restart", "arch-hyprland-waybar.service"
+                ]:
+                    return False
+                return True
+
+            def fake_launch(command, *, which, launcher):
+                launched.append(list(command))
+                return True
+
+            ensure_patch, appearance_patch = self._appearance_patches([])
+            with (
+                patch.object(startup, "_prepare_wallpaper", return_value="ready"),
+                ensure_patch,
+                appearance_patch,
+                patch.object(startup, "_run_optional", side_effect=fake_optional),
+                patch.object(startup, "_launch", side_effect=fake_launch),
+                patch.object(startup, "_log"),
+            ):
+                result = startup.run_startup(
+                    home=home, project_root=ROOT,
+                    wallpaper_directories=[], wallpaper_wait_seconds=0,
+                )
+            waybar = next(command for command in launched if command[0] == "waybar")
+            self.assertEqual(waybar, [
+                "waybar", "--config", str(config / "config.jsonc"),
+                "--style", str(config / "style.css"),
+            ])
+            self.assertEqual(result["status"], "started")
+
+    def test_wallpaper_failure_does_not_block_waybar_or_autostart(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home, _config = self._home(temporary)
+            launched = []
+
+            def fake_launch(command, *, which, launcher):
+                launched.append(list(command))
+                return True
+
+            ensure_patch, appearance_patch = self._appearance_patches([])
+            with (
+                patch.object(startup, "_prepare_wallpaper",
+                             side_effect=startup.engine.WallpaperError("SSD not mounted")),
+                ensure_patch,
+                appearance_patch,
+                patch.object(startup, "_run_optional", return_value=True),
+                patch.object(startup, "_launch", side_effect=fake_launch),
+                patch.object(startup, "_log"),
+            ):
+                result = startup.run_startup(
+                    home=home, project_root=ROOT,
+                    wallpaper_directories=[], wallpaper_wait_seconds=0,
+                )
+            self.assertEqual(result["status"], "started")
+            self.assertTrue(any(command[0] == "firefox" for command in launched))
+            self.assertTrue(any("wallpaper setup failed" in report for report in result["reports"]))
+
+    def test_missing_waybar_files_are_reported_but_other_autostarts_continue(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            launched = []
+
+            def fake_launch(command, *, which, launcher):
+                launched.append(list(command))
+                return True
+
+            ensure_patch, appearance_patch = self._appearance_patches([])
+            with (
+                patch.object(startup, "_prepare_wallpaper", return_value="ready"),
+                ensure_patch,
+                appearance_patch,
+                patch.object(startup, "_run_optional", return_value=True),
+                patch.object(startup, "_launch", side_effect=fake_launch),
+                patch.object(startup, "_log"),
+            ):
+                result = startup.run_startup(
+                    home=home, project_root=ROOT,
+                    wallpaper_directories=[], wallpaper_wait_seconds=0,
+                )
+            self.assertEqual(result["status"], "partial")
+            self.assertTrue(any(command[0] == "firefox" for command in launched))
+            self.assertTrue(any("Waybar config.jsonc or style.css is missing" in report
+                                for report in result["reports"]))
 
     def test_wallpaper_mount_wait_finds_existing_local_images(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -62,8 +171,7 @@ class SessionStartupTests(unittest.TestCase):
             folder.mkdir()
             (folder / "wallpaper.png").write_bytes(b"image")
             found = startup._wait_for_image_folder(
-                [folder],
-                wait_seconds=0,
+                [folder], wait_seconds=0,
                 sleep=lambda _seconds: self.fail("No wait should be needed for a mounted folder."),
                 monotonic=lambda: 0.0,
             )
@@ -80,11 +188,8 @@ class SessionStartupTests(unittest.TestCase):
                 startup.engine, "initialize_default_library", return_value=True
             ) as initialize:
                 result = startup._prepare_wallpaper(
-                    home,
-                    directories=[folder],
-                    wait_seconds=0,
-                    sleep=lambda _seconds: None,
-                    monotonic=lambda: 0.0,
+                    home, directories=[folder], wait_seconds=0,
+                    sleep=lambda _seconds: None, monotonic=lambda: 0.0,
                 )
             self.assertIn("15-minute", result)
             initialize.assert_called_once_with(home=home, directories=[folder.resolve()])
