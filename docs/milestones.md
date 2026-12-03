@@ -388,3 +388,20 @@ Settings now offers four previewable Waybar surface treatments: Capsule (the unc
 ## Alpha.109.4 — installation and acceptance documentation alignment
 
 The clean-install example and operator runbook now point to the current M5/M6 integration branch rather than the superseded M4 branch. Current acceptance criteria use the 16-entry fixed application manifest (12 official native packages and 4 Flathub fallbacks). The 2026-11-30 clean-install transcript remains historical evidence for the 15-entry set at that time; it is not retroactively relabeled as a 16-entry clean install. The README, version file and milestone status now describe the same tested integration state.
+
+## Final 1.0.0 owner acceptance — 2026-12-03
+
+**Release decision:** the owner has declared the Ouroboros project complete and accepted the 1.0 feature set. The owner-operated checks below supersede older historical status notes in this document that still describe these same checks as pending.
+
+| Area | Final owner result |
+|---|---|
+| M1 — workstation applications | PASS — all installed applications confirmed working; Hyprshot capture/save, REAPER record/playback and Spotify playback explicitly confirmed |
+| M2 — physical hardware | PASS — OpenGL on RX 6750 XT, AV1 hardware encode/decode, post-reinstall hardware revalidation and full reboot/startup confirmed |
+| M3 — backup/recovery | PASS within documented scope — test configuration backup and restore confirmed; not a whole-system rollback guarantee |
+| M5 — Settings/customization | PASS — Waybar seven themes and module editor, Hyprland Studio, keybindings, audio controls/profiles, appearance, notifications, network, SDDM, Updates and keyboard input confirmed |
+| M6 — wallpapers | PASS — owner previously confirmed manual and timed rotation with wallpaper-derived accent synchronization |
+| Startup | PASS — full reboot confirmed SDDM, Hyprland, Waybar, wallpaper rotation and audio working |
+
+The exact-head Physical CI run **#47038635166** passed on commit `5845a3f1bbe4b586c234045ec60995f777ff9ebd` with all workflow stages successful. The owner-operated acceptance above is separate evidence and is not inferred from CI.
+
+**Release scope and limitations:** Ouroboros 1.0.0 is the completed release of the documented Arch Linux + Hyprland workstation project. Recovery remains limited to the explicitly documented configuration scope; it does not promise whole-system/package/service rollback. The wallpaper rotation target remains 15 minutes; the exact observed interval and cycle count were not recorded. No future feature work is implied by this completion record.
