@@ -1402,7 +1402,7 @@ class SettingsApplication:
         Gtk = self.Gtk
         card = self._card(
             "Keyboard and mouse controls",
-            "Search and edit each shortcut. Enter a new key combination and press Enter to save it, reload Hyprland and verify the change. Duplicate or unsupported shortcuts are rejected; failed reloads roll back.",
+            "Search and edit each shortcut. Enter a new key combination and press Enter to save it and reload Hyprland. Duplicate or unsupported shortcuts are rejected; failed reloads roll back. Test the new shortcut in your session.",
         )
         try:
             bindings = keybindings.load_keybindings(ROOT, home=Path.home())
