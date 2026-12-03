@@ -311,7 +311,7 @@ def _render_source(source: str, shortcuts: dict[str, str]) -> str:
         and line.strip() not in {LEGACY_START, LEGACY_END}
     ]
     if legacy_comments:
-        block = "\\n".join([*legacy_comments, block])
+        block = "\n".join([*legacy_comments, block])
     return source[:start] + block + source[end:]
 
 
