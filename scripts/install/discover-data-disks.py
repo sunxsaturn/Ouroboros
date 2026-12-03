@@ -240,7 +240,7 @@ def build_plan(
 
         if data_mounts:
             target = data_mounts[0]
-            if not _under_mnt(target):
+            if not _under_mnt(target, mount_root):
                 continue
         else:
             target = _target_for(volume, used, mount_root)
