@@ -44,7 +44,7 @@ The full installer does not require separate manual commands to install or deplo
 
 After installation, reboot when convenient to start the configured graphical session. The installer does not reboot automatically. On Hyprland startup, display modes are detected from the active compositor inventory rather than from a hardcoded monitor model or DisplayPort connector.
 
-Open **Wallpapers** and choose the local folder containing the images you want to use. This is the only intentionally personal wallpaper setup step: the installer does not guess a path, mount a disk, search online or download images. Choose the rotation interval and sequential/random behavior in the app.
+After installation, all eligible data filesystems detected during setup are mounted below `/mnt` and persist across boots. Open **Wallpapers** and choose the local folder containing the images you want to use; this remains a personal choice. The installer does not search online or download images. Choose the rotation interval and sequential/random behavior in the app.
 
 Open **Settings** to customize the desktop. Supported changes apply immediately. The Keybindings page can edit and validate shortcut combinations, and Hyprland Studio/Waybar Studio retain the preferences you choose. The Control Center is read-only and provides status and an offline Quick Start guide.
 
