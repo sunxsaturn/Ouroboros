@@ -23,12 +23,60 @@ class SettingsConfigurationTests(unittest.TestCase):
         for source in (settings_deployer, control_deployer):
             self.assertNotIn("Name=Arch Hyprland", source)
 
+    def test_settings_editors_apply_changes_without_manual_apply_buttons(self):
+        source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        for label in ("Apply appearance", "Set default", "Apply preset", "Apply login screen"):
+            self.assertNotIn(f'"{label}"', source)
+        self.assertIn("def _connect_live_control(", source)
+        self.assertIn("self._on_waybar_control_changed", source)
+        self.assertIn("self._on_hyprland_control_changed", source)
+        self.assertIn("self._on_notification_control_changed", source)
+        self.assertIn("self._connect_live_control(self.sddm_theme_dropdown", source)
+        self.assertIn("self._connect_live_control(self.output_dropdown", source)
+
+    def test_zsh_is_deployed_as_the_verified_default_login_shell(self):
+        deployer = (ROOT / "scripts" / "install" / "deploy-settings.py").read_text(encoding="utf-8")
+        zshrc = (ROOT / "config" / "zsh" / ".zshrc").read_text(encoding="utf-8")
+        self.assertIn('"config/zsh/.zshrc"', deployer)
+        self.assertIn("def _configure_zsh(", deployer)
+        self.assertIn('[chsh, "--shell", zsh, account.pw_name]', deployer)
+        self.assertIn('home / ".zshrc"', deployer)
+        self.assertIn("compinit", zshrc)
+        self.assertIn("SAVEHIST=10000", zshrc)
+
+    def test_waybar_volume_mixer_is_reachable_from_the_panel(self):
+        audio_source = (ROOT / "scripts" / "settings" / "audio.py").read_text(encoding="utf-8")
+        config = json.loads((ROOT / "config" / "waybar" / "config.jsonc").read_text(encoding="utf-8"))
+        audio = config["custom/audio"]
+        self.assertIn("--volume", audio["on-click"])
+        self.assertIn("--menu", audio["on-click-right"])
+        self.assertIn("def run_volume_menu(", audio_source)
+        self.assertIn("_choose_fuzzel_option(", audio_source)
+        self.assertIn("Set {value}%", audio_source)
+        self.assertIn("_fuzzel_position()", audio_source)
+        self.assertIn("set_device_volume(", audio_source)
+        self.assertIn("set_device_muted(", audio_source)
+        self.assertIn("get_device_volume(", audio_source)
+
+    def test_waybar_design_gallery_adds_styles_without_replacing_user_layout(self):
+        source = (ROOT / "scripts" / "settings" / "waybar.py").read_text(encoding="utf-8")
+        app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        for style in ("islands", "outline", "compact"):
+            self.assertIn(f'"{style}"', source)
+            self.assertIn(f'surface_style == "{style}"', source)
+        self.assertIn("self.preview_waybar()", app)
+        self.assertIn("waybar.apply_surface_style(", app)
+        self.assertIn("config.jsonc were not changed", app)
+        self.assertIn("Changes are saved and applied to the running panel immediately", app)
     def test_waybar_audio_selector_is_in_the_fixed_panel(self):
         config = json.loads((ROOT / "config" / "waybar" / "config.jsonc").read_text(encoding="utf-8"))
         self.assertIn("custom/audio", config["modules-right"])
         audio = config["custom/audio"]
         self.assertIn("--status", audio["exec"])
-        self.assertIn("--menu", audio["on-click"])
+        self.assertIn("--menu", audio["on-click-right"])
+        self.assertIn("--volume-up", audio["on-scroll-up"])
+        self.assertIn("--volume-down", audio["on-scroll-down"])
+        self.assertIn("--volume", audio["on-click"])
         self.assertIn("custom/notifications", config["modules-right"])
         self.assertIn("mpris", config["modules-center"])
         self.assertIn("network", config["modules-right"])
@@ -48,6 +96,7 @@ class SettingsConfigurationTests(unittest.TestCase):
             "scripts/settings/navigation.py",
             "scripts/settings/appearance.py",
             "scripts/settings/audio.py",
+            "scripts/settings/network.py",
             "scripts/settings/hyprland.py",
             "scripts/settings/keybindings.py",
             "scripts/settings/accent_portal.py",
@@ -104,6 +153,8 @@ class SettingsConfigurationTests(unittest.TestCase):
     def test_settings_application_uses_navigation_model_and_stack_sidebar(self):
         app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         self.assertIn("navigation.PAGES", app)
+        self.assertIn("self._build_network_page()", app)
+        self.assertIn("self._build_keybindings_page()", app)
         self.assertIn("self._build_notifications_page()", app)
         self.assertIn("self._build_updates_page()", app)
         wallpaper_app = (ROOT / "scripts" / "wallpaper" / "app.py").read_text(encoding="utf-8")

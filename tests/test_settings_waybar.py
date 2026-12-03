@@ -680,5 +680,99 @@ class WaybarSettingsTests(unittest.TestCase):
             waybar.load_preferences(home=self.home, fonts=FONTS, nerd_font=NERD_FONT)
 
 
+    def test_waybar_has_additional_neutral_design_themes_with_live_rendering(self):
+        self.assertEqual(
+            waybar.SURFACE_STYLES,
+            ("capsule", "minimal", "flat", "translucent", "islands", "outline", "compact"),
+        )
+        forbidden = ("yellow", "orange", "brown", "#ffff00", "#ffa500", "#a52a2a")
+        for style in waybar.SURFACE_STYLES:
+            with self.subTest(style=style):
+                preferences = self.preferences(surface_style=style)
+                normalized = waybar.normalize_preferences(
+                    preferences, fonts=FONTS, nerd_font=NERD_FONT
+                )
+                rendered = waybar.render_style(
+                    normalized, "dark", root=ROOT, nerd_font=NERD_FONT
+                ).decode("utf-8").lower()
+                self.assertTrue(rendered)
+                for token in forbidden:
+                    self.assertNotIn(token, rendered)
+        self.assertIn("transparent", waybar._surface_style_css("islands", "dark"))
+        self.assertIn("border: 1px solid", waybar._surface_style_css("outline", "light"))
+        self.assertIn("Compact", waybar._surface_style_css("compact", "dark"))
+
+    def test_design_themes_do_not_change_the_existing_module_catalog_or_order(self):
+        original = self.preferences(surface_style="capsule")
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        before = {
+            "modules-left": list(config["modules-left"]),
+            "modules-center": list(config["modules-center"]),
+            "modules-right": list(config["modules-right"]),
+        }
+        for style in ("islands", "outline", "compact"):
+            rendered = waybar._update_config(
+                config, self.preferences(surface_style=style)
+            )
+            self.assertEqual(
+                {key: rendered[key] for key in before},
+                before,
+            )
+        self.assertEqual(original["module_positions"], waybar.default_preferences()["module_positions"])
+
+    def test_first_run_infers_existing_custom_layout_before_any_style_is_changed(self):
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["position"] = "bottom"
+        config["height"] = 44
+        config["spacing"] = 9
+        config["modules-left"] = [
+            "hyprland/window", "custom/launcher", "hyprland/workspaces"
+        ]
+        config["modules-center"] = ["mpris", "clock"]
+        config["modules-right"] = [
+            "custom/audio", "network", "custom/example"
+        ]
+        config["custom/example"] = {"format": "User custom module"}
+        self.config_path.write_text(json.dumps(config), encoding="utf-8")
+        preferences = waybar.load_preferences(
+            home=self.home, fonts=FONTS, nerd_font=NERD_FONT
+        )
+        self.assertEqual(preferences["position"], "bottom")
+        self.assertEqual(preferences["thickness"], 44)
+        self.assertEqual(preferences["spacing"], 9)
+        self.assertEqual(preferences["module_positions"]["window"], "left")
+        self.assertEqual(preferences["module_positions"]["network"], "right")
+        self.assertEqual(preferences["module_positions"]["cpu"], "hidden")
+        self.assertEqual(preferences["module_sequence"][:5], [
+            "window", "launcher", "workspaces", "media", "clock"
+        ])
+        self.assertEqual(preferences["module_order"], "custom")
+
+    def test_surface_style_apply_preserves_existing_config_byte_for_byte(self):
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["custom/example"] = {"format": "User custom module"}
+        config["modules-left"].insert(0, "custom/example")
+        original = (json.dumps(config, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        self.config_path.write_bytes(original)
+        preferences = waybar.load_preferences(
+            home=self.home, fonts=FONTS, nerd_font=NERD_FONT
+        )
+        preferences["surface_style"] = "islands"
+        with patch.object(waybar.os, "geteuid", return_value=1000), patch.object(
+            waybar, "request_reload", return_value=True
+        ):
+            result = waybar.apply_surface_style(
+                preferences,
+                root=ROOT,
+                home=self.home,
+                fonts=FONTS,
+                nerd_font=NERD_FONT,
+            )
+        self.assertTrue(result["config_unchanged"])
+        self.assertEqual(self.config_path.read_bytes(), original)
+        self.assertIn("Islands", self.style_path.read_text(encoding="utf-8"))
+        saved = self.config_home / "arch-hyprland-desktop" / "waybar.json"
+        self.assertEqual(json.loads(saved.read_text(encoding="utf-8"))["surface_style"], "islands")
+
 if __name__ == "__main__":
     unittest.main()

@@ -83,7 +83,10 @@
     "exec": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --status",
     "return-type": "json",
     "interval": 3,
-    "on-click": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --menu",
+    "on-click": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --volume",
+    "on-click-right": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --menu",
+    "on-scroll-up": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --volume-up",
+    "on-scroll-down": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --volume-down",
     "tooltip": true,
     "escape": true
   },

@@ -19,7 +19,7 @@ from . import appearance
 THEMES = ("system", "light", "dark")
 POSITIONS = ("top", "bottom", "left", "right")
 ICON_STYLES = ("text", "nerd")
-SURFACE_STYLES = ("capsule", "minimal", "flat", "translucent")
+SURFACE_STYLES = ("capsule", "minimal", "flat", "translucent", "islands", "outline", "compact")
 CLOCK_FORMATS = ("compact_24", "standard_24", "standard_12", "long_24")
 MODULE_KEYS = (
     "launcher", "workspaces", "window", "clock", "media", "cpu", "memory",
@@ -283,7 +283,7 @@ def normalize_preferences(
     if icon_style not in ICON_STYLES:
         raise WaybarSettingsError("Icon style must be Text or Nerd Font.")
     if surface_style not in SURFACE_STYLES:
-        raise WaybarSettingsError("Choose Capsule, Minimal, Flat or Translucent for the Waybar surface style.")
+        raise WaybarSettingsError("Choose Capsule, Minimal, Flat, Translucent, Islands, Outline or Compact for the Waybar surface style.")
     if icon_style == "nerd" and nerd_font is None:
         raise WaybarSettingsError("Nerd Font icons are unavailable; install a Symbols Nerd Font first.")
     if clock_format not in CLOCK_FORMATS:
@@ -413,6 +413,74 @@ def _read_regular(path: Path) -> bytes | None:
         raise WaybarSettingsError(f"Could not read {path.name}.") from exc
 
 
+def _preferences_from_existing_config(
+    config_path: Path,
+    fonts: Iterable[str] | None = None,
+) -> dict[str, object]:
+    """Infer supported layout preferences from a user's existing Waybar config.
+
+    This migration is deliberately read-only. It keeps pre-existing placement,
+    ordering, panel geometry and unmanaged modules before a style is changed.
+    """
+    preferences = default_preferences()
+    if fonts is not None:
+        available = tuple(fonts)
+        if available and preferences["font_family"] not in available:
+            preferences["font_family"] = available[0]
+    raw = _read_regular(config_path)
+    if raw is None:
+        return preferences
+    try:
+        config = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError):
+        # JSONC or custom syntax is not rewritten; Settings remains usable with
+        # defaults, while the ordinary layout writer continues to fail closed.
+        return preferences
+    if not isinstance(config, dict):
+        return preferences
+
+    position = config.get("position")
+    if position in POSITIONS:
+        preferences["position"] = position
+        dimension = "width" if position in {"left", "right"} else "height"
+        thickness = config.get(dimension)
+        if isinstance(thickness, int) and not isinstance(thickness, bool) and 24 <= thickness <= 80:
+            preferences["thickness"] = thickness
+    spacing = config.get("spacing")
+    if isinstance(spacing, int) and not isinstance(spacing, bool) and 0 <= spacing <= 32:
+        preferences["spacing"] = spacing
+
+    reverse = {module_id: key for key, module_id in MODULE_IDS.items()}
+    sections = ("modules-left", "modules-center", "modules-right")
+    sequence: list[str] = []
+    positions = dict(preferences["module_positions"])
+    for section, zone in zip(sections, MODULE_ZONES):
+        entries = config.get(section, [])
+        if not isinstance(entries, list):
+            continue
+        for module_id in entries:
+            key = reverse.get(module_id) if isinstance(module_id, str) else None
+            if key is None:
+                continue
+            if key not in sequence:
+                sequence.append(key)
+                positions[key] = zone
+    for key in OPTIONAL_MODULES:
+        if key not in sequence:
+            positions[key] = "hidden"
+    for key in MODULE_KEYS:
+        if key not in sequence:
+            sequence.append(key)
+    preferences["module_sequence"] = sequence
+    preferences["module_positions"] = positions
+    matched = next(
+        (name for name, preset in MODULE_ORDER_PRESETS.items() if list(preset) == sequence),
+        None,
+    )
+    preferences["module_order"] = matched or "custom"
+    return preferences
+
+
 def load_preferences(
     home: Path | None = None,
     fonts: Iterable[str] | None = None,
@@ -420,10 +488,11 @@ def load_preferences(
 ) -> dict[str, object]:
     """Load schema 7 preferences and migrate earlier layouts safely."""
     current_home = _home_path(home)
-    _config, _style, state_path = _paths(current_home)
+    config_path, _style, state_path = _paths(current_home)
     raw = _read_regular(state_path)
     if raw is None:
-        return normalize_preferences(default_preferences(), fonts, nerd_font)
+        inferred = _preferences_from_existing_config(config_path, fonts)
+        return normalize_preferences(inferred, fonts, nerd_font)
     try:
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
@@ -604,7 +673,7 @@ def apply_wallpaper_palette(palette: object, home: Path | None = None, reload: b
 
 
 def _surface_style_css(surface_style: str, theme_mode: str) -> str:
-    """Render one of four neutral surface treatments; wallpaper remains the only accent source."""
+    """Render neutral Waybar design variants; wallpaper remains the only accent source."""
     if theme_mode not in {"light", "dark"}:
         raise WaybarSettingsError("The resolved Waybar palette must be Light or Dark.")
     if surface_style not in SURFACE_STYLES:
@@ -628,29 +697,48 @@ def _surface_style_css(surface_style: str, theme_mode: str) -> str:
         surface = "rgba(255, 255, 255, 0.075)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.04)"
         border = "rgba(255, 255, 255, 0.15)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.12)"
         radius = 4
-    else:
-        # Translucent means the panel itself is translucent, not only its
-        # module pills. Use background-color with an explicit alpha channel:
-        # Waybar/GTK's opaque-region handling does not reliably honour a
-        # window-level CSS opacity property or a shorthand-only background.
+        return (
+            "\n/* Flat neutral Waybar surfaces. */\n"
+            f"{module_selectors} {{ background: {surface}; border-color: {border}; border-radius: {radius}px; }}\n"
+        )
+    if surface_style == "translucent":
+        # Alpha is applied to the panel itself, not through a window opacity property.
         panel = "rgba(12, 12, 12, 0.48)" if theme_mode == "dark" else "rgba(246, 246, 246, 0.62)"
         panel_border = "rgba(255, 255, 255, 0.18)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.16)"
         surface = "rgba(255, 255, 255, 0.16)" if theme_mode == "dark" else "rgba(255, 255, 255, 0.68)"
         border = "rgba(255, 255, 255, 0.24)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.15)"
-        radius = 14
         return (
             "\n/* Translucent neutral Waybar panel and module surfaces. */\n"
             "window#waybar { background: transparent; "
             f"background-color: {panel}; border-bottom-color: {panel_border}; }}\n"
-            f"{module_selectors} {{ background: {surface}; border-color: {border}; border-radius: {radius}px; }}\n"
-            f"#workspaces button, #custom-launcher {{ border-radius: {radius}px; }}\n"
+            f"{module_selectors} {{ background: {surface}; border-color: {border}; }}\n"
         )
-    return (
-        f"\n/* {surface_style.title()} neutral Waybar surfaces. */\n"
-        f"{module_selectors} {{ background: {surface}; border-color: {border}; border-radius: {radius}px; }}\n"
-        f"#workspaces button, #custom-launcher {{ border-radius: {radius}px; }}\n"
-    )
-
+    if surface_style == "islands":
+        # Floating islands: transparent bar canvas with independent, softly raised modules.
+        surface = "rgba(255, 255, 255, 0.12)" if theme_mode == "dark" else "rgba(255, 255, 255, 0.78)"
+        border = "rgba(255, 255, 255, 0.20)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.12)"
+        return (
+            "\n/* Islands: separated floating modules on a transparent canvas. */\n"
+            "window#waybar { background: transparent; background-color: transparent; border: none; }\n"
+            f"{module_selectors} {{ background: {surface}; border: 1px solid {border}; "
+            "box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); }\n"
+            "#workspaces button { background: transparent; }\n"
+        )
+    if surface_style == "outline":
+        border = "rgba(255, 255, 255, 0.34)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.24)"
+        return (
+            "\n/* Outline: precise borders with transparent module interiors. */\n"
+            f"{module_selectors} {{ background: transparent; border: 1px solid {border}; box-shadow: none; }}\n"
+            "#workspaces button { background: transparent; border-color: transparent; }\n"
+        )
+    if surface_style == "compact":
+        surface = "rgba(255, 255, 255, 0.065)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.035)"
+        border = "rgba(255, 255, 255, 0.10)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.10)"
+        return (
+            "\n/* Compact neutral modules; the user's position, size and spacing stay unchanged. */\n"
+            f"{module_selectors} {{ background: {surface}; border: 1px solid {border}; box-shadow: none; }}\n"
+        )
+    raise WaybarSettingsError("Choose a supported Waybar surface style.")
 
 def render_style(
     preferences: dict[str, object],
@@ -944,6 +1032,50 @@ def request_reload() -> bool:
             except (ProcessLookupError, PermissionError):
                 continue
     return signaled
+
+
+def apply_surface_style(
+    value: object,
+    root: Path | None = None,
+    home: Path | None = None,
+    fonts: Iterable[str] | None = None,
+    nerd_font: str | None = None,
+    reload: bool = True,
+) -> dict[str, object]:
+    """Change only Waybar stylesheets/preferences; never rewrite its module config."""
+    if os.geteuid() == 0:
+        raise WaybarSettingsError("Run Waybar Studio as the normal desktop user, never as root.")
+    current_home = _home_path(home)
+    preferences = normalize_preferences(value, fonts, nerd_font)
+    project_root = root or Path(__file__).resolve().parents[2]
+    _config_path, style_path, state_path = _paths(current_home)
+    style_theme = _resolved_theme(str(preferences["theme"]))
+    style_bytes = render_style(preferences, style_theme, project_root, nerd_font)
+    if preferences["theme"] == "system":
+        light_style_bytes = render_style(preferences, "light", project_root, nerd_font)
+        dark_style_bytes = render_style(preferences, "dark", project_root, nerd_font)
+    else:
+        light_style_bytes = style_bytes
+        dark_style_bytes = style_bytes
+    state = {"schema": 7, **preferences}
+    state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    backups = _publish(
+        {
+            style_path: (style_bytes, 0o644),
+            style_path.with_name("style-light.css"): (light_style_bytes, 0o644),
+            style_path.with_name("style-dark.css"): (dark_style_bytes, 0o644),
+            state_path: (state_bytes, 0o600),
+        },
+        current_home,
+    )
+    reloaded = request_reload() if reload else False
+    return {
+        "theme": style_theme,
+        "surface_style": preferences["surface_style"],
+        "backups": tuple(str(path) for path in backups),
+        "reloaded": reloaded,
+        "config_unchanged": True,
+    }
 
 
 def apply_settings(

@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from settings import appearance, audio, hyprland, keybindings, navigation, notifications, sddm, updates, waybar  # noqa: E402
+from settings import appearance, audio, hyprland, keybindings, navigation, network, notifications, sddm, updates, waybar  # noqa: E402
 
 
 CSS = """
@@ -112,6 +112,14 @@ class SettingsApplication:
             flags=self.Gio.ApplicationFlags.DEFAULT_FLAGS,
         )
         self.window = None
+        self._syncing_controls = False
+        self._network_syncing = False
+        self.network_busy = False
+        self.network_connections = []
+        self.network_connection_dropdown = None
+        self.network_wifi_switch = None
+        self.network_devices_label = None
+        self.network_wifi_label = None
         self.output_devices = []
         self.input_devices = []
         self.output_dropdown = None
@@ -218,6 +226,13 @@ class SettingsApplication:
         button.set_halign(self.Gtk.Align.START)
         return button
 
+    def _connect_live_control(self, control, signal: str, callback):
+        """Apply a setting as soon as the user changes its control."""
+        def changed(*_args):
+            if not self._syncing_controls:
+                callback()
+        control.connect(signal, changed)
+
     def _update_status(self, text: str):
         if self.status is not None:
             self.status.set_text(text)
@@ -259,10 +274,8 @@ class SettingsApplication:
         if error:
             self.appearance_load_error = error
         self.appearance_dropdown.set_selected({"system": 0, "light": 1, "dark": 2}[current])
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        row.append(self.appearance_dropdown)
-        row.append(self._button("Apply appearance", self.apply_appearance))
-        card.append(row)
+        card.append(self.appearance_dropdown)
+        self._connect_live_control(self.appearance_dropdown, "notify::selected", self.apply_appearance)
         page.append(card)
         page.append(self._label(
             "Compatibility varies by application. GTK and portal-aware programs may update live; some Qt, Electron or independently themed applications need a restart or their own setting."
@@ -273,6 +286,220 @@ class SettingsApplication:
                 css_class="settings-status",
             ))
         return page
+
+    def _build_network_page(self):
+        Gtk = self.Gtk
+        page = self._page_shell(
+            "Network",
+            "Manage Wi-Fi, wired interfaces and saved NetworkManager profiles. Secrets remain inside NetworkManager; this page never displays or stores passwords.",
+        )
+        wifi_card = self._card(
+            "Wi-Fi",
+            "Turn the Wi-Fi radio on or off. Available access points are listed after a refresh; saved profiles can be connected or disconnected below.",
+        )
+        wifi_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        self.network_wifi_switch = Gtk.Switch()
+        self.network_wifi_switch.set_valign(Gtk.Align.CENTER)
+        wifi_row.append(self._label("Wi-Fi radio"))
+        wifi_row.append(self.network_wifi_switch)
+        wifi_card.append(wifi_row)
+        self.network_wifi_radio_label = self._label("Wi-Fi status has not been checked.")
+        wifi_card.append(self.network_wifi_radio_label)
+        page.append(wifi_card)
+
+        connections_card = self._card(
+            "Saved connections",
+            "Select a connection already saved by NetworkManager. Connecting may briefly interrupt the current session. New passwords and advanced VPN setup are handled by NetworkManager's secure connection editor.",
+        )
+        self.network_connection_dropdown = Gtk.DropDown.new_from_strings(["No saved connections"])
+        self.network_connection_dropdown.set_hexpand(True)
+        connections_card.append(self._setting_field("Connection profile", self.network_connection_dropdown))
+        connection_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        connection_actions.append(self._button("Connect", self.connect_network_profile))
+        connection_actions.append(self._button("Disconnect", self.disconnect_network_profile))
+        connection_actions.append(self._button("Refresh", self.refresh_network))
+        connections_card.append(connection_actions)
+        page.append(connections_card)
+
+        devices_card = self._card(
+            "Network devices",
+            "Live device state reported by NetworkManager. Wired Ethernet, Wi-Fi, Bluetooth PAN and VPN device state are shown when present.",
+        )
+        self.network_devices_label = self._label("No device information yet.")
+        devices_card.append(self.network_devices_label)
+        page.append(devices_card)
+
+        access_points_card = self._card(
+            "Available Wi-Fi networks",
+            "This is a read-only scan. To connect to a new secured network, create its profile using your trusted NetworkManager connection editor first; Settings never handles Wi-Fi secrets.",
+        )
+        self.network_wifi_label = self._label("No scan has been performed.")
+        access_points_card.append(self.network_wifi_label)
+        page.append(access_points_card)
+
+        self.network_wifi_switch.connect("notify::active", self._on_network_wifi_toggled)
+        return page
+
+    def refresh_network(self, *_args):
+        if self.network_busy:
+            return
+        self.network_busy = True
+        self._update_status("Refreshing NetworkManager devices and nearby Wi-Fi networks…")
+        import threading
+        from gi.repository import GLib
+
+        def worker():
+            try:
+                overview = network.overview()
+                error = ""
+            except Exception as exc:
+                overview = None
+                error = f"{type(exc).__name__}: {exc}"
+            GLib.idle_add(self._render_network_overview, overview, error)
+
+        threading.Thread(
+            target=worker,
+            name="settings-network-refresh",
+            daemon=True,
+        ).start()
+
+    def _render_network_overview(self, overview, error=""):
+        self.network_busy = False
+        if error or overview is None:
+            self._update_status(f"NetworkManager status unavailable: {error or 'unknown error'}")
+            if self.network_wifi_radio_label is not None:
+                self.network_wifi_radio_label.set_text(f"Status unavailable: {error or 'unknown error'}")
+            if self.network_devices_label is not None:
+                self.network_devices_label.set_text("Device information unavailable.")
+            if self.network_wifi_label is not None:
+                self.network_wifi_label.set_text("Wi-Fi scan unavailable.")
+            return False
+        self._network_syncing = True
+        try:
+            if self.network_wifi_switch is not None:
+                self.network_wifi_switch.set_active(bool(overview["wifi_enabled"]))
+            self.network_connections = list(overview["connections"])
+            if self.network_connection_dropdown is not None:
+                labels = [
+                    f"{item['name']} · {item['type']}"
+                    + (f" · {item['device']}" if item["device"] and item["device"] != "--" else "")
+                    for item in self.network_connections
+                ]
+                selected = next(
+                    (index for index, item in enumerate(self.network_connections)
+                     if item["device"] and item["device"] != "--"),
+                    0,
+                )
+                self.network_connection_dropdown.set_model(
+                    self.Gtk.StringList.new(labels if labels else ["No saved connections"])
+                )
+                self.network_connection_dropdown.set_selected(selected)
+            if self.network_devices_label is not None:
+                devices = overview["devices"]
+                self.network_devices_label.set_text(
+                    "\n".join(
+                        f"{item['device']} — {item['type']} — {item['state']}"
+                        + (f" — {item['connection']}" if item["connection"] and item["connection"] != "--" else "")
+                        for item in devices
+                    ) or "No network devices were reported."
+                )
+            if self.network_wifi_label is not None:
+                networks = overview["wifi_networks"]
+                lines = [
+                    f"{'* ' if item['in_use'] == '*' else ''}{item['ssid']} — {item['signal']}% — {item['security'] or 'Open'}"
+                    for item in networks[:30]
+                ]
+                if overview["wifi_error"]:
+                    lines.append(f"Scan notice: {overview['wifi_error']}")
+                self.network_wifi_label.set_text("\n".join(lines) if lines else (
+                    "No access points found." if overview["wifi_enabled"] else "Wi-Fi is disabled."
+                ))
+            if self.network_wifi_radio_label is not None:
+                self.network_wifi_radio_label.set_text(
+                    "Wi-Fi radio is enabled." if overview["wifi_enabled"] else "Wi-Fi radio is disabled."
+                )
+            self._update_status(
+                f"NetworkManager: {overview['state']}. Wi-Fi "
+                f"{'enabled' if overview['wifi_enabled'] else 'disabled'}. "
+                f"{len(self.network_connections)} saved profiles."
+            )
+        finally:
+            self._network_syncing = False
+        return False
+
+    def _run_network_action(self, operation, description):
+        if self.network_busy:
+            self._update_status("A NetworkManager operation is already running.")
+            return
+        self.network_busy = True
+        self._update_status(description)
+        import threading
+        from gi.repository import GLib
+
+        def worker():
+            try:
+                message = operation()
+                error = ""
+            except Exception as exc:
+                message = ""
+                error = f"{type(exc).__name__}: {exc}"
+            GLib.idle_add(self._finish_network_action, message, error)
+
+        threading.Thread(
+            target=worker,
+            name="settings-network-action",
+            daemon=True,
+        ).start()
+
+    def _finish_network_action(self, message, error):
+        self.network_busy = False
+        self._update_status(error or message)
+        self.refresh_network()
+        return False
+
+    def _on_network_wifi_toggled(self, switch, *_args):
+        if self._network_syncing:
+            return
+        enabled = switch.get_active()
+        self._run_network_action(
+            lambda: network.set_wifi_enabled(enabled),
+            "Changing the Wi-Fi radio…",
+        )
+
+
+    def _selected_network_connection(self):
+        if self.network_connection_dropdown is None:
+            return None
+        selected = self.network_connection_dropdown.get_selected()
+        if selected < 0 or selected >= len(self.network_connections):
+            return None
+        return self.network_connections[selected]
+
+    def connect_network_profile(self, *_args):
+        item = self._selected_network_connection()
+        if item is None:
+            self._update_status("Choose an existing saved connection first.")
+            return
+        def operation():
+            network.activate_connection(item["uuid"])
+            return f"Connected using saved profile: {item['name']}."
+        self._run_network_action(
+            operation,
+            f"Connecting with saved profile {item['name']}…",
+        )
+
+    def disconnect_network_profile(self, *_args):
+        item = self._selected_network_connection()
+        if item is None:
+            self._update_status("Choose an existing saved connection first.")
+            return
+        def operation():
+            network.deactivate_connection(item["uuid"])
+            return f"Disconnected saved profile: {item['name']}."
+        self._run_network_action(
+            operation,
+            f"Disconnecting saved profile {item['name']}…",
+        )
 
     def _build_audio_page(self):
         Gtk = self.Gtk
@@ -289,7 +516,6 @@ class SettingsApplication:
         self.output_dropdown = Gtk.DropDown.new_from_strings(["Loading…"])
         self.output_dropdown.set_hexpand(True)
         output_controls.append(self.output_dropdown)
-        output_controls.append(self._button("Set default", self.apply_output))
         output_card.append(output_controls)
         page.append(output_card)
 
@@ -301,7 +527,6 @@ class SettingsApplication:
         self.input_dropdown = Gtk.DropDown.new_from_strings(["Loading…"])
         self.input_dropdown.set_hexpand(True)
         input_controls.append(self.input_dropdown)
-        input_controls.append(self._button("Set default", self.apply_input))
         input_card.append(input_controls)
         page.append(input_card)
 
@@ -330,7 +555,7 @@ class SettingsApplication:
         Gtk = self.Gtk
         page = self._page_shell(
             "Waybar Studio",
-            "Adjust the panel layout, typography and optional status modules. The preview is local to this window; Apply writes a validated user configuration.",
+            "Changes are saved and applied to the running panel immediately. The preview follows your controls, and failed updates restore the last-known-good configuration.",
         )
         layout = self._card(
             "Panel layout",
@@ -341,7 +566,7 @@ class SettingsApplication:
         specs = (
             ("Theme", "theme", ("Follow system", "Light", "Dark")),
             ("Position", "position", ("Top", "Bottom", "Left", "Right")),
-            ("Surface style", "surface_style", ("Capsule", "Minimal", "Flat", "Translucent")),
+            ("Surface style", "surface_style", ("Capsule", "Minimal", "Flat", "Translucent", "Islands", "Outline", "Compact")),
         )
         for field_index, (label, key, values) in enumerate(specs):
             control = Gtk.DropDown.new_from_strings(list(values))
@@ -403,7 +628,6 @@ class SettingsApplication:
         self.waybar_preset_selector.set_hexpand(True)
         preset_controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         preset_controls.append(self.waybar_preset_selector)
-        preset_controls.append(self._button("Apply preset", self.apply_waybar_layout_preset))
         presets_card.append(preset_controls)
         page.append(presets_card)
 
@@ -477,7 +701,7 @@ class SettingsApplication:
         order_editor.append(order_actions)
         custom_order.append(order_editor)
         self.waybar_sequence_status = self._label(
-            "Choose a module, move it within its group, preview, then Apply.",
+            "Choose a module and move it within its group. Each change is saved and reflected on the panel immediately.",
             css_class="settings-status",
         )
         custom_order.append(self.waybar_sequence_status)
@@ -499,7 +723,7 @@ class SettingsApplication:
 
         preview = self._card(
             "Preview",
-            "This sample updates in the Settings window. It does not modify the running panel until Apply is selected.",
+            "This preview follows the live panel configuration. Changes are also applied to Waybar immediately.",
         )
         self.waybar_preview = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.waybar_preview.add_css_class("waybar-preview")
@@ -508,51 +732,69 @@ class SettingsApplication:
         page.append(preview)
 
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        actions.append(self._button("Preview", self.preview_waybar))
-        apply_button = self._button("Apply", self.apply_waybar)
-        apply_button.set_sensitive(bool(self.waybar_fonts))
-        actions.append(apply_button)
-        actions.append(self._button("Restore defaults", self.restore_waybar_defaults))
+        restore_button = self._button("Restore defaults", self.restore_waybar_defaults)
+        restore_button.set_sensitive(bool(self.waybar_fonts))
+        actions.append(restore_button)
         page.append(actions)
         page.append(self._label(
-            "Apply preserves dated backups of the existing Waybar config, stylesheet and saved preferences. The app validates its supported JSON config before writing and asks an already-running Waybar to reload; it never restarts PipeWire or moves audio streams.",
+            "Each change preserves dated backups, validates the managed configuration and asks a running Waybar to reload. Failed writes or reloads restore the previous files; PipeWire is never restarted and active streams are not moved.",
             css_class="settings-status",
         ))
         if self.waybar_load_error:
             page.append(self._label(f"Saved preferences could not be loaded: {self.waybar_load_error}", css_class="settings-status"))
         self._set_waybar_controls(self.waybar_preferences)
+        for key, control in self.waybar_controls.items():
+            if key in {"sequence_module", "surface_style"}:
+                continue
+            signal = "value-changed" if key in {"thickness", "spacing", "module_padding", "corner_radius", "font_size"} else "notify::selected"
+            self._connect_live_control(control, signal, self._on_waybar_control_changed)
+        self._connect_live_control(
+            self.waybar_controls["surface_style"],
+            "notify::selected",
+            self.apply_waybar_surface_style,
+        )
+        self._connect_live_control(self.waybar_preset_selector, "notify::selected", self.apply_waybar_layout_preset)
         self.preview_waybar()
         return page
 
     def _set_waybar_controls(self, preferences):
-        controls = self.waybar_controls
-        selections = {
-            "theme": {"system": 0, "light": 1, "dark": 2},
-            "position": {"top": 0, "bottom": 1, "left": 2, "right": 3},
-            "icon_style": {"text": 0, "nerd": 1},
-            "surface_style": {name: index for index, name in enumerate(waybar.SURFACE_STYLES)},
-            "clock_format": {"standard_24": 0, "standard_12": 1, "compact_24": 2, "long_24": 3},
-        }
-        for key, mapping in selections.items():
-            if key in controls:
-                controls[key].set_selected(mapping.get(str(preferences[key]), 0))
-        order_choices = ("project", "audio_first", "metrics_first", "tray_first", "custom")
-        self.waybar_module_sequence = list(preferences["module_sequence"])
-        if "module_order" in controls:
-            controls["module_order"].set_selected(order_choices.index(preferences["module_order"]))
-        for key in waybar.MODULE_KEYS:
-            choices = (*waybar.MODULE_ZONES, "hidden") if key in waybar.OPTIONAL_MODULES else waybar.MODULE_ZONES
-            controls[f"module_{key}"].set_selected(
-                choices.index(preferences["module_positions"][key])
-            )
-        if "font_family" in controls and self.waybar_fonts:
-            controls["font_family"].set_selected(
-                self.waybar_fonts.index(preferences["font_family"])
-                if preferences["font_family"] in self.waybar_fonts else 0
-            )
-        for key in ("thickness", "spacing", "font_size", "module_padding", "corner_radius"):
-            if key in controls:
-                controls[key].set_value(float(preferences[key]))
+        was_syncing = self._syncing_controls
+        self._syncing_controls = True
+        try:
+            controls = self.waybar_controls
+            selections = {
+                "theme": {"system": 0, "light": 1, "dark": 2},
+                "position": {"top": 0, "bottom": 1, "left": 2, "right": 3},
+                "icon_style": {"text": 0, "nerd": 1},
+                "surface_style": {name: index for index, name in enumerate(waybar.SURFACE_STYLES)},
+                "clock_format": {"standard_24": 0, "standard_12": 1, "compact_24": 2, "long_24": 3},
+            }
+            for key, mapping in selections.items():
+                if key in controls:
+                    controls[key].set_selected(mapping.get(str(preferences[key]), 0))
+            order_choices = ("project", "audio_first", "metrics_first", "tray_first", "custom")
+            self.waybar_module_sequence = list(preferences["module_sequence"])
+            if "module_order" in controls:
+                controls["module_order"].set_selected(order_choices.index(preferences["module_order"]))
+            for key in waybar.MODULE_KEYS:
+                choices = (*waybar.MODULE_ZONES, "hidden") if key in waybar.OPTIONAL_MODULES else waybar.MODULE_ZONES
+                controls[f"module_{key}"].set_selected(
+                    choices.index(preferences["module_positions"][key])
+                )
+            if "font_family" in controls and self.waybar_fonts:
+                controls["font_family"].set_selected(
+                    self.waybar_fonts.index(preferences["font_family"])
+                    if preferences["font_family"] in self.waybar_fonts else 0
+                )
+            for key in ("thickness", "spacing", "font_size", "module_padding", "corner_radius"):
+                if key in controls:
+                    controls[key].set_value(float(preferences[key]))
+        finally:
+            self._syncing_controls = was_syncing
+
+    def _on_waybar_control_changed(self, *_args):
+        self.preview_waybar()
+        self.apply_waybar()
 
     def _read_waybar_controls(self):
         controls = self.waybar_controls
@@ -622,16 +864,23 @@ class SettingsApplication:
             )
             if moved == preferences["module_sequence"]:
                 position = "beginning" if direction < 0 else "end"
-                self._update_status(f"{key.replace('_', ' ').title()} is already at the {position} of its group.")
+                self._update_status(
+                    f"{key.replace('_', ' ').title()} is already at the {position} of its group."
+                )
                 return
             self.waybar_module_sequence = moved
-            self.waybar_controls["module_order"].set_selected(4)
+            was_syncing = self._syncing_controls
+            self._syncing_controls = True
+            try:
+                self.waybar_controls["module_order"].set_selected(4)
+            finally:
+                self._syncing_controls = was_syncing
             self.preview_waybar()
             zone = preferences["module_positions"][key]
             self.waybar_sequence_status.set_text(
-                f"{key.replace('_', ' ').title()} moved within the {zone} group. Preview the result, then Apply."
+                f"{key.replace('_', ' ').title()} moved within the {zone} group and was applied immediately."
             )
-            self._update_status("Custom Waybar module order updated in the preview; the running panel is unchanged until Apply.")
+            self.apply_waybar()
         except (waybar.WaybarSettingsError, OSError, ValueError) as exc:
             self._update_status(f"Could not reorder the Waybar module: {exc}")
 
@@ -646,8 +895,9 @@ class SettingsApplication:
             selected = waybar.apply_layout_preset(preset_names[index], current)
             self._set_waybar_controls(selected)
             self.preview_waybar()
+            self.apply_waybar()
             self._update_status(
-                f"{preset_names[index].title()} layout loaded. Review the preview, then Apply to save it."
+                f"{preset_names[index].title()} layout saved and applied immediately."
             )
         except (waybar.WaybarSettingsError, OSError, ValueError) as exc:
             self._update_status(f"Could not load the Waybar layout preset: {exc}")
@@ -768,6 +1018,26 @@ class SettingsApplication:
             item_background = group_background
             workspace_background = group_background
             preview_radius = 14
+        elif surface_style == "islands":
+            preview_background = "transparent"
+            group_background = "rgba(255,255,255,0.12)" if theme == "dark" else "rgba(255,255,255,0.78)"
+            group_border = "rgba(255,255,255,0.20)" if theme == "dark" else "rgba(0,0,0,0.12)"
+            item_background = group_background
+            workspace_background = group_background
+            preview_radius = 18
+        elif surface_style == "outline":
+            preview_background = "transparent"
+            group_background = "transparent"
+            group_border = "rgba(255,255,255,0.34)" if theme == "dark" else "rgba(0,0,0,0.24)"
+            item_background = "transparent"
+            workspace_background = "transparent"
+            preview_radius = 10
+        elif surface_style == "compact":
+            group_background = "rgba(255,255,255,0.065)" if theme == "dark" else "rgba(0,0,0,0.035)"
+            group_border = "rgba(255,255,255,0.10)" if theme == "dark" else "rgba(0,0,0,0.10)"
+            item_background = group_background
+            workspace_background = group_background
+            preview_radius = 6
         css = (
             f'.waybar-preview {{ background: {preview_background}; color: {foreground}; '
             f'border: 1px solid {accent}; border-radius: {preview_radius}px; padding: 10px; '
@@ -792,6 +1062,26 @@ class SettingsApplication:
             f"{preferences['thickness']} px thickness, {module_padding} px module padding, "
             f"{corner_radius} px corner radius, {font_family} {font_size} px."
         )
+
+    def apply_waybar_surface_style(self, *_args):
+        """Apply a visual theme without touching the user's existing module config."""
+        try:
+            preferences = self._read_waybar_controls()
+            result = waybar.apply_surface_style(
+                preferences,
+                root=ROOT,
+                fonts=self.waybar_fonts,
+                nerd_font=self.waybar_nerd_font,
+            )
+            self.waybar_preferences = preferences
+            self.preview_waybar()
+            reload_message = "Waybar reloaded." if result["reloaded"] else "Stylesheets saved; Waybar will use them on its next start."
+            self._update_status(
+                f"Waybar {preferences['surface_style'].title()} theme applied. "
+                f"Your module layout and config.jsonc were not changed. {reload_message}"
+            )
+        except (waybar.WaybarSettingsError, OSError, ValueError) as exc:
+            self._update_status(f"Waybar visual theme was not applied: {exc}")
 
     def apply_waybar(self, *_args):
         try:
@@ -825,7 +1115,7 @@ class SettingsApplication:
         Gtk = self.Gtk
         page = self._page_shell(
             "Hyprland Studio",
-            "Adjust layout, window appearance and animation behavior using bounded settings. Preview is local to this window; Apply writes a managed Lua module, reloads Hyprland and verifies the core live values.",
+            "Adjust window layout, opacity and motion. Every change is applied to Hyprland immediately; the managed Lua module and live compositor values are verified, with automatic rollback on failure.",
         )
         layout = self._card(
             "Window layout",
@@ -896,7 +1186,7 @@ class SettingsApplication:
 
         preview_card = self._card(
             "Window preview",
-            "A schematic preview of active and inactive windows. It does not change the running compositor.",
+            "A live schematic of active and inactive window settings.",
         )
         self.hyprland_preview = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         self.hyprland_preview.set_hexpand(True)
@@ -913,13 +1203,10 @@ class SettingsApplication:
         page.append(preview_card)
 
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        actions.append(self._button("Preview", self.preview_hyprland))
-        actions.append(self._button("Apply", self.apply_hyprland))
         actions.append(self._button("Restore defaults", self.restore_hyprland_defaults))
         page.append(actions)
-        page.append(self._build_hyprland_keybindings_card())
         page.append(self._label(
-            "Apply creates dated backups, reloads Hyprland and verifies the core live values. Animation presets use fixed Hyprland Lua APIs; Reduced motion disables the global animation tree. If reload or verification fails, the previous module and preference file are restored. Monitor, input, keybinding, startup, lock and idle settings are not changed.",
+            "Each change is validated, saved with a dated backup, reloaded and verified against the running compositor. Failed reloads restore the last-known-good module and preferences. Monitor, input, keybinding, startup, lock and idle editors remain separate work.",
             css_class="settings-status",
         ))
         if self.hyprland_load_error:
@@ -928,6 +1215,9 @@ class SettingsApplication:
                 css_class="settings-status",
             ))
         self._set_hyprland_controls(self.hyprland_preferences)
+        for key, control in self.hyprland_controls.items():
+            signal = "value-changed" if key in {"gaps_in", "gaps_out", "border_size", "rounding", "active_opacity", "inactive_opacity", "animation_speed"} else "notify::selected"
+            self._connect_live_control(control, signal, self._on_hyprland_control_changed)
         self.preview_hyprland()
         return page
 
@@ -993,14 +1283,23 @@ class SettingsApplication:
         return card
 
     def _set_hyprland_controls(self, preferences):
-        controls = self.hyprland_controls
-        controls["layout"].set_selected(0 if preferences["layout"] == "dwindle" else 1)
-        for key in ("gaps_in", "gaps_out", "border_size", "rounding", "active_opacity", "inactive_opacity"):
-            controls[key].set_value(float(preferences[key]))
-        presets = {"balanced": 0, "expressive": 1, "reduced_motion": 2}
-        controls["animation_preset"].set_selected(presets[preferences["animation_preset"]])
-        controls["animation_speed"].set_value(float(preferences["animation_speed"]))
-        self.animation_preset_changed()
+        was_syncing = self._syncing_controls
+        self._syncing_controls = True
+        try:
+            controls = self.hyprland_controls
+            controls["layout"].set_selected(0 if preferences["layout"] == "dwindle" else 1)
+            for key in ("gaps_in", "gaps_out", "border_size", "rounding", "active_opacity", "inactive_opacity"):
+                controls[key].set_value(float(preferences[key]))
+            presets = {"balanced": 0, "expressive": 1, "reduced_motion": 2}
+            controls["animation_preset"].set_selected(presets[preferences["animation_preset"]])
+            controls["animation_speed"].set_value(float(preferences["animation_speed"]))
+            self.animation_preset_changed()
+        finally:
+            self._syncing_controls = was_syncing
+
+    def _on_hyprland_control_changed(self, *_args):
+        self.preview_hyprland()
+        self.apply_hyprland()
 
     def _read_hyprland_controls(self):
         selected = self.hyprland_controls["layout"].get_selected()
@@ -1085,11 +1384,23 @@ class SettingsApplication:
         self.preview_hyprland()
         self.apply_hyprland()
 
+    def _build_keybindings_page(self):
+        page = self._page_shell(
+            "Keybindings",
+            "Search every keyboard shortcut and mouse gesture shipped with this desktop profile. This reference is read-only; it never captures input or changes your Hyprland configuration.",
+        )
+        page.append(self._build_hyprland_keybindings_card())
+        page.append(self._label(
+            "This is a searchable reference for the shipped keyboard and mouse shortcuts. It is read-only; editing and rebinding remain disabled until a validated, recoverable Hyprland keybinding transaction is ready.",
+            css_class="settings-status",
+        ))
+        return page
+
     def _build_notifications_page(self):
         Gtk = self.Gtk
         page = self._page_shell(
             "Notifications",
-            "Customize SwayNC notification center and popups. These controls change only styling; notification delivery, actions and dismissal remain owned by SwayNC.",
+            "Customize SwayNC notification center and popups. Styling is saved and reloaded immediately; delivery, actions and dismissal remain owned by SwayNC.",
         )
         card = self._card(
             "Notification appearance",
@@ -1135,12 +1446,10 @@ class SettingsApplication:
         page.append(preview_card)
 
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        actions.append(self._button("Preview", self.preview_notifications))
-        actions.append(self._button("Apply", self.apply_notifications))
         actions.append(self._button("Restore defaults", self.restore_notification_defaults))
         page.append(actions)
         page.append(self._label(
-            "Apply writes a generated CSS block to the user SwayNC stylesheet, preserving other CSS. If SwayNC is running, its CSS reload is requested; otherwise the style is ready for its next start.",
+            "Each edit writes a managed CSS block while preserving unrelated styles, then reloads SwayNC when running. A dated backup is kept before the change.",
             css_class="settings-status",
         ))
         if self.notification_load_error:
@@ -1149,12 +1458,23 @@ class SettingsApplication:
                 css_class="settings-status",
             ))
         self._set_notification_controls(self.notification_preferences)
+        for control in self.notification_controls.values():
+            self._connect_live_control(control, "value-changed", self._on_notification_control_changed)
         self.preview_notifications()
         return page
 
     def _set_notification_controls(self, preferences):
-        for key, control in self.notification_controls.items():
-            control.set_value(float(preferences[key]))
+        was_syncing = self._syncing_controls
+        self._syncing_controls = True
+        try:
+            for key, control in self.notification_controls.items():
+                control.set_value(float(preferences[key]))
+        finally:
+            self._syncing_controls = was_syncing
+
+    def _on_notification_control_changed(self, *_args):
+        self.preview_notifications()
+        self.apply_notifications()
 
     def _read_notification_controls(self):
         values = {
@@ -1290,7 +1610,7 @@ class SettingsApplication:
         Gtk = self.Gtk
         page = self._page_shell(
             "Login Screen",
-            "Customize the SDDM greeter using themes already installed on this system. Preview runs separately in SDDM test mode; Apply affects the next greeter start only.",
+            "Customize the SDDM greeter using installed themes. Each selection is saved immediately through the narrowly scoped administrator helper and takes effect at the next greeter start.",
         )
 
         theme_card = self._card(
@@ -1355,12 +1675,11 @@ class SettingsApplication:
         page.append(background_card)
 
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        actions.append(self._button("Apply login screen", self.apply_sddm_settings))
         actions.append(self._button("Restore previous settings", self.restore_sddm_settings))
         page.append(actions)
 
         self.sddm_status = self._label(
-            "Preview is non-privileged. Apply and Restore request administrator authorization.",
+            "Preview is non-privileged. Each saved change and Restore request administrator authorization; the active login session is never restarted.",
             css_class="settings-status",
         )
         page.append(self.sddm_status)
@@ -1368,9 +1687,15 @@ class SettingsApplication:
             "notify::selected", self._on_sddm_theme_selected
         )
         self.refresh_sddm()
+        self._connect_live_control(self.sddm_theme_dropdown, "notify::selected", self.apply_sddm_settings)
+        self._connect_live_control(self.sddm_font_dropdown, "notify::selected", self.apply_sddm_settings)
+        self._connect_live_control(self.sddm_cursor_dropdown, "notify::selected", self.apply_sddm_settings)
+        self._connect_live_control(self.sddm_cursor_size, "value-changed", self.apply_sddm_settings)
         return page
 
     def refresh_sddm(self):
+        was_syncing = self._syncing_controls
+        self._syncing_controls = True
         try:
             self.sddm_themes = sddm.list_themes()
             current = sddm.current_settings()
@@ -1411,6 +1736,8 @@ class SettingsApplication:
         except (sddm.SDDMSettingsError, OSError, ValueError) as exc:
             if self.sddm_status is not None:
                 self.sddm_status.set_text(f"Could not read installed SDDM settings: {exc}")
+        finally:
+            self._syncing_controls = was_syncing
 
     def _selected_sddm_theme(self):
         if self.sddm_theme_dropdown is None:
@@ -1456,6 +1783,7 @@ class SettingsApplication:
                     path = file.get_path() if file is not None else None
                     if path:
                         self.sddm_background_entry.set_text(path)
+                        self.apply_sddm_settings()
             finally:
                 native_dialog.destroy()
 
@@ -1494,7 +1822,7 @@ class SettingsApplication:
         try:
             result = sddm.apply_settings(payload)
             self.sddm_status.set_text(
-                f"{result} No authentication, session or SDDM service settings were touched."
+                f"{result} Saved immediately; it will appear at the next greeter start. Authentication and session policy were not changed."
             )
         except (sddm.SDDMSettingsError, OSError, ValueError) as exc:
             self.sddm_status.set_text(f"SDDM settings were not applied: {exc}")
@@ -1503,33 +1831,12 @@ class SettingsApplication:
         try:
             result = sddm.restore_defaults()
             self.sddm_status.set_text(
-                f"{result} No authentication, session or SDDM service settings were touched."
+                f"{result} Restored; the next greeter start will use these settings. Authentication and session policy were not changed."
             )
             self.refresh_sddm()
             self.sddm_background_entry.set_text("")
         except (sddm.SDDMSettingsError, OSError, ValueError) as exc:
             self.sddm_status.set_text(f"SDDM restore stopped safely: {exc}")
-
-    def _build_placeholder_page(self, spec):
-        page = self._page_shell(spec.title, spec.description)
-        card = self._card(spec.state_title, spec.state_description)
-        if spec.key == "hyprland":
-            card.append(self._label(
-                "The next Hyprland Studio slice will split defaults, themes, hardware settings and user overrides into validated modules. Applying changes must keep a last-known-good configuration and support rollback."
-            ))
-        elif spec.key == "notifications":
-            card.append(self._label(
-                "SwayNC remains the single notification daemon. Its popup and control-center styling will follow the global light/dark preference and later wallpaper accent tokens."
-            ))
-        elif spec.key == "updates":
-            card.append(self._label(
-                "The project already has a private update journal and configuration deployment safeguards. A future page will show project, Pacman and Flathub updates separately and require explicit approval before applying changes."
-            ))
-        card.append(self._label(
-            "This page is informational in this release. It does not change desktop configuration yet."
-        , css_class="settings-status"))
-        page.append(card)
-        return page
 
     def _activate_safely(self, _app):
         """Keep the application visible and expose a diagnostic if a page fails to build."""
@@ -1603,8 +1910,12 @@ class SettingsApplication:
         for spec in navigation.PAGES:
             if spec.key == "appearance":
                 child = self._build_appearance_page()
+            elif spec.key == "network":
+                child = self._build_network_page()
             elif spec.key == "waybar":
                 child = self._build_waybar_page()
+            elif spec.key == "keybindings":
+                child = self._build_keybindings_page()
             elif spec.key == "audio":
                 child = self._build_audio_page()
             elif spec.key == "hyprland":
@@ -1616,7 +1927,7 @@ class SettingsApplication:
             elif spec.key == "sddm":
                 child = self._build_sddm_page()
             else:
-                child = self._build_placeholder_page(spec)
+                raise RuntimeError(f"No Settings page builder is registered for {spec.key!r}.")
             self.stack.add_titled(child, spec.key, spec.title)
         self.stack.set_visible_child_name("appearance")
 
@@ -1654,6 +1965,11 @@ class SettingsApplication:
         root.append(main)
         self.window.set_child(root)
         self.refresh_audio()
+        if self.output_dropdown is not None:
+            self._connect_live_control(self.output_dropdown, "notify::selected", self.apply_output)
+        if self.input_dropdown is not None:
+            self._connect_live_control(self.input_dropdown, "notify::selected", self.apply_input)
+        self.refresh_network()
         portal = appearance.get_portal_color_scheme()
         mode, mode_error = _safe_appearance_mode()
         if mode_error:
@@ -1874,18 +2190,23 @@ class SettingsApplication:
         if dropdown is None:
             return
         Gtk = self.Gtk
-        if not devices:
-            dropdown.set_model(Gtk.StringList.new(["No device available"]))
-            dropdown.set_selected(0)
-            return
-        labels = [audio.display_device_name(device) for device in devices]
-        dropdown.set_model(Gtk.StringList.new(labels))
-        selected = next(
-            (index for index, device in enumerate(devices)
-             if preferred_device is not None and device.name == preferred_device.name),
-            next((index for index, device in enumerate(devices) if device.is_default), 0),
-        )
-        dropdown.set_selected(selected)
+        was_syncing = self._syncing_controls
+        self._syncing_controls = True
+        try:
+            if not devices:
+                dropdown.set_model(Gtk.StringList.new(["No device available"]))
+                dropdown.set_selected(0)
+                return
+            labels = [audio.display_device_name(device) for device in devices]
+            dropdown.set_model(Gtk.StringList.new(labels))
+            selected = next(
+                (index for index, device in enumerate(devices)
+                 if preferred_device is not None and device.name == preferred_device.name),
+                next((index for index, device in enumerate(devices) if device.is_default), 0),
+            )
+            dropdown.set_selected(selected)
+        finally:
+            self._syncing_controls = was_syncing
 
     def apply_output(self, *_args):
         self._apply_device("output", self.output_dropdown, self.output_devices)

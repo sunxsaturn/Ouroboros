@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+import pwd
+import re
 from pathlib import Path
 import shlex
 import shutil
@@ -17,6 +20,7 @@ from datetime import datetime, timezone
 SOURCE_FILES = (
     "scripts/settings/__init__.py",
     "scripts/settings/audio.py",
+    "scripts/settings/network.py",
     "scripts/settings/appearance.py",
     "scripts/settings/navigation.py",
     "scripts/settings/notifications.py",
@@ -42,6 +46,7 @@ SOURCE_FILES = (
     "config/qt-colors/light.conf",
     "config/fuzzel/themes/dark.ini",
     "config/fuzzel/themes/light.ini",
+    "config/zsh/.zshrc",
 )
 APP_ID = "org.archhyprland.Settings"
 INSTALL_RELATIVE = Path(".local/lib/arch-hyprland-desktop/settings")
@@ -60,6 +65,89 @@ def _home() -> Path:
     if home == Path("/mnt/storage") or Path("/mnt/storage") in home.parents:
         raise DeploymentError("Refusing to use the protected /mnt/storage path as home.")
     return home
+
+
+def _merge_managed_zshrc(existing: bytes | None, payload: bytes) -> bytes:
+    """Insert or replace only the clearly marked Ouroboros Zsh block."""
+    begin = b"# >>> Ouroboros managed Zsh configuration >>>"
+    end = b"# <<< Ouroboros managed Zsh configuration <<<"
+    managed = payload.strip()
+    if managed.count(begin) != 1 or managed.count(end) != 1 or managed.find(end) < managed.find(begin):
+        raise DeploymentError("The shipped Zsh configuration has invalid managed-block markers.")
+    if existing is None:
+        return managed + b"\n"
+    starts = [match.start() for match in re.finditer(re.escape(begin), existing)]
+    ends = [match.start() for match in re.finditer(re.escape(end), existing)]
+    if not starts and not ends:
+        separator = b"" if not existing or existing.endswith(b"\n") else b"\n"
+        return existing + separator + b"\n" + managed + b"\n"
+    if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
+        raise DeploymentError("The existing ~/.zshrc has an incomplete or duplicated Ouroboros block; it was left untouched.")
+    finish = ends[0] + len(end)
+    return existing[:starts[0]] + managed + existing[finish:]
+
+
+def _configure_zsh(payload: bytes, home: Path) -> Path | None:
+    """Install the managed interactive config and make Zsh the user's login shell."""
+    zsh = shutil.which("zsh", path="/usr/bin:/bin")
+    chsh = shutil.which("chsh", path="/usr/bin:/bin")
+    if not zsh or not chsh:
+        raise DeploymentError("Zsh and chsh must be installed before Settings deployment.")
+    try:
+        allowed = {
+            str(Path(line.strip()).resolve())
+            for line in Path("/etc/shells").read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        }
+        actual_shell = str(Path(zsh).resolve())
+        account = pwd.getpwuid(os.getuid())
+        account_home = Path(account.pw_dir).resolve(strict=True)
+    except (OSError, KeyError, UnicodeError) as exc:
+        raise DeploymentError("Could not verify the current account and approved login shells.") from exc
+    if actual_shell not in allowed:
+        raise DeploymentError("The installed Zsh binary is not listed in /etc/shells; refusing to change the login shell.")
+    if account_home != home.resolve(strict=True):
+        raise DeploymentError("The current account home does not match the deployment home.")
+    zshrc_path = home / ".zshrc"
+    existing_zshrc = None
+    if zshrc_path.exists() or zshrc_path.is_symlink():
+        info = zshrc_path.lstat()
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+            raise DeploymentError("Refusing to replace a symlink or non-regular ~/.zshrc.")
+        existing_zshrc = zshrc_path.read_bytes()
+
+    merged_zshrc = _merge_managed_zshrc(existing_zshrc, payload)
+    backup = _atomic_write(zshrc_path, merged_zshrc, home, mode=0o600)
+    try:
+        current_shell = str(Path(account.pw_shell).resolve())
+    except (OSError, RuntimeError):
+        current_shell = account.pw_shell
+    if current_shell != actual_shell:
+        try:
+            result = subprocess.run(
+                [chsh, "--shell", zsh, account.pw_name],
+                stdin=None,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+                shell=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise DeploymentError("Could not change the login shell. Run chsh --shell /usr/bin/zsh from your terminal.") from exc
+        if result.returncode != 0:
+            detail = " ".join((result.stderr or result.stdout).split())[:240]
+            raise DeploymentError(
+                "Zsh configuration was installed, but the login shell was not changed. "
+                + (detail or "Run chsh --shell /usr/bin/zsh from your terminal.")
+            )
+        try:
+            updated_shell = str(Path(pwd.getpwuid(os.getuid()).pw_shell).resolve())
+        except (OSError, KeyError, RuntimeError):
+            updated_shell = ""
+        if updated_shell != actual_shell:
+            raise DeploymentError("chsh completed but the account database does not report Zsh as the login shell.")
+    return backup
 
 
 def _safe_path(path: Path, home: Path) -> Path:
@@ -84,6 +172,21 @@ def _safe_path(path: Path, home: Path) -> Path:
     return absolute
 
 
+def _read_user_regular(path: Path, home: Path) -> bytes:
+    """Read a deployed user file while rejecting symlinks and non-regular files."""
+    path = _safe_path(path, home)
+    try:
+        info = path.lstat()
+    except OSError as exc:
+        raise DeploymentError(f"Could not inspect existing {path.name}.") from exc
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise DeploymentError(f"Refusing to overwrite or read a non-regular Waybar file: {path.name}.")
+    try:
+        return path.read_bytes()
+    except OSError as exc:
+        raise DeploymentError(f"Could not read existing {path.name}.") from exc
+
+
 def _source_bytes(project_root: Path, relative: str) -> bytes:
     path = project_root / relative
     try:
@@ -93,6 +196,71 @@ def _source_bytes(project_root: Path, relative: str) -> bytes:
         return path.read_bytes()
     except OSError as exc:
         raise DeploymentError(f"A required settings source is unavailable: {relative}") from exc
+
+
+def _merge_waybar_config(default_data: bytes, existing_data: bytes | None) -> bytes:
+    """Merge shipped audio actions and missing defaults without replacing a user's layout."""
+    try:
+        defaults = json.loads(default_data.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise DeploymentError("The shipped Waybar template is invalid.") from exc
+    if not isinstance(defaults, dict):
+        raise DeploymentError("The shipped Waybar template must be a JSON object.")
+    if existing_data is None:
+        return (json.dumps(defaults, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    try:
+        existing = json.loads(existing_data.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise DeploymentError(
+            "The existing Waybar config is not plain JSON. It has been left untouched; "
+            "convert JSONC comments/custom syntax before using the managed live editor."
+        ) from exc
+    if not isinstance(existing, dict):
+        raise DeploymentError("The existing Waybar config must be a JSON object; it was left untouched.")
+    result = dict(existing)
+    for key, value in defaults.items():
+        if key in {"modules-left", "modules-center", "modules-right"}:
+            continue
+        if key not in result:
+            result[key] = value
+        elif isinstance(value, dict) and isinstance(result.get(key), dict):
+            merged = dict(value)
+            merged.update(result[key])
+            result[key] = merged
+
+    # The audio module is an intentional feature upgrade: preserve every user
+    # option except its click/scroll actions, which now open the mixer, retain
+    # the device selector on right-click, and adjust default output volume.
+    default_audio = defaults.get("custom/audio")
+    existing_audio = result.get("custom/audio")
+    if isinstance(default_audio, dict) and isinstance(existing_audio, dict):
+        merged_audio = dict(default_audio)
+        merged_audio.update(existing_audio)
+        for action in ("exec", "return-type", "on-click",
+                       "on-click-right", "on-scroll-up", "on-scroll-down"):
+            if action in default_audio:
+                merged_audio[action] = default_audio[action]
+        result["custom/audio"] = merged_audio
+    elif not isinstance(existing_audio, dict):
+        raise DeploymentError("The existing custom/audio module is not an object; it was left untouched.")
+
+    for section in ("modules-left", "modules-center", "modules-right"):
+        modules = result.get(section)
+        if not isinstance(modules, list) or any(not isinstance(item, str) for item in modules):
+            raise DeploymentError(
+                f"The existing Waybar {section} is invalid; the user's layout was left untouched."
+            )
+        if len(modules) != len(set(modules)):
+            raise DeploymentError(
+                f"The existing Waybar {section} contains duplicate modules; it was left untouched."
+            )
+    if not any(
+        "custom/audio" in result[section]
+        for section in ("modules-left", "modules-center", "modules-right")
+    ):
+        # Add the new mixer entry without reordering any existing module.
+        result["modules-right"] = [*result["modules-right"], "custom/audio"]
+    return (json.dumps(result, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
 def _atomic_write(path: Path, data: bytes, home: Path, mode: int = 0o644) -> Path | None:
@@ -470,13 +638,26 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         install_path = shlex.quote(str(current))
         waybar_config = payload["config/waybar/config.jsonc"].decode("utf-8")
         waybar_config = waybar_config.replace("@PYTHON@", python).replace("@SETTINGS_ROOT@", install_path)
+        config_path = waybar_root / "config.jsonc"
+        existing_config = None
+        if config_path.exists() or config_path.is_symlink():
+            existing_config = _read_user_regular(config_path, home)
+        merged_config = _merge_waybar_config(waybar_config.encode("utf-8"), existing_config)
+        backup = _atomic_write(config_path, merged_config, home)
+        if backup:
+            backups["config.jsonc"] = backup
+        # Keep already-installed stylesheets exactly as they are. The new
+        # theme gallery writes them only when the user selects a theme.
         for name, data in (
-            ("config.jsonc", waybar_config.encode("utf-8")),
             ("style.css", payload["config/waybar/themes/dark.css"]),
             ("style-dark.css", payload["config/waybar/themes/dark.css"]),
             ("style-light.css", payload["config/waybar/themes/light.css"]),
         ):
-            backup = _atomic_write(waybar_root / name, data, home)
+            target = waybar_root / name
+            if target.exists() or target.is_symlink():
+                _read_user_regular(target, home)
+                continue
+            backup = _atomic_write(target, data, home)
             if backup:
                 backups[name] = backup
 
@@ -515,6 +696,10 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     )
 
     if settings_only:
+        zsh_backup = _configure_zsh(payload["config/zsh/.zshrc"], home)
+        print("Zsh is the default login shell. Open a new terminal or log in again to use it.")
+        if zsh_backup:
+            print(f"Preserved existing .zshrc: {zsh_backup}")
         print(f"Installed Settings application bundle: {release}")
         print(f"Installed Settings application menu entry: {desktop_path}")
         print("Settings-only deployment left Waybar files, Wallpaper launcher and rotation services untouched.")
@@ -558,6 +743,10 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
             restore_enabled = enabled.returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             restore_enabled = False
+    zsh_backup = _configure_zsh(payload["config/zsh/.zshrc"], home)
+    print("Zsh is now the default login shell. Open a new terminal or log in again to activate it.")
+    if zsh_backup:
+        backups["zshrc"] = zsh_backup
     print(f"Installed Settings application menu entry: {desktop_path}")
     print(f"Installed Waybar configuration and theme files: {waybar_root}")
     print("Early wallpaper restoration is enabled for graphical sessions." if restore_enabled else "WARNING: early wallpaper restoration could not be enabled; the unit is installed but not linked into graphical-session.target.")

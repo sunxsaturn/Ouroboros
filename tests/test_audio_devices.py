@@ -5,7 +5,7 @@ import subprocess
 import unittest
 import os
 import tempfile
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -30,6 +30,11 @@ from settings.audio import (  # noqa: E402
     list_hardware_devices,
     set_device_profile,
     load_preferred_audio_profiles,
+    get_device_volume,
+    set_device_volume,
+    set_device_muted,
+    adjust_default_volume,
+    run_volume_menu,
 )
 
 
@@ -408,9 +413,83 @@ class AudioDeviceSwitchTests(unittest.TestCase):
         self.assertEqual(result["class"], "audio-ok")
         self.assertIn("Playback:", result["tooltip"])
         self.assertIn("Input:", result["tooltip"])
-        self.assertIn("Click to choose", result["tooltip"])
+        self.assertIn("Click to adjust volume", result["tooltip"])
         self.assertNotIn("rename", result["tooltip"].lower())
 
+
+class AudioVolumeControlTests(unittest.TestCase):
+    def make_runner(self, volume=0.65, muted=False):
+        state = {"volume": volume, "muted": muted}
+        calls = []
+        def runner(argv, **kwargs):
+            calls.append(argv)
+            if argv == ["wpctl", "list", "audio", "sinks"]:
+                output = SINKS
+            elif argv == ["wpctl", "list", "audio", "sources"]:
+                output = SOURCES
+            elif argv == ["pw-dump"]:
+                output = "[]"
+            elif argv == ["wpctl", "get-volume", "52"]:
+                output = f"Volume: {state['volume']:.2f}" + (" [MUTED]" if state["muted"] else "")
+            elif len(argv) == 4 and argv[:2] == ["wpctl", "set-volume"] and argv[2] == "52":
+                state["volume"] = float(argv[3])
+                output = ""
+            elif argv == ["wpctl", "set-mute", "52", "1"]:
+                state["muted"] = True
+                output = ""
+            elif argv == ["wpctl", "set-mute", "52", "0"]:
+                state["muted"] = False
+                output = ""
+            else:
+                raise AssertionError(f"Unexpected command: {argv}")
+            return subprocess.CompletedProcess(argv, 0, stdout=output, stderr="")
+        return runner, state, calls
+
+    def test_reads_volume_for_a_currently_enumerated_output(self):
+        runner, _state, _calls = self.make_runner()
+        self.assertEqual(get_device_volume("output", 52, runner=runner), (0.65, False))
+
+    def test_sets_volume_and_verifies_the_readback(self):
+        runner, state, calls = self.make_runner()
+        self.assertEqual(set_device_volume("output", 52, 0.50, runner=runner), 0.50)
+        self.assertEqual(state["volume"], 0.50)
+        self.assertIn(["wpctl", "set-volume", "52", "0.50"], calls)
+
+    def test_rejects_volume_boost_and_non_numeric_values(self):
+        runner, _state, _calls = self.make_runner()
+        for value in (1.01, -0.01, True, "50%"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    set_device_volume("output", 52, value, runner=runner)
+
+    def test_set_mute_verifies_pipewire_state(self):
+        runner, state, calls = self.make_runner()
+        self.assertTrue(set_device_muted("output", 52, True, runner=runner))
+        self.assertTrue(state["muted"])
+        self.assertIn(["wpctl", "set-mute", "52", "1"], calls)
+
+    def test_adjust_default_volume_is_bounded_to_one_hundred_percent(self):
+        runner, state, calls = self.make_runner(volume=0.98)
+        self.assertEqual(adjust_default_volume(0.05, runner=runner), 1.0)
+        self.assertEqual(state["volume"], 1.0)
+        self.assertIn(["wpctl", "set-volume", "52", "1.00"], calls)
+
+
+    def test_waybar_volume_menu_selects_a_specific_output_and_level(self):
+        from settings import audio
+        output_device = audio.parse_wpctl_list(SINKS, "output")[0]
+        input_device = audio.parse_wpctl_list(SOURCES, "input")[0]
+        with patch.object(audio, "list_devices", side_effect=[[output_device], [input_device]]), \
+             patch.object(audio, "get_device_volume", side_effect=[(0.65, False), (0.72, True), (0.65, False)]), \
+             patch.object(audio, "_choose_fuzzel", return_value=52) as choose_device, \
+             patch.object(audio, "_choose_fuzzel_option", return_value="Set 80%") as choose_level, \
+             patch.object(audio, "set_device_volume", return_value=0.80) as set_volume, \
+             patch.object(audio, "display_device_name", return_value="Desktop speakers"):
+            result = run_volume_menu()
+        self.assertIn("80%", result)
+        choose_device.assert_called_once()
+        choose_level.assert_called_once()
+        set_volume.assert_called_once_with("output", 52, 0.80, runner=ANY)
 
 if __name__ == "__main__":
     unittest.main()

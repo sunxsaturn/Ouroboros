@@ -6,12 +6,13 @@ This guide is also available offline in **Control Center → Quick Start**.
 
 Open **Settings** from the application menu.
 
-- **Appearance** controls the global System, Light or Dark preference.
-- **Waybar** configures panel modules, layout, typography and neutral surface style.
-- **Hyprland** exposes the currently supported layout, gaps, borders, rounding, opacity and motion controls.
-- **Audio** selects playback and microphone endpoints using QPWGraph names, and enables/disables physical cards through WirePlumber profiles. Settings remembers each card's last active profile for re-enabling.
-- **Notifications** configures supported SwayNC presentation.
-- **Login Screen** selects installed SDDM themes, previews them in test mode, and configures validated fonts/cursors plus optional theme-supported backgrounds. Apply asks for administrator authentication; changes wait until the next greeter start.
+- **Appearance** controls the global System, Light or Dark preference and applies selection immediately.
+- **Network** displays NetworkManager device state, Wi-Fi radio, access points and saved connection profiles. Wi-Fi radio changes take effect immediately; Connect/Disconnect operate on saved profiles. Passwords stay in NetworkManager.
+- **Waybar** configures panel modules, layout, typography and neutral surface style. Choose Capsule, Minimal, Flat, Translucent, Islands, Outline or Compact; the preview follows your selection and the running bar updates immediately. Existing module order and custom modules are preserved when changing visual styles.
+- **Hyprland** exposes the currently supported layout, gaps, borders, rounding, opacity and motion controls. Each selection is applied immediately and verified; failed changes roll back.
+- **Audio** selects playback and microphone endpoints using QPWGraph names, and enables/disables physical cards through WirePlumber profiles. Default-device selection applies immediately. Settings remembers each card's last active profile for re-enabling. In Waybar, left-click the audio icon for an anchored menu to select each playback/microphone endpoint, set its volume in five-percent steps, and mute/unmute; scroll for quick five-percent playback adjustments; right-click to switch the default device.
+- **Notifications** configures supported SwayNC presentation; styling changes are saved and reloaded immediately.
+- **Login Screen** selects installed SDDM themes, previews them in test mode, and configures validated fonts/cursors plus optional theme-supported backgrounds. Each change is saved immediately through Polkit authorization and appears at the next greeter start; the running session and authentication policy are untouched.
 - **Updates** checks Ouroboros, Arch and Flathub versions. It is read-only and does not apply upgrades.
 
 ### Enable the Login Screen editor on an existing installation
@@ -32,7 +33,7 @@ The palette is tied to the active image. Apps with their own theme engines may i
 
 ## 3. Use Zsh
 
-Zsh is included in the official base-package manifest. Start it in a terminal with `zsh`. The project does not silently replace your login shell; when you decide to make Zsh the default, verify `/usr/bin/zsh` is listed in `/etc/shells`, then use `chsh -s /usr/bin/zsh` and sign in again. Existing Bash startup files are left untouched.
+The normal Ouroboros deployment adds or updates only the marked managed block in `~/.zshrc`, preserving your other terminal customizations and backing up the original, verifies that Zsh is allowed by `/etc/shells`, and uses `chsh` to make Zsh your default login shell. Run the deployment from a real terminal so your system can request account authentication if needed. Open a new terminal or sign out and back in to activate the new login shell. Verify with `printf '%s\\n' "$SHELL"` and `echo "$ZSH_VERSION"`. Existing Bash startup files are left untouched.
 
 ## 4. Move and arrange windows
 
@@ -40,7 +41,7 @@ Hold **Super** and drag a window with the **left mouse button** to move it withi
 
 ## 5. Learn the keyboard and mouse controls
 
-Open the reference in **Settings → Hyprland → Keyboard and mouse controls** and search by key, action or category. It lists 32 keyboard shortcuts and two mouse gestures. The reference is read-only.
+Open **Settings → Keybindings** and search by key, action or category. It lists the shipped keyboard shortcuts and mouse gestures. The reference is read-only; rebinding is not enabled yet.
 
 ## 6. Capture screenshots
 

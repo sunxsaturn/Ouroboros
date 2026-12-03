@@ -12,8 +12,15 @@ class SettingsNavigationTests(unittest.TestCase):
     def test_settings_navigation_has_one_central_set_of_sections(self):
         self.assertEqual(
             [page.key for page in PAGES],
-            ["appearance", "waybar", "hyprland", "audio", "notifications", "sddm", "updates"],
+            ["appearance", "network", "waybar", "hyprland", "keybindings", "audio", "notifications", "sddm", "updates"],
         )
+        network_page = page_by_key("network")
+        self.assertEqual(network_page.state_title, "Core connection controls available")
+        self.assertIn("NetworkManager", network_page.description)
+        keybindings_page = page_by_key("keybindings")
+        self.assertEqual(keybindings_page.title, "Keybindings")
+        self.assertEqual(keybindings_page.state_title, "Reference available")
+        self.assertIn("read-only", keybindings_page.state_description.lower())
         self.assertEqual(len({page.key for page in PAGES}), len(PAGES))
         self.assertNotIn("customization", [page.key for page in PAGES])
 
@@ -59,6 +66,34 @@ class SettingsNavigationTests(unittest.TestCase):
         self.assertNotIn("rename:output:", audio_source)
         self.assertNotIn("rename:input:", audio_source)
         self.assertNotIn("def _prompt_fuzzel_text", audio_source)
+
+    def test_network_controls_are_live_and_do_not_accept_connection_secrets(self):
+        app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        backend = (ROOT / "scripts" / "settings" / "network.py").read_text(encoding="utf-8")
+        self.assertIn("self._build_network_page()", app)
+        self.assertIn("self._build_keybindings_page()", app)
+        self.assertIn("network.set_wifi_enabled(", app)
+        self.assertIn("network.activate_connection(", app)
+        self.assertIn("network.deactivate_connection(", app)
+        self.assertNotIn("password", backend.lower())
+
+    def test_every_settings_category_has_a_real_builder_and_no_placeholder(self):
+        source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        for builder in (
+            "_build_appearance_page",
+            "_build_network_page",
+            "_build_waybar_page",
+            "_build_hyprland_page",
+            "_build_keybindings_page",
+            "_build_audio_page",
+            "_build_notifications_page",
+            "_build_sddm_page",
+            "_build_updates_page",
+        ):
+            with self.subTest(builder=builder):
+                self.assertIn(f"def {builder}(", source)
+                self.assertIn(f"self.{builder}()", source)
+        self.assertNotIn("_build_placeholder_page", source)
 
     def test_settings_application_source_compiles(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")

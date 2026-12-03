@@ -71,6 +71,8 @@ window#waybar {
 #idle_inhibitor.activated { color: #111111; }
 #tray { background: rgba(0, 0, 0, 0.025); padding: 0 9px; }
 #temperature.critical { color: #111111; }
+#custom-audio.audio-muted { opacity: 0.60; }
+#custom-audio:hover { border-color: rgba(0, 0, 0, 0.28); }
 tooltip {
   background: #ffffff;
   color: #181818;

@@ -59,6 +59,7 @@ Runner = CallableRunner = Callable[..., subprocess.CompletedProcess[str]]
 _ID_PATTERN = re.compile(r"^\s*(\d+)\s*$")
 _SUFFIX_ID = re.compile(r"\(#(\d+)\)$")
 _PROFILE_PATTERN = re.compile(r"^\s*(\*)?\s*(\d+)\s+(.+?)\s+\[(available|unavailable|unknown)\]\s+prio=(-?\d+)\s*$")
+_VOLUME_PATTERN = re.compile(r"^Volume:\s*([0-9]+(?:\.[0-9]+)?)(?:\s+\[([^]]+)\])?\s*$")
 
 
 class AudioControlError(RuntimeError):
@@ -591,6 +592,161 @@ def set_device_profile(
         remember_audio_profile(current_name, profile_index)
 
 
+def _query_volume(object_id: int, runner: Runner = subprocess.run) -> tuple[float, bool]:
+    if isinstance(object_id, bool) or not isinstance(object_id, int) or object_id <= 0:
+        raise ValueError("Invalid PipeWire audio object ID.")
+    output = run_command(["wpctl", "get-volume", str(object_id)], runner=runner).strip()
+    match = _VOLUME_PATTERN.fullmatch(output)
+    if not match:
+        raise AudioControlError("WirePlumber returned an unrecognized volume value.")
+    value = float(match.group(1))
+    if not 0.0 <= value <= 1.5:
+        raise AudioControlError("WirePlumber returned a volume outside the supported range.")
+    muted = "MUTED" in (match.group(2) or "").upper()
+    return value, muted
+
+
+def get_device_volume(kind: str, object_id: int, *, runner: Runner = subprocess.run) -> tuple[float, bool]:
+    """Read the volume of a currently enumerated output or input endpoint."""
+    if kind not in {"output", "input"}:
+        raise ValueError("kind must be 'output' or 'input'")
+    if not any(device.object_id == object_id for device in list_devices(kind, runner=runner)):
+        raise AudioControlError("That audio endpoint is no longer available. Refresh and try again.")
+    return _query_volume(object_id, runner=runner)
+
+
+def set_device_volume(kind: str, object_id: int, volume: float, *, runner: Runner = subprocess.run) -> float:
+    """Set a device volume from 0% to 100%, then verify the new value."""
+    if kind not in {"output", "input"}:
+        raise ValueError("kind must be 'output' or 'input'")
+    if isinstance(volume, bool) or not isinstance(volume, (int, float)) or not 0.0 <= float(volume) <= 1.0:
+        raise ValueError("Volume must be between 0.0 and 1.0.")
+    if not any(device.object_id == object_id for device in list_devices(kind, runner=runner)):
+        raise AudioControlError("That audio endpoint is no longer available. Refresh and try again.")
+    target = round(float(volume), 2)
+    run_command(["wpctl", "set-volume", str(object_id), f"{target:.2f}"], runner=runner)
+    actual, _muted = _query_volume(object_id, runner=runner)
+    if abs(actual - target) > 0.025:
+        raise AudioControlError("WirePlumber did not confirm the requested volume.")
+    return actual
+
+
+def set_device_muted(kind: str, object_id: int, muted: bool, *, runner: Runner = subprocess.run) -> bool:
+    """Mute or unmute a currently enumerated endpoint and verify the state."""
+    if kind not in {"output", "input"} or not isinstance(muted, bool):
+        raise ValueError("Invalid audio mute request.")
+    if not any(device.object_id == object_id for device in list_devices(kind, runner=runner)):
+        raise AudioControlError("That audio endpoint is no longer available. Refresh and try again.")
+    run_command(["wpctl", "set-mute", str(object_id), "1" if muted else "0"], runner=runner)
+    _volume, actual = _query_volume(object_id, runner=runner)
+    if actual != muted:
+        raise AudioControlError("WirePlumber did not confirm the requested mute state.")
+    return actual
+
+
+def adjust_default_volume(delta: float, runner: Runner = subprocess.run) -> float:
+    """Raise or lower the default playback endpoint in bounded five-percent steps."""
+    if isinstance(delta, bool) or not isinstance(delta, (int, float)) or abs(float(delta)) > 0.10:
+        raise ValueError("Volume adjustment must be between -10% and +10%.")
+    devices = list_devices("output", runner=runner)
+    current = next((device for device in devices if device.is_default), None)
+    if current is None:
+        raise AudioControlError("No default playback endpoint is available.")
+    value, _muted = _query_volume(current.object_id, runner=runner)
+    return set_device_volume(
+        "output", current.object_id, min(1.0, max(0.0, value + float(delta))),
+        runner=runner,
+    )
+
+
+def _choose_fuzzel_option(
+    choices: list[str],
+    prompt: str,
+    runner: Runner = subprocess.run,
+) -> str | None:
+    """Return one exact option from a Waybar-anchored Fuzzel menu."""
+    if not choices:
+        return None
+    anchor, margins = _fuzzel_position()
+    try:
+        result = runner(
+            [
+                "fuzzel", "--dmenu", "--prompt", prompt,
+                "--anchor", anchor, "--width", "56",
+                "--lines", str(min(10, len(choices))), "--minimal-lines",
+                *margins,
+            ],
+            input="\n".join(choices) + "\n",
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise AudioControlError(f"Could not open the Waybar volume menu: {exc}") from exc
+    if result.returncode != 0 or not result.stdout.strip():
+        return None
+    selected = result.stdout.strip().splitlines()[0]
+    if selected not in choices:
+        raise AudioControlError("The volume menu returned an unrecognized selection.")
+    return selected
+
+
+def run_volume_menu(runner: Runner = subprocess.run) -> str | None:
+    """Open an anchored two-stage menu to set individual playback/microphone levels."""
+    outputs = list_devices("output", runner=runner)
+    inputs = list_devices("input", runner=runner)
+    devices = [("output", device) for device in outputs] + [("input", device) for device in inputs]
+    if not devices:
+        raise AudioControlError("No playback or microphone devices are currently available.")
+
+    choices: list[tuple[str, int]] = []
+    by_id: dict[int, tuple[str, AudioDevice]] = {}
+    for kind, device in devices:
+        if device.object_id in by_id:
+            raise AudioControlError("PipeWire returned an ambiguous audio device ID.")
+        try:
+            volume, muted = get_device_volume(kind, device.object_id, runner=runner)
+            volume_label = f"{round(min(volume, 1.0) * 100)}%"
+            mute_label = " · muted" if muted else ""
+        except (AudioControlError, ValueError):
+            volume_label = "volume unavailable"
+            mute_label = ""
+        prefix = "OUT" if kind == "output" else "MIC"
+        default_label = " · default" if device.is_default else ""
+        choices.append((
+            f"{prefix} · {display_device_name(device)} · {volume_label}{mute_label}{default_label}",
+            device.object_id,
+        ))
+        by_id[device.object_id] = (kind, device)
+
+    selected_id = _choose_fuzzel(choices, "Volume · device  ", runner)
+    if selected_id is None:
+        return None
+    kind, device = by_id[selected_id]
+    current_volume, current_muted = get_device_volume(kind, device.object_id, runner=runner)
+    current_percent = round(min(current_volume, 1.0) * 100)
+    options = [f"Set {value}%" for value in range(0, 101, 5)]
+    options.extend(("Mute", "Unmute", "Cancel"))
+    prompt = f"{'Playback' if kind == 'output' else 'Microphone'} · {display_device_name(device)} · {current_percent}%{' muted' if current_muted else ''}  "
+    selection = _choose_fuzzel_option(options, prompt, runner)
+    if selection is None or selection == "Cancel":
+        return None
+    if selection == "Mute":
+        set_device_muted(kind, device.object_id, True, runner=runner)
+        return f"Muted {display_device_name(device)}."
+    if selection == "Unmute":
+        set_device_muted(kind, device.object_id, False, runner=runner)
+        return f"Unmuted {display_device_name(device)}."
+    match = re.fullmatch(r"Set (100|[0-9]{1,2})%", selection)
+    if match is None:
+        raise AudioControlError("The selected volume level was invalid.")
+    target = int(match.group(1)) / 100
+    set_device_volume(kind, device.object_id, target, runner=runner)
+    return f"{display_device_name(device)} set to {round(target * 100)}%."
+
+
+
 def status_data(runner: Runner = subprocess.run) -> dict[str, str]:
     try:
         outputs = list_devices("output", runner=runner)
@@ -601,15 +757,25 @@ def status_data(runner: Runner = subprocess.run) -> dict[str, str]:
         input_label = display_device_name(default_input) if default_input else "none"
         output_name = _short_name(output_label) if default_output else "none"
         input_name = _short_name(input_label) if default_input else "none"
+        volume_text = ""
+        mute_text = ""
+        if default_output is not None:
+            try:
+                volume, muted = _query_volume(default_output.object_id, runner=runner)
+                volume_text = f" {round(min(volume, 1.0) * 100)}%"
+                mute_text = " · muted" if muted else ""
+            except AudioControlError:
+                pass
         tooltip = (
             f"Playback: {output_label if default_output else 'No default output'}"
             + f"\nInput: {input_label if default_input else 'No default input'}"
-            + "\nClick to choose an output or microphone"
+            + f"\nVolume: {volume_text.strip() or 'unavailable'}{mute_text}"
+            + "\nClick to adjust volume · right-click to choose a device"
         )
         return {
-            "text": "♫",
+            "text": f"♫{volume_text}",
             "tooltip": tooltip,
-            "class": "audio-ok" if default_output and default_input else "audio-warning",
+            "class": "audio-muted" if mute_text else ("audio-ok" if default_output and default_input else "audio-warning"),
         }
     except (AudioControlError, ValueError) as exc:
         return {
@@ -766,6 +932,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     group.add_argument("--status-output", action="store_true", help="print playback-only status JSON")
     group.add_argument("--status-input", action="store_true", help="print microphone-only status JSON")
     group.add_argument("--menu", action="store_true", help="open a combined Waybar-anchored device dropdown")
+    group.add_argument("--volume", action="store_true", help="open the anchored Waybar per-device volume menu")
+    group.add_argument("--volume-up", action="store_true", help="raise playback volume by five percent")
+    group.add_argument("--volume-down", action="store_true", help="lower playback volume by five percent")
     group.add_argument("--menu-output", action="store_true", help="choose playback output from a Waybar-anchored dropdown")
     group.add_argument("--menu-input", action="store_true", help="choose microphone input from a Waybar-anchored dropdown")
     group.add_argument("--list", choices=("output", "input"), help="list devices as JSON")
@@ -779,6 +948,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(status_data_for_kind("input"), ensure_ascii=False))
         elif args.list:
             print(json.dumps([device.__dict__ for device in list_devices(args.list)], ensure_ascii=False))
+        elif args.volume:
+            message = run_volume_menu()
+            if message:
+                print(message)
+            return 0
+        elif args.volume_up:
+            adjust_default_volume(0.05)
+        elif args.volume_down:
+            adjust_default_volume(-0.05)
         else:
             selected_kind = "output" if args.menu_output else "input" if args.menu_input else None
             message = run_menu(selected_kind)
