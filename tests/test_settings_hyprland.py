@@ -175,6 +175,14 @@ class HyprlandStudioTests(unittest.TestCase):
             "decoration.active_opacity": ("float", preferences["active_opacity"]),
             "decoration.inactive_opacity": ("float", preferences["inactive_opacity"]),
         }
+        expected.update({
+            "input.sensitivity": ("float", preferences["input"]["sensitivity"]),
+            "input.accel_profile": ("str", preferences["input"]["accel_profile"]),
+            "input.left_handed": ("int", 0),
+            "input.touchpad.natural_scroll": ("int", 0),
+            "input.touchpad.tap_to_click": ("int", 1),
+            "input.touchpad.disable_while_typing": ("int", 1),
+        })
         responses.extend(
             json.dumps({"css": " ".join([str(value)] * 4)})
             if kind == "css" else json.dumps({kind: value})
@@ -184,14 +192,6 @@ class HyprlandStudioTests(unittest.TestCase):
             hyprland.reload_and_verify(preferences)
         self.assertEqual(command.call_args_list[0].args[0], ["reload"])
         self.assertEqual(command.call_args_list[1].args[0], ["eval", runtime_lua])
-        expected.update({
-            "input.sensitivity": ("float", preferences["input"]["sensitivity"]),
-            "input.accel_profile": ("str", preferences["input"]["accel_profile"]),
-            "input.left_handed": ("int", 0),
-            "input.touchpad.natural_scroll": ("int", 0),
-            "input.touchpad.tap_to_click": ("int", 1),
-            "input.touchpad.disable_while_typing": ("int", 1),
-        })
         self.assertEqual(
             [call.args[0][2] for call in command.call_args_list[2:]],
             list(expected),
