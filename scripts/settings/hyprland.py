@@ -737,10 +737,10 @@ def reload_and_verify(value: object) -> None:
     expected.update({
         "input.sensitivity": ("float", input_preferences["sensitivity"]),
         "input.accel_profile": ("str", input_preferences["accel_profile"]),
-        "input.left_handed": ("int", int(input_preferences["left_handed"])),
-        "input.touchpad.natural_scroll": ("int", int(input_preferences["touchpad_natural_scroll"])),
-        "input.touchpad.tap_to_click": ("int", int(input_preferences["tap_to_click"])),
-        "input.touchpad.disable_while_typing": ("int", int(input_preferences["disable_while_typing"])),
+        "input.left_handed": ("bool", input_preferences["left_handed"]),
+        "input.touchpad.natural_scroll": ("bool", input_preferences["touchpad_natural_scroll"]),
+        "input.touchpad.tap_to_click": ("bool", input_preferences["tap_to_click"]),
+        "input.touchpad.disable_while_typing": ("bool", input_preferences["disable_while_typing"]),
     })
     for option, (kind, target) in expected.items():
         try:
