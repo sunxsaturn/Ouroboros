@@ -79,6 +79,19 @@ chown root:root "$THEME_TARGET"
 chmod 0755 "$THEME_TARGET"
 install -D -o root -g root -m 0755 "$HELPER_SOURCE" /usr/libexec/ouroboros-sddm-settings
 install -D -o root -g root -m 0644 "$POLICY_SOURCE" /usr/share/polkit-1/actions/org.ouroboros.sddm.policy
+# Give only the invoking desktop user write access to the root-owned snapshot
+# directory. SDDM can read snapshots via the directory's 0755 permissions.
+desktop_uid="${SUDO_UID:-}"
+[[ "$desktop_uid" =~ ^[1-9][0-9]*$ ]] || {
+  echo "Refusing: run this installer through sudo from a non-root desktop user." >&2
+  exit 6
+}
+command -v setfacl >/dev/null 2>&1 || {
+  echo "Refusing: install the Arch 'acl' package before enabling wallpaper sync." >&2
+  exit 6
+}
+install -d -o root -g root -m 0755 /var/lib/sddm/ouroboros
+setfacl -m "u:${desktop_uid}:rwx" /var/lib/sddm/ouroboros
 echo "Installed the restricted Ouroboros SDDM helper, Polkit policy and Ouroboros Glass theme."
-echo "The next greeter start will read the root-owned wallpaper snapshot when configured."
+echo "The active desktop wallpaper will be copied to the SDDM snapshot automatically; only the invoking user can update it."
 echo "No SDDM configuration was changed and the SDDM service was not restarted."
