@@ -21,12 +21,6 @@ show 'Memory' free -h
 show 'PCI devices (GPU/network/controller)' lspci -nnk
 show 'Block devices (no serial numbers)' lsblk -o NAME,PATH,SIZE,TYPE,FSTYPE,UUID,MOUNTPOINTS,MODEL
 show 'Mounted filesystems' findmnt -r -o TARGET,SOURCE,FSTYPE,OPTIONS
-section 'Protected path status (metadata only)'
-if command -v findmnt >/dev/null 2>&1 && findmnt --mountpoint /mnt/storage >/dev/null 2>&1; then
-    findmnt --mountpoint /mnt/storage -o TARGET,SOURCE,FSTYPE,OPTIONS
-else
-    printf '/mnt/storage is not a distinct mountpoint. No action taken.\n'
-fi
 section 'Display connectors'
 if [[ -d /sys/class/drm ]]; then
     for connector in /sys/class/drm/card*-*; do
