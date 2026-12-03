@@ -177,7 +177,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn("self._on_waybar_control_changed", source)
         self.assertIn("self._on_hyprland_control_changed", source)
         self.assertIn("self._on_notification_control_changed", source)
-        self.assertIn("self._connect_live_control(self.sddm_theme_dropdown", source)
+        self.assertIn('"Activate selected theme"', source)
         self.assertIn("self._connect_live_control(self.output_dropdown", source)
 
     def test_zsh_is_deployed_as_the_verified_default_login_shell(self):
