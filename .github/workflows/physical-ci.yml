@@ -1,103 +1,66 @@
-name: Physical CI
+name: Physical Arch Desktop CI
 
+# The persistent desktop runner must never execute pull-request code.
+# Portable Arch CI handles every pull request on an ephemeral GitHub-hosted runner.
 on:
   push:
-    branches:
-      - main
-      - m4/control-center-alpha.62
-  pull_request:
-    branches:
-      - main
-      - m1/native-first-acceptance-alpha.60-stack
-      - m3/recovery-drills-alpha.17
-      - m4/control-center-alpha.62
-      - qa/clean-install-package-acceptance-alpha.72
-    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: physical-ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
   validate:
-    if: >-
-      (github.event_name == 'push' &&
-       (github.ref == 'refs/heads/main' ||
-        github.ref == 'refs/heads/m4/control-center-alpha.62')) ||
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       github.event.pull_request.user.login == 'sunxsaturn')
+    if: github.ref == 'refs/heads/main'
     runs-on:
       - self-hosted
       - linux
       - x64
       - arch-desktop
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
-      - name: Check out source without persisting credentials
+      - name: Check out trusted main without persisting credentials
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
-      - name: Validate project manifests and safety defaults
+      - name: Verify this is an unprivileged Arch desktop session
+        run: |
+          test "$(id -u)" -ne 0
+          grep -qx 'ID=arch' /etc/os-release
+          test "$(uname -m)" = x86_64
+          test -n "${WAYLAND_DISPLAY:-}"
+          test -n "${XDG_RUNTIME_DIR:-}"
+          test -n "${HYPRLAND_INSTANCE_SIGNATURE:-}"
+          systemctl --user is-active --quiet graphical-session.target
+          printf 'Runner user: %s\n' "$(id -un)"
+          printf 'Host: %s\n' "$(hostname)"
+          printf 'Kernel: %s\n' "$(uname -r)"
+          printf 'Wayland: %s\n' "$WAYLAND_DISPLAY"
+
+      - name: Validate manifests and safety defaults
         run: python scripts/ci/validate_manifest.py
 
-      - name: Compile every Python source without writing bytecode
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          for path in (Path("scripts"), Path("tests")):
-              for source in path.rglob("*.py"):
-                  compile(source.read_text(encoding="utf-8"), str(source), "exec")
-          PY
+      - name: Compile every Python source
+        run: python scripts/ci/compile_python_sources.py
 
-      - name: Run automated tests
+      - name: Run complete unit and recovery test suite
         run: python -m unittest discover -s tests -v
 
-      - name: Preflight complete workstation application set without changes
-        run: python scripts/install/install_applications.py --dry-run --flatpak-will-be-installed
-
-      - name: Validate shell syntax for every project script
+      - name: Verify shell syntax
         run: |
-          mapfile -d '' shell_scripts < <(find . -type f -name "*.sh" -not -path "./.git/*" -print0)
-          bash -n "${shell_scripts[@]}"
+          mapfile -d '' scripts < <(find . -type f -name '*.sh' -not -path './.git/*' -print0)
+          bash -n "${scripts[@]}"
 
+      - name: Verify highest advertised monitor mode without changing it
+        run: python scripts/settings/monitor_auto.py --check
 
-      - name: Exercise project-update journal CLI in a disposable home
-        run: |
-          temp_home="$(mktemp -d)"
-          trap 'rm -rf "$temp_home"' EXIT
-          HOME="$temp_home" PYTHONDONTWRITEBYTECODE=1 \
-            python scripts/maintenance/project-update-transaction.py --status
-          HOME="$temp_home" PYTHONDONTWRITEBYTECODE=1 \
-            python scripts/maintenance/project-update-transaction.py
-          test ! -e "$temp_home/.local/share/arch-hyprland-desktop/project-transactions"
+      - name: Verify live Waybar, audio and compositor runtime
+        run: python scripts/ci/host_runtime_acceptance.py
 
-      - name: Exercise Control Center deployment dry-run without writes
-        run: |
-          temp_home="$(mktemp -d)"
-          trap 'rm -rf "$temp_home"' EXIT
-          HOME="$temp_home" PYTHONDONTWRITEBYTECODE=1 \
-            python scripts/install/deploy-control-center.py --dry-run
-          test ! -e "$temp_home/.local"
+      - name: Verify approved package and application sources
+        run: python scripts/ci/host_m1_complete_acceptance.py
 
-      - name: Exercise installer dry-runs without privileges
-        run: |
-          bash install.sh --dry-run
-          bash scripts/install/install-base.sh --dry-run
-          bash scripts/install/enable-wol.sh --dry-run
-          bash scripts/install/enable-core-services.sh --dry-run
-          bash scripts/install/mount-data-disks.sh --dry-run
-          temp_config="$(mktemp -d)"
-          trap 'rm -rf "$temp_config"' EXIT
-          HOME="$temp_config" XDG_CONFIG_HOME="$temp_config/.config" \
-            bash scripts/install/deploy-hyprland-config.sh --dry-run
-
-      - name: Verify current physical Arch host package/source baseline (read-only)
-        run: python scripts/ci/host_m1_acceptance.py
-
-      - name: Report live Wallpaper acceptance readiness without changing the desktop
-        run: python scripts/ci/check_wallpaper_live_session.py
+      - name: Report wallpaper live-session readiness
+        run: python scripts/ci/check_wallpaper_live_session.py --json
