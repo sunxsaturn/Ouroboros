@@ -103,13 +103,14 @@ class SDDMSettingsTests(unittest.TestCase):
             "background": "/mnt/SSD SATA/Wallpapers Sun/current.png",
         }
         self.assertEqual(sddm._validate_user_request(mounted_wallpaper), mounted_wallpaper)
+        storage_wallpaper = {**valid, "background": "/mnt/storage/wall.png"}
+        self.assertEqual(sddm._validate_user_request(storage_wallpaper), storage_wallpaper)
         for changes in (
             {"theme": "../etc"},
             {"cursor_size": 15},
             {"cursor_size": True},
             {"font": "Noto Sans\n[General]\nHaltCommand=bad"},
             {"cursor_theme": "../default"},
-            {"background": "/mnt/storage/wall.png"},
             {"background": "/home/user/wall.svg"},
         ):
             with self.subTest(changes=changes):
