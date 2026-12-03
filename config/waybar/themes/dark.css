@@ -56,7 +56,7 @@ window#waybar {
   padding: 0 10px;
 }
 #clock, #mpris, #cpu, #memory, #temperature, #disk, #network,
-#bluetooth, #custom-audio, #custom-notifications, #language,
+#bluetooth, #custom-audio, #custom-notifications, #custom-power-menu, #language,
 #idle_inhibitor, #tray {
   color: #dedede;
   border: 1px solid rgba(255, 255, 255, 0.10);
@@ -67,6 +67,8 @@ window#waybar {
 }
 #clock { color: #ffffff; font-size: 24px; font-weight: 800; letter-spacing: 0.3px; padding-left: 14px; padding-right: 14px; }
 #custom-audio { color: #ffffff; font-size: 15px; }
+#custom-power-menu { color: #ffffff; font-size: 16px; }
+#custom-power-menu:hover { border-color: rgba(255, 255, 255, 0.30); }
 #custom-audio.audio-warning, #custom-audio.audio-error { color: #f2f2f2; }
 #idle_inhibitor.activated { color: #ffffff; }
 #tray { background: rgba(255, 255, 255, 0.045); padding: 0 9px; }
