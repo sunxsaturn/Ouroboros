@@ -211,9 +211,9 @@ class ProjectManifestTests(unittest.TestCase):
     def test_base_installer_rejects_unapproved_repositories_before_pacman_apply(self):
         script = (ROOT / "scripts" / "install" / "install-base.sh").read_text(encoding="utf-8")
         self.assertIn('pacman-conf --repo-list', script)
-        self.assertIn('non-approved Pacman repository is enabled', script)
+        self.assertIn('unapproved Pacman repository is enabled', script)
         self.assertIn('pacman -Qm', script)
-        self.assertLess(script.index('non-approved Pacman repository is enabled'),
+        self.assertLess(script.index('unapproved Pacman repository is enabled'),
                         script.index('pacman -Syu --needed'))
 
     def test_unified_installer_dry_run_does_not_invoke_sudo(self):

@@ -18,7 +18,8 @@ mapfile -t PACKAGES < <(sed 's/#.*//' "$MANIFEST" | awk 'NF { print $1 }')
 if (( ${#PACKAGES[@]} == 0 )); then echo 'Package manifest is empty.' >&2; exit 2; fi
 
 if [[ "$MODE" == "--dry-run" ]]; then
-    echo 'PLAN ONLY — no packages will be installed.'
+    echo 'PLAN ONLY — no packages will be installed or Pacman configuration changed.'
+    echo 'Apply phase automatically disables enabled Arch testing repositories and preserves a .ouroboros-backup copy of each changed config file.'
     printf 'Target packages (%d):\n' "${#PACKAGES[@]}"
     printf '  %s\n' "${PACKAGES[@]}"
     echo 'Apply only on a newly installed Arch system with: sudo bash scripts/install/install-base.sh --apply'
@@ -33,10 +34,12 @@ if (( EUID != 0 )); then
     echo 'Refusing: run --apply with sudo on the intended Arch installation.' >&2
     exit 3
 fi
-if ! command -v pacman >/dev/null 2>&1 || ! command -v pacman-conf >/dev/null 2>&1; then
+if ! command -v pacman >/dev/null 2>&1 || ! command -v pacman-conf >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
     echo 'Refusing: pacman and pacman-conf are required to verify official package sources.' >&2
     exit 3
 fi
+
+python3 "$ROOT/scripts/install/disable_testing_repositories.py" || exit $?
 
 REPOSITORY_OUTPUT="$(pacman-conf --repo-list 2>/dev/null)" || {
     echo 'Refusing: configured Pacman repositories could not be inspected.' >&2
@@ -54,8 +57,12 @@ for repository in "${REPOSITORIES[@]}"; do
         core) HAS_CORE=1 ;;
         extra) HAS_EXTRA=1 ;;
         multilib) ;;
+        *-testing|testing)
+            echo "Refusing: Arch testing repository remained enabled after automatic disablement: $repository" >&2
+            exit 4
+            ;;
         *)
-            echo "Refusing: non-approved Pacman repository is enabled: $repository" >&2
+            echo "Refusing: unapproved Pacman repository is enabled: $repository" >&2
             exit 4
             ;;
     esac
@@ -75,17 +82,26 @@ else
         exit 4
     fi
 fi
+declare -a PACMAN_TARGETS=()
 for package in "${PACKAGES[@]}"; do
     if awk -v name="$package" '$1 == name { found=1 } END { exit !found }' <<< "$FOREIGN_OUTPUT"; then
         echo "Refusing: base package target is installed as a foreign package: $package" >&2
         exit 4
     fi
-    if ! pacman -Si "$package" >/dev/null 2>&1; then
-        echo "Refusing: base package is unavailable from the approved official repositories: $package" >&2
+    official_target=""
+    for repository in core extra multilib; do
+        if pacman -Si "$repository/$package" >/dev/null 2>&1; then
+            official_target="$repository/$package"
+            break
+        fi
+    done
+    if [[ -z "$official_target" ]]; then
+        echo "Refusing: base package is unavailable from the official core/extra/multilib repositories: $package" >&2
         exit 4
     fi
+    PACMAN_TARGETS+=("$official_target")
 done
 
-printf 'This will run an interactive system upgrade and install %d official-repository packages.\n' "${#PACKAGES[@]}"
+printf 'This will run an interactive system upgrade and install %d explicitly qualified official-repository packages.\n' "${#PACMAN_TARGETS[@]}"
 echo 'This base-package phase does not partition or format disks. The unified installer handles eligible data-volume mounts in its separate storage stage.'
-pacman -Syu --needed "${PACKAGES[@]}"
+pacman -Syu --needed "${PACMAN_TARGETS[@]}"

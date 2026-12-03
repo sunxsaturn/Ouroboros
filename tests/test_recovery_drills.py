@@ -32,9 +32,13 @@ class RecoveryDrillTests(unittest.TestCase):
         )
 
     def snapshot(self):
+        backup_root = self.home / ".local/share/arch-hyprland-desktop/backups"
+        existing = set(backup_root.glob("snapshot-*")) if backup_root.exists() else set()
         result = self.run_tool("create")
         self.assertEqual(result.returncode, 0, result.stderr)
-        return next((self.home / ".local/share/arch-hyprland-desktop/backups").glob("snapshot-*"))
+        created = set(backup_root.glob("snapshot-*")) - existing
+        self.assertEqual(len(created), 1, "snapshot creation must publish exactly one new snapshot")
+        return created.pop()
 
     def manifest(self, snapshot):
         path = snapshot / "manifest.json"

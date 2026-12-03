@@ -45,6 +45,13 @@ class BaseDesktopPackageTests(unittest.TestCase):
     def test_idle_daemon_is_not_installed_by_default(self):
         self.assertNotIn("hypridle", base_packages())
 
+    def test_base_installer_qualifies_package_queries_and_install_targets(self):
+        installer = (ROOT / "scripts" / "install" / "install-base.sh").read_text(encoding="utf-8")
+        self.assertIn('pacman -Si "$repository/$package"', installer)
+        self.assertIn('PACMAN_TARGETS+=("$official_target")', installer)
+        self.assertIn('pacman -Syu --needed "${PACMAN_TARGETS[@]}"', installer)
+        self.assertNotIn('pacman -Si "$package"', installer)
+
     def test_base_dry_run_includes_added_packages_without_changes(self):
         result = subprocess.run(
             ["bash", str(ROOT / "scripts" / "install" / "install-base.sh"), "--dry-run"],
