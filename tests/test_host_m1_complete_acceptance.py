@@ -23,7 +23,7 @@ class CompleteInstallAcceptanceTests(unittest.TestCase):
             patch.object(acceptance.baseline, "read_repository_set", return_value={"core", "extra", "multilib"}),
             patch.object(acceptance.baseline, "read_installed_packages", return_value=set()),
             patch.object(acceptance.baseline, "read_foreign_packages", return_value=set()),
-            patch.object(acceptance.baseline, "verify_base_manifest", return_value=36),
+            patch.object(acceptance.baseline, "verify_base_manifest", return_value=44),
             patch.object(acceptance.baseline, "verify_native_applications", return_value=native),
             patch.object(acceptance.baseline, "verify_flatpak_sources", return_value=flatpak),
             patch.object(acceptance.baseline, "verify_plan_only"),
@@ -42,7 +42,7 @@ class CompleteInstallAcceptanceTests(unittest.TestCase):
         result = self.run_with_host_mocks()
         self.assertEqual(
             result,
-            {"base": 36, "applications": 16, "native": 12, "flatpak": 4},
+            {"base": 44, "applications": 16, "native": 12, "flatpak": 4},
         )
 
     def test_rejects_missing_native_application_package(self) -> None:
