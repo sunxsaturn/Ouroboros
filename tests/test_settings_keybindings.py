@@ -52,7 +52,7 @@ class KeybindingSettingsTests(unittest.TestCase):
     def test_home_lookup_falls_back_to_tracked_defaults_without_writing(self):
         self.config.unlink()
         items = keybindings.load_keybindings(ROOT, home=self.home)
-        self.assertEqual(len(items), 41)
+        self.assertEqual(len(items), 42)
         self.assertFalse(self.config.exists())
 
     def test_reflects_modified_main_modifier_and_application_commands(self):
