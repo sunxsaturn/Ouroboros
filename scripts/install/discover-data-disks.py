@@ -118,9 +118,9 @@ def _slug(label: str) -> str:
     return value[:48].strip(".-_") or ""
 
 
-def _under_mnt(target: str) -> bool:
+def _under_mnt(target: str, mount_root: Path = Path("/mnt")) -> bool:
     path = Path(target)
-    return path.is_absolute() and path.parent == Path("/mnt") and path.name not in {"", ".", ".."}
+    return path.is_absolute() and path.parent == mount_root and path.name not in {"", ".", ".."}
 
 
 def _is_system_mount(target: str) -> bool:
@@ -214,7 +214,7 @@ def build_plan(
     for volume in volumes:
         uuid_key = volume.uuid.casefold()
         mounted = volume.mounted_at
-        data_mounts = [item for item in mounted if _under_mnt(item)]
+        data_mounts = [item for item in mounted if _under_mnt(item, mount_root)]
         if any(_is_system_mount(item) for item in mounted):
             continue
         if mounted and not data_mounts:
@@ -224,9 +224,12 @@ def build_plan(
         existing = by_uuid.get(uuid_key)
         if existing:
             target, existing_fs = existing
-            if existing_fs not in {volume.fstype, volume.fstype == "ntfs3" and "ntfs"}:
+            expected_fstypes = {volume.fstype}
+            if volume.fstype == "ntfs3":
+                expected_fstypes.add("ntfs")
+            if existing_fs not in expected_fstypes:
                 raise MountPlanError(f"Existing fstab filesystem type conflicts for UUID {volume.uuid}.")
-            if not _under_mnt(target):
+            if not _under_mnt(target, mount_root):
                 continue
             if data_mounts and target not in data_mounts:
                 raise MountPlanError(f"Mounted path conflicts with the existing fstab target for UUID {volume.uuid}.")
@@ -363,7 +366,7 @@ def run(apply: bool) -> int:
     if Path("/mnt").is_symlink() or not Path("/mnt").is_dir():
         raise MountPlanError("/mnt must be an existing, non-symlink directory.")
     for plan in plans:
-        if not plan.already_in_fstab:
+        if not plan.already_in_fstab and plan.target not in plan.volume.mounted_at:
             _prepare_target(plan.target)
     _write_fstab(fstab_path, fstab_contents, plans)
     subprocess.run(["systemctl", "daemon-reload"], check=True, timeout=15)
