@@ -4,7 +4,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PHYSICAL_WORKFLOW = ROOT / ".github" / "workflows" / "physical-ci.yml"
-RUNNER_SETUP = ROOT / "scripts" / "runner" / " setup-arch-runner.sh"
+RUNNER_SETUP = ROOT / "scripts" / "runner" / "setup-arch-runner.sh"
 RUNTIME_ACCEPTANCE = ROOT / "scripts" / "ci" / "host_runtime_acceptance.py"
 
 
