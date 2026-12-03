@@ -703,22 +703,27 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertIn("Compact", waybar._surface_style_css("compact", "dark"))
 
     def test_design_themes_do_not_change_the_existing_module_catalog_or_order(self):
-        original = self.preferences(surface_style="capsule")
-        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        original_config = self.config_path.read_bytes()
+        original = json.loads(original_config.decode("utf-8"))
         before = {
-            "modules-left": list(config["modules-left"]),
-            "modules-center": list(config["modules-center"]),
-            "modules-right": list(config["modules-right"]),
+            "modules-left": list(original["modules-left"]),
+            "modules-center": list(original["modules-center"]),
+            "modules-right": list(original["modules-right"]),
         }
         for style in ("islands", "outline", "compact"):
-            rendered = waybar._update_config(
-                config, self.preferences(surface_style=style)
-            )
-            self.assertEqual(
-                {key: rendered[key] for key in before},
-                before,
-            )
-        self.assertEqual(original["module_positions"], waybar.default_preferences()["module_positions"])
+            with patch.object(waybar.os, "geteuid", return_value=1000), patch.object(
+                waybar, "request_reload", return_value=True
+            ):
+                waybar.apply_surface_style(
+                    self.preferences(surface_style=style),
+                    root=ROOT,
+                    home=self.home,
+                    fonts=FONTS,
+                    nerd_font=NERD_FONT,
+                )
+            self.assertEqual(self.config_path.read_bytes(), original_config)
+            rendered = json.loads(self.config_path.read_text(encoding="utf-8"))
+            self.assertEqual({key: rendered[key] for key in before}, before)
 
     def test_first_run_infers_existing_custom_layout_before_any_style_is_changed(self):
         config = json.loads(self.config_path.read_text(encoding="utf-8"))

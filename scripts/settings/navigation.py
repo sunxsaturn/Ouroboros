@@ -37,7 +37,7 @@ PAGES = (
         "Waybar",
         "Panel themes, layouts, modules, icon styles, fonts and typography.",
         "Core editor available",
-        "Panel position and thickness, spacing, left/center/right placement, seven neutral surface themes (Capsule, Minimal, Flat, Translucent, Islands, Outline and Compact), live previews, preserved module placement, optional module visibility, curated layout and module-order presets, clock formats, installed-font selection and immediate transactional CSS-only theme apply are available. Changing a visual theme does not rewrite config.jsonc or reorder modules. Wallpaper-derived tokens remain the only chromatic accent source. Drag-to-reorder remains in development.",
+        "Panel position and thickness, spacing, left/center/right placement, seven neutral surface themes (Capsule, Minimal, Flat, Translucent, Islands, Outline and Compact), live previews, preserved module placement, optional module visibility, curated layout and module-order presets, clock formats, installed-font selection and immediate transactional CSS-only theme apply are available, alongside Restore defaults. Changing a visual theme does not rewrite config.jsonc or reorder modules. Wallpaper-derived tokens remain the only chromatic accent source. Drag-to-reorder remains in development.",
     ),
     SettingsPage(
         "hyprland",
