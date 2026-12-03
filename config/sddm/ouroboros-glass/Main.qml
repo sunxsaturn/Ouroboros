@@ -8,6 +8,15 @@ Item {
     width: Screen.width
     height: Screen.height
 
+    function performLogin() {
+        if (!username.text || !password.text) {
+            message.text = "Enter your username and password."
+            return
+        }
+        message.text = ""
+        sddm.login(username.text, password.text, session.currentIndex)
+    }
+
     Image {
         anchors.fill: parent
         source: config.background
@@ -104,7 +113,7 @@ Item {
                     border.width: 1
                     border.color: "#70ffffff"
                 }
-                onAccepted: loginButton.clicked()
+                onAccepted: root.performLogin()
             }
 
             ComboBox {
@@ -134,14 +143,7 @@ Item {
                 width: parent.width
                 height: 52
                 text: "Sign in"
-                onClicked: {
-                    if (!username.text || !password.text) {
-                        message.text = "Enter your username and password."
-                        return
-                    }
-                    message.text = ""
-                    sddm.login(username.text, password.text, session.currentIndex)
-                }
+                onClicked: root.performLogin()
                 background: Rectangle {
                     radius: 12
                     color: loginButton.down ? "#8cffffff" : "#66ffffff"
