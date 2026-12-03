@@ -30,6 +30,7 @@ jobs:
             --volume "${GITHUB_WORKSPACE}:/workspace" \
             --workdir /workspace \
             archlinux:latest bash -euo pipefail -c '
+              sed -i "/^#\\[multilib\\]/,/^#Include/s/^#//" /etc/pacman.conf
               pacman -Syu --noconfirm --needed python python-gobject python-pyqt6 git
               python scripts/ci/validate_manifest.py
               python scripts/ci/compile_python_sources.py
