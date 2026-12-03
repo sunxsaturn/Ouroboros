@@ -17,6 +17,29 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertGreater(len(packages), 10)
         self.assertEqual(len(packages), len(set(packages)))
 
+    def test_sddm_wallpaper_helper_acl_dependency_is_in_base_manifest(self):
+        packages = validate_manifest.read_packages(ROOT / "manifests" / "base.txt")
+        self.assertIn("acl", packages)
+
+    def test_single_installer_preflights_every_deployed_application_bundle(self):
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        dry_run = installer.split('if [[ "$MODE" == "--dry-run" ]]', 1)[1].split("\\nfi", 1)[0]
+        self.assertIn("run_complete_preflight", dry_run)
+        self.assertIn("run_complete_preflight", installer.split("# Validate every package", 1)[1])
+        for command in (
+            'python "$ROOT/scripts/install/deploy-control-center.py" --dry-run',
+            'python "$ROOT/scripts/install/deploy-settings.py" --dry-run',
+            'bash "$ROOT/scripts/install/install-sddm-helper.sh" --dry-run',
+            'bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --dry-run',
+        ):
+            self.assertIn(command, installer)
+        for required in (
+            "scripts/power_menu/app.py", "scripts/wallpaper/app.py",
+            "scripts/settings/keybindings.py", "systemd/user/arch-hyprland-wallpaper.timer",
+            "scripts/control_center/app.py", "config/hyprland/hyprland.lua",
+        ):
+            self.assertIn(required, installer)
+
     def test_control_center_uses_official_fixed_base_dependencies(self):
         packages = validate_manifest.read_packages(ROOT / "manifests" / "base.txt")
         self.assertIn("gtk4", packages)
@@ -242,10 +265,13 @@ class ProjectManifestTests(unittest.TestCase):
 
     def test_unified_installer_dry_run_does_not_invoke_sudo(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
-        dry_run = installer.split('if [[ "$MODE" == "--dry-run" ]]', 1)[1].split("\nfi", 1)[0]
-        self.assertIn('bash "$ROOT/scripts/install/install-base.sh" --dry-run', dry_run)
-        self.assertNotIn("sudo ", dry_run)
+        dry_run = installer.split('if [[ "$MODE" == "--dry-run" ]]', 1)[1].split("\\nfi", 1)[0]
+        preflight = installer.split("run_complete_preflight() {", 1)[1].split("\\n}", 1)[0]
+        self.assertIn("run_complete_preflight", dry_run)
+        self.assertIn('bash "$ROOT/scripts/install/install-base.sh" --dry-run', preflight)
+        self.assertNotIn("sudo ", dry_run + preflight)
         self.assertIn('if [[ "$MODE" == "--apply" ]] && ! command -v sudo', installer)
+
 
 
     def test_hyprland_deploy_contains_protected_storage_guard(self):
