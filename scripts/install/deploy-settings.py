@@ -262,7 +262,7 @@ def _merge_waybar_config(default_data: bytes, existing_data: bytes | None) -> by
     existing_power = result.get("custom/power-menu")
     if isinstance(default_power, dict) and isinstance(existing_power, dict):
         merged_power = dict(existing_power)
-        for action in ("format", "tooltip", "on-click"):
+        for action in ("format", "exec", "interval", "tooltip", "on-click"):
             if action in default_power:
                 merged_power[action] = default_power[action]
         result["custom/power-menu"] = merged_power
