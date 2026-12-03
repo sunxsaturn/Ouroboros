@@ -39,7 +39,7 @@ The former tracked storage allowlist contained a machine-specific filesystem UUI
 The storage installer accepts a deliberately conservative allowlist before constructing an fstab entry:
 
 - Filesystem type must be one of the supported kernel filesystems: `ext2`, `ext3`, `ext4`, `btrfs`, `xfs`, `vfat`, `exfat`, `ntfs3`, `f2fs` or `jfs`. External mount helpers and arbitrary filesystem types are not accepted.
-- Mount options are limited to 256 characters and 32 comma-separated tokens. Only reviewed generic flags, selected ownership/mask values, Btrfs subvolume/compression fields and bounded systemd device/mount timeouts are accepted.
+- Mount options are limited to 256 characters and 32 comma-separated tokens. Generic VFS and systemd timeout flags are checked separately from filesystem-specific options: ownership/mask flags are limited to VFAT/exFAT/NTFS3, `shortname`, `utf8` and `flush` to VFAT, `windows_names` to NTFS3, and subvolume/compression flags to Btrfs. Unsupported cross-filesystem combinations and contradictory flags are refused.
 - Duplicate options and unrecognized options are rejected. In particular, user-controlled mount-helper modes such as `user`, `users`, `bind`, `rbind`, `loop`, and arbitrary `x-systemd.*` dependencies are not accepted.
 - Whitespace, tabs, line breaks, comment markers, backslashes, slashes and shell metacharacters are rejected in both fields.
 

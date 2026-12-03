@@ -94,23 +94,59 @@ while IFS=$'\t' read -r uuid target fstype options || [[ -n "${uuid:-}" ]]; do
         fi
         SEEN_OPTION[$option]=1
         case "$option" in
-            defaults|noatime|relatime|strictatime|nodiratime|lazytime|sync|async|ro|rw|nofail|noauto|discard|nodiscard|flush|nodev|nosuid|noexec|utf8|windows_names|x-systemd.automount)
+            defaults|noatime|relatime|strictatime|nodiratime|lazytime|sync|async|ro|rw|nofail|noauto|nodev|nosuid|noexec|x-systemd.automount)
+                ;;
+            discard|nodiscard)
+                if [[ ! "$fstype" =~ ^(ext2|ext3|ext4|btrfs|xfs|ntfs3|f2fs)$ ]]; then
+                    echo "Mount option $option is not supported for filesystem $fstype." >&2
+                    exit 4
+                fi
+                ;;
+            flush|utf8|shortname=*)
+                if [[ "$fstype" != vfat ]]; then
+                    echo "Mount option $option is supported only for vfat." >&2
+                    exit 4
+                fi
+                if [[ "$option" == shortname=* && ! "$option" =~ ^shortname=(lower|winnt|mixed)$ ]]; then
+                    echo "Invalid shortname mount-option value." >&2
+                    exit 4
+                fi
+                ;;
+            windows_names)
+                if [[ "$fstype" != ntfs3 ]]; then
+                    echo "windows_names is supported only for ntfs3." >&2
+                    exit 4
+                fi
                 ;;
             *)
                 if [[ "$option" =~ ^(uid|gid)=[0-9]{1,10}$ ||
-                      "$option" =~ ^(umask|fmask|dmask)=[0-7]{3,4}$ ||
-                      "$option" =~ ^shortname=(lower|winnt|mixed)$ ||
-                      "$option" =~ ^x-systemd.(device|mount)-timeout=[0-9]+(ms|s|min)$ ||
-                      "$option" =~ ^subvol=[A-Za-z0-9@._+-]{1,128}$ ||
-                      "$option" =~ ^subvolid=[0-9]{1,12}$ ||
-                      "$option" =~ ^(compress|compress-force)=(zlib|lzo|zstd(:[0-9]{1,2})?)$ ]]; then
+                      "$option" =~ ^(umask|fmask|dmask)=[0-7]{3,4}$ ]]; then
+                    if [[ ! "$fstype" =~ ^(vfat|exfat|ntfs3)$ ]]; then
+                        echo "Ownership/mask option $option is not supported for filesystem $fstype." >&2
+                        exit 4
+                    fi
+                elif [[ "$option" =~ ^x-systemd\.(device|mount)-timeout=[0-9]+(ms|s|min)$ ]]; then
                     :
+                elif [[ "$option" =~ ^subvol=[A-Za-z0-9@._+-]{1,128}$ ||
+                        "$option" =~ ^subvolid=[0-9]{1,12}$ ||
+                        "$option" =~ ^(compress|compress-force)=(zlib|lzo|zstd(:[0-9]{1,2})?)$ ]]; then
+                    if [[ "$fstype" != btrfs ]]; then
+                        echo "Btrfs-specific option $option cannot be used with filesystem $fstype." >&2
+                        exit 4
+                    fi
                 else
                     echo "Refusing unsupported or privileged mount option: $option" >&2
                     exit 4
                 fi
                 ;;
         esac
+    done
+    for pair in 'ro rw' 'sync async' 'discard nodiscard' 'noatime relatime' 'noatime strictatime' 'relatime strictatime'; do
+        read -r first second <<< "$pair"
+        if [[ -n "${SEEN_OPTION[$first]:-}" && -n "${SEEN_OPTION[$second]:-}" ]]; then
+            echo "Conflicting mount options: $first and $second." >&2
+            exit 4
+        fi
     done
     target_name="${target#/mnt/}"
     if [[ ! "$target" =~ ^/mnt/[^/]+$ || "$target" == /mnt/storage || "$target_name" == "." || "$target_name" == ".." ]]; then
