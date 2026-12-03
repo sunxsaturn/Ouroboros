@@ -40,8 +40,9 @@ Run these checks after deploying the current branch from a logged-in Hyprland se
 - Trigger a test notification from a terminal using `notify-send "Ouroboros test" "Live notification styling"`. Confirm popup styling and actions still work.
 
 ## Login Screen
-- Preview Ouroboros Glass in test mode. This must not replace the active greeter.
-- Click Use current desktop wallpaper for the login screen. Confirm the Polkit helper copies it to /var/lib/sddm/ouroboros and the selected theme uses that image with translucent username/password fields.
+- Confirm installer backup directories are not shown as duplicate theme choices.
+- Select Ouroboros Glass and confirm selection alone does not request administrator authorization or change SDDM. Preview it in test mode; this must not replace the active greeter.
+- Click Activate selected theme and authorize the change. Click Use current desktop wallpaper for the login screen. Confirm the Polkit helper copies it to /var/lib/sddm/ouroboros and the selected theme uses that image with translucent username/password fields.
 - Do not restart SDDM during an active session. At the next planned reboot, verify the image loads before user login, even when the original wallpaper volume is not mounted.
 - Confirm autologin, account authentication and session selection are unchanged.
 
