@@ -35,6 +35,8 @@ class SelfHostedRunnerSecurityTests(unittest.TestCase):
         self.assertIn('systemd-analyze --user verify "$SERVICE_FILE"', script)
         self.assertIn('mv -f -- "$SERVICE_TMP" "$SERVICE_FILE"', script)
         self.assertIn("WantedBy=graphical-session.target", script)
+        self.assertIn("systemctl --user is-active --quiet graphical-session.target", script)
+        self.assertIn("systemctl --user is-active --quiet ouroboros-github-runner.service", script)
         self.assertIn("systemctl --user enable --now", script)
         self.assertIn('GH_CONFIG_DIR="$STAGING/gh-auth"', script)
         self.assertIn('rm -rf -- "$GH_CONFIG_DIR"', script)
