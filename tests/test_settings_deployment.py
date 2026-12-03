@@ -93,7 +93,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertFalse((home / ".config").exists())
             self.assertFalse((home / ".local").exists())
 
-    def test_dry_run_rejects_protected_storage_configuration(self):
+    def test_dry_run_still_rejects_configuration_outside_the_user_home(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / "home"
             home.mkdir()
@@ -103,7 +103,7 @@ class SettingsDeploymentTests(unittest.TestCase):
                 check=False, capture_output=True, text=True, env=env, timeout=10,
             )
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("/mnt/storage", result.stderr)
+            self.assertIn("outside the user's home", result.stderr)
             self.assertFalse((home / ".local").exists())
 
     def test_settings_only_apply_preserves_waybar_wallpaper_and_services(self):
