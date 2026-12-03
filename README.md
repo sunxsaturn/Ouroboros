@@ -9,16 +9,16 @@ Ouroboros provides one fixed Arch workstation installation, Hyprland desktop con
 
 **1.0 acceptance:** M1–M6 owner-operated acceptance is recorded in the milestone and QA documentation. Recovery is accepted only within its documented configuration backup/restore scope; whole-system, package, service, mount or boot rollback is not claimed. See the [Ouroboros 1.0.0 release record](docs/releases/1.0.0.md) and [milestones](docs/milestones.md).
 
-**Ouroboros naming:** the product name and local install directory are Ouroboros. The GitHub repository still has the historical `arch-hyprland-desktop` slug, and installed app IDs, systemd unit names and user-data paths still use legacy technical identifiers. Those are compatibility interfaces; changing them requires a tested migration rather than a global text replacement. The clone URL below remains the currently valid GitHub URL until the repository itself is renamed in GitHub Settings.
+**Ouroboros naming:** the product and GitHub repository are both named Ouroboros. Some installed app IDs, systemd unit names and user-data paths retain historical `arch-hyprland-desktop` identifiers for compatibility; changing those requires a tested migration rather than a global text replacement.
 ## Installation
 
 On a clean Arch installation, run this one command from an interactive terminal as your normal desktop user:
 
 ```bash
-sudo pacman -S --needed git python && git clone --depth 1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/Ouroboros" && bash "$HOME/Ouroboros/install.sh"
+curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash
 ```
 
-`install.sh` is the complete installation entry point. It preflights every package and deployment bundle before any system change, then installs the base system packages and all 16 declared applications, configures services and Wake-on-LAN, deploys the Hyprland Lua desktop profile and default keybindings, installs Settings (including editable keybindings, Waybar/Hyprland Studio, audio, network, notifications, Login Screen and Updates), Power Menu, Wallpapers and wallpaper services, the read-only Control Center, SDDM helper/theme, wallpaper accent portal and Zsh. No separate feature installer or post-install deployment command is required. The installer runs the full preflight and then asks for one confirmation. This guided install is the default; add `--dry-run` to preview without changing the system.
+`install.sh` is the complete installation entry point. It preflights every package and deployment bundle before any system change, then installs the base system packages and all 16 declared applications, configures services and Wake-on-LAN, deploys the Hyprland Lua desktop profile and default keybindings, installs Settings (including editable keybindings, Waybar/Hyprland Studio, audio, network, notifications, Login Screen and Updates), Power Menu, Wallpapers and wallpaper services, the read-only Control Center, SDDM helper/theme, wallpaper accent portal and Zsh. No separate feature installer or post-install deployment command is required. The installer bootstraps Git/Python if needed, downloads the complete repository into a temporary directory, runs the full preflight, and asks for one confirmation. The temporary checkout is removed when the installer exits. To preview only, run `curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash -s -- --dry-run`.
 
 See the [complete installation guide](docs/installation.md) for the full stage list, first-session setup and safety boundaries.
 
@@ -87,7 +87,7 @@ See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md
 
 **Ouroboros 1.0.0 owner acceptance is complete.** The owner confirmed the full application suite, physical graphics/video hardware, hardware revalidation and reboot, Settings/customization features, bounded configuration backup/restore, and the wallpaper rotation/accent behavior. The acceptance scope and limitations are recorded in the [1.0.0 release record](docs/releases/1.0.0.md) and [milestones](docs/milestones.md).
 
-The latest exact-head Main Physical CI run [#761](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/47041913956) passed. This automated result is separate from the owner-operated live desktop and hardware confirmations.
+The latest exact-head Main Physical CI run [#764](https://github.com/sunxsaturn/Ouroboros/actions/runs/47043170261) passed. This automated result is separate from the owner-operated live desktop and hardware confirmations.
 
 - [Supported Installation](docs/installation.md)
 - [First-session guide](docs/first-session-guide.md)

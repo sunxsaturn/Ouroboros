@@ -489,7 +489,7 @@ alpha.47 commit. Manifest and safety validation passed with 33 unique base
 packages; **all 107 unit tests passed**, including the FIFO, 1 MiB size-bound
 and private-permission journal regressions. Audio-profile preflight, shell
 syntax validation and installer dry-runs also passed. Workflow exit code: **0**.
-Run: https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46322077026.
+Run: https://github.com/sunxsaturn/Ouroboros/actions/runs/46322077026.
 No privileged apply operation was run.
 
 ## Alpha.48 — pin restore-journal directory traversal
@@ -517,7 +517,7 @@ passed with 33 unique base packages; **all 109 unit tests passed**, including
 both new journal parent-directory and final-component symlink-swap regressions.
 Audio-profile preflight, shell syntax validation and installer dry-runs passed;
 workflow exit code: **0**. Run:
-https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46322706834.
+https://github.com/sunxsaturn/Ouroboros/actions/runs/46322706834.
 The tests used disposable temporary homes and synthetic external sentinels.
 No privileged apply operation was run. M3 remains open.
 
@@ -548,7 +548,7 @@ passed with 33 unique base packages; **all 111 unit tests passed**, including
 the current-configuration parent-directory and final-component symlink-swap
 regressions. Audio-profile preflight, shell syntax validation and installer
 dry-runs passed; workflow exit code: **0**. Run:
-https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46322926898.
+https://github.com/sunxsaturn/Ouroboros/actions/runs/46322926898.
 The tests used disposable temporary homes and synthetic external sentinels.
 No privileged apply operation was run. M3 remains open.
 
@@ -579,7 +579,7 @@ passed with 33 unique base packages; **all 112 unit tests passed**, including
 the regression that inserts a symlink at the previously absent backup parent
 during status inspection. Audio-profile preflight, shell syntax validation and
 installer dry-runs passed; workflow exit code: **0**. Run:
-https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46323190953.
+https://github.com/sunxsaturn/Ouroboros/actions/runs/46323190953.
 The no-journal path remained read-only and did not create the backup tree.
 No privileged apply operation was run. M3 remains open.
 
@@ -614,7 +614,7 @@ runner arch-desktop-primary (labels: self-hosted, linux, x64, arch-desktop).
 Manifest/safety validation passed; **all 115 tests passed**, including the three
 new subprocess integration drills. Audio-profile preflight, shell syntax
 validation and installer dry-runs also passed. Workflow exit code: **0**. Run:
-https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46323574850.
+https://github.com/sunxsaturn/Ouroboros/actions/runs/46323574850.
 
 This confirms execution on that registered runner, not that the scenarios
 modified or validated the live desktop. No privileged installer or recovery
@@ -653,7 +653,7 @@ runner arch-desktop-primary. Manifest/safety validation passed; **all 118 tests
 passed**, including the three new subprocess integration cases. Audio-profile
 preflight, shell syntax validation and installer dry-runs passed; workflow exit
 code: **0**. Run:
-https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46324016516.
+https://github.com/sunxsaturn/Ouroboros/actions/runs/46324016516.
 
 The scenarios use disposable temporary homes and do not touch the live desktop
 or /mnt/storage. No privileged apply operation was run. M3 remains open.
@@ -680,7 +680,7 @@ The exact alpha.53 test commit ran on the registered self-hosted runner
 arch-desktop-primary. **All 119 tests passed**, including the new journal
 publication-sync uncertainty drill. Manifest/safety validation, audio
 preflight, shell syntax and installer dry-runs passed; workflow exit code: 0.
-Run: https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/46324185356.
+Run: https://github.com/sunxsaturn/Ouroboros/actions/runs/46324185356.
 
 The injected sync failure is not a physical power-loss or storage-device test.
 All integration scenarios remain isolated to disposable temporary homes.

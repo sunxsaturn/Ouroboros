@@ -21,6 +21,16 @@ class ProjectManifestTests(unittest.TestCase):
         packages = validate_manifest.read_packages(ROOT / "manifests" / "base.txt")
         self.assertIn("acl", packages)
 
+    def test_streamed_install_entry_bootstraps_full_repository(self):
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn('SOURCE_PATH="${BASH_SOURCE[0]:-}"', installer)
+        self.assertIn('if [[ -z "$ROOT" || ! -f "$ROOT/manifests/base.txt"', installer)
+        self.assertIn('https://github.com/sunxsaturn/ouroboros.git', installer)
+        self.assertIn('git clone --depth 1 --branch main', installer)
+        self.assertIn('bash "$WORK_DIR/source/install.sh" "$@"', installer)
+        self.assertIn('curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash', readme)
+
     def test_installer_defaults_to_guided_install_with_optional_preview(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn('MODE="--apply"', installer)

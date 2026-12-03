@@ -21,7 +21,7 @@ Runner labels are `self-hosted`, `linux`, `x64`, `arch-desktop`.
 Only use the following procedure if the dedicated runner has been deliberately retired or its registration has been removed. **Do not rerun it while the current runner is online.** Run it from the normal desktop account after a future OS reinstall:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/m5/unified-appearance-audio-alpha.74/scripts/ci/reconfigure-physical-runner.sh -o /tmp/reconfigure-physical-runner.sh && sudo bash /tmp/reconfigure-physical-runner.sh
+curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/m5/unified-appearance-audio-alpha.74/scripts/ci/reconfigure-physical-runner.sh -o /tmp/reconfigure-physical-runner.sh && sudo bash /tmp/reconfigure-physical-runner.sh
 ```
 
 The script:
@@ -41,7 +41,7 @@ The script refuses to overwrite an existing runner directory or reuse an existin
 If the setup output says **Runner successfully added** and then reports `Must run from runner root or install is corrupt`, do not rerun the full re-enrollment script. The account, runner directory and GitHub registration already exist. Complete the service setup with the resume-only helper:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/m5/unified-appearance-audio-alpha.74/scripts/ci/complete-physical-runner-service.sh -o /tmp/complete-physical-runner-service.sh && sudo bash /tmp/complete-physical-runner-service.sh
+curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/m5/unified-appearance-audio-alpha.74/scripts/ci/complete-physical-runner-service.sh -o /tmp/complete-physical-runner-service.sh && sudo bash /tmp/complete-physical-runner-service.sh
 ```
 
 This helper validates the existing local account, runner metadata, repository URL, host name and GitHub registration. It reads the runner's `.runner` JSON as UTF-8 with optional BOM support because the upstream registration file may include a byte-order mark. It verifies repository ownership using `gitHubUrl`; `serverUrl` identifies the Actions service endpoint, not the repository URL. It does not request a registration token, register a replacement, delete files or overwrite the runner. It installs the service from the runner root only when the `.service` marker is absent, then applies and verifies the same restricted systemd sandbox. If an unexpected partial service installation is detected, it stops and preserves the existing state for inspection.
