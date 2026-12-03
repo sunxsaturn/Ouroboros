@@ -32,6 +32,8 @@ SOURCE_FILES = (
     "scripts/settings/hyprland.py",
     "scripts/settings/keybindings.py",
     "scripts/settings/accent_portal.py",
+    "scripts/power_menu/__init__.py",
+    "scripts/power_menu/app.py",
     "scripts/wallpaper/__init__.py",
     "scripts/wallpaper/engine.py",
     "scripts/wallpaper/session.py",
@@ -725,7 +727,26 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         if zsh_backup:
             print(f"Preserved existing .zshrc: {zsh_backup}")
         print(f"Installed Settings application bundle: {release}")
-        print(f"Installed Settings application menu entry: {desktop_path}")
+        power_menu_app = current / "scripts/power_menu/app.py"
+    power_menu_entry = _safe_path(home / Path(".local/share/applications/org.archhyprland.PowerMenu.desktop"), home)
+    power_menu_desktop = (
+        "[Desktop Entry]\\n"
+        "Version=1.0\\n"
+        "Type=Application\\n"
+        "Name=Power Menu\\n"
+        "Comment=Lock, log out, suspend, reboot or shut down\\n"
+        f"Exec={_desktop_quote(sys.executable)} {_desktop_quote(str(power_menu_app))}\\n"
+        "Terminal=false\\n"
+        "StartupNotify=true\\n"
+        "Categories=System;Settings;\\n"
+        "Icon=system-shutdown\\n"
+        "StartupWMClass=org.archhyprland.PowerMenu\\n"
+    )
+    backup = _atomic_write(power_menu_entry, power_menu_desktop.encode("utf-8"), home)
+    if backup:
+        backups["power-menu-desktop-entry"] = backup
+
+    print(f"Installed Settings application menu entry: {desktop_path}")
         print("Settings-only deployment left Waybar files, Wallpaper launcher and rotation services untouched.")
         return {"release": release, "desktop": desktop_path, "portal": portal_paths["descriptor"]}
 

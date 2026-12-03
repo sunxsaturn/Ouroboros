@@ -51,6 +51,7 @@ The installed defaults are:
 | `Super + D` | Open Fuzzel app launcher |
 | `Super + R` | Open Firefox |
 | `Super + Q` | Close the active window |
+| `Super + Shift + X` | Open the graphical session and power menu |
 | `Fn + F11` / `Fn + F10` | Volume up / down |
 | `Fn + F9` | Mute / unmute |
 | `Fn + F7` | Play / pause |
@@ -61,6 +62,10 @@ Fn-row bindings use standard XF86 media keysyms. The keyboard firmware must emit
 ### Applications started with the desktop
 
 The session starts EasyEffects in hidden service mode, Discord via its official Flathub app, Steam in tray-only mode, Firefox and Spotify. Firefox and Spotify are assigned to workspace 1. Discord and Steam are assigned to workspace 2 silently and are prevented from taking initial focus.
+
+## Graphical session and power menu
+
+Press **Super + Shift + X** to open the native Ouroboros power menu. It offers Lock, Log out, Suspend, Reboot, Shut down and Cancel. Session-ending and power actions require confirmation. Its GTK4 accent colors are read from the current wallpaper palette and follow the existing exclusion of yellow, orange and brown. It is also available as **Power Menu** in the application launcher.
 
 ## 6. Capture screenshots
 

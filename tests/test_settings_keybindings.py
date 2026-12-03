@@ -28,12 +28,13 @@ class KeybindingSettingsTests(unittest.TestCase):
 
     def test_loads_all_41_default_shortcuts_from_tracked_profile(self):
         items = keybindings.load_keybindings(ROOT)
-        self.assertEqual(len(items), 41)
+        self.assertEqual(len(items), 42)
         shortcuts = {item.binding_id: item.shortcut for item in items}
         self.assertEqual(shortcuts["terminal"], "SUPER + Return")
         self.assertEqual(shortcuts["launcher"], "SUPER + D")
         self.assertEqual(shortcuts["firefox"], "SUPER + R")
         self.assertEqual(shortcuts["close-window"], "SUPER + Q")
+        self.assertEqual(shortcuts["power-menu"], "SUPER + SHIFT + X")
         self.assertEqual(shortcuts["volume-up"], "XF86AudioRaiseVolume")
         self.assertEqual(shortcuts["volume-down"], "XF86AudioLowerVolume")
         self.assertEqual(shortcuts["mute"], "XF86AudioMute")
