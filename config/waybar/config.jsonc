@@ -5,12 +5,12 @@
   "spacing": 5,
   "fixed-center": true,
   "reload_style_on_change": true,
-  "modules-left": ["custom/launcher", "hyprland/workspaces", "hyprland/window"],
+  "modules-left": ["custom/launcher", "custom/power-menu", "hyprland/workspaces", "hyprland/window"],
   "modules-center": ["mpris", "clock"],
   "modules-right": [
     "cpu", "memory", "temperature", "disk", "network", "bluetooth",
     "custom/audio", "custom/notifications", "hyprland/language",
-    "idle_inhibitor", "custom/updates", "custom/power-menu", "tray"
+    "idle_inhibitor", "custom/updates", "tray"
   ],
   "custom/launcher": {
     "format": "≡",
