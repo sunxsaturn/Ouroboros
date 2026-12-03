@@ -144,10 +144,10 @@ def _prepare_wallpaper(
         if preferences["folder"] and preferences["current"]:
             restored = engine.restore_current(home=home, attempts=20, retry_delay=0.5)
             if restored:
-                if preferences["active"]:
+                if preferences["active"] or recover_paused_rotation:
                     engine.set_rotation_active(True, home)
                 return "Restored the saved wallpaper and preserved its rotation preference."
-            if preferences["active"]:
+            if preferences["active"] or recover_paused_rotation:
                 preferences["current"] = ""
                 preferences["next_change"] = 0
                 preferences["history"] = []
@@ -203,8 +203,10 @@ def run_startup(
     if not os.environ.get("WAYLAND_DISPLAY") or not os.environ.get("XDG_RUNTIME_DIR"):
         reports.append("WARNING: Wayland session variables are missing; graphical launches may fail.")
     _run_optional(["systemctl", "--user", "daemon-reload"], runner)
-    if imported:
-        _run_optional(["systemctl", "--user", "import-environment", *imported], runner)
+    if imported and not _run_optional(["systemctl", "--user", "import-environment", *imported], runner):
+        reports.append("WARNING: the graphical environment could not be imported into the user service manager.")
+    if not _run_optional(["systemctl", "--user", "start", "graphical-session.target"], runner):
+        reports.append("WARNING: graphical-session.target could not be started; direct application fallbacks remain available.")
     if not _run_optional(["systemctl", "--user", "start", "arch-hyprland-accent-portal.service"], runner):
         reports.append("WARNING: wallpaper accent portal could not be started.")
 
@@ -240,7 +242,12 @@ def run_startup(
             runner, timeout=20,
         )
         if waybar_started:
-            reports.append("Waybar started under its systemd user service.")
+            waybar_started = _run_optional(
+                ["systemctl", "--user", "is-active", "--quiet", "arch-hyprland-waybar.service"],
+                runner, timeout=8,
+            )
+        if waybar_started:
+            reports.append("Waybar started under its supervised systemd user service.")
         else:
             waybar_started = _launch(
                 ["waybar", "--config", str(waybar_config), "--style", str(waybar_style)],
