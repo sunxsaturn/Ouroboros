@@ -802,3 +802,9 @@ Physical CI run 186 passed: **156/156 automated tests**, manifest validation
 project-update CLI smoke tests in a disposable home, and installer component
 dry-runs. Final live-desktop acceptance is the remaining M3 gate. M3 remains open
 until that one-pass acceptance completes successfully.
+
+## Owner-operated recovery acceptance — 2026-12-03
+
+The owner confirmed that the backup tool successfully creates a backup and restores a test configuration. This closes the owner-operated configuration backup/restore exercise for the documented allowlisted scope.
+
+**Recovery acceptance boundary:** this does not mean whole-system backup or rollback. Package transactions, Flatpak changes, services, mounts, boot state, system upgrades, arbitrary application data and external volumes remain outside the recovery guarantee. The protected `/mnt/storage` path remains untouched and out of scope.
