@@ -13,13 +13,7 @@ import subprocess
 from settings import appearance, waybar as waybar_settings
 from wallpaper import engine
 
-PROTECTED = Path("/mnt/storage")
 MAX_CONFIG_BYTES = 1024 * 1024
-
-
-def _under_protected(path: Path) -> bool:
-    absolute = Path(os.path.abspath(os.fspath(path)))
-    return absolute == PROTECTED or PROTECTED in absolute.parents
 
 
 def _has_symlink_component(path: Path) -> bool:
