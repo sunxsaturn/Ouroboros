@@ -281,6 +281,49 @@ def _restore_palette_consumers(palette: dict[str, object], home: Path | None) ->
     return failures
 
 
+def _sync_sddm_background(path):
+    """Best-effort publish of the active wallpaper for the next SDDM greeter."""
+    target_dir=Path("/var/lib/sddm/ouroboros")
+    target=target_dir/"background.png"
+    temp=None
+    try:
+        directory_info=target_dir.lstat()
+        if not stat.S_ISDIR(directory_info.st_mode) or directory_info.st_uid!=0 or directory_info.st_mode&0o022:
+            raise WallpaperError("SDDM snapshot directory is not safely root-owned.")
+        source=Path(path)
+        flags=os.O_RDONLY|getattr(os,"O_NOFOLLOW",0)|getattr(os,"O_CLOEXEC",0)
+        fd=os.open(source,flags)
+        try:
+            info=os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_size<16 or info.st_size>20*1024*1024:
+                raise WallpaperError("Active wallpaper is not an eligible user-owned image (16 bytes–20 MiB).")
+            data=bytearray()
+            while len(data)<=20*1024*1024:
+                chunk=os.read(fd,min(1024*1024,20*1024*1024+1-len(data)))
+                if not chunk: break
+                data.extend(chunk)
+            after=os.fstat(fd)
+            if (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns)!=(after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns):
+                raise WallpaperError("Active wallpaper changed while being copied.")
+        finally:
+            os.close(fd)
+        valid=(data.startswith(b"\\x89PNG\\r\\n\\x1a\\n") or data.startswith(b"\\xff\\xd8\\xff") or (data.startswith(b"RIFF") and data[8:12]==b"WEBP"))
+        if not valid: raise WallpaperError("Active wallpaper is not a valid PNG, JPEG or WebP file.")
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise WallpaperError("Refusing an unsafe SDDM snapshot target.")
+        fd,temp=tempfile.mkstemp(prefix=".background.",dir=target_dir)
+        with os.fdopen(fd,"wb") as stream:
+            stream.write(data); stream.flush(); os.fsync(stream.fileno())
+        os.chmod(temp,0o644)
+        os.replace(temp,target); temp=None
+    except (OSError,WallpaperError) as exc:
+        print(f"Ouroboros: SDDM wallpaper sync skipped: {exc}",file=sys.stderr)
+    finally:
+        if temp:
+            try: os.unlink(temp)
+            except FileNotFoundError: pass
+
+
 def _apply_one(path,prefs,home=None,now=None,runner=None):
     folder=validate_folder(prefs["folder"])
     if path.parent!=folder or path.is_symlink() or not path.is_file():
@@ -323,7 +366,9 @@ def _apply_one(path,prefs,home=None,now=None,runner=None):
 
         # Commit state last; a failed state write rolls consumers and wallpaper back.
         _write(palette_path(home),(json.dumps(palette,indent=2,sort_keys=True)+"\n").encode())
-        return save_preferences(updated,home)
+        saved=save_preferences(updated,home)
+        _sync_sddm_background(path)
+        return saved
     except Exception as exc:
         rollback_failures=[]
         try:
@@ -398,6 +443,7 @@ def restore_current(home=None,runner=None,attempts=40,retry_delay=0.25):
         "awww","img","--transition-type","fade","--transition-duration","0.6",
         "--resize","crop","--",str(image)
     ])
+    _sync_sddm_background(image)
     return True
 
 
