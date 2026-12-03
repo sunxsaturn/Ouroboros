@@ -127,6 +127,10 @@ def _is_system_mount(target: str) -> bool:
     return target in SYSTEM_MOUNTS or target.startswith(("/boot/", "/efi/", "/usr/", "/var/", "/home/"))
 
 
+def _is_removable_session_mount(target: str) -> bool:
+    return target.startswith(("/run/media/", "/media/"))
+
+
 def _fstab_unescape(value: str) -> str:
     return value.replace(r"\040", " ").replace(r"\011", "\t").replace(r"\134", "\\")
 
@@ -217,8 +221,9 @@ def build_plan(
         data_mounts = [item for item in mounted if _under_mnt(item, mount_root)]
         if any(_is_system_mount(item) for item in mounted):
             continue
-        if mounted and not data_mounts:
-            # A volume already mounted elsewhere is owned by the OS or user session.
+        if mounted and not data_mounts and not any(_is_removable_session_mount(item) for item in mounted):
+            # System-owned mounts are left untouched. Desktop auto-mounted removable
+            # volumes still receive a stable /mnt fstab entry for the next boot.
             continue
 
         existing = by_uuid.get(uuid_key)
@@ -374,7 +379,9 @@ def run(apply: bool) -> int:
     subprocess.run(["systemctl", "daemon-reload"], check=True, timeout=15)
     failures = 0
     for plan in plans:
-        if plan.target in plan.volume.mounted_at:
+        if plan.volume.mounted_at:
+            # It is already mounted by this session (for example under /run/media).
+            # The new fstab target will take effect cleanly on the next boot.
             continue
         result = subprocess.run(["mount", "--", plan.target], check=False, timeout=30)
         if result.returncode:
