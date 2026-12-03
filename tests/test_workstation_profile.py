@@ -55,16 +55,21 @@ class WorkstationProfileTests(unittest.TestCase):
         self.assertEqual(self.lua.count("no_initial_focus = true"), 2)
 
     def test_requested_application_autostart_commands_are_present(self):
+        startup = (ROOT / "scripts/session/startup.py").read_text(encoding="utf-8")
         commands = (
-            'hl.exec_cmd("easyeffects --service-mode --hide-window")',
-            'hl.exec_cmd("flatpak run com.discordapp.Discord")',
-            'hl.exec_cmd("steam -silent")',
-            'hl.exec_cmd("firefox")',
-            'hl.exec_cmd("spotify-launcher")',
+            '("easyeffects", "--service-mode", "--hide-window"),',
+            '("flatpak", "run", "com.discordapp.Discord"),',
+            '("steam", "-silent"),',
+            '("firefox",),',
+            '("spotify-launcher",),',
         )
         for command in commands:
             with self.subTest(command=command):
-                self.assertIn(command, self.lua)
+                self.assertIn(command, startup)
+        self.assertIn(
+            'hl.exec_cmd("python3 ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py")',
+            self.lua,
+        )
 
     def test_requested_applications_remain_in_the_single_fixed_manifest(self):
         names = set(self.apps["workstation"]["packages"])

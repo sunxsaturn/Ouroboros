@@ -39,6 +39,7 @@ SOURCE_FILES = (
     "scripts/wallpaper/engine.py",
     "scripts/wallpaper/session.py",
     "scripts/wallpaper/app.py",
+    "scripts/session/startup.py",
     "systemd/user/arch-hyprland-awww.service",
     "systemd/user/arch-hyprland-wallpaper.service",
     "systemd/user/arch-hyprland-wallpaper.timer",
@@ -685,9 +686,14 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     backup = _atomic_write(config_path, merged_config, home)
     if backup:
         backups["config.jsonc"] = backup
-    # Keep already-installed stylesheets exactly as they are. The new
-    # theme gallery writes them only during a full desktop deployment or
-    # when the user selects a theme; Settings-only updates the config alone.
+    # A real Waybar Studio preferences file means the user has chosen a
+    # deliberate theme. Otherwise install the shipped Obsidian Glass defaults
+    # even when an older/default style.css is already present; _atomic_write
+    # keeps a dated backup before replacing it. Settings-only never changes CSS.
+    waybar_state = _safe_path(config_home / "arch-hyprland-desktop" / "waybar.json", home)
+    if waybar_state.is_symlink() or (waybar_state.exists() and not waybar_state.is_file()):
+        raise DeploymentError("The saved Waybar Studio state is not a regular file.")
+    has_saved_waybar_preferences = waybar_state.is_file()
     if not settings_only:
         for name, data in (
             ("style.css", payload["config/waybar/themes/dark.css"]),
@@ -695,7 +701,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
             ("style-light.css", payload["config/waybar/themes/light.css"]),
         ):
             target = waybar_root / name
-            if target.exists() or target.is_symlink():
+            if has_saved_waybar_preferences and (target.exists() or target.is_symlink()):
                 _read_user_regular(target, home)
                 continue
             backup = _atomic_write(target, data, home)

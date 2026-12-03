@@ -19,8 +19,14 @@ setopt NO_BEEP
 autoload -Uz compinit
 compinit -C -d "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
 
+# Built-in Ouroboros prompt theme; no Oh My Zsh, network access or plugins required.
 autoload -Uz colors && colors
-PROMPT='%F{blue}%n@%m%f %F{cyan}%~%f %# '
+autoload -Uz vcs_info
+zstyle ':vcs_info:git:*' formats '%F{magenta}(%b)%f'
+zstyle ':vcs_info:git:*' actionformats '%F{magenta}(%b|%a)%f'
+precmd() { vcs_info }
+setopt PROMPT_SUBST
+PROMPT=$'%F{blue}┌─%f %F{cyan}%n@%m%f %F{blue}%~%f ${vcs_info_msg_0_}\n%F{blue}└─%f%(?..%F{red}✘ %?%f )%F{red}❯%f '
 
 # Show the Arch Linux logo and system summary in every interactive Zsh session.
 if command -v fastfetch >/dev/null 2>&1; then

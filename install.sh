@@ -104,7 +104,7 @@ for required in \
     scripts/power_menu/__init__.py scripts/power_menu/app.py \
     scripts/wallpaper/__init__.py scripts/wallpaper/app.py \
     scripts/wallpaper/engine.py scripts/wallpaper/session.py \
-    config/hyprland/hyprland.lua config/waybar/config.jsonc \
+    scripts/session/startup.py config/hyprland/hyprland.lua config/waybar/config.jsonc \
     config/waybar/themes/dark.css config/waybar/themes/light.css \
     config/qt-colors/dark.conf config/qt-colors/light.conf \
     config/fuzzel/themes/dark.ini config/fuzzel/themes/light.ini \

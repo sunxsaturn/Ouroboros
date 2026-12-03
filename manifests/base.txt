@@ -39,6 +39,7 @@ xdg-desktop-portal
 xdg-desktop-portal-gtk
 xdg-desktop-portal-hyprland
 zsh
+shadow
 fuzzel
 qt6ct
 qt5ct
