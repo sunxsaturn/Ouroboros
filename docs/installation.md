@@ -21,7 +21,7 @@ The project does not install Arch from an ISO or choose partitions. The Arch ope
 
 ## What install.sh delivers
 
-The root `install.sh` is the single complete-workstation entry point. Before the first system change, both `--dry-run` and `--apply` execute the same non-mutating preflight across the full set of components. This checks the manifests and required source files, validates package availability, and runs the dry-runs for every deployment bundle.
+The root `install.sh` is the single complete-workstation entry point. Running it without arguments starts the guided installation: it executes the complete non-mutating preflight, displays the installation plan and asks for confirmation before the first system change. `--dry-run` runs the same preflight and exits without applying anything. This checks the manifests and required source files, validates package availability, and runs every deployment bundle in plan-only mode.
 
 After confirmation, the installer:
 
