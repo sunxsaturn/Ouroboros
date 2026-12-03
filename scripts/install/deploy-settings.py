@@ -258,6 +258,17 @@ def _merge_waybar_config(default_data: bytes, existing_data: bytes | None) -> by
     elif not isinstance(existing_audio, dict):
         raise DeploymentError("The existing custom/audio module is not an object; it was left untouched.")
 
+    default_power = defaults.get("custom/power-menu")
+    existing_power = result.get("custom/power-menu")
+    if isinstance(default_power, dict) and isinstance(existing_power, dict):
+        merged_power = dict(existing_power)
+        for action in ("format", "tooltip", "on-click"):
+            if action in default_power:
+                merged_power[action] = default_power[action]
+        result["custom/power-menu"] = merged_power
+    elif not isinstance(existing_power, dict):
+        raise DeploymentError("The existing custom/power-menu module is not an object; it was left untouched.")
+
     default_updates = defaults.get("custom/updates")
     existing_updates = result.get("custom/updates")
     if isinstance(default_updates, dict) and isinstance(existing_updates, dict):
@@ -279,7 +290,7 @@ def _merge_waybar_config(default_data: bytes, existing_data: bytes | None) -> by
             raise DeploymentError(
                 f"The existing Waybar {section} contains duplicate modules; it was left untouched."
             )
-    for module_name in ("custom/audio", "custom/updates"):
+    for module_name in ("custom/audio", "custom/updates", "custom/power-menu"):
         if not any(
             module_name in result[section]
             for section in ("modules-left", "modules-center", "modules-right")
@@ -609,8 +620,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         config_home / "xdg-desktop-portal",
     )
     directories = [install_root, desktop_path.parent, *portal_dirs]
-    if not settings_only:
-        directories.append(waybar_root)
+    directories.append(waybar_root)
     for directory in directories:
         directory.mkdir(parents=True, exist_ok=True, mode=0o755)
 
@@ -659,8 +669,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
             pass
 
     backups: dict[str, Path] = {}
-    if not settings_only:
-        python = shlex.quote(sys.executable)
+    python = shlex.quote(sys.executable)
         install_path = shlex.quote(str(current))
         waybar_config = payload["config/waybar/config.jsonc"].decode("utf-8")
         waybar_config = waybar_config.replace("@PYTHON@", python).replace("@SETTINGS_ROOT@", install_path)
@@ -672,8 +681,10 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         backup = _atomic_write(config_path, merged_config, home)
         if backup:
             backups["config.jsonc"] = backup
-        # Keep already-installed stylesheets exactly as they are. The new
-        # theme gallery writes them only when the user selects a theme.
+    # Keep already-installed stylesheets exactly as they are. The new
+    # theme gallery writes them only during a full desktop deployment or
+    # when the user selects a theme; Settings-only updates the config alone.
+    if not settings_only:
         for name, data in (
             ("style.css", payload["config/waybar/themes/dark.css"]),
             ("style-dark.css", payload["config/waybar/themes/dark.css"]),
@@ -741,13 +752,14 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         backups["power-menu-desktop-entry"] = backup
 
     if settings_only:
+        reload_waybar()
         zsh_backup = _configure_zsh(payload["config/zsh/.zshrc"], home)
         print("Zsh is the default login shell. Open a new terminal or log in again to use it.")
         if zsh_backup:
             print(f"Preserved existing .zshrc: {zsh_backup}")
         print(f"Installed Settings application bundle: {release}")
         print(f"Installed Power Menu launcher: {power_menu_entry}")
-        print("Settings-only deployment left Waybar files, Wallpaper launcher and rotation services untouched.")
+        print("Settings-only deployment updated only Waybar config.jsonc; existing styles, Wallpaper launcher and rotation services were left untouched.")
         return {"release": release, "desktop": desktop_path, "portal": portal_paths["descriptor"]}
 
     wallpaper_app = current / "scripts/wallpaper/app.py"
@@ -839,7 +851,8 @@ def main() -> int:
                 print(f"Portal preference: {config_home / 'xdg-desktop-portal/hyprland-portals.conf'}")
                 print(f"Portal service drop-in: {config_home / 'systemd/user/xdg-desktop-portal.service.d/20-arch-hyprland-accent.conf'}")
                 print(f"Backend user service: {config_home / 'systemd/user/arch-hyprland-accent-portal.service'}")
-                print("Waybar files, Wallpaper launcher and rotation services will not be changed.")
+                print(f"Waybar config only: {config_home / Path('waybar/config.jsonc')}")
+                print("Existing Waybar layout and styles are preserved; Wallpaper launcher and rotation services will not be changed.")
             else:
                 print("PLAN ONLY — deploy the Settings and Wallpaper apps, Waybar Studio, local rotation units, early session wallpaper restore and audio selector.")
                 print(f"Application bundle: {home / INSTALL_RELATIVE}")
