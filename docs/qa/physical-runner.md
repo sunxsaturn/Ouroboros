@@ -1,0 +1,62 @@
+# Physical Arch runner
+
+Ouroboros uses two distinct validation environments:
+
+- **Portable Arch CI:** GitHub-hosted disposable Arch container; runs for every pull request and push to `main`.
+- **Physical Arch CI:** the owner's Arch desktop, using a repository self-hosted runner labelled `arch-desktop`.
+
+## Security boundary
+
+The physical runner is persistent and executes workflow code as the normal desktop user. It can read and modify files that this account can access. Therefore:
+
+- Physical CI runs only for commits pushed to `main`, or a manual dispatch against `main`.
+- Pull requests never run on this machine. Pull requests are covered by Portable Arch CI.
+- The runner is never configured as root and no workflow step uses `sudo`.
+- The runner starts only inside the graphical Hyprland session and stops with that session.
+- The runner setup downloads the official GitHub Actions runner release and verifies its published SHA-256 checksum before extraction.
+- The registration token is short-lived and held only in the setup process; it is not written to disk or printed.
+- The service runs under the desktop user's systemd user manager with a private umask.
+
+This is a deliberate tradeoff: the physical job can inspect the real display, Waybar, PipeWire/WirePlumber and wallpaper daemon, but it is not an isolated sandbox. Keep the main branch under owner control and do not merge unreviewed workflow changes.
+
+## Register the desktop
+
+Run this from a terminal **inside the Ouroboros Hyprland session** as the normal desktop user. Do not prefix it with `sudo`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/scripts/runner/setup-arch-runner.sh | bash
+```
+
+The setup:
+
+1. Checks Arch Linux, x86_64 and the live Hyprland session.
+2. Installs the official Arch `github-cli` package only if `gh` is missing.
+3. Authenticates GitHub CLI through the browser if needed and requires the `sunxsaturn` account.
+4. Downloads the current official Linux x64 runner and verifies its release-published SHA-256 checksum.
+5. Requests an ephemeral repository registration token without printing or saving it.
+6. Registers labels `arch-desktop,archlinux,wayland` and installs a user-level systemd service.
+7. Enables the runner only for `graphical-session.target`.
+
+The GitHub login needs repository Administration access to register a runner. The CLI login is interactive and may ask you to authorize it in your browser.
+
+## Verify and operate
+
+Check service state:
+
+```bash
+systemctl --user status ouroboros-github-runner.service
+```
+
+Follow runner logs:
+
+```bash
+journalctl --user -u ouroboros-github-runner.service -f
+```
+
+The runner is expected to appear under **Repository Settings → Actions → Runners** with the `arch-desktop` label. Physical CI will consume queued main-branch jobs when the runner is online. A manual run is available from **Actions → Physical Arch Desktop CI → Run workflow**, with `main` selected.
+
+The runtime acceptance is read-only. It checks that the job is an unprivileged Arch x86_64 process inside Hyprland, that graphical-session.target and supervised Waybar are active, that Hyprland sees a monitor, that PipeWire and WirePlumber respond, that Waybar files are valid, and that the managed Zsh setup exists. It checks an active wallpaper rotation without changing its selection. Monitor mode verification uses `monitor_auto.py --check`, which does not change display settings.
+
+## Important limitations
+
+A successful physical CI run is evidence about the workstation at that moment. It is not a guarantee that future package updates, display drivers, monitor firmware, storage availability or external application services cannot fail. The runner does not format, mount, repair or write to disks as part of physical acceptance.
