@@ -282,15 +282,17 @@ def _read_fstab(apply: bool) -> tuple[Path, str]:
     return path, path.read_text(encoding="utf-8") if path.exists() else ""
 
 
-def _prepare_target(target: str) -> None:
+def _prepare_target(target: str, require_empty: bool = True) -> None:
     path = Path(target)
     if not _under_mnt(target):
         raise MountPlanError("Generated mountpoint is not a direct child of /mnt.")
     if path.is_symlink():
         raise MountPlanError(f"Refusing a symlink mountpoint: {target}")
     if path.exists():
-        if not path.is_dir() or any(path.iterdir()):
-            raise MountPlanError(f"Refusing to mount over a non-empty or non-directory path: {target}")
+        if not path.is_dir():
+            raise MountPlanError(f"Refusing a non-directory mountpoint: {target}")
+        if require_empty and any(path.iterdir()):
+            raise MountPlanError(f"Refusing to mount over a non-empty path: {target}")
     else:
         path.mkdir(mode=0o755)
 
@@ -366,12 +368,14 @@ def run(apply: bool) -> int:
     if Path("/mnt").is_symlink() or not Path("/mnt").is_dir():
         raise MountPlanError("/mnt must be an existing, non-symlink directory.")
     for plan in plans:
-        if not plan.already_in_fstab and plan.target not in plan.volume.mounted_at:
-            _prepare_target(plan.target)
+        if plan.target not in plan.volume.mounted_at:
+            _prepare_target(plan.target, require_empty=not plan.already_in_fstab)
     _write_fstab(fstab_path, fstab_contents, plans)
     subprocess.run(["systemctl", "daemon-reload"], check=True, timeout=15)
     failures = 0
     for plan in plans:
+        if plan.target in plan.volume.mounted_at:
+            continue
         result = subprocess.run(["mount", "--", plan.target], check=False, timeout=30)
         if result.returncode:
             failures += 1
