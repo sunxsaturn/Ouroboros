@@ -41,6 +41,7 @@ SOURCE_FILES = (
     "scripts/wallpaper/app.py",
     "scripts/session/startup.py",
     "systemd/user/arch-hyprland-awww.service",
+    "systemd/user/arch-hyprland-waybar.service",
     "systemd/user/arch-hyprland-wallpaper.service",
     "systemd/user/arch-hyprland-wallpaper.timer",
     "systemd/user/arch-hyprland-wallpaper-restore.service",
@@ -790,7 +791,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
 
     systemd_root = _safe_path(config_home / "systemd" / "user", home)
     systemd_root.mkdir(parents=True, exist_ok=True, mode=0o700)
-    for name in ("arch-hyprland-awww.service", "arch-hyprland-wallpaper.service", "arch-hyprland-wallpaper.timer", "arch-hyprland-wallpaper-restore.service"):
+    for name in ("arch-hyprland-awww.service", "arch-hyprland-waybar.service", "arch-hyprland-wallpaper.service", "arch-hyprland-wallpaper.timer", "arch-hyprland-wallpaper-restore.service"):
         unit = payload[f"systemd/user/{name}"].decode("utf-8")
         unit = unit.replace("@PYTHON@", sys.executable).replace("@WALLPAPER_ROOT@", str(current))
         backup = _atomic_write(systemd_root / name, unit.encode("utf-8"), home)
@@ -808,8 +809,14 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
                 timeout=8, check=False, shell=False,
             )
             restore_enabled = enabled.returncode == 0
+            waybar_enabled = subprocess.run(
+                [systemctl, "--user", "enable", "arch-hyprland-waybar.service"],
+                stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                timeout=8, check=False, shell=False,
+            ).returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             restore_enabled = False
+            waybar_enabled = False
     zsh_backup = _configure_zsh(payload["config/zsh/.zshrc"], home)
     print("Zsh is now the default login shell. Open a new terminal or log in again to activate it.")
     if zsh_backup:
@@ -817,6 +824,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     print(f"Installed Settings application menu entry: {desktop_path}")
     print(f"Installed Waybar configuration and theme files: {waybar_root}")
     print("Early wallpaper restoration is enabled for graphical sessions." if restore_enabled else "WARNING: early wallpaper restoration could not be enabled; the unit is installed but not linked into graphical-session.target.")
+    print("Waybar is installed as a supervised systemd user service." if waybar_enabled else "WARNING: Waybar service could not be enabled; session startup will attempt a direct fallback.")
     for name, backup in backups.items():
         print(f"Preserved existing {name}: {backup}")
     reload_waybar()
