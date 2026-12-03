@@ -73,6 +73,11 @@ class SDDMSettingsTests(unittest.TestCase):
             "background": "",
         }
         self.assertEqual(sddm._validate_user_request(valid), valid)
+        mounted_wallpaper = {
+            **valid,
+            "background": "/mnt/SSD SATA/Wallpapers Sun/current.png",
+        }
+        self.assertEqual(sddm._validate_user_request(mounted_wallpaper), mounted_wallpaper)
         for changes in (
             {"theme": "../etc"},
             {"cursor_size": 15},
