@@ -33,7 +33,7 @@ The setup:
 2. Installs the official Arch `github-cli` package only if `gh` is missing.
 3. Authenticates GitHub CLI through the browser if needed and requires the `sunxsaturn` account.
 4. Downloads the current official Linux x64 runner and verifies its release-published SHA-256 checksum.
-5. Requests an ephemeral repository registration token without printing or saving it.
+5. Authenticates in a temporary private GitHub CLI profile, requests an ephemeral repository registration token without printing or saving it, then deletes that temporary profile before the runner starts.
 6. Registers labels `arch-desktop,archlinux,wayland` and installs a user-level systemd service.
 7. Enables the runner only for `graphical-session.target`.
 
