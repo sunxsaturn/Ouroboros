@@ -154,6 +154,21 @@ class SettingsConfigurationTests(unittest.TestCase):
         deployer = (ROOT / "scripts" / "install" / "deploy-settings.py").read_text(encoding="utf-8")
         self.assertIn('"VERSION"', deployer)
 
+    def test_sddm_theme_selection_does_not_run_privileged_apply_until_activated(self):
+        source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        start = source.index("    def _build_sddm_page(")
+        end = source.index("    def ", start + 8)
+        page = source[start:end]
+        self.assertIn('"Activate selected theme"', page)
+        self.assertNotIn(
+            'self._connect_live_control(self.sddm_theme_dropdown, "notify::selected", self.apply_sddm_settings)',
+            page,
+        )
+        self.assertIn(
+            'self._connect_live_control(self.sddm_font_dropdown, "notify::selected", self.apply_sddm_settings)',
+            page,
+        )
+
     def test_settings_editors_apply_changes_without_manual_apply_buttons(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         for label in ("Apply appearance", "Set default", "Apply preset", "Apply login screen"):
