@@ -7,7 +7,6 @@ from pathlib import Path
 SCRIPT_ROOT=Path(__file__).resolve().parents[1]
 if str(SCRIPT_ROOT) not in sys.path: sys.path.insert(0,str(SCRIPT_ROOT))
 from settings import appearance, waybar as waybar_settings  # noqa: E402
-PROTECTED=Path("/mnt/storage")
 EXTENSIONS={".png",".jpg",".jpeg",".webp",".avif",".gif"}
 FIELDS={"folder","interval_seconds","order","active","current","next_change","history","last_error"}
 
@@ -38,7 +37,6 @@ def _config_dir(home=None):
     root=_home(home); cfg=Path(os.environ.get("XDG_CONFIG_HOME",root/".config"))
     if not cfg.is_absolute(): raise WallpaperError("XDG_CONFIG_HOME must be absolute.")
     cfg=Path(os.path.abspath(cfg))
-    if cfg==PROTECTED or PROTECTED in cfg.parents: raise WallpaperError("The protected /mnt/storage path is unavailable.")
     if cfg==root or root not in cfg.parents: raise WallpaperError("Wallpaper state must stay inside the user's home.")
     current=root
     for part in cfg.relative_to(root).parts:
@@ -59,7 +57,6 @@ def _read(path):
 
 def _write(path,data,mode=0o600):
     root=_home(); absolute=Path(os.path.abspath(path))
-    if absolute==PROTECTED or PROTECTED in absolute.parents: raise WallpaperError("Refusing /mnt/storage.")
     if absolute==root or root not in absolute.parents: raise WallpaperError("State path is outside the user's home.")
     current=root
     for part in absolute.relative_to(root).parts[:-1]:
@@ -125,14 +122,12 @@ def clear_folder(home=None):
 def validate_folder(value):
     p=Path(value).expanduser()
     if not p.is_absolute(): raise WallpaperError("Choose an absolute local folder.")
-    if p==PROTECTED or PROTECTED in p.parents: raise WallpaperError("The protected /mnt/storage path is unavailable.")
     current=Path(p.anchor)
     for part in p.parts[1:]:
         current=current/part
         if current.is_symlink(): raise WallpaperError("Wallpaper folders reached through symlinks are refused.")
     try: resolved=p.resolve(strict=True)
     except OSError as exc: raise WallpaperError("The selected wallpaper folder is unavailable or unmounted.") from exc
-    if resolved==PROTECTED or PROTECTED in resolved.parents: raise WallpaperError("The protected /mnt/storage path is unavailable.")
     if not resolved.is_dir(): raise WallpaperError("Select an existing directory.")
     return resolved
 
