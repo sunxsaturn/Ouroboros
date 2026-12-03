@@ -1,4 +1,4 @@
-# Supported Installation — Ouroboros 1.0.0
+# Supported Installation — Ouroboros 1.0.1
 
 ## The complete clean-install command
 
@@ -35,7 +35,7 @@ After confirmation, the installer:
 8. Installs the restricted SDDM settings helper, Polkit policy and Ouroboros Glass greeter theme. It does not change authentication policy, enable autologin or restart SDDM during the active session.
 9. Deploys the Settings application and its Appearance, Network, Waybar, Hyprland, Keybindings, Audio, Notifications, Login Screen and Updates sections.
 10. Installs the Power Menu application and launcher.
-11. Installs the Wallpapers application, wallpaper daemon/restore/rotation units, and wallpaper-derived accent portal. Wallpaper rotation is activated when a personal folder is selected in Wallpapers.
+11. Installs the Wallpapers application, wallpaper daemon/restore/rotation units, and wallpaper-derived accent portal. On first graphical login, an existing Wallpapers Sun folder on the SSD is detected and activated automatically when present; otherwise the Wallpapers app offers the local folder picker.
 12. Deploys the Waybar defaults and themes, wallpaper-linked GTK/Qt/Fuzzel/SwayNC/Hyprland accent integration, and the managed Zsh configuration.
 
 The full installer does not require separate manual commands to install or deploy Settings, keybindings, applications, Power Menu, Wallpapers, wallpaper services, Control Center or the SDDM helper. These are all included in the one `install.sh` apply path.
