@@ -267,6 +267,9 @@ class SettingsDeploymentTests(unittest.TestCase):
             "modules-left": ["custom/favourite", "hyprland/workspaces"],
             "modules-center": ["clock"],
             "modules-right": ["network", "custom/audio", "custom/example"],
+            "cpu": {"format": "CPU {usage}%", "interval": 7},
+            "memory": {"format": "RAM {used}", "interval": 9},
+            "network": {"format-wifi": "Wi-Fi: {essid}", "format-ethernet": "Ethernet {ifname}"},
             "custom/audio": {
                 "format": "CUSTOM AUDIO",
                 "tooltip": True,
@@ -287,6 +290,12 @@ class SettingsDeploymentTests(unittest.TestCase):
         self.assertEqual(rendered["custom/example"], existing["custom/example"])
         self.assertEqual(rendered["custom/private"], existing["custom/private"])
         self.assertEqual(rendered["custom/audio"]["format"], "{text}")
+        self.assertEqual(rendered["cpu"]["format"], template["cpu"]["format"])
+        self.assertEqual(rendered["cpu"]["interval"], 7)
+        self.assertEqual(rendered["memory"]["format"], template["memory"]["format"])
+        self.assertEqual(rendered["memory"]["interval"], 9)
+        self.assertEqual(rendered["network"]["format-wifi"], template["network"]["format-wifi"])
+        self.assertEqual(rendered["network"]["format-ethernet"], template["network"]["format-ethernet"])
         self.assertEqual(rendered["custom/audio"]["custom-user-field"], "keep")
         self.assertIn("--volume", rendered["custom/audio"]["on-click"])
         self.assertIn("--menu", rendered["custom/audio"]["on-click-right"])
