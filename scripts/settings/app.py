@@ -160,6 +160,10 @@ class SettingsApplication:
         self.hyprland_monitor_scale_values = []
         self.hyprland_monitor_position = None
         self.hyprland_monitor_status = None
+        self.hyprland_monitor_refresh_button = None
+        self.hyprland_restore_button = None
+        self.hyprland_busy = False
+        self.hyprland_monitor_refresh_busy = False
         self.hyprland_input_controls = {}
         self.hyprland_input_status = None
         self.hyprland_preview = None
@@ -1422,7 +1426,8 @@ class SettingsApplication:
         page.append(preview_card)
 
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        actions.append(self._button("Restore defaults", self.restore_hyprland_defaults))
+        self.hyprland_restore_button = self._button("Restore defaults", self.restore_hyprland_defaults)
+        actions.append(self.hyprland_restore_button)
         page.append(actions)
         page.append(self._label(
             "Window, display, pointer and touchpad changes are validated, saved with a dated backup, reloaded and verified against the running compositor. Failed changes restore the last-known-good module and preferences. Keyboard shortcuts are edited on the separate Keybindings page.",
@@ -1450,7 +1455,8 @@ class SettingsApplication:
         self.hyprland_monitor_dropdown = Gtk.DropDown.new_from_strings(["Detecting displays…"])
         self.hyprland_monitor_dropdown.set_hexpand(True)
         top.append(self._setting_field("Connected display", self.hyprland_monitor_dropdown))
-        top.append(self._button("Refresh", self.refresh_hyprland_monitors))
+        self.hyprland_monitor_refresh_button = self._button("Refresh", self.refresh_hyprland_monitors)
+        top.append(self.hyprland_monitor_refresh_button)
         card.append(top)
         grid = Gtk.Grid(column_spacing=14, row_spacing=10)
         self.hyprland_monitor_mode_dropdown = Gtk.DropDown.new_from_strings(["Detecting modes…"])
@@ -1520,39 +1526,94 @@ class SettingsApplication:
     def refresh_hyprland_monitors(self, *_args):
         if self.hyprland_monitor_dropdown is None:
             return
+        if self.hyprland_busy or self.hyprland_monitor_refresh_busy:
+            return
+        from gi.repository import GLib
+
+        previous = self._selected_hyprland_monitor()
+        previous_name = previous["output"] if previous else None
+        self.hyprland_monitor_refresh_busy = True
+        self._set_hyprland_controls_sensitive(False)
+        self._update_status("Reading connected-display information in the background…")
+
+        def worker():
+            try:
+                inventory = hyprland.get_connected_monitors()
+                error = ""
+            except Exception as exc:
+                inventory = []
+                error = f"{type(exc).__name__}: {exc}"
+            GLib.idle_add(self._finish_hyprland_monitor_refresh, inventory, error, previous_name)
+
         try:
-            previous = self._selected_hyprland_monitor()
-            previous_name = previous["output"] if previous else None
-            inventory = hyprland.get_connected_monitors()
-            self.hyprland_monitor_inventory = inventory
-            self._syncing_controls = True
-            if not inventory:
-                self.hyprland_monitor_dropdown.set_model(self.Gtk.StringList.new(["No connected displays"]))
+            threading.Thread(
+                target=worker,
+                name="settings-hyprland-monitor-refresh",
+                daemon=True,
+            ).start()
+        except (OSError, RuntimeError) as exc:
+            self._finish_hyprland_monitor_refresh([], f"Could not start the background query: {exc}", previous_name)
+
+    def _finish_hyprland_monitor_refresh(self, inventory, error, previous_name):
+        self.hyprland_monitor_refresh_busy = False
+        self._syncing_controls = True
+        try:
+            if error:
+                self.hyprland_monitor_inventory = []
+                self.hyprland_monitor_dropdown.set_model(
+                    self.Gtk.StringList.new(["Display inventory unavailable"])
+                )
                 self.hyprland_monitor_dropdown.set_selected(0)
-                self.hyprland_monitor_mode_dropdown.set_model(self.Gtk.StringList.new(["No available modes"]))
+                self.hyprland_monitor_status.set_text(
+                    f"Display inventory unavailable: {error}"
+                )
+            elif not inventory:
+                self.hyprland_monitor_inventory = []
+                self.hyprland_monitor_dropdown.set_model(
+                    self.Gtk.StringList.new(["No connected displays"])
+                )
+                self.hyprland_monitor_dropdown.set_selected(0)
+                self.hyprland_monitor_mode_dropdown.set_model(
+                    self.Gtk.StringList.new(["No available modes"])
+                )
                 self.hyprland_monitor_scale_values = []
-                self.hyprland_monitor_scale.set_model(self.Gtk.StringList.new(["No compatible scales"]))
-                for control in (self.hyprland_monitor_mode_dropdown, self.hyprland_monitor_scale, self.hyprland_monitor_position):
-                    control.set_sensitive(False)
-                self.hyprland_monitor_status.set_text("No connected displays were reported by Hyprland.")
-                return
-            labels = [
-                f"{item['output']} — {item['width']}×{item['height']} @ {item['refresh_rate']:.3f} Hz"
-                + ("" if item["enabled"] else " — disabled")
-                for item in inventory
-            ]
-            self.hyprland_monitor_dropdown.set_model(self.Gtk.StringList.new(labels))
-            index = next((i for i, item in enumerate(inventory) if item["output"] == previous_name), 0)
-            self.hyprland_monitor_dropdown.set_selected(index)
-            for control in (self.hyprland_monitor_mode_dropdown, self.hyprland_monitor_scale, self.hyprland_monitor_position):
-                control.set_sensitive(True)
-            self._load_selected_hyprland_monitor()
+                self.hyprland_monitor_scale.set_model(
+                    self.Gtk.StringList.new(["No compatible scales"])
+                )
+                self.hyprland_monitor_status.set_text(
+                    "No connected displays were reported by Hyprland."
+                )
+            else:
+                self.hyprland_monitor_inventory = inventory
+                labels = [
+                    f"{item['output']} — {item['width']}×{item['height']} @ {item['refresh_rate']:.3f} Hz"
+                    + ("" if item["enabled"] else " — disabled")
+                    for item in inventory
+                ]
+                self.hyprland_monitor_dropdown.set_model(self.Gtk.StringList.new(labels))
+                index = next(
+                    (i for i, item in enumerate(inventory) if item["output"] == previous_name),
+                    0,
+                )
+                self.hyprland_monitor_dropdown.set_selected(index)
+                self._load_selected_hyprland_monitor()
         except (hyprland.HyprlandSettingsError, OSError, ValueError) as exc:
             self.hyprland_monitor_inventory = []
-            self.hyprland_monitor_status.set_text(f"Display editor unavailable: {exc}")
-            self.hyprland_monitor_dropdown.set_model(self.Gtk.StringList.new(["Display inventory unavailable"]))
+            self.hyprland_monitor_status.set_text(
+                f"Display inventory could not be rendered: {exc}"
+            )
         finally:
             self._syncing_controls = False
+            self._set_hyprland_controls_sensitive(True)
+            if error or not self.hyprland_monitor_inventory:
+                for control in (
+                    self.hyprland_monitor_dropdown,
+                    self.hyprland_monitor_mode_dropdown,
+                    self.hyprland_monitor_scale,
+                    self.hyprland_monitor_position,
+                ):
+                    control.set_sensitive(False)
+        return False
 
     def _on_hyprland_monitor_selected(self, *_args):
         if self._syncing_controls:
@@ -1655,15 +1716,29 @@ class SettingsApplication:
             preferences = hyprland.normalize_preferences({
                 **self.hyprland_preferences, "monitors": profiles
             })
-            hyprland.apply_settings(preferences)
+        except (hyprland.HyprlandSettingsError, OSError, ValueError) as exc:
+            self.hyprland_monitor_status.set_text(f"Display selection was not accepted: {exc}")
+            self._load_selected_hyprland_monitor()
+            return
+
+        def complete(_result, error):
+            if error:
+                self._load_selected_hyprland_monitor()
+                self.hyprland_monitor_status.set_text(f"Display change rolled back: {error}")
+                return
             self.hyprland_preferences = preferences
             self.hyprland_monitor_status.set_text(
-                f"{monitor['output']} applied: {profile['mode']}, scale {profile['scale']:.2f}, {profile['position']}."
+                f"{monitor['output']} applied and verified: {profile['mode']}, "
+                f"scale {profile['scale']:.2f}, {profile['position']}."
             )
             self._update_status(f"Display {monitor['output']} updated and verified.")
-        except (hyprland.HyprlandSettingsError, OSError, ValueError) as exc:
-            self._load_selected_hyprland_monitor()
-            self.hyprland_monitor_status.set_text(f"Display change rolled back: {exc}")
+            self.refresh_hyprland_monitors()
+
+        self._run_hyprland_operation(
+            lambda: hyprland.apply_settings(preferences),
+            f"Applying {profile['mode']} to {monitor['output']} in the background…",
+            complete,
+        )
 
     def _set_hyprland_input_controls(self, preferences):
         was_syncing = self._syncing_controls
@@ -1697,13 +1772,25 @@ class SettingsApplication:
             preferences = hyprland.normalize_preferences({
                 **self.hyprland_preferences, "input": values
             })
-            hyprland.apply_settings(preferences)
+        except (hyprland.HyprlandSettingsError, OSError, ValueError) as exc:
+            self._set_hyprland_input_controls(self.hyprland_preferences["input"])
+            self.hyprland_input_status.set_text(f"Input preferences were not accepted: {exc}")
+            return
+
+        def complete(_result, error):
+            if error:
+                self._set_hyprland_input_controls(self.hyprland_preferences["input"])
+                self.hyprland_input_status.set_text(f"Input change rolled back: {error}")
+                return
             self.hyprland_preferences = preferences
             self.hyprland_input_status.set_text("Pointer and touchpad preferences applied and verified.")
             self._update_status("Input preferences updated.")
-        except (hyprland.HyprlandSettingsError, OSError, ValueError) as exc:
-            self._set_hyprland_input_controls(self.hyprland_preferences["input"])
-            self.hyprland_input_status.set_text(f"Input change rolled back: {exc}")
+
+        self._run_hyprland_operation(
+            lambda: hyprland.apply_settings(preferences),
+            "Applying and verifying pointer/touchpad preferences in the background…",
+            complete,
+        )
 
     def _build_hyprland_keybindings_card(self):
         Gtk = self.Gtk
@@ -1806,6 +1893,64 @@ class SettingsApplication:
         finally:
             self._syncing_controls = was_syncing
 
+    def _hyprland_operation_controls(self):
+        controls = [
+            *self.hyprland_controls.values(),
+            *self.hyprland_input_controls.values(),
+            self.hyprland_monitor_dropdown,
+            self.hyprland_monitor_mode_dropdown,
+            self.hyprland_monitor_scale,
+            self.hyprland_monitor_position,
+            self.hyprland_monitor_refresh_button,
+            self.hyprland_restore_button,
+        ]
+        unique = []
+        seen = set()
+        for control in controls:
+            if control is not None and id(control) not in seen:
+                unique.append(control)
+                seen.add(id(control))
+        return unique
+
+    def _set_hyprland_controls_sensitive(self, sensitive):
+        for control in self._hyprland_operation_controls():
+            control.set_sensitive(sensitive)
+
+    def _run_hyprland_operation(self, operation, description, completion):
+        """Run slow compositor operations away from GTK's event thread."""
+        if self.hyprland_busy or self.hyprland_monitor_refresh_busy:
+            self._update_status("A Hyprland operation is already running. Please wait for it to finish.")
+            return
+        from gi.repository import GLib
+
+        self.hyprland_busy = True
+        self._set_hyprland_controls_sensitive(False)
+        self._update_status(description)
+
+        def finish(result, error):
+            self.hyprland_busy = False
+            self._set_hyprland_controls_sensitive(True)
+            completion(result, error)
+            return False
+
+        def worker():
+            try:
+                result = operation()
+                error = ""
+            except Exception as exc:
+                result = None
+                error = f"{type(exc).__name__}: {exc}"
+            GLib.idle_add(finish, result, error)
+
+        try:
+            threading.Thread(
+                target=worker,
+                name="settings-hyprland-operation",
+                daemon=True,
+            ).start()
+        except (OSError, RuntimeError) as exc:
+            finish(None, f"Could not start the background operation: {exc}")
+
     def _on_hyprland_control_changed(self, *_args):
         self.preview_hyprland()
         self.apply_hyprland()
@@ -1881,16 +2026,27 @@ class SettingsApplication:
     def apply_hyprland(self, *_args):
         try:
             preferences = self._read_hyprland_controls()
-            hyprland.apply_settings(preferences)
+        except (hyprland.HyprlandSettingsError, OSError, ValueError) as exc:
+            self._update_status(f"Hyprland Studio was not applied: {exc}")
+            return
+
+        def complete(_result, error):
+            if error:
+                self._update_status(f"Hyprland Studio was not applied: {error}")
+                return
             self.hyprland_preferences = preferences
             self._set_hyprland_input_controls(preferences["input"])
             if self.hyprland_monitor_inventory:
                 self._load_selected_hyprland_monitor()
             self._update_status(
-                "Hyprland Studio applied. Window, display and input settings were reloaded and verified."
+                "Hyprland Studio applied and verified. Settings remained responsive during the compositor operation."
             )
-        except (hyprland.HyprlandSettingsError, OSError, ValueError) as exc:
-            self._update_status(f"Hyprland Studio was not applied: {exc}")
+
+        self._run_hyprland_operation(
+            lambda: hyprland.apply_settings(preferences),
+            "Applying and verifying Hyprland settings in the background…",
+            complete,
+        )
 
     def restore_hyprland_defaults(self, *_args):
         previous = self.hyprland_preferences
@@ -1898,17 +2054,29 @@ class SettingsApplication:
         self._set_hyprland_controls(preferences)
         self._set_hyprland_input_controls(preferences["input"])
         self.preview_hyprland()
-        try:
-            hyprland.apply_settings(preferences)
+
+        def complete(_result, error):
+            if error:
+                self.hyprland_preferences = previous
+                self._set_hyprland_controls(previous)
+                self._set_hyprland_input_controls(previous["input"])
+                self.preview_hyprland()
+                self._update_status(
+                    f"Hyprland defaults were not restored; the previous settings remain active: {error}"
+                )
+                if self.hyprland_monitor_inventory:
+                    self._load_selected_hyprland_monitor()
+                return
             self.hyprland_preferences = preferences
             self._update_status("Hyprland defaults restored and verified.")
-        except (hyprland.HyprlandSettingsError, OSError, ValueError) as exc:
-            self.hyprland_preferences = previous
-            self._set_hyprland_controls(previous)
-            self._set_hyprland_input_controls(previous["input"])
-            self._update_status(f"Hyprland defaults were not restored; the previous settings remain active: {exc}")
-        if self.hyprland_monitor_inventory:
-            self._load_selected_hyprland_monitor()
+            if self.hyprland_monitor_inventory:
+                self.refresh_hyprland_monitors()
+
+        self._run_hyprland_operation(
+            lambda: hyprland.apply_settings(preferences),
+            "Restoring and verifying Hyprland defaults in the background…",
+            complete,
+        )
 
     def _build_keybindings_page(self):
         page = self._page_shell(

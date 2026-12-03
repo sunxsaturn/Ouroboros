@@ -28,6 +28,8 @@ Run these checks after deploying the current branch from a logged-in Hyprland se
 
 ## Displays and pointer
 
+- Display discovery and settings transactions must run outside the GTK event thread. Settings must remain responsive while Hyprland is queried, reloaded or verified; affected controls are temporarily disabled to prevent overlapping writes. A failed operation must report its error after rollback rather than leaving the window unresponsive.
+
 - Open **Settings → Hyprland → Displays**. Confirm every connected output is listed, including outputs that are connected but currently disabled. Disabled outputs must be clearly labelled.
 - For each output, confirm the mode selector contains only modes reported by Hyprland. Confirm the scale selector updates when the mode changes and offers only scales that divide both pixel dimensions into whole logical dimensions.
 - Apply a known-safe mode and scale to one output at a time. Verify the compositor reports the selected resolution, refresh rate and scale after reload.
