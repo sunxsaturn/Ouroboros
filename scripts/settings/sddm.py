@@ -205,8 +205,6 @@ def _validate_user_request(settings: dict[str, object]) -> dict[str, object]:
         path = Path(background)
         if not path.is_absolute() or path.suffix.casefold() not in IMAGE_SUFFIXES:
             raise SDDMSettingsError("Choose a PNG, JPEG or WebP image.")
-        if Path("/mnt/storage") == path or Path("/mnt/storage") in path.parents:
-            raise SDDMSettingsError("The protected /mnt/storage path cannot be used.")
     return dict(settings)
 
 
