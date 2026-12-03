@@ -1145,6 +1145,7 @@ class SettingsApplication:
             "notifications": "○",
             "language": "KB us",
             "idle": "IDLE OFF",
+            "updates": "↑",
             "tray": "Tray",
         }
         module_labels = {

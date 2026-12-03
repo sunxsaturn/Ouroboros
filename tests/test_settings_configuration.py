@@ -14,6 +14,19 @@ from settings import app as settings_app, appearance, waybar  # noqa: E402
 
 
 class SettingsConfigurationTests(unittest.TestCase):
+    def test_waybar_preview_has_a_sample_for_every_module(self):
+        source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        assignment = next(
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "preview_samples"
+                    for target in node.targets)
+        )
+        samples = ast.literal_eval(assignment.value)
+        self.assertEqual(set(samples), set(waybar.MODULE_KEYS))
+        self.assertEqual(samples["updates"], "↑")
+
     def test_waybar_studio_has_a_label_for_every_module(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
