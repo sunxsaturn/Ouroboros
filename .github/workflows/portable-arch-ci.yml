@@ -1,0 +1,48 @@
+name: Portable Arch CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portable-arch-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source without persisting credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Run complete validation inside a clean Arch Linux container
+        run: |
+          docker run --rm \
+            --volume "${GITHUB_WORKSPACE}:/workspace" \
+            --workdir /workspace \
+            archlinux:latest bash -euo pipefail -c '
+              pacman -Syu --noconfirm --needed python python-gobject python-pyqt6 git
+              python scripts/ci/validate_manifest.py
+              python - <<'"'"'PY'"'"'
+              from pathlib import Path
+              for root in (Path("scripts"), Path("tests")):
+                  for source in root.rglob("*.py"):
+                      compile(source.read_text(encoding="utf-8"), str(source), "exec")
+              PY
+              python -m unittest discover -s tests -v
+              bash -n install.sh
+              mapfile -d "" scripts < <(find scripts -type f -name "*.sh" -print0)
+              bash -n "${scripts[@]}"
+              bash install.sh --dry-run
+              bash scripts/install/install-base.sh --dry-run
+              runuser -u nobody -- python scripts/install/install_applications.py --dry-run --flatpak-will-be-installed
+            '
