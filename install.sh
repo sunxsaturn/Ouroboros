@@ -117,6 +117,7 @@ for required in \
     polkit/org.ouroboros.sddm.policy \
     systemd/arch-hyprland-desktop-wol.service \
     systemd/user/arch-hyprland-awww.service \
+    systemd/user/arch-hyprland-waybar.service \
     systemd/user/arch-hyprland-wallpaper.service \
     systemd/user/arch-hyprland-wallpaper.timer \
     systemd/user/arch-hyprland-wallpaper-restore.service; do
@@ -201,6 +202,20 @@ python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
 sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
 python "$ROOT/scripts/install/deploy-control-center.py"
 python "$ROOT/scripts/install/deploy-settings.py"
+
+# Verify that the exact startup assets the Hyprland hook consumes are present.
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+for required in \
+    "$CONFIG_HOME/waybar/config.jsonc" \
+    "$CONFIG_HOME/waybar/style.css" \
+    "$CONFIG_HOME/systemd/user/arch-hyprland-waybar.service" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py"; do
+    if [[ ! -s "$required" ]]; then
+        echo "Installation incomplete: required session asset is missing: $required" >&2
+        exit 5
+    fi
+done
+systemctl --user daemon-reload
 
 echo
 echo "Ouroboros installation completed."
