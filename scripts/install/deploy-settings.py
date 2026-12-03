@@ -39,6 +39,7 @@ SOURCE_FILES = (
     "systemd/user/arch-hyprland-wallpaper.service",
     "systemd/user/arch-hyprland-wallpaper.timer",
     "systemd/user/arch-hyprland-wallpaper-restore.service",
+    "config/hyprland/hyprland.lua",
     "config/waybar/config.jsonc",
     "config/waybar/themes/dark.css",
     "config/waybar/themes/light.css",
