@@ -45,7 +45,7 @@ run_limited() {
     local seconds="$1"
     local description="$2"
     shift 2
-    printf '%s (timeout: %ss)\n' "$description" "$seconds"
+    printf '%s (timeout: %ss)\n' "$description" "$seconds" >&2
     timeout --foreground --signal=TERM --kill-after=10 "${seconds}s" "$@"
 }
 user_systemctl() {
