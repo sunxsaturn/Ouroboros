@@ -164,6 +164,21 @@ class SDDMPrivilegedHelperTests(unittest.TestCase):
         self.assertIn("/var/lib/sddm/ouroboros", result.stdout)
         self.assertIn("No SDDM configuration", result.stdout)
 
+    def test_sddm_installer_validates_acl_prerequisites_before_any_system_write(self):
+        installer = (ROOT / "scripts/install/install-sddm-helper.sh").read_text(encoding="utf-8")
+        checks = (
+            'desktop_uid="${SUDO_UID:-}"',
+            'command -v setfacl >/dev/null 2>&1',
+            '[[ -d /var/lib/sddm && ! -L /var/lib/sddm ]]',
+        )
+        first_write = min(
+            installer.index('cp -a -- "$THEME_TARGET" "$backup"'),
+            installer.index('install -d -o root -g root -m 0755 "$THEME_TARGET"'),
+            installer.index('install -D -o root -g root -m 0755 "$HELPER_SOURCE"'),
+        )
+        for check in checks:
+            with self.subTest(check=check):
+                self.assertLess(installer.index(check), first_write)
     def test_privileged_helper_source_compiles(self):
         source = HELPER_PATH.read_text(encoding="utf-8")
         compile(source, str(HELPER_PATH), "exec")

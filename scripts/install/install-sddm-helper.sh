@@ -48,6 +48,24 @@ fi
   echo "Refusing: this helper installer supports Arch Linux only." >&2
   exit 4
 }
+
+# Validate the caller and snapshot target before changing any installed files.
+desktop_uid="${SUDO_UID:-}"
+[[ "$desktop_uid" =~ ^[1-9][0-9]*$ ]] || {
+  echo "Refusing: run this installer through sudo from a non-root desktop user." >&2
+  exit 6
+}
+command -v setfacl >/dev/null 2>&1 || {
+  echo "Refusing: install the Arch 'acl' package before enabling wallpaper sync." >&2
+  exit 6
+}
+# /var/lib/sddm is commonly 0750 sddm:sddm. Grant the invoking user
+# traversal only (no directory listing) so they can reach the dedicated
+# snapshot directory without exposing other SDDM state.
+[[ -d /var/lib/sddm && ! -L /var/lib/sddm ]] || {
+  echo "Refusing: /var/lib/sddm must be an existing, non-symlink directory." >&2
+  exit 6
+}
 if [[ -e "$THEME_TARGET" || -L "$THEME_TARGET" ]]; then
   [[ ! -L "$THEME_TARGET" && -d "$THEME_TARGET" &&
      -f "$THEME_TARGET/.ouroboros-managed" && ! -L "$THEME_TARGET/.ouroboros-managed" ]] || {
@@ -81,22 +99,6 @@ install -D -o root -g root -m 0755 "$HELPER_SOURCE" /usr/libexec/ouroboros-sddm-
 install -D -o root -g root -m 0644 "$POLICY_SOURCE" /usr/share/polkit-1/actions/org.ouroboros.sddm.policy
 # Give only the invoking desktop user write access to the root-owned snapshot
 # directory. SDDM can read snapshots via the directory's 0755 permissions.
-desktop_uid="${SUDO_UID:-}"
-[[ "$desktop_uid" =~ ^[1-9][0-9]*$ ]] || {
-  echo "Refusing: run this installer through sudo from a non-root desktop user." >&2
-  exit 6
-}
-command -v setfacl >/dev/null 2>&1 || {
-  echo "Refusing: install the Arch 'acl' package before enabling wallpaper sync." >&2
-  exit 6
-}
-# /var/lib/sddm is commonly 0750 sddm:sddm. Grant the invoking user
-# traversal only (no directory listing) so they can reach the dedicated
-# snapshot directory without exposing other SDDM state.
-[[ -d /var/lib/sddm && ! -L /var/lib/sddm ]] || {
-  echo "Refusing: /var/lib/sddm must be an existing, non-symlink directory." >&2
-  exit 6
-}
 setfacl -m "u:${desktop_uid}:--x" /var/lib/sddm
 install -d -o root -g root -m 0755 /var/lib/sddm/ouroboros
 setfacl -b /var/lib/sddm/ouroboros

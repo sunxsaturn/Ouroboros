@@ -1,4 +1,4 @@
-# M1/M1.1 Application Acceptance — Ouroboros Beta 1.0.0-beta.1
+# M1/M1.1 Application Acceptance — Ouroboros 1.0.0
 
 ## Purpose
 

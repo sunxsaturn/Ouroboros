@@ -487,22 +487,6 @@ def _load_wallpaper_palette(mode: str) -> dict[str, object] | None:
     return _wallpaper_palette_for_mode(value, mode)
 
 
-def get_effective_palette_mode(runner: RUNNER = subprocess.run) -> str:
-    """Resolve Light/Dark surfaces without changing the user's System/Light/Dark choice."""
-    selected = get_mode(runner)
-    if selected in {"light", "dark"}:
-        return selected
-    portal = get_portal_color_scheme(runner)
-    if portal == 1:
-        return "dark"
-    if portal == 2:
-        return "light"
-    state = _load_state()
-    original = state.get("original", {}) if isinstance(state, dict) else {}
-    theme = _unquote_gvariant(str(original.get("gtk-theme", ""))).lower() if isinstance(original, dict) else ""
-    return "dark" if "dark" in theme else "light"
-
-
 def _managed_css(path: Path, name: str, css: str, state: dict[str, object]) -> None:
     record = _file_record(state, name)
     _ensure_managed_file_unchanged(path, record)

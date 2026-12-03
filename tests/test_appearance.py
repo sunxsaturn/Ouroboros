@@ -1,3 +1,4 @@
+import ast
 from pathlib import Path
 import json
 import os
@@ -59,6 +60,11 @@ class AppearanceControllerTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_appearance_controller_has_one_effective_palette_resolver(self):
+        path = ROOT / "scripts/settings/appearance.py"
+        module = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        definitions = [node.name for node in module.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        self.assertEqual(definitions.count("get_effective_palette_mode"), 1)
     def test_set_dark_sets_gsettings_and_portal_value(self):
         result = appearance.set_mode("dark", runner=self.runner, root=ROOT)
         self.assertEqual(self.values["color-scheme"], "'prefer-dark'")
