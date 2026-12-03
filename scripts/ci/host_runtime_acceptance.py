@@ -150,7 +150,7 @@ def verify_live_session() -> dict[str, object]:
 def main() -> int:
     try:
         verify_live_session()
-    except (AcceptanceError, OSError, ValueError, KeyError, TypeError) as exc:
+    except (AcceptanceError, engine.WallpaperError, OSError, ValueError, KeyError, TypeError) as exc:
         print(f"PHYSICAL RUNTIME ACCEPTANCE FAILED: {exc}", file=sys.stderr)
         return 1
     print("PHYSICAL RUNTIME ACCEPTANCE PASSED (read-only).")
