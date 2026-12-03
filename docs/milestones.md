@@ -4,7 +4,7 @@
 
 **Phase:** Stable release candidate  
 **Version:** `1.0.0`  
-**Owner acceptance:** M0–M6 accepted within the documented scope. Default-branch publication and the GitHub release/tag are the final publication steps.
+**Owner acceptance:** M0–M6 accepted within the documented scope. The stable source is on default branch `main`, and the GitHub [v1.0.0 release/tag](https://github.com/sunxsaturn/arch-hyprland-desktop/releases/tag/v1.0.0) is published.
 
 The owner completed the physical-workstation acceptance checks on 2026-12-03. All installed applications work; OpenGL on the RX 6750 XT and AV1 hardware encode/decode were confirmed; post-reinstall hardware integrations and a full reboot were confirmed; Settings, audio profiles, Network, SDDM, keybindings, Waybar themes/module editor and Hyprland Studio were accepted; and the documented configuration backup/test-restore exercise passed.
 
@@ -408,4 +408,4 @@ The base package manifest now explicitly includes `acl`, required for the SDDM w
 
 ## Stable publication
 
-Ouroboros 1.0.0 source is merged into the default `main` branch and post-merge Physical CI #759 passed. The source `VERSION` is `1.0.0`. The GitHub Release/tag entry `v1.0.0` remains to be published separately.
+Ouroboros 1.0.0 is published on the default `main` branch and as the GitHub [v1.0.0 Release/tag](https://github.com/sunxsaturn/arch-hyprland-desktop/releases/tag/v1.0.0). Post-merge Physical CI #759 and the follow-up Main Physical CI #761 both passed. The source `VERSION` is `1.0.0`.

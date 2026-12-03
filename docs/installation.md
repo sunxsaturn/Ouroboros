@@ -5,10 +5,10 @@
 On a clean Arch Linux installation, run the following from an interactive terminal as your normal desktop user:
 
 ```bash
-sudo pacman -S --needed git python && git clone --depth=1 --branch main https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/Ouroboros" && cd "$HOME/Ouroboros" && bash install.sh --dry-run && bash install.sh --apply
+sudo pacman -S --needed git python && git clone --depth 1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/Ouroboros" && bash "$HOME/Ouroboros/install.sh"
 ```
 
-Do not run the installer as root and do not prefix `install.sh` with `sudo`. The script uses `sudo` only for the privileged Arch package and system-service operations that require it. The installer asks for a separate confirmation before making system changes.
+Do not run the installer as root and do not prefix `install.sh` with `sudo`. The script uses `sudo` only for privileged Arch package and system-service operations. By default, it runs the complete preflight and asks once before applying changes. To preview only, run `bash "$HOME/Ouroboros/install.sh" --dry-run`.
 
 ## Required starting state
 
@@ -21,7 +21,7 @@ The project does not install Arch from an ISO or choose partitions. The Arch ope
 
 ## What install.sh delivers
 
-The root `install.sh` is the single complete-workstation entry point. Before the first system change, both `--dry-run` and `--apply` execute the same non-mutating preflight across the full set of components. This checks the manifests and required source files, validates package availability, and runs the dry-runs for every deployment bundle.
+The root `install.sh` is the single complete-workstation entry point. Running it without arguments starts the guided installation: it executes the complete non-mutating preflight, displays the installation plan and asks for confirmation before the first system change. `--dry-run` runs the same preflight and exits without applying anything. This checks the manifests and required source files, validates package availability, and runs every deployment bundle in plan-only mode.
 
 After confirmation, the installer:
 

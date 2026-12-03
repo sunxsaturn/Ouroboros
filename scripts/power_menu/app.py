@@ -75,7 +75,7 @@ class PowerMenu:
         Gtk.StyleContext.add_provider_for_display(display,provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         win=Gtk.ApplicationWindow(application=app)
         self.window=win
-        win.set_title("Ouroboros Power Menu")
+        win.set_title("Power Menu")
         win.set_default_size(720,390)
         win.set_resizable(False)
         win.add_css_class("power-shell")

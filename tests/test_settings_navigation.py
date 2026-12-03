@@ -19,14 +19,15 @@ class SettingsNavigationTests(unittest.TestCase):
         self.assertIn("NetworkManager", network_page.description)
         keybindings_page = page_by_key("keybindings")
         self.assertEqual(keybindings_page.title, "Keybindings")
-        self.assertEqual(keybindings_page.state_title, "Reference available")
-        self.assertIn("read-only", keybindings_page.state_description.lower())
+        self.assertEqual(keybindings_page.state_title, "Available")
+        self.assertIn("edit", keybindings_page.state_description.lower())
+        self.assertIn("rolled back", keybindings_page.state_description.lower())
         self.assertEqual(len({page.key for page in PAGES}), len(PAGES))
         self.assertNotIn("customization", [page.key for page in PAGES])
 
     def test_only_implemented_sections_are_marked_available(self):
         available = {page.key for page in PAGES if page.state_title == "Available"}
-        self.assertEqual(available, {"appearance", "audio", "sddm"})
+        self.assertEqual(available, {"appearance", "audio", "keybindings", "sddm"})
         waybar = page_by_key("waybar")
         self.assertEqual(waybar.state_title, "Core editor available")
         self.assertIn("installed-font selection", waybar.state_description.lower())

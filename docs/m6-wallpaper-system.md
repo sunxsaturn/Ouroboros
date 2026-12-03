@@ -1,6 +1,6 @@
 # M6 — Wallpapers, Rotation and Dynamic Desktop Palette
 
-**Status — Ouroboros Beta 1.0.0-beta.1: PASS (owner-confirmed 2026-12-01).** The live readiness report confirmed 26 image files, successful current-image decoding, palette consistency and all listed consumer interfaces ready. The owner then confirmed visible accent propagation after a second wallpaper change across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty without changing Light/Dark mode, and confirmed automatic timed rotation keeps wallpaper-derived accents synchronized. The exact configured interval and number of observed cycles were not recorded; the documented normal target remains 15 minutes. Qt 5/6 and XDG Desktop Portal readiness was reported at the interface/configuration level, not as separate visual acceptance.
+**Status — Ouroboros 1.0.0: PASS (owner-confirmed).** The owner confirmed wallpaper changes update accents across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty without changing the selected Light/Dark mode, and that automatic timed rotation keeps the wallpaper and derived accents synchronized. The documented normal rotation target is 15 minutes; the exact configured interval and number of observed cycles were not recorded. Qt 5/6 and XDG Desktop Portal support was verified at the interface/configuration level, not as separate visual acceptance.
 
 ## Product direction
 

@@ -21,6 +21,13 @@ class ProjectManifestTests(unittest.TestCase):
         packages = validate_manifest.read_packages(ROOT / "manifests" / "base.txt")
         self.assertIn("acl", packages)
 
+    def test_installer_defaults_to_guided_install_with_optional_preview(self):
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn('MODE="--apply"', installer)
+        self.assertIn('if [[ "$MODE" == "--dry-run" ]]; then', installer)
+        self.assertIn('read -r -p "Continue? [y/N] " answer', installer)
+        self.assertIn('Usage: bash install.sh [--dry-run]', installer)
+
     def test_single_installer_preflights_every_deployed_application_bundle(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         dry_run = installer.split('if [[ "$MODE" == "--dry-run" ]]', 1)[1].split("\nfi", 1)[0]
@@ -48,6 +55,8 @@ class ProjectManifestTests(unittest.TestCase):
     def test_safety_defaults(self):
         packages = validate_manifest.validate()
         config = tomllib.loads((ROOT / "config" / "desktop.toml").read_text(encoding="utf-8"))
+        self.assertEqual(config["desktop"]["name"], "Ouroboros")
+        self.assertEqual(config["desktop"]["release_channel"], "stable")
         self.assertIn("/mnt/storage", config["storage"]["protected_paths"])
         self.assertFalse(config["session"]["automatic_screen_off"])
         self.assertFalse(config["session"]["inactivity_lock"])

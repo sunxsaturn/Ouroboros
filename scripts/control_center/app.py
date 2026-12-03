@@ -90,7 +90,7 @@ PAGES = (
 QUICK_START_ITEMS = (
     StatusItem("Quick Start", "Personalize the desktop", "Settings", "Configure appearance, Waybar, Hyprland, audio and notifications. Updates checks are read-only."),
     StatusItem("Quick Start", "Choose a wallpaper folder", "Wallpapers", "Choose a local image folder and rotation behavior. The normal interval is 15 minutes; supported desktop accents follow each image."),
-    StatusItem("Quick Start", "Find a keyboard shortcut", "32 searchable bindings", "Search the read-only Settings shortcut reference by key, action or category."),
+    StatusItem("Quick Start", "Find or edit a shortcut", "Settings → Keybindings", "Search and edit keyboard and mouse shortcuts. Changes are validated, backed up and applied immediately; a failed Hyprland reload restores the previous binding."),
     StatusItem("Quick Start", "Capture the screen", "Hyprshot", "Print Screen captures the active monitor; Super + Print Screen captures the active window; Super + Shift + Print Screen selects a region."),
     StatusItem("Quick Start", "Check workstation status", "Read-only Control Center", "Overview, Desktop, Hardware, System Manager and Recovery show status. Ctrl + R refreshes the report without changing services or packages."),
     StatusItem("Quick Start", "Create a safety snapshot", "Hyprland configuration only", "Run python scripts/maintenance/backup-recovery.py create before experimenting. Restore is preview-only unless --apply is supplied."),

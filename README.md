@@ -12,13 +12,13 @@ Ouroboros provides one fixed Arch workstation installation, Hyprland desktop con
 **Ouroboros naming:** the product name and local install directory are Ouroboros. The GitHub repository still has the historical `arch-hyprland-desktop` slug, and installed app IDs, systemd unit names and user-data paths still use legacy technical identifiers. Those are compatibility interfaces; changing them requires a tested migration rather than a global text replacement. The clone URL below remains the currently valid GitHub URL until the repository itself is renamed in GitHub Settings.
 ## Installation
 
-On a clean Arch installation, bootstrap Git and Python, clone the stable default branch, then run the unified installer. The clone destination is named `Ouroboros`:
+On a clean Arch installation, run this one command from an interactive terminal as your normal desktop user:
 
 ```bash
-sudo pacman -S --needed git python && git clone --depth=1 --branch main https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/Ouroboros" && cd "$HOME/Ouroboros" && bash install.sh --dry-run && bash install.sh --apply
+sudo pacman -S --needed git python && git clone --depth 1 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/Ouroboros" && bash "$HOME/Ouroboros/install.sh"
 ```
 
-`install.sh` is the complete installation entry point. It preflights every package and deployment bundle before any system change, then installs the base system packages and all 16 declared applications, configures services and Wake-on-LAN, deploys the Hyprland Lua desktop profile and default keybindings, installs Settings (including editable keybindings, Waybar/Hyprland Studio, audio, network, notifications, Login Screen and Updates), Power Menu, Wallpapers and wallpaper services, the read-only Control Center, SDDM helper/theme, wallpaper accent portal and Zsh. No separate feature installer or post-install deployment command is required. The installer asks for explicit confirmation before applying changes.
+`install.sh` is the complete installation entry point. It preflights every package and deployment bundle before any system change, then installs the base system packages and all 16 declared applications, configures services and Wake-on-LAN, deploys the Hyprland Lua desktop profile and default keybindings, installs Settings (including editable keybindings, Waybar/Hyprland Studio, audio, network, notifications, Login Screen and Updates), Power Menu, Wallpapers and wallpaper services, the read-only Control Center, SDDM helper/theme, wallpaper accent portal and Zsh. No separate feature installer or post-install deployment command is required. The installer runs the full preflight and then asks for one confirmation. This guided install is the default; add `--dry-run` to preview without changing the system.
 
 See the [complete installation guide](docs/installation.md) for the full stage list, first-session setup and safety boundaries.
 
@@ -36,7 +36,7 @@ See [Wallpaper accent coverage and application compatibility](docs/appearance-ac
 
 ## Control Center
 
-Control Center is a native GTK4, read-only application with six pages: Overview, Quick Start, Desktop, Hardware, System Manager and Recovery. Quick Start provides an offline first-session walkthrough for Settings, Wallpapers, the 34 keyboard and mouse controls, Hyprshot, read-only status checks and verified configuration snapshots. It launches from the desktop application menu after user-local deployment.
+Control Center is a native GTK4, read-only application with six pages: Overview, Quick Start, Desktop, Hardware, System Manager and Recovery. Quick Start provides an offline first-session walkthrough for Settings, Wallpapers, the keyboard and mouse shortcuts, Hyprshot, read-only status checks and verified configuration snapshots. It launches from the desktop application menu after user-local deployment.
 
 - The layout adapts between one and two status-card columns.
 - `Ctrl+1` through `Ctrl+6` navigate the pages; `Ctrl+R` refreshes status.
@@ -87,7 +87,7 @@ See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md
 
 **Ouroboros 1.0.0 owner acceptance is complete.** The owner confirmed the full application suite, physical graphics/video hardware, hardware revalidation and reboot, Settings/customization features, bounded configuration backup/restore, and the wallpaper rotation/accent behavior. The acceptance scope and limitations are recorded in the [1.0.0 release record](docs/releases/1.0.0.md) and [milestones](docs/milestones.md).
 
-The latest exact-head installer-complete Physical CI run [#752](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/47041120352) passed. This automated result is separate from the owner-operated live desktop and hardware confirmations.
+The latest exact-head Main Physical CI run [#761](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/47041913956) passed. This automated result is separate from the owner-operated live desktop and hardware confirmations.
 
 - [Supported Installation](docs/installation.md)
 - [First-session guide](docs/first-session-guide.md)
