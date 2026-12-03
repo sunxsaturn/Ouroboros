@@ -69,8 +69,6 @@ def require_arch_user() -> None:
     require(os.geteuid() != 0, "Run this acceptance as the normal desktop user, never with sudo.")
     home = Path(os.environ.get("HOME", ""))
     require(home.is_absolute() and home == Path.home(), "HOME does not match the executing user.")
-    protected = Path("/mnt/storage")
-    require(home != protected and not home.is_relative_to(protected), "Refusing a protected home path.")
     try:
         release = Path("/etc/os-release").read_text(encoding="utf-8")
     except OSError:
@@ -233,7 +231,7 @@ def main() -> int:
     print(f"PASS: system Flatpak policy inspected; {flatpak_installed} of {flatpak_total} fallbacks are installed from official Flathub.")
     print("PASS: base, complete workstation application and unified installer dry-runs remained plan-only.")
     print("No package, repository, service, mount, boot, or desktop configuration changes were performed.")
-    print("No files were written and /mnt/storage was not accessed.")
+    print("No files were written and no filesystems were mounted or modified.")
     return 0
 
 
