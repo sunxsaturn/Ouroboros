@@ -488,7 +488,7 @@ def load_preferences(
     fonts: Iterable[str] | None = None,
     nerd_font: str | None = None,
 ) -> dict[str, object]:
-    """Load schema 7 preferences and migrate earlier layouts safely."""
+    """Load schema 8 preferences and migrate earlier layouts safely."""
     current_home = _home_path(home)
     config_path, _style, state_path = _paths(current_home)
     raw = _read_regular(state_path)
@@ -499,11 +499,11 @@ def load_preferences(
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise WaybarSettingsError("Saved Waybar preferences are invalid; no settings were changed.") from exc
-    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3, 4, 5, 6, 7}:
+    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3, 4, 5, 6, 7, 8}:
         raise WaybarSettingsError("Saved Waybar preferences use an unsupported schema.")
     schema = value["schema"]
     payload = {key: item for key, item in value.items() if key != "schema"}
-    if schema == 7:
+    if schema == 8:
         return normalize_preferences(payload, fonts, nerd_font)
 
     migrated = default_preferences()
@@ -1059,7 +1059,7 @@ def apply_surface_style(
     else:
         light_style_bytes = style_bytes
         dark_style_bytes = style_bytes
-    state = {"schema": 7, **preferences}
+    state = {"schema": 8, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups = _publish(
         {
