@@ -205,7 +205,7 @@ python "$ROOT/scripts/install/deploy-settings.py"
 echo
 echo "Ouroboros installation completed."
 echo "Settings, keybindings, all applications, Wallpapers, Power Menu, Control Center, audio/network integrations and SDDM customization are included in this install."
-echo "Choose your personal wallpaper folder in Wallpapers; no disk or folder is guessed by the installer."
+echo "On first Hyprland login, an existing Wallpapers Sun folder on the SSD is selected automatically when found; otherwise choose a local folder in Wallpapers."
 echo "All eligible data filesystems detected during installation have been configured for persistent mounting; unavailable or unsupported volumes are skipped."
 echo "Reboot when convenient to start the configured graphical session."
 echo "No reboot was initiated."
