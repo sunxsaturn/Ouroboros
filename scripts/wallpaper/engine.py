@@ -465,6 +465,46 @@ def rotate(direction="next",home=None,now=None,runner=None):
         except WallpaperError as exc: errors.append(f"{candidate.name}: {exc}")
     raise WallpaperError("No image could be applied. "+" | ".join(errors[:3]))
 
+def default_wallpaper_directories(home=None):
+    """Known personal wallpaper locations, including the stable SSD label mount."""
+    root = _home(home)
+    return [
+        Path("/mnt/SSD SATA/Wallpapers Sun"),
+        Path("/mnt/SSD-SATA/Wallpapers Sun"),
+        root / "Pictures" / "Wallpapers Sun",
+        root / "Pictures" / "Wallpapers",
+    ]
+
+
+def initialize_default_library(home=None, directories=None):
+    """Select and activate a known local wallpaper library only on first run.
+
+    Existing preferences, including an intentional empty/paused selection, are
+    never changed. The first-run defaults are a 15-minute random rotation.
+    """
+    if _read(preferences_path(home)) is not None:
+        return False
+    for candidate in (directories if directories is not None else default_wallpaper_directories(home)):
+        try:
+            folder = validate_folder(candidate)
+            images = scan_folder(folder)
+        except WallpaperError:
+            continue
+        if not images:
+            continue
+        prefs = defaults()
+        prefs["folder"] = str(folder)
+        prefs["interval_seconds"] = 900
+        prefs["order"] = "random"
+        save_preferences(prefs, home)
+        # set_rotation_active applies the first image, starts awww, and enables
+        # the user timer. On failure, the selected folder remains saved so the
+        # user can retry from Wallpapers rather than losing the discovery.
+        set_rotation_active(True, home)
+        return True
+    return False
+
+
 def set_rotation_active(active,home=None):
     prefs=load_preferences(home)
     if active:
@@ -507,10 +547,13 @@ def tick(home=None,now=None,runner=None):
 def main():
     parser=argparse.ArgumentParser(description="Local wallpaper rotation")
     group=parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--tick",action="store_true"); group.add_argument("--next",action="store_true"); group.add_argument("--previous",action="store_true"); group.add_argument("--restore",action="store_true"); group.add_argument("--sync-sddm",action="store_true")
+    group.add_argument("--tick",action="store_true"); group.add_argument("--next",action="store_true"); group.add_argument("--previous",action="store_true"); group.add_argument("--restore",action="store_true"); group.add_argument("--sync-sddm",action="store_true"); group.add_argument("--initialize",action="store_true")
     args=parser.parse_args()
     try:
-        if args.sync_sddm:
+        if args.initialize:
+            initialized = initialize_default_library()
+            print("Default wallpaper library selected and 15-minute rotation enabled." if initialized else "No new default wallpaper library was selected; existing preferences were preserved or no known folder was available.")
+        elif args.sync_sddm:
             prefs=load_preferences()
             if not prefs["folder"] or not prefs["current"]:
                 raise WallpaperError("No saved wallpaper is available to sync to SDDM.")
