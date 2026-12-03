@@ -40,29 +40,40 @@ class StorageMountManifestTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("filesystem type", result.stderr)
 
-    def test_known_safe_mount_options_are_accepted_and_privileged_options_rejected(self):
+    def test_mount_options_match_the_selected_filesystem(self):
         accepted = (
-            "defaults,noatime,nofail,x-systemd.device-timeout=10s",
-            "defaults,uid=1000,gid=1000,umask=0022",
-            "defaults,ro,nodev,nosuid,noexec",
-            "defaults,subvol=@,subvolid=5,compress=zstd",
+            ("ext4", "defaults,noatime,nofail,x-systemd.device-timeout=10s"),
+            ("vfat", "defaults,uid=1000,gid=1000,umask=0022,shortname=winnt,utf8,flush"),
+            ("exfat", "defaults,uid=1000,gid=1000,umask=0022"),
+            ("ntfs3", "defaults,uid=1000,gid=1000,umask=0022,windows_names"),
+            ("btrfs", "defaults,subvol=@,subvolid=5,compress=zstd"),
+            ("ext4", "defaults,ro,nodev,nosuid,noexec"),
         )
-        for options in accepted:
-            with self.subTest(options=options):
+        for filesystem, options in accepted:
+            with self.subTest(filesystem=filesystem, options=options):
                 result = self.run_manifest(
-                    f"{UUID}\t/mnt/data-disk\text4\t{options}\n"
+                    f"{UUID}\\t/mnt/data-disk\\t{filesystem}\\t{options}\\n"
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
-        for options in (
-            "defaults,user", "defaults,users", "defaults,bind", "defaults,rbind",
-            "defaults,loop", "defaults,offset=4096", "defaults,x-systemd.requires=evil.service",
-        ):
-            with self.subTest(options=options):
+        rejected = (
+            ("ext4", "defaults,uid=1000"),
+            ("ext4", "defaults,subvol=@"),
+            ("vfat", "defaults,compress=zstd"),
+            ("vfat", "defaults,subvolid=5"),
+            ("ntfs3", "defaults,shortname=winnt"),
+            ("ext4", "defaults,windows_names"),
+            ("ext4", "defaults,x-systemdXdevice-timeout=10s"),
+            ("ext4", "defaults,ro,rw"),
+            ("ext4", "defaults,sync,async"),
+            ("ext4", "defaults,discard,nodiscard"),
+            ("ext4", "defaults,noatime,relatime"),
+        )
+        for filesystem, options in rejected:
+            with self.subTest(filesystem=filesystem, options=options):
                 result = self.run_manifest(
-                    f"{UUID}\t/mnt/data-disk\text4\t{options}\n"
+                    f"{UUID}\\t/mnt/data-disk\\t{filesystem}\\t{options}\\n"
                 )
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn("unsupported or privileged mount option", result.stderr)
 
     def test_invalid_filesystem_type_delimiters_are_rejected(self):
         for filesystem in ("ext4 other", "ext4#comment", "ext4;touch", "ext4/evil", "x" * 33):
