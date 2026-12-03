@@ -1837,7 +1837,7 @@ class SettingsApplication:
         Gtk = self.Gtk
         page = self._page_shell(
             "Login Screen",
-            "Customize the SDDM greeter using installed themes. Each selection is saved immediately through the narrowly scoped administrator helper and takes effect at the next greeter start.",
+            "Customize the SDDM greeter using installed themes. Preview is safe; activate a selected theme explicitly. Font and cursor changes are saved immediately through the restricted administrator helper.",
         )
 
         theme_card = self._card(
@@ -1855,6 +1855,9 @@ class SettingsApplication:
         self.sddm_preview_button = self._button("Preview theme", self.preview_sddm_theme)
         self.sddm_preview_button.set_sensitive(bool(theme_names))
         theme_actions.append(self.sddm_preview_button)
+        self.sddm_activate_button = self._button("Activate selected theme", self.apply_sddm_settings)
+        self.sddm_activate_button.set_sensitive(bool(theme_names))
+        theme_actions.append(self.sddm_activate_button)
         theme_card.append(theme_actions)
         page.append(theme_card)
 
@@ -1911,7 +1914,7 @@ class SettingsApplication:
         page.append(actions)
 
         self.sddm_status = self._label(
-            "Preview is non-privileged. Each saved change and Restore request administrator authorization; the active login session is never restarted.",
+            "Preview is non-privileged. Activate the selected theme explicitly; font and cursor changes request administrator authorization. The active login session is never restarted.",
             css_class="settings-status",
         )
         page.append(self.sddm_status)
@@ -1919,7 +1922,8 @@ class SettingsApplication:
             "notify::selected", self._on_sddm_theme_selected
         )
         self.refresh_sddm()
-        self._connect_live_control(self.sddm_theme_dropdown, "notify::selected", self.apply_sddm_settings)
+        # Changing the theme dropdown only changes the preview selection.
+        # SDDM activation is privileged and must be an explicit user action.
         self._connect_live_control(self.sddm_font_dropdown, "notify::selected", self.apply_sddm_settings)
         self._connect_live_control(self.sddm_cursor_dropdown, "notify::selected", self.apply_sddm_settings)
         self._connect_live_control(self.sddm_cursor_size, "value-changed", self.apply_sddm_settings)
