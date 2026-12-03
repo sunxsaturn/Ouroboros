@@ -213,7 +213,7 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertIn('pacman-conf --repo-list', script)
         self.assertIn('unapproved Pacman repository is enabled', script)
         self.assertIn('pacman -Qm', script)
-        self.assertLess(script.index('non-approved Pacman repository is enabled'),
+        self.assertLess(script.index('unapproved Pacman repository is enabled'),
                         script.index('pacman -Syu --needed'))
 
     def test_unified_installer_dry_run_does_not_invoke_sudo(self):
