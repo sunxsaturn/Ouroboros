@@ -1,6 +1,7 @@
 """Safe user-facing SDDM discovery, preview and narrowly scoped apply client."""
 from __future__ import annotations
 
+import argparse
 import configparser
 from dataclasses import dataclass
 import json
@@ -9,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 
 
 THEME_ROOT = Path("/usr/share/sddm/themes")
@@ -277,3 +279,52 @@ def apply_settings(settings: dict[str, object]) -> str:
 
 def restore_defaults() -> str:
     return _run_privileged("restore")
+
+def set_current_wallpaper() -> str:
+    """Select Ouroboros Glass and snapshot the currently active wallpaper for the boot greeter."""
+    scripts_root = Path(__file__).resolve().parents[1]
+    if str(scripts_root) not in sys.path:
+        sys.path.insert(0, str(scripts_root))
+    try:
+        from wallpaper import engine
+    except ImportError as exc:
+        raise SDDMSettingsError("The bundled Wallpaper engine is unavailable.") from exc
+    preferences = engine.load_preferences()
+    current = preferences.get("current")
+    if not isinstance(current, str) or not current:
+        raise SDDMSettingsError("No active desktop wallpaper is selected.")
+    image = Path(current)
+    if image.is_symlink() or not image.is_absolute() or not image.is_file():
+        raise SDDMSettingsError("The current desktop wallpaper is missing or unsafe.")
+    theme = next((item for item in list_themes() if item.name == "ouroboros-glass"), None)
+    if theme is None or not theme.supports_background:
+        raise SDDMSettingsError("Ouroboros Glass is not installed or does not declare a background setting.")
+    return apply_settings({
+        "theme": theme.name,
+        "font": "",
+        "cursor_theme": "",
+        "cursor_size": 24,
+        "background": str(image),
+    })
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Ouroboros SDDM Settings helper")
+    parser.add_argument(
+        "--use-current-wallpaper",
+        action="store_true",
+        help="authorize and snapshot the current desktop wallpaper for Ouroboros Glass",
+    )
+    args = parser.parse_args(argv)
+    if not args.use_current_wallpaper:
+        parser.error("choose --use-current-wallpaper")
+    try:
+        print(set_current_wallpaper())
+    except (SDDMSettingsError, OSError, ValueError) as exc:
+        print(f"SDDM wallpaper setup failed: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
