@@ -15,8 +15,8 @@ POLICY_SOURCE="$ROOT/polkit/org.ouroboros.sddm.policy"
 THEME_SOURCE="$ROOT/config/sddm/ouroboros-glass"
 THEME_TARGET="/usr/share/sddm/themes/ouroboros-glass"
 SNAPSHOT_DIR="/var/lib/sddm/ouroboros"
-HELPER_TARGET=""$HELPER_TARGET""
-POLICY_TARGET=""$POLICY_TARGET""
+HELPER_TARGET="/usr/libexec/ouroboros-sddm-settings"
+POLICY_TARGET="/usr/share/polkit-1/actions/org.ouroboros.sddm.policy"
 for source in "$HELPER_SOURCE" "$POLICY_SOURCE" \
   "$THEME_SOURCE" "$THEME_SOURCE/metadata.desktop" \
   "$THEME_SOURCE/theme.conf" "$THEME_SOURCE/Main.qml" \
@@ -118,8 +118,8 @@ for name in metadata.desktop theme.conf Main.qml arrow-down.svg .ouroboros-manag
 done
 chown root:root "$THEME_TARGET"
 chmod 0755 "$THEME_TARGET"
-install -D -o root -g root -m 0755 "$HELPER_SOURCE" /usr/libexec/ouroboros-sddm-settings
-install -D -o root -g root -m 0644 "$POLICY_SOURCE" /usr/share/polkit-1/actions/org.ouroboros.sddm.policy
+install -D -o root -g root -m 0755 "$HELPER_SOURCE" "$HELPER_TARGET"
+install -D -o root -g root -m 0644 "$POLICY_SOURCE" "$POLICY_TARGET"
 # Give only the invoking desktop user write access to the root-owned snapshot
 # directory. SDDM can read snapshots via the directory's 0755 permissions.
 setfacl -m "u:${desktop_uid}:--x" /var/lib/sddm
