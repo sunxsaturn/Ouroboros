@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import subprocess
 import tempfile
 import unittest
@@ -18,8 +19,11 @@ class KeybindingSettingsTests(unittest.TestCase):
         self.config = self.home / ".config/hypr/hyprland.lua"
         self.config.parent.mkdir(parents=True)
         self.config.write_text(SOURCE, encoding="utf-8")
+        self.environment = patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.home / ".config")})
+        self.environment.start()
 
     def tearDown(self):
+        self.environment.stop()
         self.temporary.cleanup()
 
     def test_loads_all_34_default_shortcuts_from_tracked_profile(self):
@@ -61,6 +65,32 @@ class KeybindingSettingsTests(unittest.TestCase):
         self.config.write_text(unsupported, encoding="utf-8")
         with self.assertRaises(keybindings.KeybindingError):
             keybindings.load_keybindings(home=self.home)
+
+    def test_refuses_to_overwrite_custom_executable_code_in_legacy_section(self):
+        custom = SOURCE.replace(
+            'hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))',
+            'hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))\n'
+            'hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("personal-script"))',
+        )
+        self.config.write_text(custom, encoding="utf-8")
+        with self.assertRaisesRegex(keybindings.KeybindingError, "Custom executable code"):
+            keybindings.apply_binding(
+                "terminal", "SUPER + CTRL + T", home=self.home,
+                runner=lambda argv, **kwargs: subprocess.CompletedProcess(argv, 0, "", ""),
+            )
+        self.assertIn('hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("personal-script"))',
+                      self.config.read_text(encoding="utf-8"))
+
+    def test_migration_preserves_existing_comments_outside_managed_block(self):
+        with patch.object(keybindings.shutil, "which", return_value="/usr/bin/hyprctl"):
+            keybindings.apply_binding(
+                "terminal", "SUPER + CTRL + T", home=self.home,
+                runner=lambda argv, **kwargs: subprocess.CompletedProcess(argv, 0, "", ""),
+            )
+        updated = self.config.read_text(encoding="utf-8")
+        self.assertIn("-- Hyprshot screenshots:", updated)
+        self.assertIn(keybindings.START_MARKER, updated)
+        self.assertIn(keybindings.END_MARKER, updated)
 
     def test_rejects_invalid_and_duplicate_shortcuts(self):
         items = keybindings.load_keybindings(ROOT)
