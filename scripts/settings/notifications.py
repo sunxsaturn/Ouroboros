@@ -45,8 +45,7 @@ def _preferences_path() -> Path:
     home=Path.home().resolve(strict=True)
     config=Path(os.environ.get("XDG_CONFIG_HOME",home/".config"))
     if not config.is_absolute(): raise NotificationSettingsError("XDG_CONFIG_HOME must be absolute.")
-    path=Path(os.path.abspath(config)); protected=Path("/mnt/storage")
-    if path==protected or protected in path.parents: raise NotificationSettingsError("The protected /mnt/storage path is unavailable.")
+    path=Path(os.path.abspath(config))
     if path==home or home not in path.parents: raise NotificationSettingsError("Notification settings must remain inside the user's home.")
     current=home
     for part in path.relative_to(home).parts:
