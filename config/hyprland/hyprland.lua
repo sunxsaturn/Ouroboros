@@ -73,8 +73,6 @@ hl.bind(mainMod .. " + SHIFT + Print", hl.dsp.exec_cmd("hyprshot -m region"))
 
 -- Window controls and focus navigation.
 hl.bind(mainMod .. " + Q", hl.dsp.window.close())
--- Wallpaper-accented graphical session and power menu.
-hl.bind(mainMod .. " + SHIFT + X", hl.dsp.exec_cmd("python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/wlogout/launch.py"))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 
 -- Fn-row media keys are delivered as standard XF86 keysyms by keyboard firmware.

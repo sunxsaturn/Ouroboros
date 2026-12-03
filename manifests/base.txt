@@ -31,7 +31,6 @@ thunar
 vulkan-radeon
 vulkan-tools
 waybar
-wlogout
 wireplumber
 xorg-xwayland
 xdg-desktop-portal
