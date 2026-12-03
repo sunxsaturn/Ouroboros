@@ -457,15 +457,15 @@ class HyprlandStudioTests(unittest.TestCase):
         responses.append(json.dumps(inventory))
         with patch.object(hyprland, "_hyprctl", side_effect=responses):
             hyprland.reload_and_verify(prefs)
+        parsed_inventory = hyprland.parse_monitor_inventory(json.dumps(inventory))
         mismatched_inventory = [{
-            **inventory[0], "width": 1920, "height": 1080,
-            "refreshRate": 60.0, "scale": 1.0,
-            "availableModes": ["1920x1080@60.00Hz"],
+            **parsed_inventory[0], "width": 1920, "height": 1080,
+            "refresh_rate": 60.0, "scale": 1.0,
         }]
         with patch.object(hyprland, "get_connected_monitors", return_value=mismatched_inventory):
             with self.assertRaisesRegex(hyprland.HyprlandSettingsError, "1920x1080"):
                 hyprland.wait_for_monitor_profiles(prefs["monitors"], timeout_seconds=0.0)
-        disabled_inventory = [{**inventory[0], "enabled": False}]
+        disabled_inventory = [{**parsed_inventory[0], "enabled": False}]
         with patch.object(hyprland, "get_connected_monitors", return_value=disabled_inventory):
             with self.assertRaisesRegex(hyprland.HyprlandSettingsError, "still disabled"):
                 hyprland.wait_for_monitor_profiles(prefs["monitors"], timeout_seconds=0.0)
