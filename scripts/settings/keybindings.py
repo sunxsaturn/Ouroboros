@@ -99,7 +99,13 @@ def _config_path(root: Path | None, home: Path | None) -> Path:
         raise KeybindingError("The protected /mnt/storage path cannot be used.")
     if absolute == current_home or current_home not in absolute.parents:
         raise KeybindingError("Hyprland configuration must remain inside the user's home.")
-    return absolute / "hypr" / "hyprland.lua"
+    path = absolute / "hypr" / "hyprland.lua"
+    current = current_home
+    for component in (*absolute.relative_to(current_home).parts, "hypr", "hyprland.lua"):
+        current = current / component
+        if current.is_symlink():
+            raise KeybindingError("Hyprland configuration paths cannot contain symlinks.")
+    return path
 
 
 def _read_source(path: Path) -> str:
