@@ -75,10 +75,11 @@ class AppearanceControllerTests(unittest.TestCase):
         appearance.set_mode("light", runner=self.runner, root=ROOT)
         calls_before = len(self.runner_calls)
         result = appearance.ensure_default_mode(runner=self.runner, root=ROOT)
+        calls_after = len(self.runner_calls)
         self.assertFalse(result["changed"])
         self.assertEqual(result["mode"], "light")
+        self.assertEqual(calls_after, calls_before)
         self.assertEqual(appearance.get_mode(runner=self.runner), "light")
-        self.assertEqual(len(self.runner_calls), calls_before)
 
     def test_set_dark_sets_gsettings_and_portal_value(self):
         result = appearance.set_mode("dark", runner=self.runner, root=ROOT)
