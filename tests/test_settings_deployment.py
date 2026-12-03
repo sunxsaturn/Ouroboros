@@ -313,6 +313,8 @@ class SettingsDeploymentTests(unittest.TestCase):
         self.assertIn("--indicator", rendered["custom/updates"]["exec"])
         self.assertIn("scripts/power_menu/app.py", rendered["custom/power-menu"]["on-click"])
         self.assertEqual(rendered["custom/power-menu"]["format"], "⏻")
+        self.assertEqual(rendered["custom/power-menu"]["interval"], "once")
+        self.assertIn("printf", rendered["custom/power-menu"]["exec"])
         self.assertIn("--page updates", rendered["custom/updates"]["on-click"])
         self.assertEqual(rendered["clock"]["format"], "{:%a %d %b  %H:%M}")
         self.assertEqual(rendered["network"]["format-wifi"], "⌁")
