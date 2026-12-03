@@ -145,10 +145,10 @@ class AutomaticDataMountTests(unittest.TestCase):
             {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Storage",
              "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"}
         ]}
-        fstab = "UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee /mnt/storage ext4 defaults,nofail 0 2\n"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "mnt"
             root.mkdir()
+            fstab = f"UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee {root / 'storage'} ext4 defaults,nofail 0 2\\n"
             os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
             try:
                 plans = MODULE.build_plan(MODULE.discover_volumes(inventory), fstab, root)
