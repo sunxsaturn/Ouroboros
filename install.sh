@@ -177,7 +177,14 @@ printf '%s\n' \
     " 11. Install wallpaper restoration/rotation services, wallpaper accent synchronization and Zsh." \
     "" \
     "It will NOT partition, format or repair disks. System/boot/swap, unformatted, locked-encrypted and unsupported volumes are left untouched."
-read -r -p "Continue? [y/N] " answer
+if [[ ! -r /dev/tty ]]; then
+    echo "Refusing: interactive installation requires a terminal. Run the installer from a terminal session." >&2
+    exit 3
+fi
+if ! IFS= read -r -p "Continue? [y/N] " answer </dev/tty; then
+    echo "Refusing: could not read installation confirmation from the terminal." >&2
+    exit 3
+fi
 case "$answer" in
     y|Y|yes|YES) ;;
     *) echo "Installation cancelled."; exit 0 ;;
