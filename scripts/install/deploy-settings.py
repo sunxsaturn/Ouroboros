@@ -745,17 +745,17 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     power_menu_app = current / "scripts/power_menu/app.py"
     power_menu_entry = _safe_path(home / Path(".local/share/applications/org.archhyprland.PowerMenu.desktop"), home)
     power_menu_desktop = (
-        "[Desktop Entry]\\n"
-        "Version=1.0\\n"
-        "Type=Application\\n"
-        "Name=Power Menu\\n"
-        "Comment=Lock, log out, suspend, reboot or shut down\\n"
-        f"Exec={_desktop_quote(sys.executable)} {_desktop_quote(str(power_menu_app))}\\n"
-        "Terminal=false\\n"
-        "StartupNotify=true\\n"
-        "Categories=System;Settings;\\n"
-        "Icon=system-shutdown\\n"
-        "StartupWMClass=org.archhyprland.PowerMenu\\n"
+        "[Desktop Entry]\n"
+        "Version=1.0\n"
+        "Type=Application\n"
+        "Name=Power Menu\n"
+        "Comment=Lock, log out, suspend, reboot or shut down\n"
+        f"Exec={_desktop_quote(sys.executable)} {_desktop_quote(str(power_menu_app))}\n"
+        "Terminal=false\n"
+        "StartupNotify=true\n"
+        "Categories=System;Settings;\n"
+        "Icon=system-shutdown\n"
+        "StartupWMClass=org.archhyprland.PowerMenu\n"
     )
     backup = _atomic_write(power_menu_entry, power_menu_desktop.encode("utf-8"), home)
     if backup:
