@@ -43,6 +43,25 @@ Hold **Super** and drag a window with the **left mouse button** to move it withi
 
 Open **Settings → Keybindings** and search by key, action or category. Each shortcut has an editable field: type a combination such as `SUPER + CTRL + T` and press Enter. Ouroboros rejects duplicates and unsupported keys, saves a dated backup and reloads Hyprland; test the new shortcut in your session. A failed reload restores the previous configuration.
 
+The installed defaults are:
+
+| Shortcut | Action |
+|---|---|
+| `Super + Enter` | Open Kitty terminal |
+| `Super + D` | Open Fuzzel app launcher |
+| `Super + R` | Open Firefox |
+| `Super + Q` | Close the active window |
+| `Fn + F11` / `Fn + F10` | Volume up / down |
+| `Fn + F9` | Mute / unmute |
+| `Fn + F7` | Play / pause |
+| `Fn + F6` / `Fn + F8` | Previous / next track |
+
+Fn-row bindings use standard XF86 media keysyms. The keyboard firmware must emit those media events when the Fn combination is pressed; if they do not respond, check Fn-lock mode. `wev` can show the key event emitted by the keyboard.
+
+### Applications started with the desktop
+
+The session starts EasyEffects in hidden service mode, Discord via its official Flathub app, Steam in tray-only mode, Firefox and Spotify. Firefox and Spotify are assigned to workspace 1. Discord and Steam are assigned to workspace 2 silently and are prevented from taking initial focus.
+
 ## 6. Capture screenshots
 
 | Shortcut | Action |
