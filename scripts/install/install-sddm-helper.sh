@@ -90,6 +90,14 @@ command -v setfacl >/dev/null 2>&1 || {
   echo "Refusing: install the Arch 'acl' package before enabling wallpaper sync." >&2
   exit 6
 }
+# /var/lib/sddm is commonly 0750 sddm:sddm. Grant the invoking user
+# traversal only (no directory listing) so they can reach the dedicated
+# snapshot directory without exposing other SDDM state.
+[[ -d /var/lib/sddm && ! -L /var/lib/sddm ]] || {
+  echo "Refusing: /var/lib/sddm must be an existing, non-symlink directory." >&2
+  exit 6
+}
+setfacl -m "u:${desktop_uid}:--x" /var/lib/sddm
 install -d -o root -g root -m 0755 /var/lib/sddm/ouroboros
 setfacl -b /var/lib/sddm/ouroboros
 chmod 0755 /var/lib/sddm/ouroboros
