@@ -13,7 +13,7 @@ class M1HostAcceptanceTests(unittest.TestCase):
         self.assertTrue(host.REQUIRED_REPOSITORIES <= host.OFFICIAL_REPOSITORIES)
         completed = subprocess.CompletedProcess(
             args=["pacman-conf", "--repo-list"], returncode=0,
-            stdout="core\\nextra\\nmultilib\\n", stderr=""
+            stdout="core\nextra\nmultilib\n", stderr=""
         )
         with patch.object(host, "run_read_only", return_value=completed):
             self.assertEqual(host.read_repository_set(), {"core", "extra", "multilib"})
@@ -21,7 +21,7 @@ class M1HostAcceptanceTests(unittest.TestCase):
     def test_repository_acceptance_rejects_testing_repositories(self):
         completed = subprocess.CompletedProcess(
             args=["pacman-conf", "--repo-list"], returncode=0,
-            stdout="core\\nextra\\nmultilib\\ncore-testing\\n", stderr=""
+            stdout="core\nextra\nmultilib\ncore-testing\n", stderr=""
         )
         with patch.object(host, "run_read_only", return_value=completed):
             with self.assertRaisesRegex(host.AcceptanceError, "testing repositories must be disabled"):
