@@ -76,7 +76,7 @@ def perform_acceptance() -> dict[str, int]:
     print("PASS: base, application and unified-installer dry-runs remain plan-only.")
     print("This check does not launch applications or claim runtime compatibility.")
     print("No package, repository, service, mount, boot or desktop configuration changes were performed.")
-    print("No files were written and /mnt/storage was not accessed.")
+    print("No files were written and no filesystems were mounted or modified.")
     return {"base": base_count, **application_counts}
 
 
