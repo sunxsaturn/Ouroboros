@@ -91,6 +91,8 @@ jobs:
           bash scripts/install/enable-wol.sh --dry-run
           bash scripts/install/enable-core-services.sh --dry-run
           bash scripts/install/mount-data-disks.sh --dry-run
+          temp_config="$(mktemp -d)"
+          trap 'rm -rf "$temp_config"' EXIT
           HOME="$temp_config" XDG_CONFIG_HOME="$temp_config/.config" \
             bash scripts/install/deploy-hyprland-config.sh --dry-run
 
