@@ -12,9 +12,9 @@ import tempfile
 from pathlib import Path
 
 CONFIG = Path("/etc/pacman.conf")
-TESTING_REPO = re.compile(r"^(?:testing|core-testing|extra-testing|multilib-testing)$", re.I)
-INCLUDE = re.compile(r"^\\s*Include\\s*=\\s*(.*?)\\s*(?:#.*)?$", re.I)
-SECTION = re.compile(r"^\\s*\\[([^]]+)\\]\\s*(?:#.*)?$")
+TESTING_REPO = re.compile(r"^(?:[a-z0-9_-]+-)?testing$", re.I)
+INCLUDE = re.compile(r"^\s*Include\s*=\s*(.*?)\s*(?:#.*)?$", re.I)
+SECTION = re.compile(r"^\s*\[([^]]+)\]\s*(?:#.*)?$")
 MARKER = "# disabled by Ouroboros: testing repository"
 
 
@@ -55,7 +55,7 @@ def disable_testing_sections(path: Path) -> bool:
         if section:
             in_testing = bool(TESTING_REPO.fullmatch(section.group(1).strip()))
             if in_testing:
-                output.append(MARKER + " [" + section.group(1).strip() + "]\\n")
+                output.append(MARKER + " [" + section.group(1).strip() + "]\n")
                 changed = True
                 continue
         if in_testing:
