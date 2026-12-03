@@ -31,7 +31,7 @@ if [[ -z "$ROOT" || ! -f "$ROOT/manifests/base.txt" || ! -f "$ROOT/scripts/insta
             echo "Refusing: install git and python, and make sudo available, before bootstrapping." >&2
             exit 3
         fi
-        sudo pacman -S --needed git python
+        sudo pacman -S --needed git python </dev/tty
     fi
     if ! command -v git >/dev/null 2>&1 || ! command -v python >/dev/null 2>&1; then
         echo "Refusing: git and python are required to download and run the complete installer." >&2
@@ -189,6 +189,13 @@ case "$answer" in
     y|Y|yes|YES) ;;
     *) echo "Installation cancelled."; exit 0 ;;
 esac
+
+# curl | bash leaves stdin attached to the exhausted download pipe. From this
+# point onward, interactive children must inherit the controlling terminal.
+if ! exec </dev/tty; then
+    echo "Refusing: could not attach installer input to the controlling terminal." >&2
+    exit 3
+fi
 
 python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
 sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
