@@ -1,5 +1,6 @@
 # Official Arch repository packages for the complete fixed desktop foundation.
 # Flatpak is installed from official Arch repositories only when a selected app needs a fallback.
+acl
 amd-ucode
 alsa-utils
 awww
