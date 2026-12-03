@@ -290,7 +290,7 @@ class SystemManagerBoundaryTests(unittest.TestCase):
         cards = next(child for child in page.children if isinstance(child, FlowBox))
         self.assertEqual(len(cards.children), 6)
         values = [card.children[1].kwargs['label'] for card in cards.children]
-        self.assertEqual(values, ['Settings', 'Wallpapers', '32 searchable bindings', 'Hyprshot', 'Read-only Control Center', 'Hyprland configuration only'])
+        self.assertEqual(values, ['Settings', 'Wallpapers', 'Settings → Keybindings', 'Hyprshot', 'Read-only Control Center', 'Hyprland configuration only'])
         details = [card.children[2].kwargs['label'] for card in cards.children]
         self.assertTrue(any('15 minutes' in detail for detail in details))
         self.assertTrue(any('preview-only' in detail for detail in details))
