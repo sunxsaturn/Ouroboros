@@ -15,6 +15,7 @@ The physical runner is persistent and executes workflow code as the normal deskt
 - The runner starts only inside the graphical Hyprland session and stops with that session.
 - The runner setup downloads the official GitHub Actions runner release and verifies its published SHA-256 checksum before extraction.
 - The registration token is short-lived and held only in the setup process; it is not written to disk or printed.
+- Network requests and authentication have explicit time limits. Setup prints each stage, shows archive download progress, and reports the stage that timed out.
 - The service runs under the desktop user's systemd user manager with a private umask, no-new-privileges, no capabilities, no SUID/SGID execution, restricted namespaces, and native-only syscall architecture. Setup verifies the user session target and confirms the runner service is enabled and active before reporting success.
 
 This is a deliberate tradeoff: the physical job can inspect the real display, Waybar, PipeWire/WirePlumber and wallpaper daemon, but it is not an isolated sandbox. Keep the main branch under owner control and do not merge unreviewed workflow changes.
@@ -24,18 +25,20 @@ This is a deliberate tradeoff: the physical job can inspect the real display, Wa
 Run this from a terminal **inside the Ouroboros Hyprland session** as the normal desktop user. Do not prefix it with `sudo`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/scripts/runner/setup-arch-runner.sh | bash
+curl --fail --location --show-error --connect-timeout 10 --max-time 60 https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/scripts/runner/setup-arch-runner.sh | bash
 ```
 
 The setup:
 
 1. Checks Arch Linux, x86_64 and the live Hyprland session.
 2. Installs the official Arch `github-cli` package only if `gh` is missing.
-3. Authenticates GitHub CLI through the browser if needed and requires the `sunxsaturn` account.
+3. Authenticates GitHub CLI through the browser if needed and requires the `sunxsaturn` account. The one-time code and URL are printed; complete that browser step when prompted.
 4. Downloads the current official Linux x64 runner and verifies its release-published SHA-256 checksum.
 5. Authenticates in a temporary private GitHub CLI profile, requests an ephemeral repository registration token without printing or saving it, then deletes that temporary profile before the runner starts.
 6. Registers labels `arch-desktop,archlinux,wayland` and installs a user-level systemd service.
 7. Enables the runner only for `graphical-session.target`.
+
+GitHub API and service-manager operations have bounded waits. Browser authentication is allowed up to four minutes. The runner archive download has a visible progress bar and a fixed retry/time budget. When a stage times out, setup names the failed stage and exits instead of waiting forever.
 
 The GitHub login needs repository Administration access to register a runner. The CLI login is interactive and may ask you to authorize it in your browser.
 

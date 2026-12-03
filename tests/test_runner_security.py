@@ -37,13 +37,25 @@ class SelfHostedRunnerSecurityTests(unittest.TestCase):
         self.assertIn("WantedBy=graphical-session.target", script)
         self.assertIn("systemctl --user is-active --quiet graphical-session.target", script)
         self.assertIn("systemctl --user is-active --quiet ouroboros-github-runner.service", script)
-        self.assertIn("systemctl --user enable --now", script)
+        self.assertIn("user_systemctl enable --now", script)
         self.assertIn('GH_CONFIG_DIR="$STAGING/gh-auth"', script)
         self.assertIn('rm -rf -- "$GH_CONFIG_DIR"', script)
         self.assertIn('ldd "$STAGING/bin/Runner.Listener"', script)
         self.assertIn("stat -c '%a'", script)
         self.assertNotIn("sudo systemctl", script)
         self.assertNotIn("sudo ./run.sh", script)
+
+    def test_runner_setup_has_visible_stages_and_bounded_waits(self):
+        script = RUNNER_SETUP.read_text(encoding="utf-8")
+        self.assertIn("trap on_error ERR", script)
+        self.assertIn("CURRENT_STAGE", script)
+        self.assertIn("run_limited()", script)
+        self.assertIn('printf \'%s (timeout: %ss)\\n\' "$description" "$seconds" >&2', script)
+        self.assertIn("timeout --foreground --signal=TERM --kill-after=10", script)
+        self.assertIn("--connect-timeout 15 --max-time 180", script)
+        self.assertIn("--progress-bar", script)
+        self.assertIn("Waiting up to four minutes for browser authentication", script)
+        self.assertIn("Registering runner", script)
 
     def test_physical_runtime_acceptance_is_present_and_read_only(self):
         script = RUNTIME_ACCEPTANCE.read_text(encoding="utf-8")
