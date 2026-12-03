@@ -1122,7 +1122,7 @@ def apply_settings(
         raise WaybarSettingsError("Waybar settings could not be rendered safely.") from exc
     style_light_path = style_path.with_name("style-light.css")
     style_dark_path = style_path.with_name("style-dark.css")
-    state = {"schema": 7, **preferences}
+    state = {"schema": 8, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups = _publish(
         {
