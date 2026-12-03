@@ -118,9 +118,12 @@ def configured_pacman_repositories() -> tuple[set[str], str | None]:
     repositories = {line.strip() for line in result.stdout.splitlines() if line.strip()}
     if not repositories:
         return set(), "no Pacman repositories are configured"
-    # Additional repositories may be configured by the user. Ouroboros never
-    # selects packages from them: every native application query and install
-    # target is explicitly qualified as core/, extra/ or multilib/.
+    # Testing repositories are disabled by the base install apply phase.
+    # Ignore them during read-only preflight so the initial plan can proceed.
+    repositories = {name for name in repositories if name != "testing" and not name.endswith("-testing")}
+    unapproved = sorted(repositories - OFFICIAL_REPOSITORIES)
+    if unapproved:
+        return repositories, "unapproved Pacman repositories are enabled: " + ", ".join(unapproved)
     return repositories, None
 
 
