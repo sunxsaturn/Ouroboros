@@ -23,9 +23,12 @@ class SettingsConfigurationTests(unittest.TestCase):
             and any(isinstance(target, ast.Name) and target.id == "preview_samples"
                     for target in node.targets)
         )
-        samples = ast.literal_eval(assignment.value)
+        samples = {
+            ast.literal_eval(key): value
+            for key, value in zip(assignment.value.keys, assignment.value.values)
+        }
         self.assertEqual(set(samples), set(waybar.MODULE_KEYS))
-        self.assertEqual(samples["updates"], "↑")
+        self.assertEqual(ast.literal_eval(samples["updates"]), "↑")
 
     def test_waybar_studio_has_a_label_for_every_module(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
