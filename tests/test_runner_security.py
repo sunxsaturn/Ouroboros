@@ -4,7 +4,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PHYSICAL_WORKFLOW = ROOT / ".github" / "workflows" / "physical-ci.yml"
-RUNNER_SETUP = ROOT / "scripts" / "runner" / "setup-arch-runner.sh"
+RUNNER_SETUP = ROOT / "scripts" / "runner" / " setup-arch-runner.sh"
 RUNTIME_ACCEPTANCE = ROOT / "scripts" / "ci" / "host_runtime_acceptance.py"
 
 
@@ -44,6 +44,17 @@ class SelfHostedRunnerSecurityTests(unittest.TestCase):
         self.assertIn("stat -c '%a'", script)
         self.assertNotIn("sudo systemctl", script)
         self.assertNotIn("sudo ./run.sh", script)
+
+    def test_runner_setup_has_visible_stages_and_bounded_waits(self):
+        script = RUNNER_SETUP.read_text(encoding="utf-8")
+        self.assertIn("trap on_error ERR", script)
+        self.assertIn("CURRENT_STAGE", script)
+        self.assertIn("run_limited()", script)
+        self.assertIn("timeout --foreground --signal=TERM --kill-after=10", script)
+        self.assertIn("--connect-timeout 15 --max-time 180", script)
+        self.assertIn("--progress-bar", script)
+        self.assertIn("Waiting up to four minutes for browser authentication", script)
+        self.assertIn("Registering runner", script)
 
     def test_physical_runtime_acceptance_is_present_and_read_only(self):
         script = RUNTIME_ACCEPTANCE.read_text(encoding="utf-8")
