@@ -221,7 +221,7 @@ class HyprlandStudioTests(unittest.TestCase):
         self.assertEqual(module.read_text(encoding="utf-8"), "-- last known good\n")
         self.assertEqual(json.loads(state.read_text(encoding="utf-8")), old_state)
 
-    def test_protected_storage_and_symlink_paths_are_rejected(self):
+    def test_outside_home_and_symlink_paths_are_rejected(self):
         with patch.dict(os.environ, {"XDG_CONFIG_HOME": "/mnt/storage/forbidden"}):
             with self.assertRaises(hyprland.HyprlandSettingsError):
                 hyprland.load_preferences(home=self.home)
