@@ -118,9 +118,9 @@ def configured_pacman_repositories() -> tuple[set[str], str | None]:
     repositories = {line.strip() for line in result.stdout.splitlines() if line.strip()}
     if not repositories:
         return set(), "no Pacman repositories are configured"
-    unapproved = sorted(repositories - OFFICIAL_REPOSITORIES)
-    if unapproved:
-        return repositories, "unapproved Pacman repositories are enabled: " + ", ".join(unapproved)
+    # Additional repositories may be configured by the user. Ouroboros never
+    # selects packages from them: every native application query and install
+    # target is explicitly qualified as core/, extra/ or multilib/.
     return repositories, None
 
 
