@@ -423,10 +423,13 @@ class HyprlandStudioTests(unittest.TestCase):
             ):
                 hyprland.wait_for_monitor_profiles(profile, timeout_seconds=0.0)
 
-    def test_primary_monitor_profile_uses_description_not_displayport_port(self):
+    def test_base_monitor_profile_uses_safe_fallback_and_runtime_selection(self):
         config = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
-        self.assertIn('output   = "desc:AOC Q27G2SG4"', config)
-        self.assertNotIn('output   = "DP-2"', config)
+        self.assertIn('output   = ""', config)
+        self.assertIn('mode     = "preferred"', config)
+        self.assertIn("monitor_auto.py", config)
+        self.assertNotIn("desc:AOC Q27G2SG4", config)
+        self.assertNotIn("2560x1440@155", config)
 
     def test_saved_monitor_verification_checks_active_mode_and_scale(self):
         prefs = hyprland.default_preferences()
