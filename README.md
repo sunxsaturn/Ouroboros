@@ -85,25 +85,22 @@ See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md
 
 ## Project status and validation
 
-The milestones document is the source of truth for acceptance state and remaining gates: [project milestones](docs/milestones.md).
+**Ouroboros 1.0.0 owner acceptance is complete.** The owner confirmed the full application suite, physical graphics/video hardware, hardware revalidation and reboot, Settings/customization features, bounded configuration backup/restore, and the wallpaper rotation/accent behavior. The acceptance scope and limitations are recorded in the [1.0.0 release record](docs/releases/1.0.0.md) and [milestones](docs/milestones.md).
 
-The original hardware baseline is recorded in [Physical Workstation Acceptance — 2026-11-30](docs/qa/physical-workstation-acceptance-2026-11-30.md). The historical 2026-11-30 clean-install record covers 40 base packages and 15 application records at that point in time. The current Alpha.109.3 physical-host check in Physical CI #470 passed the updated 43-package base manifest and all 16 applications (12 official native packages and 4 Flathub applications). This is a read-only package/source result, not a second clean-install rehearsal or proof that every application launches. See the [fresh clean-install acceptance record](docs/qa/clean-install-package-acceptance-2026-11-30.md). Individual application runtime and hardware revalidation remain open. The user has confirmed Wake-on-LAN works.
+The latest exact-head installer-complete Physical CI run [#752](https://github.com/sunxsaturn/arch-hyprland-desktop/actions/runs/47041120352) passed. This automated result is separate from the owner-operated live desktop and hardware confirmations.
 
-The restricted self-hosted Arch runner has been re-registered and is online; exact-head Physical CI #470 passed on 2026-12-01. The resume helper now tolerates the UTF-8 BOM and checks the correct `gitHubUrl` field in runner metadata. Physical CI is online again; the first run found two stale/ordering-sensitive Settings tests, now corrected. The safe resume procedure is documented in [Runner Security](docs/runner-security.md) and automated by `scripts/ci/complete-physical-runner-service.sh`. Physical CI validates manifests, unit tests, application preflight, shell syntax, the update journal, Control Center deployment dry-run and installer dry-runs. A green CI result does not prove that a clean install or every application works on fresh hardware.
-
+- [Supported Installation](docs/installation.md)
 - [First-session guide](docs/first-session-guide.md)
-- [Upstream comparison and design decisions](docs/upstream-comparison.md)
-- [Architecture](docs/architecture.md)
+- [Ouroboros 1.0.0 release record](docs/releases/1.0.0.md)
+- [Project milestones and acceptance](docs/milestones.md)
 - [Quality-assurance strategy](docs/quality-assurance.md)
 - [Runner security boundary](docs/runner-security.md)
 - [Physical hardware baseline](docs/hardware-baseline.md)
 - [Clean reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md)
-- [M5/M6 interactive desktop acceptance](docs/qa/m5-m6-desktop-acceptance.md)
-- [M5 visual customization and unified application appearance](docs/m5-visual-customization.md)
-- [Fresh clean-install package acceptance](docs/qa/clean-install-package-acceptance-2026-11-30.md)
-- [Installation strategy](docs/installation-strategy.md)
-
-**Latest Beta validation (2026-12-01):** Physical CI #544 passed on the consolidated Beta head with **399 automated tests**, manifest and safety validation, shell syntax, installer/deployment dry-runs, and read-only physical-host checks. The host checks confirmed **43/43 base packages** and **16/16 applications** from approved sources (12 official native and 4 Flathub). This does not replace application runtime or hardware acceptance.
+- [M1/M1.1 application acceptance](docs/qa/m1-complete-install-acceptance.md)
+- [M2 hardware acceptance](docs/qa/m2-hardware-acceptance.md)
+- [M5/M6 desktop acceptance](docs/qa/m5-m6-desktop-acceptance.md)
+- [M3 backup and recovery scope](docs/maintenance/m3-backup-recovery.md)
 
 ## Contributing
 
