@@ -384,7 +384,7 @@ class SettingsApplication:
         self.network_connection_dropdown.connect("notify::selected", self._on_network_connection_selected)
         self.network_profile_name_entry.connect("activate", self.apply_network_profile_settings)
         self.network_ipv6_dropdown.connect("notify::selected", self.apply_network_profile_settings)
-        self.network_auto_negotiate_switch.connect("notify::active", self.apply_network_profile_settings)
+        self.network_auto_negotiate_switch.connect("notify::active", self._on_network_auto_negotiate_toggled)
         self.network_speed_dropdown.connect("notify::selected", self.apply_network_profile_settings)
         self.network_duplex_dropdown.connect("notify::selected", self.apply_network_profile_settings)
         return page
@@ -575,6 +575,29 @@ class SettingsApplication:
         finally:
             self._network_syncing = False
         return False
+
+    def _on_network_auto_negotiate_toggled(self, *_args):
+        if self._network_syncing:
+            return
+        ethernet = bool(
+            self.network_profile_settings
+            and self.network_profile_settings.get("type") == "802-3-ethernet"
+        )
+        manual = ethernet and not self.network_auto_negotiate_switch.get_active()
+        self.network_speed_dropdown.set_sensitive(manual)
+        self.network_duplex_dropdown.set_sensitive(manual)
+        current_auto = bool(
+            self.network_profile_settings
+            and self.network_profile_settings.get("auto_negotiate", "") in {"yes", "true", "1"}
+        )
+        # Switching from automatic to manual requires the user to choose a
+        # speed and duplex pair first. Do not persist a partial profile.
+        if manual and current_auto:
+            self.network_profile_status.set_text(
+                "Choose a manual link speed and duplex. The profile changes after both are selected."
+            )
+            return
+        self.apply_network_profile_settings()
 
     def apply_network_profile_settings(self, *_args):
         if self._network_syncing or self.network_busy or not self.network_profile_settings:
