@@ -5,10 +5,11 @@
 - Parse TOML defaults and manifests with Python's standard library.
 - Validate package syntax, uniqueness, fixed application-set membership and official source policy.
 - Verify the protected storage path and non-destructive defaults.
-- Run the complete standard-library unit-test suite.
-- Run `bash -n` over every project shell script.
+- Compile every tracked Python source file without writing bytecode, then run the complete standard-library unit-test suite.
+- Run `bash -n` over every tracked project shell script, including host and runner-management utilities.
 - Run Physical CI on trusted pushes and allowlisted same-repository owner-authored pull requests only.
-- Preflight the complete application set and exercise installer/deployment dry-runs without privileges or writes.
+- Preflight the complete application set and execute the top-level `install.sh --dry-run` plus component deployment/install dry-runs without privileges or writes.
+- Keep the physical-host package/source check read-only and separate from interactive Wayland-session acceptance.
 
 The self-hosted runner's restrictions and limitations are documented in [runner security](runner-security.md).
 
