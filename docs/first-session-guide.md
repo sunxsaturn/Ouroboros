@@ -41,7 +41,7 @@ Hold **Super** and drag a window with the **left mouse button** to move it withi
 
 ## 5. Learn the keyboard and mouse controls
 
-Open **Settings → Keybindings** and search by key, action or category. Each shortcut has an editable field: type a combination such as `SUPER + CTRL + T` and press Enter. Ouroboros rejects duplicates and unsupported keys, saves a dated backup, reloads Hyprland and verifies the change; a failed reload restores the previous configuration.
+Open **Settings → Keybindings** and search by key, action or category. Each shortcut has an editable field: type a combination such as `SUPER + CTRL + T` and press Enter. Ouroboros rejects duplicates and unsupported keys, saves a dated backup and reloads Hyprland; test the new shortcut in your session. A failed reload restores the previous configuration.
 
 ## 6. Capture screenshots
 
