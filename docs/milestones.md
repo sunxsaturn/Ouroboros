@@ -405,3 +405,10 @@ The clean-install example and operator runbook now point to the current M5/M6 in
 The exact-head Physical CI run **#47038635166** passed on commit `5845a3f1bbe4b586c234045ec60995f777ff9ebd` with all workflow stages successful. The owner-operated acceptance above is separate evidence and is not inferred from CI.
 
 **Release scope and limitations:** Ouroboros 1.0.0 is the completed release of the documented Arch Linux + Hyprland workstation project. Recovery remains limited to the explicitly documented configuration scope; it does not promise whole-system/package/service rollback. The wallpaper rotation target remains 15 minutes; the exact observed interval and cycle count were not recorded. No future feature work is implied by this completion record.
+
+
+### Unified 1.0 installer closure — 2026-12-03
+
+The single `install.sh` entry point is the complete clean-install orchestrator. Before asking for confirmation or applying changes, it checks all installer source assets and runs non-mutating dry-runs for base packages, all fixed applications, Hyprland, Control Center, Settings/Wallpapers, SDDM, Wake-on-LAN, core services and allowlisted mounts. The normal apply path then deploys the same components; no separate Settings, keybinding, application, wallpaper, Control Center or SDDM installation command is required.
+
+The base package manifest now explicitly includes `acl`, required for the SDDM wallpaper snapshot ACL setup. A regression test protects this dependency. A second test protects the full-bundle preflight contract, and the Power Menu desktop launcher is generated with valid desktop-entry line breaks.
