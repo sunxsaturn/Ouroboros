@@ -231,7 +231,7 @@ def default_preferences() -> dict[str, object]:
         "border_size": 2,
         "rounding": 10,
         "active_opacity": 0.95,
-        "inactive_opacity": 0.88,
+        "inactive_opacity": 0.90,
         "animation_preset": "balanced",
         "animation_speed": 8,
         "monitors": [],
