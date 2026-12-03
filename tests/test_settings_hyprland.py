@@ -447,10 +447,10 @@ class HyprlandStudioTests(unittest.TestCase):
             "decoration.inactive_opacity": {"float": 1.0},
             "input.sensitivity": {"float": 0.0},
             "input.accel_profile": {"str": "adaptive"},
-            "input.left_handed": {"bool": false},
-            "input.touchpad.natural_scroll": {"bool": false},
-            "input.touchpad.tap_to_click": {"bool": true},
-            "input.touchpad.disable_while_typing": {"bool": true},
+            "input.left_handed": {"bool": False},
+            "input.touchpad.natural_scroll": {"bool": False},
+            "input.touchpad.tap_to_click": {"bool": True},
+            "input.touchpad.disable_while_typing": {"bool": True},
         }
         responses = ["ok", "ok", *(json.dumps(value) for value in expected.values())]
         inventory = [{
