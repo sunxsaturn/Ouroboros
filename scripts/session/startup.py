@@ -94,6 +94,7 @@ def _prepare_wallpaper(
         if not isinstance(saved, dict):
             raise ValueError("preferences are not an object")
         saved_folder = str(saved.get("folder", ""))
+        recover_paused_rotation = str(saved.get("last_error", "")).startswith("Rotation paused:")
     except (UnicodeError, json.JSONDecodeError, ValueError):
         return "Saved wallpaper preferences are unreadable; the original file was preserved."
 
@@ -126,10 +127,10 @@ def _prepare_wallpaper(
                             preferences["next_change"] = 0
                             preferences["history"] = []
                         engine.save_preferences(preferences, home)
-                        if preferences["active"] and not matching:
-                            engine.set_rotation_active(True, home)
-                        elif matching:
+                        if matching:
                             engine.restore_current(home=home, attempts=20, retry_delay=0.5)
+                        if preferences["active"] or recover_paused_rotation:
+                            engine.set_rotation_active(True, home)
                         return f"Recovered the saved wallpaper library at {replacement}; rotation settings were preserved."
                     except (OSError, ValueError, engine.WallpaperError) as exc:
                         return f"Wallpaper library recovery needs attention: {exc}"
@@ -151,7 +152,7 @@ def _prepare_wallpaper(
                 engine.set_rotation_active(True, home)
                 return "The saved image was unavailable; a replacement was applied and rotation resumed."
             return "The saved wallpaper image is unavailable; the selected library remains paused."
-        if preferences["folder"] and preferences["active"]:
+        if preferences["folder"] and (preferences["active"] or recover_paused_rotation):
             engine.set_rotation_active(True, home)
             return "Resumed the saved wallpaper library and its rotation."
         return "No active wallpaper was selected; saved preferences were preserved."
