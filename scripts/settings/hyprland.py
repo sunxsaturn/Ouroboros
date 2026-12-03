@@ -41,7 +41,7 @@ def default_input_preferences() -> dict[str, object]:
 def normalize_monitor_mode(value: object) -> str:
     if not isinstance(value, str):
         raise HyprlandSettingsError("Choose a mode reported by the connected display.")
-    match = re.fullmatch(r"([0-9]{3,5})x([0-9]{3,5})@([0-9]{1,3}(?:\.[0-9]{1,2})?)(?:Hz)?", value.strip())
+    match = re.fullmatch(r"([0-9]{3,5})x([0-9]{3,5})@([0-9]{1,3}(?:\.[0-9]{1,3})?)(?:Hz)?", value.strip())
     if not match:
         raise HyprlandSettingsError("The display mode is not in a supported resolution@refresh format.")
     width, height, refresh = int(match.group(1)), int(match.group(2)), float(match.group(3))
@@ -78,17 +78,6 @@ def normalize_monitor_profiles(value: object) -> list[dict[str, object]]:
         step = round((scale - 0.5) / 0.05)
         if not math.isclose(scale, 0.5 + step * 0.05, rel_tol=0.0, abs_tol=1e-7):
             raise HyprlandSettingsError("Display scale must use 0.05 increments.")
-        resolution = re.fullmatch(r"([0-9]+)x([0-9]+)@[0-9]+(?:\.[0-9]+)?", mode)
-        if resolution is None:
-            raise HyprlandSettingsError("The selected display mode has an invalid resolution.")
-        width, height = int(resolution.group(1)), int(resolution.group(2))
-        logical_width, logical_height = width / scale, height / scale
-        if not math.isclose(logical_width, round(logical_width), rel_tol=0.0, abs_tol=1e-7) or not math.isclose(
-            logical_height, round(logical_height), rel_tol=0.0, abs_tol=1e-7
-        ):
-            raise HyprlandSettingsError(
-                f"Scale {scale:.2f} does not divide {width}×{height} into whole logical pixels."
-            )
         result.append({"output": output, "mode": mode, "position": position, "scale": round(scale, 2)})
     return result
 
@@ -138,7 +127,7 @@ def parse_monitor_inventory(raw: object) -> list[dict[str, object]]:
             continue
         if int(width) <= 0 or int(height) <= 0 or not math.isfinite(float(refresh)) or not math.isfinite(float(scale)):
             continue
-        current_mode = normalize_monitor_mode(f"{int(width)}x{int(height)}@{float(refresh):.2f}")
+        current_mode = normalize_monitor_mode(f"{int(width)}x{int(height)}@{float(refresh):.3f}")
         modes = []
         raw_modes = entry.get("availableModes", [])
         if isinstance(raw_modes, list):

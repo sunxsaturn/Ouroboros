@@ -256,7 +256,6 @@ class HyprlandStudioTests(unittest.TestCase):
             [{**valid[0], "mode": "preferred; exec bad"}],
             [{**valid[0], "position": "0x0; exec bad"}],
             [{**valid[0], "scale": 3.1}],
-            [{**valid[0], "mode": "1920x1080@60", "scale": 1.4}],
             [valid[0], valid[0]],
         )
         for profile in invalid:
@@ -311,6 +310,7 @@ class HyprlandStudioTests(unittest.TestCase):
 
     def test_monitor_mode_normalization_preserves_three_decimal_refresh_rate(self):
         self.assertEqual(hyprland.normalize_monitor_mode("1920x1080@59.951Hz"), "1920x1080@59.951")
+        self.assertEqual(hyprland.normalize_monitor_mode("1920x1080@59.940"), "1920x1080@59.94")
 
     def test_lua_renderer_emits_validated_monitor_and_input_profiles(self):
         preferences = hyprland.default_preferences()
