@@ -84,6 +84,7 @@ fi
 for required in \
     manifests/base.txt manifests/applications.toml \
     scripts/install/install-base.sh scripts/install/install_applications.py \
+    scripts/install/disable_testing_repositories.py \
     scripts/install/discover-data-disks.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh \
     scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh \
     scripts/install/deploy-control-center.py scripts/install/deploy-settings.py \
