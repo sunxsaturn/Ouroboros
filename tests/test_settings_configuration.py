@@ -14,6 +14,36 @@ from settings import app as settings_app, appearance, waybar  # noqa: E402
 
 
 class SettingsConfigurationTests(unittest.TestCase):
+    def test_keybindings_page_exposes_customizable_shortcuts(self):
+        source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        start = source.index("def _build_keybindings_page")
+        end = source.index("def _build_notifications_page", start)
+        page = source[start:end]
+        card_start = source.index("def _build_hyprland_keybindings_card")
+        card_end = source.index("def _set_hyprland_controls", card_start)
+        card = source[card_start:card_end]
+        self.assertIn("Customize the keyboard shortcuts", page)
+        self.assertIn("Edit any shortcut field and press Enter", page)
+        self.assertNotIn("read-only", page.casefold())
+        self.assertNotIn("rebinding remain disabled", page.casefold())
+        self.assertIn('shortcut.connect("activate", self.apply_keybinding_edit', card)
+        self.assertIn("keybindings.apply_binding(", source)
+
+    def test_network_page_exposes_common_and_full_networkmanager_options(self):
+        source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        start = source.index("def _build_network_page")
+        end = source.index("def refresh_network", start)
+        page = source[start:end]
+        for field in (
+            "Network name / SSID", "IPv6 method", "Ethernet speed negotiation",
+            "Manual link speed", "Duplex mode", "All NetworkManager options",
+        ):
+            with self.subTest(field=field):
+                self.assertIn(field, page)
+        network_source = (ROOT / "scripts" / "settings" / "network.py").read_text(encoding="utf-8")
+        self.assertIn("IPV6_METHODS =", network_source)
+        self.assertIn('"connection", "edit", "uuid", uuid', network_source)
+
     def test_desktop_app_names_are_short_and_unbranded(self):
         settings_deployer = (ROOT / "scripts" / "install" / "deploy-settings.py").read_text(encoding="utf-8")
         control_deployer = (ROOT / "scripts" / "install" / "deploy-control-center.py").read_text(encoding="utf-8")
