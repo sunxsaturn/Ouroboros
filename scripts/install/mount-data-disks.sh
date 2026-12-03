@@ -104,7 +104,7 @@ while IFS=$'\t' read -r uuid target fstype options || [[ -n "${uuid:-}" ]]; do
                       "$option" =~ ^(subvol)=[A-Za-z0-9@._+-]{1,128}$ ||
                       "$option" =~ ^subvolid=[0-9]{1,12}$ ||
                       "$option" =~ ^(compress|compress-force)=(zlib|lzo|zstd(:[0-9]{1,2})?)$ ]]; then
-                    ;;
+                    :
                 else
                     echo "Refusing unsupported or privileged mount option: $option" >&2
                     exit 4
