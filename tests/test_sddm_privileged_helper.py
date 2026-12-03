@@ -97,7 +97,7 @@ class SDDMPrivilegedHelperTests(unittest.TestCase):
             home.mkdir()
             mounted_volume.mkdir()
             image = mounted_volume / "current.png"
-            image.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + b"\\x00" * 16)
+            image.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 16)
             payload, suffix = helper._read_user_image(str(image), os.getuid())
             self.assertEqual(suffix, ".png")
             self.assertEqual(payload, image.read_bytes())
