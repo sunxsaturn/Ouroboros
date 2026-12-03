@@ -1443,7 +1443,7 @@ class SettingsApplication:
         Gtk = self.Gtk
         card = self._card(
             "Displays",
-            "Choose an active output, select a mode reported by that display, and tune refresh rate, scaling and automatic placement. Settings applies each change immediately and restores the previous profile if verification fails.",
+            "Choose a connected output, select a mode reported by that display, and tune refresh rate, scaling and automatic placement. Settings applies each change immediately and restores the previous profile if verification fails.",
         )
         top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         self.hyprland_monitor_dropdown = Gtk.DropDown.new_from_strings(["Detecting displays…"])
@@ -1532,10 +1532,10 @@ class SettingsApplication:
                 self.hyprland_monitor_mode_dropdown.set_model(self.Gtk.StringList.new(["No available modes"]))
                 for control in (self.hyprland_monitor_mode_dropdown, self.hyprland_monitor_scale, self.hyprland_monitor_position):
                     control.set_sensitive(False)
-                self.hyprland_monitor_status.set_text("No active displays were reported by Hyprland.")
+                self.hyprland_monitor_status.set_text("No connected displays were reported by Hyprland.")
                 return
             labels = [
-                f"{item['output']} — {item['width']}×{item['height']} @ {item['refresh_rate']:.2f} Hz"
+                f"{item['output']} — {item['width']}×{item['height']} @ {item['refresh_rate']:.3f} Hz"
                 for item in inventory
             ]
             self.hyprland_monitor_dropdown.set_model(self.Gtk.StringList.new(labels))

@@ -256,6 +256,7 @@ class HyprlandStudioTests(unittest.TestCase):
             [{**valid[0], "mode": "preferred; exec bad"}],
             [{**valid[0], "position": "0x0; exec bad"}],
             [{**valid[0], "scale": 3.1}],
+            [{**valid[0], "mode": "1920x1080@60", "scale": 1.4}],
             [valid[0], valid[0]],
         )
         for profile in invalid:
@@ -287,6 +288,10 @@ class HyprlandStudioTests(unittest.TestCase):
                 "name": 'DP-3";exec', "width": 1, "height": 1,
                 "refreshRate": 60.0, "scale": 1.0, "availableModes": [],
             },
+            {
+                "name": "DP-4", "width": float("nan"), "height": 1080,
+                "refreshRate": 60.0, "scale": 1.0, "availableModes": [],
+            },
         ]
         parsed = hyprland.parse_monitor_inventory(json.dumps(raw))
         self.assertEqual(len(parsed), 1)
@@ -307,6 +312,31 @@ class HyprlandStudioTests(unittest.TestCase):
         self.assertEqual(command.call_args.args[0], ["-j", "monitors", "all"])
         self.assertEqual(inventory[0]["output"], "DP-3")
         self.assertIn("1920x1080@60", inventory[0]["available_modes"])
+
+
+    def test_disabled_connected_output_uses_advertised_mode_for_configuration(self):
+        raw = [{
+            "name": "HDMI-A-1", "disabled": True,
+            "width": 0, "height": 0, "refreshRate": 0.0, "scale": 0.0,
+            "availableModes": ["1920x1080@60.000Hz", "1280x720@60.000Hz"],
+        }]
+        parsed = hyprland.parse_monitor_inventory(json.dumps(raw))
+        self.assertEqual(len(parsed), 1)
+        self.assertFalse(parsed[0]["enabled"])
+        self.assertEqual(parsed[0]["current_mode"], "1920x1080@60")
+        self.assertEqual(parsed[0]["width"], 1920)
+        self.assertEqual(parsed[0]["height"], 1080)
+        self.assertEqual(parsed[0]["scale"], 1.0)
+        self.assertEqual(parsed[0]["available_modes"], ["1920x1080@60", "1280x720@60"])
+
+    def test_active_output_with_non_finite_geometry_is_ignored(self):
+        raw = [{
+            "name": "DP-3", "disabled": False,
+            "width": float("nan"), "height": 1080,
+            "refreshRate": 60.0, "scale": 1.0,
+            "availableModes": ["1920x1080@60Hz"],
+        }]
+        self.assertEqual(hyprland.parse_monitor_inventory(raw), [])
 
     def test_monitor_mode_normalization_preserves_three_decimal_refresh_rate(self):
         self.assertEqual(hyprland.normalize_monitor_mode("1920x1080@59.951Hz"), "1920x1080@59.951")
@@ -361,7 +391,7 @@ class HyprlandStudioTests(unittest.TestCase):
         }
         responses = ["ok", "ok", *(json.dumps(value) for value in expected.values())]
         inventory = [{
-            "name": "DP-2", "width": 2560, "height": 1440,
+            "name": "DP-2", "disabled": False, "width": 2560, "height": 1440,
             "refreshRate": 155.0, "scale": 1.25, "x": 0, "y": 0,
             "availableModes": ["2560x1440@155.00Hz"],
         }]
@@ -375,6 +405,10 @@ class HyprlandStudioTests(unittest.TestCase):
         }])
         with patch.object(hyprland, "_hyprctl", side_effect=responses):
             with self.assertRaises(hyprland.HyprlandSettingsError):
+                hyprland.reload_and_verify(prefs)
+        responses[-1] = json.dumps([{**inventory[0], "disabled": True}])
+        with patch.object(hyprland, "_hyprctl", side_effect=responses):
+            with self.assertRaisesRegex(hyprland.HyprlandSettingsError, "did not enable"):
                 hyprland.reload_and_verify(prefs)
 
 
