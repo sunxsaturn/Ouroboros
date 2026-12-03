@@ -28,14 +28,11 @@ def config_files(path: Path, seen: set[Path]) -> list[Path]:
         lines = path.read_text(encoding="utf-8").splitlines()
     except (OSError, UnicodeError) as exc:
         raise RuntimeError(f"cannot read Pacman config {path}: {exc}") from exc
-    section_name = None
     for line in lines:
-        section = SECTION.match(line)
-        if section:
-            section_name = section.group(1).strip().lower()
+        if line.lstrip().startswith("#"):
             continue
-        if section_name != "options" or line.lstrip().startswith("#"):
-            continue
+        # Follow Include directives in every section. Mirrorlist files contain
+        # Server entries and are left untouched unless they define a testing section.
         match = INCLUDE.match(line)
         if match:
             pattern = match.group(1).strip().strip('"').strip("'")
