@@ -18,4 +18,4 @@ This table records the project host target and owner-reported information; it is
 
 Run `bash scripts/host/collect-baseline.sh` from the repository root. The script is read-only and does not require elevated privileges. Check the output for personally identifying details before posting it.
 
-The M2 hardware collector deliberately excludes storage inventory. Never inspect, traverse, mount, or modify the protected `/mnt/storage` path.
+The read-only baseline collector includes block-device UUIDs, filesystem types and current mountpoints. It does not change disks or mount state.

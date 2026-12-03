@@ -1,5 +1,7 @@
 # M3 — Backup, Recovery, Rollback and Diagnostics
 
+> **Storage-policy update (2026-12-03):** The former project-wide `/mnt/storage` exclusion recorded in the historical M3 test and acceptance log has been retired. Current installer behavior is documented in [storage discovery and automatic mounting](../storage-safety.md). This does not expand recovery scope: the backup tool still covers only the project-managed Hyprland configuration.
+
 **Implementation and owner acceptance state:** PASS within the documented allowlisted configuration backup/restore scope. The owner confirmed backup creation and successful restoration of a test configuration on 2026-12-03. This is not whole-system recovery.
 
 ## Design constraints

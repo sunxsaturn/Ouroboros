@@ -22,7 +22,7 @@ curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.s
 
 See the [complete installation guide](docs/installation.md) for the full stage list, first-session setup and safety boundaries.
 
-After installation, open **Wallpapers** and select the personal local image folder to use for rotation; the installer intentionally does not guess a folder or mount a data disk. The optional read-only `python scripts/ci/host_m1_complete_acceptance.py` command is for package/source acceptance evidence, not an installation step. See [M1/M1.1 acceptance](docs/qa/m1-complete-install-acceptance.md) and the [clean-reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md). The project installer does not partition or format disks, and `/mnt/storage` remains out of scope.
+After installation, open **Wallpapers** and select the local image folder to use for rotation. Eligible data filesystems attached during installation are discovered automatically and mounted persistently below `/mnt`. The optional read-only `python scripts/ci/host_m1_complete_acceptance.py` command is for package/source acceptance evidence, not an installation step. See [M1/M1.1 acceptance](docs/qa/m1-complete-install-acceptance.md) and the [clean-reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md). The installer does not partition, format or repair disks. It automatically mounts every eligible supported data filesystem detected during installation below `/mnt`, including `/mnt/storage` when a filesystem label or existing mountpoint resolves there.
 
 ## Application delivery policy
 
@@ -73,9 +73,9 @@ Hyprshot is included in every complete workstation installation. **Print Screen*
 
 ## System and storage safety
 
-The installer does not partition, format, repair or guess disks. Persistent data mounts are configured only from a machine-local UUID allowlist. The protected path `/mnt/storage` is never read, traversed, mounted or modified by project operations.
+The installer does not partition, format, repair or resize disks. It discovers eligible attached data filesystems and creates UUID-based persistent `/etc/fstab` entries with `nofail`. Root, boot, EFI, swap, unformatted, locked-encrypted and unsupported volumes are skipped. `/mnt/storage` is an ordinary permitted mountpoint. See [storage discovery and automatic mounting](docs/storage-safety.md).
 
-The Hyprland deployment target is the single Lua configuration, `config/hyprland/hyprland.lua`. The deployer uses a dry-run by default, backs up an existing regular file before replacement, rejects symlinks and refuses any destination under `/mnt/storage`.
+The Hyprland deployment target is the single Lua configuration, `config/hyprland/hyprland.lua`. The deployer uses a dry-run by default, backs up an existing regular file before replacement, and rejects symlinks.
 
 ## Backup, recovery and diagnostics
 

@@ -90,13 +90,9 @@ jobs:
           bash scripts/install/install-base.sh --dry-run
           bash scripts/install/enable-wol.sh --dry-run
           bash scripts/install/enable-core-services.sh --dry-run
+          bash scripts/install/mount-data-disks.sh --dry-run
           temp_config="$(mktemp -d)"
           trap 'rm -rf "$temp_config"' EXIT
-          printf '%s\t%s\t%s\t%s\n' \
-            '11111111-2222-4333-8444-555555555555' \
-            '/mnt/arch-hyprland-desktop-ci-test' 'ext4' 'defaults,nofail' > "$temp_config/storage-mounts.tsv"
-          OUROBOROS_STORAGE_MANIFEST="$temp_config/storage-mounts.tsv" \
-            bash scripts/install/mount-data-disks.sh --dry-run
           HOME="$temp_config" XDG_CONFIG_HOME="$temp_config/.config" \
             bash scripts/install/deploy-hyprland-config.sh --dry-run
 

@@ -14,7 +14,7 @@ The currently reported layout is a useful reference, not an instruction to trust
 
 - OS/root was reported on the NVMe drive, with root partition `/dev/nvme0n1p2`.
 - The separate Kingston SATA SSD is approximately 960 GB and is used at `/mnt/SSD SATA`, including the wallpaper library.
-- `/mnt/storage` is protected and completely out of scope. Do not inspect, traverse, mount, format, repair, back up through project tooling, or modify it.
+- `/mnt/storage` is no longer a special protected path. It may be used as a normal filesystem mountpoint when discovered by the installer.
 
 Before installing, identify the NVMe and SATA drives by their **model and capacity** in the live installation environment. Linux device names can change between boots. Do not infer that a device is the OS disk merely because it is named `/dev/nvme0n1` or `/dev/sda`.
 
@@ -22,14 +22,14 @@ Before installing, identify the NVMe and SATA drives by their **model and capaci
 
 1. Back up any personal data on the OS disk that must survive. Verify that the backup can actually be read. A clean OS installation can erase the selected OS partitions and the home directory on them.
 2. Keep the Kingston SATA data disk intact. Do not repartition, format, repair or initialize it. Disconnecting it during OS installation is an extra safety measure when practical; otherwise, positively identify it by model and capacity and leave every partition unchanged.
-3. Do not select or operate on `/mnt/storage`. It remains excluded from this project.
+3. Preserve the contents of every data disk. Do not format or repair data volumes as part of the OS reinstall. The Ouroboros installer discovers eligible supported filesystems and mounts them below `/mnt`.
 4. If the SATA volume must be mounted automatically after installation, record its filesystem UUID and type before reinstalling. When `/mnt/SSD SATA` is currently mounted, this read-only command reports only that mount's backing device identity:
 
    ```bash
    source="$(findmnt --noheadings --raw --mountpoint "/mnt/SSD SATA" --output SOURCE)" && test -n "$source" && sudo blkid -s UUID -s TYPE "$source"
    ```
 
-   Save the UUID and filesystem type somewhere outside the OS disk. This query does not read files from the volume. Create a machine-local allowlist entry only after the new system is running and the device identity is reconfirmed. The installer intentionally skips storage setup when no local allowlist exists.
+   Review filesystem UUIDs and labels with `lsblk -f`. No manual allowlist is required: the installer discovers eligible filesystems attached during installation and creates persistent UUID-based fstab entries.
 5. Ensure the official Arch installation media, network access, required login credentials and a recovery path are available before retiring the current installation.
 6. Ensure all intended project work is committed to GitHub. GitHub is the project source of truth; uncommitted files and personal application data are not protected by that statement.
 
@@ -58,7 +58,7 @@ Review the plan. Then, as a separate deliberate action:
 bash install.sh --apply
 ```
 
-The apply operation upgrades Arch and installs the fixed desktop baseline and all 16 declared application records (12 official native packages and 4 Flathub fallbacks), configures the declared services, and deploys the project-managed Hyprland configuration. It requires explicit confirmation. It does not partition or format disks, and it does not access or modify `/mnt/storage`.
+The apply operation upgrades Arch and installs the fixed desktop baseline and all 16 declared application records (12 official native packages and 4 Flathub fallbacks), configures the declared services, and deploys the project-managed Hyprland configuration. It requires explicit confirmation. It does not partition, format or repair disks. It automatically mounts eligible supported data filesystems detected during installation, including a volume assigned to `/mnt/storage`.
 
 Do not run the apply command on the old installation to simulate a fresh install. Run it only after Stage A has completed successfully.
 
@@ -106,4 +106,4 @@ Never save a registration token in the repository, acceptance report, shell hist
 
 Stage C passed on 2026-11-30: the new physical installation passed the read-only 40-package/15-application checker. Stage D application runtime acceptance remains open. The old live-host CI results remain evidence about the former installation, not the newly installed OS.
 
-M2 hardware checks must be reviewed after reinstall; the existing physical hardware evidence does not automatically prove that the newly installed system has the same services and settings. The protected `/mnt/storage` path remains excluded throughout.
+M2 hardware checks must be reviewed after reinstall; the existing physical hardware evidence does not automatically prove that the newly installed system has the same services and settings. Eligible data filesystems are mounted persistently below `/mnt`; historical path-specific exclusions have been retired.

@@ -36,7 +36,7 @@ The Physical CI workflow checks both the event type and, for pull requests, that
 
 The project targets the owner's physical Arch workstation. The base OS is installed with the official Arch ISO and the supported guided `archinstall` workflow. Physical storage selection remains a deliberate human decision. Project scripts operate only after Arch is installed.
 
-The installer does not partition, format, repair or repartition disks. It configures only explicitly allowlisted data filesystems by UUID. The protected path `/mnt/storage` is never accessed or modified. The unified installer is a convenience orchestrator, not a substitute for reviewing the plan before applying it.
+The installer does not partition, format, repair or repartition disks. It discovers all eligible attached data filesystems and configures UUID-based persistent mounts below `/mnt`; `/mnt/storage` is an ordinary allowed mountpoint. Root, boot, EFI, swap, unformatted, locked-encrypted and unsupported volumes are skipped. The unified installer is a convenience orchestrator, not a substitute for reviewing the plan before applying it.
 
 ## Desktop session
 

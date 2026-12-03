@@ -1,0 +1,197 @@
+from __future__ import annotations
+
+import importlib.util
+import os
+import sys
+from pathlib import Path
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "install" / "discover-data-disks.py"
+SPEC = importlib.util.spec_from_file_location("discover_data_disks", SCRIPT)
+assert SPEC and SPEC.loader
+MODULE = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = MODULE
+SPEC.loader.exec_module(MODULE)
+
+
+def sample_inventory():
+    return {
+        "blockdevices": [
+            {
+                "name": "/dev/nvme0n1",
+                "type": "disk",
+                "children": [
+                    {"name": "/dev/nvme0n1p1", "type": "part", "fstype": "vfat",
+                     "label": "EFI", "uuid": "A1B2-C3D4", "mountpoints": ["/boot"], "ro": "0"},
+                    {"name": "/dev/nvme0n1p2", "type": "part", "fstype": "ext4",
+                     "label": "ROOT", "uuid": "11111111-2222-4333-8444-555555555555",
+                     "mountpoints": ["/"], "ro": "0"},
+                    {"name": "/dev/nvme0n1p3", "type": "part", "fstype": "ext4",
+                     "label": "Storage", "uuid": "22222222-3333-4444-8555-666666666666",
+                     "mountpoints": [None], "ro": "0"},
+                ],
+            },
+            {
+                "name": "/dev/sdb",
+                "type": "disk",
+                "children": [
+                    {"name": "/dev/sdb1", "type": "part", "fstype": "exfat",
+                     "label": "CRUZER", "uuid": "33333333-4444-4555-8666-777777777777",
+                     "mountpoints": [None], "ro": "0"}
+                ],
+            },
+            {
+                "name": "/dev/sdc",
+                "type": "disk",
+                "children": [
+                    {"name": "/dev/sdc1", "type": "part", "fstype": "swap",
+                     "label": None, "uuid": "44444444-5555-4666-8777-888888888888",
+                     "mountpoints": [None], "ro": "0"},
+                    {"name": "/dev/sdc2", "type": "part", "fstype": "crypto_LUKS",
+                     "label": None, "uuid": "55555555-6666-4777-8888-999999999999",
+                     "mountpoints": [None], "ro": "0"},
+                ],
+            },
+        ]
+    }
+
+
+class AutomaticDataMountTests(unittest.TestCase):
+    def test_discovers_all_supported_unmounted_data_filesystems(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "mnt"
+            root.mkdir()
+            os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+            try:
+                volumes = MODULE.discover_volumes(sample_inventory())
+                plans = MODULE.build_plan(volumes, "", root, uid=1000, gid=1000)
+            finally:
+                os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+        self.assertEqual(len(plans), 2)
+        self.assertEqual({Path(plan.target).name for plan in plans}, {"Storage", "CRUZER"})
+        self.assertTrue(all(not plan.already_in_fstab for plan in plans))
+        self.assertTrue(all("nofail" in plan.options for plan in plans))
+
+    def test_mounts_storage_label_without_a_special_protection(self):
+        inventory = {"blockdevices": [
+            {"name": "/dev/sda1", "type": "part", "fstype": "ext4",
+             "label": "storage", "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+             "mountpoints": [None], "ro": "0"}
+        ]}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "mnt"
+            root.mkdir()
+            os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+            try:
+                plan = MODULE.build_plan(MODULE.discover_volumes(inventory), "", root)[0]
+            finally:
+                os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+        self.assertEqual(plan.target, str(root / "storage"))
+
+    def test_system_boot_and_swap_are_skipped_but_desktop_removable_mounts_are_persisted(self):
+        inventory = {"blockdevices": [
+            {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Root",
+             "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": ["/"], "ro": "0"},
+            {"name": "/dev/sda2", "type": "part", "fstype": "vfat", "label": "EFI",
+             "uuid": "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff", "mountpoints": ["/boot/efi"], "ro": "0"},
+            {"name": "/dev/sdb1", "type": "part", "fstype": "swap", "label": "Swap",
+             "uuid": "cccccccc-dddd-4eee-8fff-000000000000", "mountpoints": [None], "ro": "0"},
+            {"name": "/dev/sdc1", "type": "part", "fstype": "ext4", "label": "USB",
+             "uuid": "dddddddd-eeee-4fff-8000-111111111111", "mountpoints": ["/run/media/user/USB"], "ro": "0"},
+        ]}
+        volumes = MODULE.discover_volumes(inventory)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "mnt"
+            root.mkdir()
+            os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+            try:
+                plans = MODULE.build_plan(volumes, "", root)
+            finally:
+                os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+        self.assertEqual(len(plans), 1)
+        self.assertEqual(Path(plans[0].target).name, "USB")
+        self.assertFalse(plans[0].already_in_fstab)
+        self.assertEqual(plans[0].volume.mounted_at, ("/run/media/user/USB",))
+
+    def test_duplicate_filesystem_uuids_are_not_scheduled_twice(self):
+        inventory = {"blockdevices": [
+            {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "One",
+             "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"},
+            {"name": "/dev/sdb1", "type": "part", "fstype": "ext4", "label": "Two",
+             "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"},
+        ]}
+        volumes = MODULE.discover_volumes(inventory)
+        self.assertEqual(len(volumes), 1)
+
+    def test_label_collisions_receive_unique_mountpoints(self):
+        inventory = {"blockdevices": [
+            {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Data",
+             "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"},
+            {"name": "/dev/sdb1", "type": "part", "fstype": "ext4", "label": "Data",
+             "uuid": "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff", "mountpoints": [None], "ro": "0"},
+        ]}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "mnt"
+            root.mkdir()
+            os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+            try:
+                plans = MODULE.build_plan(MODULE.discover_volumes(inventory), "", root)
+            finally:
+                os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+        self.assertEqual(len({plan.target for plan in plans}), 2)
+
+    def test_existing_fstab_entry_is_reused_and_remounted(self):
+        inventory = {"blockdevices": [
+            {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Storage",
+             "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"}
+        ]}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "mnt"
+            root.mkdir()
+            fstab = f"UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee {root / 'storage'} ext4 defaults,nofail 0 2\\n"
+            os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+            try:
+                plans = MODULE.build_plan(MODULE.discover_volumes(inventory), fstab, root)
+            finally:
+                os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+        self.assertEqual(len(plans), 1)
+        self.assertTrue(plans[0].already_in_fstab)
+        self.assertEqual(plans[0].target, str(root / "storage"))
+
+    def test_read_only_data_volume_is_mounted_read_only(self):
+        inventory = {"blockdevices": [
+            {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Archive",
+             "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "1"}
+        ]}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "mnt"
+            root.mkdir()
+            os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+            try:
+                plan = MODULE.build_plan(MODULE.discover_volumes(inventory), "", root)[0]
+            finally:
+                os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+        self.assertIn("ro", plan.options.split(","))
+
+    def test_conflicting_existing_fstab_type_is_rejected(self):
+        inventory = {"blockdevices": [
+            {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Storage",
+             "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"}
+        ]}
+        fstab = "UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee /mnt/storage xfs defaults 0 0\n"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "mnt"
+            root.mkdir()
+            os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+            try:
+                with self.assertRaises(MODULE.MountPlanError):
+                    MODULE.build_plan(MODULE.discover_volumes(inventory), fstab, root)
+            finally:
+                os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+
+
+if __name__ == "__main__":
+    unittest.main()

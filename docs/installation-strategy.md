@@ -16,7 +16,7 @@ The base operating system, package baseline and user desktop configuration have 
 
 This is a physical-workstation project. VM smoke-test reports are retained only as historical context; they are not an acceptance gate or a substitute for physical validation.
 
-The reference workstation may itself be used for the clean-install rehearsal after an owner-performed OS reinstall. Follow [Clean Reinstall Rehearsal](qa/clean-reinstall-rehearsal.md) before making any partition changes. Back up required data, identify the NVMe OS target by model and capacity, preserve the separate SATA data disk, and keep `/mnt/storage` out of scope. Reinstalling the OS retires the current self-hosted runner until it is safely re-registered.
+The reference workstation may itself be used for the clean-install rehearsal after an owner-performed OS reinstall. Follow [Clean Reinstall Rehearsal](qa/clean-reinstall-rehearsal.md) before making any partition changes. Back up required data, identify the NVMe OS target by model and capacity, and preserve every data disk that must retain its contents. The unified installer will discover eligible supported filesystems and mount them below `/mnt`. Reinstalling the OS retires the current self-hosted runner until it is safely re-registered.
 
 ## Stage B — project package baseline
 
@@ -39,7 +39,7 @@ bash scripts/install/deploy-hyprland-config.sh --dry-run
 bash scripts/install/deploy-hyprland-config.sh --apply
 ```
 
-The deployment helper defaults to plan-only mode. Applying it is restricted to Arch Linux with the Hyprland package already installed. It writes only `~/.config/hypr/hyprland.lua` (or the equivalent XDG config path), creates a timestamped backup before replacing an existing regular file, uses a temporary file followed by an atomic rename, rejects symlink destinations, and refuses any destination resolving under `/mnt/storage`. It does not enable services, change boot settings, or reload the graphical session.
+The deployment helper defaults to plan-only mode. Applying it is restricted to Arch Linux with the Hyprland package already installed. It writes only `~/.config/hypr/hyprland.lua` (or the equivalent XDG config path), creates a timestamped backup before replacing an existing regular file, uses a temporary file followed by an atomic rename, rejects symlink destinations, and does not impose a special exclusion for `/mnt/storage`. It does not enable services, change boot settings, or reload the graphical session.
 
 After applying, reload from the active Hyprland session with `hyprctl reload`, or log out and back in. If needed, restore the previous config by copying the printed backup path back to `hyprland.lua`.
 

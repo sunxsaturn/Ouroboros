@@ -67,8 +67,6 @@ def _home() -> Path:
         home = Path.home().resolve(strict=True)
     except OSError as exc:
         raise DeploymentError("The user's home directory is unavailable.") from exc
-    if home == Path("/mnt/storage") or Path("/mnt/storage") in home.parents:
-        raise DeploymentError("Refusing to use the protected /mnt/storage path as home.")
     return home
 
 
@@ -157,9 +155,6 @@ def _configure_zsh(payload: bytes, home: Path) -> Path | None:
 
 def _safe_path(path: Path, home: Path) -> Path:
     absolute = Path(os.path.abspath(path))
-    protected = Path("/mnt/storage")
-    if absolute == protected or protected in absolute.parents:
-        raise DeploymentError("Refusing to access or modify the protected /mnt/storage path.")
     if absolute == home or home not in absolute.parents:
         raise DeploymentError("Refusing a settings path outside the user's home.")
     current = home
@@ -170,8 +165,6 @@ def _safe_path(path: Path, home: Path) -> Path:
         if current.exists() and not current.is_dir() and current != absolute:
             raise DeploymentError(f"A settings path component is not a directory: {current}")
     resolved = absolute.resolve(strict=False)
-    if resolved == Path("/mnt/storage") or Path("/mnt/storage") in resolved.parents:
-        raise DeploymentError("Refusing to access or modify the protected /mnt/storage path.")
     if resolved == home or home not in resolved.parents:
         raise DeploymentError("Refusing a settings path outside the user's home.")
     return absolute

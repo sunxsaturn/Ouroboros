@@ -28,7 +28,7 @@ After confirmation, the installer:
 1. Captures a private pre-change Pacman package inventory and creates a private phase journal.
 2. Upgrades Arch and installs the official-repository base manifest, including ACL utilities required by the SDDM wallpaper snapshot helper.
 3. Installs the entire fixed application manifest: 16 applications, with official Arch packages preferred and Flathub used only for the four declared fallbacks. AUR and third-party native repositories are not used.
-4. Configures Wake-on-LAN and only those data-disk mounts explicitly declared in the machine-local UUID allowlist.
+4. Configures Wake-on-LAN and discovers every eligible attached data filesystem, adding UUID-based persistent mounts to `/etc/fstab`.
 5. Enables NetworkManager, Bluetooth and SDDM for boot.
 6. Deploys the managed Hyprland Lua desktop configuration, including automatic display selection. When Hyprland starts, after the compositor enumerates each connected display's advertised modes, Ouroboros selects the highest resolution and then the highest refresh rate available at that resolution. The initial `preferred` mode is a safe fallback. A saved Hyprland Studio display profile always takes precedence; if a requested mode cannot be verified, the helper restores that display's previous mode. The same deployment includes default keyboard shortcuts, media keys, window management, workspace rules, startup applications and Power Menu binding.
 7. Installs the read-only GTK4 Control Center with its offline Quick Start guide.
@@ -44,7 +44,7 @@ The full installer does not require separate manual commands to install or deplo
 
 After installation, reboot when convenient to start the configured graphical session. The installer does not reboot automatically. On Hyprland startup, display modes are detected from the active compositor inventory rather than from a hardcoded monitor model or DisplayPort connector.
 
-Open **Wallpapers** and choose the local folder containing the images you want to use. This is the only intentionally personal wallpaper setup step: the installer does not guess a path, mount a disk, search online or download images. Choose the rotation interval and sequential/random behavior in the app.
+After installation, all eligible data filesystems detected during setup are mounted below `/mnt` and persist across boots. Open **Wallpapers** and choose the local folder containing the images you want to use; this remains a personal choice. The installer does not search online or download images. Choose the rotation interval and sequential/random behavior in the app.
 
 Open **Settings** to customize the desktop. Supported changes apply immediately. The Keybindings page can edit and validate shortcut combinations, and Hyprland Studio/Waybar Studio retain the preferences you choose. The Control Center is read-only and provides status and an offline Quick Start guide.
 
@@ -54,9 +54,10 @@ The fixed list is in `manifests/applications.toml`; every entry is installed on 
 
 ## Storage and safety boundaries
 
-- The installer does not partition, format, repair or guess disks.
-- Persistent data mounts are processed only from the explicit machine-local UUID allowlist. No disk is mounted merely because it is present.
-- The protected path `/mnt/storage` is never read, traversed, mounted, backed up, restored to or modified.
+- The installer does not partition, format, repair or resize disks.
+- All eligible supported data filesystems visible during installation are discovered and mounted below `/mnt`; UUID-based `/etc/fstab` entries make them persistent at boot.
+- Root, boot, EFI and swap volumes remain managed by Arch. Locked encrypted containers, unformatted partitions and unsupported filesystems are skipped.
+- `/mnt/storage` is an ordinary permitted mountpoint. A populated directory is never covered by a new mount.
 - Hyprland configuration deployment is performed through a dedicated snapshot-and-rollback transaction.
 - Package, Flatpak, service and mount changes are journaled but are not automatically rolled back after a failed later phase.
 - The SDDM helper writes only its narrow managed theme/settings files and never changes autologin or authentication policy.

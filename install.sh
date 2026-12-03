@@ -84,7 +84,7 @@ fi
 for required in \
     manifests/base.txt manifests/applications.toml \
     scripts/install/install-base.sh scripts/install/install_applications.py \
-    scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh \
+    scripts/install/discover-data-disks.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh \
     scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh \
     scripts/install/deploy-control-center.py scripts/install/deploy-settings.py \
     scripts/install/install-sddm-helper.sh \
@@ -153,7 +153,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
     echo "The single installer delivers the complete workstation: base packages, all declared apps, Hyprland defaults/keybindings, Settings, Power Menu, Wallpapers and rotation services, Control Center, SDDM theme/helper, audio/network/notification integrations and recovery tools."
     echo "Applications use official native Arch packages first; Flathub is used only for declared fallbacks. AUR is never used."
     echo "A private pre-change package inventory and phase journal are retained. Package, Flatpak, service and mount changes are not automatically rolled back."
-    echo "The installer never partitions or formats disks and never accesses or modifies /mnt/storage."
+    echo "The installer never partitions, formats or repairs disks. Every eligible supported data filesystem is discovered and configured for persistent mounting below /mnt."
     echo "To install, run bash install.sh without --dry-run; it will repeat preflight and ask for confirmation."
     exit 0
 fi
@@ -167,7 +167,7 @@ printf '%s\n' \
     "  2. Upgrade Arch and install the native base package manifest." \
     "  3. Install the complete workstation application set (official native packages first; Flathub fallback only)." \
     "  4. Enable persistent magic-packet Wake-on-LAN." \
-    "  5. Configure only explicitly allowlisted data disks for persistent mounting." \
+    "  5. Discover all eligible attached data filesystems and configure UUID-based persistent mounts below /mnt." \
     "  6. Enable NetworkManager, Bluetooth and SDDM at boot." \
     "  7. Deploy ~/.config/hypr/hyprland.lua through its dedicated transaction." \
     "  8. Install the read-only Control Center and Quick Start guide." \
@@ -175,7 +175,7 @@ printf '%s\n' \
     " 10. Deploy Settings, editable keybindings, Waybar/Hyprland Studio, Power Menu and Wallpapers." \
     " 11. Install wallpaper restoration/rotation services, wallpaper accent synchronization and Zsh." \
     "" \
-    "It will NOT partition or format disks, guess mounts for unknown disks, or access/modify /mnt/storage."
+    "It will NOT partition, format or repair disks. System/boot/swap, unformatted, locked-encrypted and unsupported volumes are left untouched."
 read -r -p "Continue? [y/N] " answer
 case "$answer" in
     y|Y|yes|YES) ;;
@@ -191,6 +191,6 @@ echo
 echo "Ouroboros installation completed."
 echo "Settings, keybindings, all applications, Wallpapers, Power Menu, Control Center, audio/network integrations and SDDM customization are included in this install."
 echo "Choose your personal wallpaper folder in Wallpapers; no disk or folder is guessed by the installer."
-echo "Any configured machine-local data-disk allowlist has been processed; without one, disk setup is safely skipped."
+echo "All eligible data filesystems detected during installation have been configured for persistent mounting; unavailable or unsupported volumes are skipped."
 echo "Reboot when convenient to start the configured graphical session."
 echo "No reboot was initiated."
