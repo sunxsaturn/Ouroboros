@@ -37,7 +37,7 @@ class SelfHostedRunnerSecurityTests(unittest.TestCase):
         self.assertIn("WantedBy=graphical-session.target", script)
         self.assertIn("systemctl --user is-active --quiet graphical-session.target", script)
         self.assertIn("systemctl --user is-active --quiet ouroboros-github-runner.service", script)
-        self.assertIn("systemctl --user enable --now", script)
+        self.assertIn("user_systemctl enable --now", script)
         self.assertIn('GH_CONFIG_DIR="$STAGING/gh-auth"', script)
         self.assertIn('rm -rf -- "$GH_CONFIG_DIR"', script)
         self.assertIn('ldd "$STAGING/bin/Runner.Listener"', script)
