@@ -112,8 +112,9 @@ def verify_live_session() -> dict[str, object]:
 
     wallpaper_state = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "arch-hyprland-desktop" / "wallpaper.json"
     wallpaper_report = "no wallpaper preference file is present"
+    require(not wallpaper_state.is_symlink(), "Wallpaper preference path is symlinked.")
     if wallpaper_state.exists():
-        require(not wallpaper_state.is_symlink() and wallpaper_state.is_file(),
+        require(wallpaper_state.is_file(),
                 "Wallpaper preference path is not a regular file.")
         try:
             preferences = json.loads(wallpaper_state.read_text(encoding="utf-8"))
@@ -127,8 +128,14 @@ def verify_live_session() -> dict[str, object]:
             if preferences["active"]:
                 require_active("arch-hyprland-awww.service")
                 require_active("arch-hyprland-wallpaper.timer")
-                require(bool(preferences["current"]) and Path(preferences["current"]).is_file(),
-                        "Wallpaper rotation is active but its current image is unavailable.")
+                current_image = Path(preferences["current"]) if preferences["current"] else Path("/")
+                require(
+                    bool(preferences["current"])
+                    and not current_image.is_symlink()
+                    and current_image.is_file()
+                    and current_image.parent == folder,
+                    "Wallpaper rotation is active but its current image is missing, symlinked or outside the selected folder.",
+                )
                 awww = command(["awww", "query"])
                 require(awww.returncode == 0, "The awww wallpaper daemon is not responding.")
                 wallpaper_report = f"active rotation in {folder} ({len(images)} images)"
