@@ -26,12 +26,27 @@ class KeybindingSettingsTests(unittest.TestCase):
         self.environment.stop()
         self.temporary.cleanup()
 
-    def test_loads_all_34_default_shortcuts_from_tracked_profile(self):
+    def test_loads_all_41_default_shortcuts_from_tracked_profile(self):
         items = keybindings.load_keybindings(ROOT)
-        self.assertEqual(len(items), 34)
+        self.assertEqual(len(items), 41)
+        shortcuts = {item.binding_id: item.shortcut for item in items}
+        self.assertEqual(shortcuts["terminal"], "SUPER + Return")
+        self.assertEqual(shortcuts["launcher"], "SUPER + D")
+        self.assertEqual(shortcuts["firefox"], "SUPER + R")
+        self.assertEqual(shortcuts["close-window"], "SUPER + Q")
+        self.assertEqual(shortcuts["volume-up"], "XF86AudioRaiseVolume")
+        self.assertEqual(shortcuts["volume-down"], "XF86AudioLowerVolume")
+        self.assertEqual(shortcuts["mute"], "XF86AudioMute")
+        self.assertEqual(shortcuts["play-pause"], "XF86AudioPlay")
+        self.assertEqual(shortcuts["previous-track"], "XF86AudioPrev")
+        self.assertEqual(shortcuts["next-track"], "XF86AudioNext")
         self.assertEqual(next(x for x in items if x.binding_id == "screenshot-monitor").shortcut, "Print")
         self.assertEqual(next(x for x in items if x.binding_id == "workspace-10").shortcut, "SUPER + 0")
         self.assertEqual(next(x for x in items if x.binding_id == "move-window").shortcut, "SUPER + mouse:272")
+
+    def test_media_keysyms_are_accepted_without_modifiers(self):
+        self.assertEqual(keybindings._validate_shortcut("XF86AudioPlay", "play-pause"), "XF86AudioPlay")
+        self.assertEqual(keybindings._validate_shortcut("XF86AudioRaiseVolume", "volume-up"), "XF86AudioRaiseVolume")
 
     def test_home_lookup_falls_back_to_tracked_defaults_without_writing(self):
         self.config.unlink()
@@ -44,14 +59,14 @@ class KeybindingSettingsTests(unittest.TestCase):
         source = source.replace('local terminal = "kitty"', 'local terminal = "foot"')
         self.config.write_text(source, encoding="utf-8")
         items = keybindings.load_keybindings(home=self.home)
-        self.assertEqual(items[0].shortcut, "ALT + Q")
+        self.assertEqual(items[0].shortcut, "ALT + Return")
         self.assertEqual(items[0].action, "Open terminal (foot)")
 
     def test_filters_shortcut_action_and_category(self):
         items = keybindings.load_keybindings(ROOT)
         self.assertEqual(len(keybindings.filter_keybindings(items, "shift + 0")), 1)
         self.assertIn("Switch to workspace 10", [x.action for x in keybindings.filter_keybindings(items, "workspace 10")])
-        self.assertEqual(len(keybindings.filter_keybindings(items, "APPLICATIONS")), 3)
+        self.assertEqual(len(keybindings.filter_keybindings(items, "APPLICATIONS")), 4)
 
     def test_rejects_changed_legacy_declarations_before_allowing_edits(self):
         damaged = SOURCE.replace(
@@ -68,7 +83,7 @@ class KeybindingSettingsTests(unittest.TestCase):
 
     def test_refuses_to_overwrite_custom_executable_code_in_legacy_section(self):
         custom = SOURCE.replace(
-            'hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))',
+            'hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(menu))',
             'hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))\n'
             'hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("personal-script"))',
         )
