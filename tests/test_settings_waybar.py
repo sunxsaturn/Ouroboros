@@ -553,7 +553,7 @@ class WaybarSettingsTests(unittest.TestCase):
             self.apply(self.preferences())
         self.assertTrue(target.is_file())
 
-    def test_protected_storage_config_home_is_refused(self):
+    def test_config_home_outside_user_home_is_refused(self):
         with patch.dict(os.environ, {"XDG_CONFIG_HOME": "/mnt/storage/forbidden"}), patch.object(
             waybar.os, "geteuid", return_value=1000
         ):
