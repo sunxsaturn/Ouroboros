@@ -799,7 +799,7 @@ def apply_settings(
                 _hyprctl(["reload"])
             except Exception as rollback_exc:
                 rollback_error = rollback_exc
-            message = "Hyprland settings were rejected; the previous files were restored."
+            message = f"Hyprland settings were rejected; the previous files were restored. Cause: {exc}"
             if rollback_error is not None:
                 message += f" Reload after rollback also failed: {rollback_error}"
             raise HyprlandSettingsError(message) from exc
