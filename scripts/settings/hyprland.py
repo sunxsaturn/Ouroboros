@@ -98,7 +98,7 @@ def normalize_input_preferences(value: object) -> dict[str, object]:
     if not math.isclose(sensitivity, quantized, rel_tol=0.0, abs_tol=1e-7):
         raise HyprlandSettingsError("Pointer sensitivity must use 0.05 increments.")
     result["sensitivity"] = round(quantized, 2)
-    if result["accel_profile"] not in {"adaptive", "flat"}:
+    if not isinstance(result["accel_profile"], str) or result["accel_profile"] not in {"adaptive", "flat"}:
         raise HyprlandSettingsError("Choose Adaptive or Flat pointer acceleration.")
     for key in ("left_handed", "touchpad_natural_scroll", "tap_to_click", "disable_while_typing"):
         if not isinstance(result[key], bool):

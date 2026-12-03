@@ -252,7 +252,7 @@ class HyprlandStudioTests(unittest.TestCase):
         valid = [{"output": "DP-2", "mode": "2560x1440@155", "position": "auto", "scale": 1.0}]
         self.assertEqual(hyprland.normalize_monitor_profiles(valid), valid)
         invalid = (
-            [{**valid[0], "output": 'DP-2"; os.execute("bad')}],
+            [{**valid[0], "output": 'DP-2"; os.execute("bad'}],
             [{**valid[0], "mode": "preferred; exec bad"}],
             [{**valid[0], "position": "0x0; exec bad"}],
             [{**valid[0], "scale": 3.1}],

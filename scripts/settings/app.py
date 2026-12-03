@@ -1845,12 +1845,20 @@ class SettingsApplication:
             self._update_status(f"Hyprland Studio was not applied: {exc}")
 
     def restore_hyprland_defaults(self, *_args):
+        previous = self.hyprland_preferences
         preferences = hyprland.default_preferences()
         self._set_hyprland_controls(preferences)
         self._set_hyprland_input_controls(preferences["input"])
-        self.hyprland_preferences = preferences
         self.preview_hyprland()
-        self.apply_hyprland()
+        try:
+            hyprland.apply_settings(preferences)
+            self.hyprland_preferences = preferences
+            self._update_status("Hyprland defaults restored and verified.")
+        except (hyprland.HyprlandSettingsError, OSError, ValueError) as exc:
+            self.hyprland_preferences = previous
+            self._set_hyprland_controls(previous)
+            self._set_hyprland_input_controls(previous["input"])
+            self._update_status(f"Hyprland defaults were not restored; the previous settings remain active: {exc}")
         if self.hyprland_monitor_inventory:
             self._load_selected_hyprland_monitor()
 
