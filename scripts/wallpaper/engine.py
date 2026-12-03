@@ -316,8 +316,10 @@ def _sync_sddm_background(path):
             stream.write(data); stream.flush(); os.fsync(stream.fileno())
         os.chmod(temp,0o644)
         os.replace(temp,target); temp=None
+        return True
     except (OSError,WallpaperError) as exc:
         print(f"Ouroboros: SDDM wallpaper sync skipped: {exc}",file=sys.stderr)
+        return False
     finally:
         if temp:
             try: os.unlink(temp)
@@ -510,10 +512,20 @@ def tick(home=None,now=None,runner=None):
 def main():
     parser=argparse.ArgumentParser(description="Local wallpaper rotation")
     group=parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--tick",action="store_true"); group.add_argument("--next",action="store_true"); group.add_argument("--previous",action="store_true"); group.add_argument("--restore",action="store_true")
+    group.add_argument("--tick",action="store_true"); group.add_argument("--next",action="store_true"); group.add_argument("--previous",action="store_true"); group.add_argument("--restore",action="store_true"); group.add_argument("--sync-sddm",action="store_true")
     args=parser.parse_args()
     try:
-        if args.tick: tick()
+        if args.sync_sddm:
+            prefs=load_preferences()
+            if not prefs["folder"] or not prefs["current"]:
+                raise WallpaperError("No saved wallpaper is available to sync to SDDM.")
+            folder=validate_folder(prefs["folder"]); image=Path(prefs["current"])
+            if image.is_symlink() or not image.is_file() or image.parent!=folder:
+                raise WallpaperError("The saved wallpaper is unavailable or outside its selected folder.")
+            if not _sync_sddm_background(image):
+                raise WallpaperError("SDDM wallpaper snapshot could not be updated.")
+            print(f"SDDM wallpaper snapshot updated: {image.name}")
+        elif args.tick: tick()
         elif args.restore:
             if not restore_current():
                 print("No saved local wallpaper is available to restore.")
