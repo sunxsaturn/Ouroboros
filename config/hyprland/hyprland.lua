@@ -43,8 +43,23 @@ hl.config({
         active_opacity = 1.0,
         inactive_opacity = 1.0,
         shadow = { enabled = true },
-        blur = { enabled = true, size = 3, passes = 1 },
+        blur = { enabled = true, size = 8, passes = 2 },
     },
+})
+
+-- Frosted-glass layer surfaces: Waybar and Fuzzel keep 60% opaque
+-- Obsidian surfaces while Hyprland blurs the wallpaper beneath them.
+hl.layer_rule({
+    name = "ouroboros-waybar-glass",
+    match = { namespace = "waybar" },
+    blur = true,
+    ignore_alpha = 0.1,
+})
+hl.layer_rule({
+    name = "ouroboros-fuzzel-glass",
+    match = { namespace = "fuzzel" },
+    blur = true,
+    ignore_alpha = 0.1,
 })
 
 -- Optional validated visual overrides written by Hyprland Studio in Settings.
