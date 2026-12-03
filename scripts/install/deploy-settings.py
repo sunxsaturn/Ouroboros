@@ -844,7 +844,7 @@ def main() -> int:
         data_home = _safe_path(data_home, home)
         if dry_run:
             if settings_only:
-                print("PLAN ONLY — deploy only the Settings app, its launcher and the wallpaper accent portal backend.")
+                print("PLAN ONLY — deploy the Settings app, Power Menu launcher, Waybar Power Menu module and wallpaper accent portal backend.")
                 print(f"Application bundle: {home / INSTALL_RELATIVE}")
                 print(f"Settings desktop entry: {home / DESKTOP_RELATIVE}")
                 print(f"Portal descriptor: {data_home / 'xdg-desktop-portal/portals/archhyprland.portal'}")
