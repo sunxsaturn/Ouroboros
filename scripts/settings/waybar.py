@@ -803,6 +803,11 @@ def render_style(
             "\n/* Optional Nerd Font glyphs for CPU and memory modules. */\n"
             f'#cpu, #memory {{ font-family: "{nerd_font}", "{family}", sans-serif; }}\n'
         )
+    css += (
+        "\n/* Large, readable clock; other modules retain icon-only formats. */\n"
+        "#clock { font-size: 24px; font-weight: 800; letter-spacing: 0.3px; "
+        "padding-left: 14px; padding-right: 14px; }\n"
+    )
     return css.encode("utf-8")
 
 
@@ -890,9 +895,9 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
             raise WaybarSettingsError(f"The existing Waybar {name} module configuration is invalid.")
         module = dict(module)
         if preferences["icon_style"] == "nerd":
-            module["format"] = " {usage}%" if name == "cpu" else " {}%"
+            module["format"] = "" if name == "cpu" else ""
         else:
-            module["format"] = "CPU {usage}%" if name == "cpu" else "RAM {}%"
+            module["format"] = "◉" if name == "cpu" else "▤"
         result[name] = module
     tray = result.get("tray", {})
     if not isinstance(tray, dict):
