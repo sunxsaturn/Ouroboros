@@ -216,11 +216,11 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertFalse(flatpak)
         self.assertFalse(blockers)
 
-    def test_native_preflight_tolerates_extra_repositories_but_uses_official_target(self):
+    def test_native_preflight_ignores_testing_repositories_during_read_only_plan(self):
         selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
              patch.object(install_applications, "configured_pacman_repositories",
-                          return_value=({"core", "extra", "multilib", "chaotic-aur"}, None)), \
+                          return_value=({"core", "extra", "multilib", "core-testing"}, None)), \
              patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
              patch.object(install_applications, "run_check", side_effect=[True, False]) as run:
             native, flatpak, blockers = install_applications.preflight(selected)
@@ -229,7 +229,7 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertFalse(blockers)
         self.assertEqual(run.call_args_list[0].args[0], ["pacman", "-Si", "extra/firefox"])
 
-    def test_configured_pacman_repositories_reports_extra_repositories_without_blocking(self):
+    def test_configured_pacman_repositories_rejects_third_party_repositories(self):
         result = subprocess.CompletedProcess(
             args=["pacman-conf", "--repo-list"], returncode=0,
             stdout="core\\nextra\\nmultilib\\nchaotic-aur\\n", stderr=""
@@ -238,7 +238,7 @@ class ApplicationManifestTests(unittest.TestCase):
              patch.object(install_applications, "run_output", return_value=result):
             repositories, error = install_applications.configured_pacman_repositories()
         self.assertIn("chaotic-aur", repositories)
-        self.assertIsNone(error)
+        self.assertIn("unapproved Pacman repositories", error)
 
     def test_installed_native_package_from_foreign_source_is_rejected(self):
         selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
