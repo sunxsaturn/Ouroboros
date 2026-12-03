@@ -1,4 +1,4 @@
-# Supported Installation — Ouroboros 1.0.1
+# Supported Installation — Ouroboros 1.0.2
 
 ## The complete clean-install command
 
@@ -36,7 +36,7 @@ After confirmation, the installer:
 9. Deploys the Settings application and its Appearance, Network, Waybar, Hyprland, Keybindings, Audio, Notifications, Login Screen and Updates sections.
 10. Installs the Power Menu application and launcher.
 11. Installs the Wallpapers application, wallpaper daemon/restore/rotation units, and wallpaper-derived accent portal. On first graphical login, an existing Wallpapers Sun folder on the SSD is detected and activated automatically when present; otherwise the Wallpapers app offers the local folder picker.
-12. Deploys the Waybar defaults and themes, wallpaper-linked GTK/Qt/Fuzzel/SwayNC/Hyprland accent integration, and the managed Zsh configuration.
+12. Deploys the Waybar defaults and themes, wallpaper-linked GTK/Qt/Fuzzel/SwayNC/Hyprland accent integration, the managed Zsh configuration and built-in prompt theme.
 
 The full installer does not require separate manual commands to install or deploy Settings, keybindings, applications, Power Menu, Wallpapers, wallpaper services, Control Center or the SDDM helper. These are all included in the one `install.sh` apply path.
 
@@ -44,7 +44,7 @@ The full installer does not require separate manual commands to install or deplo
 
 After installation, reboot when convenient to start the configured graphical session. The installer does not reboot automatically. On Hyprland startup, display modes are detected from the active compositor inventory rather than from a hardcoded monitor model or DisplayPort connector.
 
-After installation, all eligible data filesystems detected during setup are mounted below `/mnt` and persist across boots. On the first Hyprland login, Ouroboros applies its dark appearance profile unless a saved appearance choice already exists. It also looks for the existing `Wallpapers Sun` library at `/mnt/SSD SATA/Wallpapers Sun` or the label-derived `/mnt/SSD-SATA/Wallpapers Sun`; when found, it selects the folder, applies the first image and starts random 15-minute rotation with wallpaper-derived accents. Existing wallpaper preferences are never replaced. When no known folder is available, open **Wallpapers** and choose a local image folder. Ouroboros does not silently download or import images from the internet.
+After installation, all eligible data filesystems detected during setup are mounted below `/mnt` and persist across boots. On the first Hyprland login, a single ordered session initializer configures or restores wallpapers, synchronizes the saved appearance and wallpaper accents, applies the monitor profile, and only then starts Waybar with explicit `config.jsonc` and `style.css` paths. It waits briefly for the SSD mount before looking for `Wallpapers Sun` at `/mnt/SSD SATA/Wallpapers Sun` or `/mnt/SSD-SATA/Wallpapers Sun`; when found, it selects the folder, applies the first image and starts random 15-minute rotation. Existing wallpaper preferences are never replaced. Waybar/Fuzzel surfaces use 60% glass opacity; Hyprland windows default to 95% active and 88% inactive opacity. The account uses Zsh with the built-in two-line Git-aware prompt theme and Fastfetch. When no known folder is available, open **Wallpapers** and choose a local image folder. Ouroboros does not silently download or import images from the internet.
 
 Open **Settings** to customize the desktop. Supported changes apply immediately. The Keybindings page can edit and validate shortcut combinations, and Hyprland Studio/Waybar Studio retain the preferences you choose. The Control Center is read-only and provides status and an offline Quick Start guide.
 

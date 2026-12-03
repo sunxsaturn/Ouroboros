@@ -36,8 +36,8 @@ class HyprlandStudioTests(unittest.TestCase):
         self.assertEqual(value["gaps_out"], 20)
         self.assertEqual(value["border_size"], 2)
         self.assertEqual(value["rounding"], 10)
-        self.assertEqual(value["active_opacity"], 1.0)
-        self.assertEqual(value["inactive_opacity"], 1.0)
+        self.assertEqual(value["active_opacity"], 0.95)
+        self.assertEqual(value["inactive_opacity"], 0.88)
         self.assertEqual(value["animation_preset"], "balanced")
         self.assertEqual(value["animation_speed"], 8)
         self.assertEqual(value["monitors"], [])
@@ -443,8 +443,8 @@ class HyprlandStudioTests(unittest.TestCase):
             "general.gaps_out": {"css": "20 20 20 20"},
             "general.border_size": {"int": 2},
             "decoration.rounding": {"int": 10},
-            "decoration.active_opacity": {"float": 1.0},
-            "decoration.inactive_opacity": {"float": 1.0},
+            "decoration.active_opacity": {"float": 0.95},
+            "decoration.inactive_opacity": {"float": 0.88},
             "input.sensitivity": {"float": 0.0},
             "input.accel_profile": {"str": "adaptive"},
             "input.left_handed": {"bool": False},

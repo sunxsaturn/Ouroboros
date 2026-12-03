@@ -27,13 +27,13 @@ This installs a root-owned helper and its Polkit policy; it does not change SDDM
 
 ## 2. Choose wallpapers
 
-Open **Wallpapers**, select a local image folder and choose sequential or random rotation. The normal interval is **15 minutes**. Each manual or timed change extracts a fresh palette from the incoming image and updates supported consumers. The global Light/Dark choice stays selected.
+Open **Wallpapers**, select a local image folder and choose sequential or random rotation. The normal interval is **15 minutes**. On first login the ordered initializer waits briefly for the SSD mount, restores or selects the local library, synchronizes the wallpaper accent palette and launches Waybar only after its final stylesheet is ready. Each manual or timed change extracts a fresh palette from the incoming image and updates supported consumers. The global Light/Dark choice stays selected.
 
 The palette is tied to the active image. Apps with their own theme engines may ignore system accent settings. When an image has no eligible chromatic accent, the desktop uses an explicitly marked grayscale fallback.
 
 ## 3. Use Zsh
 
-The normal Ouroboros deployment adds or updates only the marked managed block in `~/.zshrc`, preserving your other terminal customizations and backing up the original, verifies that Zsh is allowed by `/etc/shells`, and uses `chsh` to make Zsh your default login shell. Run the deployment from a real terminal so your system can request account authentication if needed. Open a new terminal or sign out and back in to activate the new login shell. Verify with `printf '%s\\n' "$SHELL"` and `echo "$ZSH_VERSION"`. Existing Bash startup files are left untouched.
+The normal Ouroboros deployment adds or updates only the marked managed block in `~/.zshrc`, preserving your other terminal customizations and backing up the original. The built-in theme provides a two-line blue/cyan prompt, a magenta Git branch indicator, red error status and Fastfetch; it needs no external framework or network downloads. The installer installs the `shadow` package for `chsh`, verifies that Zsh is allowed by `/etc/shells`, and makes Zsh your default login shell. Run the deployment from a real terminal so your system can request account authentication if needed. Open a new terminal or sign out and back in to activate the new login shell. Verify with `printf '%s\\n' "$SHELL"` and `echo "$ZSH_VERSION"`. Existing Bash startup files are left untouched.
 
 ## 4. Move and arrange windows
 

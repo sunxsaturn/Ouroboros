@@ -40,8 +40,8 @@ hl.config({
     },
     decoration = {
         rounding = 10,
-        active_opacity = 1.0,
-        inactive_opacity = 1.0,
+        active_opacity = 0.95,
+        inactive_opacity = 0.88,
         shadow = { enabled = true },
         blur = { enabled = true, size = 8, passes = 2 },
     },
@@ -148,19 +148,8 @@ hl.window_rule({
 -- Keep it inside the session start hook so it inherits the live Wayland/D-Bus session.
 -- Start the full user desktop stack on every new Hyprland session.
 hl.on("hyprland.start", function()
-    -- Complete first-run personalization in the live user session. These
-    -- operations are idempotent and preserve saved appearance/wallpaper choices.
-    hl.exec_cmd("systemctl --user daemon-reload")
-    hl.exec_cmd("systemctl --user start arch-hyprland-accent-portal.service")
-    hl.exec_cmd("python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/appearance.py --ensure-default")
-    hl.exec_cmd("python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/engine.py --initialize")
-    -- Monitors are enumerable only after the compositor's start event.
-    hl.exec_cmd("python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/monitor_auto.py")
+    -- One ordered initializer prevents Waybar from racing the appearance
+    -- stylesheet, wallpaper mount, wallpaper palette and user services.
+    hl.exec_cmd("python3 ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py")
     hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
-    hl.exec_cmd("waybar")
-    hl.exec_cmd("easyeffects --service-mode --hide-window")
-    hl.exec_cmd("flatpak run com.discordapp.Discord")
-    hl.exec_cmd("steam -silent")
-    hl.exec_cmd("firefox")
-    hl.exec_cmd("spotify-launcher")
 end)
