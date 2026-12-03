@@ -77,6 +77,26 @@ class SettingsNavigationTests(unittest.TestCase):
         self.assertIn("network.deactivate_connection(", app)
         self.assertNotIn("password", backend.lower())
 
+    def test_network_page_exposes_profile_name_speed_ipv6_and_full_editor(self):
+        app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        backend = (ROOT / "scripts" / "settings" / "network.py").read_text(encoding="utf-8")
+        for text in ("Network name / SSID", "IPv6 method", "Ethernet speed negotiation",
+                     "Manual link speed", "Duplex mode", "All NetworkManager options"):
+            self.assertIn(text, app)
+        for text in ("802-3-ethernet.auto-negotiate", "ipv6.method",
+                     "connection.id", "connection edit", "open_connection_editor"):
+            self.assertIn(text, backend)
+
+    def test_keybindings_are_editable_and_transactionally_reloaded(self):
+        app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        backend = (ROOT / "scripts" / "settings" / "keybindings.py").read_text(encoding="utf-8")
+        self.assertIn("Gtk.Entry()", app)
+        self.assertIn("self.apply_keybinding_edit", app)
+        self.assertIn("keybindings.apply_binding(", app)
+        self.assertIn("hyprctl", backend)
+        self.assertIn("rolled back", backend)
+        self.assertIn("backup.", backend)
+
     def test_every_settings_category_has_a_real_builder_and_no_placeholder(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         for builder in (
