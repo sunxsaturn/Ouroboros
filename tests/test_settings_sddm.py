@@ -43,7 +43,7 @@ class SDDMSettingsTests(unittest.TestCase):
             for directory in (theme, backup):
                 directory.mkdir()
                 (directory / "metadata.desktop").write_text(
-                    "\\n".join((
+                    "\n".join((
                         "[SddmGreeterTheme]",
                         "Name=Ouroboros Glass",
                         "ConfigFile=theme.conf",
@@ -52,7 +52,7 @@ class SDDMSettingsTests(unittest.TestCase):
                     encoding="utf-8",
                 )
                 (directory / "theme.conf").write_text(
-                    "[General]\\nbackground=default.png\\n",
+                    "\n".join(("[General]", "background=default.png", "")),
                     encoding="utf-8",
                 )
             with patch.object(sddm, "THEME_ROOT", root):
