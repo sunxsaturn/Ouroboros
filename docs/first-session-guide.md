@@ -7,12 +7,12 @@ This guide is also available offline in **Control Center → Quick Start**.
 Open **Settings** from the application menu.
 
 - **Appearance** controls the global System, Light or Dark preference and applies selection immediately.
-- **Network** displays NetworkManager device state, Wi-Fi radio, access points and saved connection profiles. Wi-Fi radio changes take effect immediately; Connect/Disconnect operate on saved profiles. Passwords stay in NetworkManager.
-- **Waybar** configures panel modules, layout, typography and neutral surface style. Choose Capsule, Minimal, Flat, Translucent, Islands, Outline or Compact; the preview follows your selection and the running bar updates immediately. Existing module order and custom modules are preserved when changing visual styles.
+- **Network** displays NetworkManager devices, Wi-Fi radio, access points and saved profiles. It edits a profile name/SSID, IPv6 method, and Ethernet speed negotiation, manual speed and duplex. Choose **All NetworkManager options…** to open NetworkManager's full connection editor for DNS, routes, 802.1X, VPN and every other profile property. Passwords and secrets remain in NetworkManager.
+- **Waybar** configures panel modules, layout, typography and neutral surface style. Shipped modules are icon-only; tooltips retain details. Choose Capsule, Minimal, Flat, Translucent, Islands, Outline or Compact; the preview follows your selection and the running bar updates immediately. Existing module order and custom modules are preserved when changing visual styles. The small Updates glyph opens Settings directly on **Updates**.
 - **Hyprland** exposes the currently supported layout, gaps, borders, rounding, opacity and motion controls. Each selection is applied immediately and verified; failed changes roll back.
-- **Audio** selects playback and microphone endpoints using QPWGraph names, and enables/disables physical cards through WirePlumber profiles. Default-device selection applies immediately. Settings remembers each card's last active profile for re-enabling. In Waybar, left-click the audio icon for an anchored menu to select each playback/microphone endpoint, set its volume in five-percent steps, and mute/unmute; scroll for quick five-percent playback adjustments; right-click to switch the default device.
+- **Audio** selects playback and microphone endpoints using QPWGraph names, and enables/disables physical cards through WirePlumber profiles. Default-device selection applies immediately. Settings remembers each card's last active profile for re-enabling. In Waybar, left-click the audio glyph for a compact slider panel with continuous 0–100% control for each playback endpoint and microphone, plus mute switches. Scroll remains a quick five-percent playback adjustment; right-click opens the default-device selector.
 - **Notifications** configures supported SwayNC presentation; styling changes are saved and reloaded immediately.
-- **Login Screen** selects installed SDDM themes, previews them in test mode, and configures validated fonts/cursors plus optional theme-supported backgrounds. Each change is saved immediately through Polkit authorization and appears at the next greeter start; the running session and authentication policy are untouched.
+- **Login Screen** includes **Ouroboros Glass**, a translucent greeter theme. Choose **Use current desktop wallpaper for the login screen** to copy the current image to a root-owned boot-safe snapshot used by SDDM at startup. The username and password fields are translucent. Theme and wallpaper changes are authorized through Polkit and take effect at the next greeter start; the running session and authentication policy are untouched. Re-select the current wallpaper after changing it to refresh the login-screen snapshot.
 - **Updates** checks Ouroboros, Arch and Flathub versions. It is read-only and does not apply upgrades.
 
 ### Enable the Login Screen editor on an existing installation
@@ -41,7 +41,7 @@ Hold **Super** and drag a window with the **left mouse button** to move it withi
 
 ## 5. Learn the keyboard and mouse controls
 
-Open **Settings → Keybindings** and search by key, action or category. It lists the shipped keyboard shortcuts and mouse gestures. The reference is read-only; rebinding is not enabled yet.
+Open **Settings → Keybindings** and search by key, action or category. Each shortcut has an editable field: type a combination such as `SUPER + CTRL + T` and press Enter. Ouroboros rejects duplicates and unsupported keys, saves a dated backup, reloads Hyprland and verifies the change; a failed reload restores the previous configuration.
 
 ## 6. Capture screenshots
 
