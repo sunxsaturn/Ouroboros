@@ -2,25 +2,25 @@
 
 An independent, reliability-first Arch Linux + Hyprland desktop environment. **GitHub is the source of truth.**
 
-**Status: Beta — preparing for the official 1.0.0 release.**
-**Current version: `1.0.0-beta.4`.** This is a pre-release version; Ouroboros 1.0.0 stable has not been released.
+**Status: Stable — Ouroboros 1.0.0 is complete.**
+**Current version: `1.0.0`.** The owner has accepted the planned 1.0 scope.
 
 Ouroboros provides one fixed Arch workstation installation, Hyprland desktop configuration, Settings, Wallpapers and a read-only Control Center. The wallpaper system derives desktop accent colors from the active image and synchronizes them across supported desktop surfaces while preserving the selected Light/Dark mode. The installer prioritizes official Arch packages and uses Flathub only for declared fallbacks; AUR is not used.
 
-**Beta readiness:** M0, M4 and M6 have accepted evidence. M1/M1.1 application runtime acceptance, M2 final hardware evidence and M5 Settings/update completion remain in progress. The M3 recovery foundation has passed its defined checks, while whole-system rollback and privileged apply paths are not claimed. See the [milestone and 1.0.0 release gates](docs/milestones.md).
+**1.0 acceptance:** M1–M6 owner-operated acceptance is recorded in the milestone and QA documentation. Recovery is accepted only within its documented configuration backup/restore scope; whole-system, package, service, mount or boot rollback is not claimed. See the [Ouroboros 1.0.0 release record](docs/releases/1.0.0.md) and [milestones](docs/milestones.md).
 
 **Ouroboros naming:** the product name and local install directory are Ouroboros. The GitHub repository still has the historical `arch-hyprland-desktop` slug, and installed app IDs, systemd unit names and user-data paths still use legacy technical identifiers. Those are compatibility interfaces; changing them requires a tested migration rather than a global text replacement. The clone URL below remains the currently valid GitHub URL until the repository itself is renamed in GitHub Settings.
 ## Installation
 
-On a clean Arch installation, use the currently tested Beta integration branch and run this as one command. The clone destination is named `Ouroboros`:
+On a clean Arch installation, bootstrap Git and Python, clone the stable default branch, then run the unified installer. The clone destination is named `Ouroboros`:
 
 ```bash
-sudo pacman -S --needed extra/git core/python && git clone --depth=1 --branch m5/unified-appearance-audio-alpha.74 https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/Ouroboros" && cd "$HOME/Ouroboros" && python scripts/ci/validate_manifest.py && bash install.sh --dry-run && bash install.sh --apply
+sudo pacman -S --needed git python && git clone --depth=1 --branch main https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/Ouroboros" && cd "$HOME/Ouroboros" && bash install.sh --dry-run && bash install.sh --apply
 ```
 
-The installer has one fixed complete-workstation application set. It does not offer profiles, subsets or optional application groups. Run `bash install.sh --dry-run` first to inspect the plan. The apply path requires explicit confirmation.
+`install.sh` is the complete installation entry point. It preflights every package and deployment bundle before any system change, then installs the base system packages and all 16 declared applications, configures services and Wake-on-LAN, deploys the Hyprland Lua desktop profile and default keybindings, installs Settings (including editable keybindings, Waybar/Hyprland Studio, audio, network, notifications, Login Screen and Updates), Power Menu, Wallpapers and wallpaper services, the read-only Control Center, SDDM helper/theme, wallpaper accent portal and Zsh. No separate feature installer or post-install deployment command is required. The installer asks for explicit confirmation before applying changes.
 
-After the owner performs a clean Arch OS installation on the reference physical workstation, run `python scripts/ci/host_m1_complete_acceptance.py` to verify that all 16 applications are installed from their approved sources. This is a read-only post-install package/source check, not an application launch test; see [M1/M1.1 acceptance](docs/qa/m1-complete-install-acceptance.md) and the [clean-reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md). The project installer does not partition or format disks. Protect personal data and the SATA data drive before reinstalling; `/mnt/storage` remains out of scope.
+After installation, open **Wallpapers** and select the personal local image folder to use for rotation; the installer intentionally does not guess a folder or mount a data disk. The optional read-only `python scripts/ci/host_m1_complete_acceptance.py` command is for package/source acceptance evidence, not an installation step. See [M1/M1.1 acceptance](docs/qa/m1-complete-install-acceptance.md) and the [clean-reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md). The project installer does not partition or format disks, and `/mnt/storage` remains out of scope.
 
 ## Application delivery policy
 
