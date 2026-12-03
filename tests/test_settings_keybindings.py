@@ -26,7 +26,7 @@ class KeybindingSettingsTests(unittest.TestCase):
         self.environment.stop()
         self.temporary.cleanup()
 
-    def test_loads_all_41_default_shortcuts_from_tracked_profile(self):
+    def test_loads_all_42_default_shortcuts_from_tracked_profile(self):
         items = keybindings.load_keybindings(ROOT)
         self.assertEqual(len(items), 42)
         shortcuts = {item.binding_id: item.shortcut for item in items}
