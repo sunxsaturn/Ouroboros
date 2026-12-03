@@ -271,7 +271,7 @@ class AppearanceControllerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             appearance.set_mode("sepia", runner=self.runner, root=ROOT)
 
-    def test_protected_storage_config_home_is_refused(self):
+    def test_config_home_outside_user_home_is_refused(self):
         with patch.dict(os.environ, {"XDG_CONFIG_HOME": "/mnt/storage/forbidden"}):
             with self.assertRaises(appearance.AppearanceError):
                 appearance._config_home()
