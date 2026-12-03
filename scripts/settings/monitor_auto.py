@@ -73,27 +73,38 @@ def select_best_mode(available_modes: object) -> str | None:
     return format_mode(width, height, refresh)
 
 
-def studio_monitor_outputs(state: object) -> set[str]:
-    """Return outputs with explicit saved Studio profiles; reject corrupt state."""
+def studio_monitor_profiles(state: object) -> dict[str, str]:
+    """Return explicit Studio output/mode pairs; reject corrupt state."""
     if not isinstance(state, dict) or state.get("schema") not in VALID_SCHEMAS:
         raise MonitorAutoError("Saved Hyprland Studio preferences have an unsupported schema.")
     profiles = state.get("monitors", [])
     if not isinstance(profiles, list) or len(profiles) > 16:
         raise MonitorAutoError("Saved Hyprland Studio display profiles are invalid.")
-    outputs: set[str] = set()
+    outputs: dict[str, str] = {}
     for profile in profiles:
         if not isinstance(profile, dict):
             raise MonitorAutoError("A saved Hyprland Studio display profile is invalid.")
         output = profile.get("output")
-        if not isinstance(output, str) or OUTPUT_PATTERN.fullmatch(output) is None:
-            raise MonitorAutoError("A saved Hyprland Studio display output is invalid.")
+        mode = profile.get("mode")
+        parsed_mode = parse_mode(mode)
+        if (
+            not isinstance(output, str)
+            or OUTPUT_PATTERN.fullmatch(output) is None
+            or parsed_mode is None
+        ):
+            raise MonitorAutoError("A saved Hyprland Studio display profile is invalid.")
         if output in outputs:
             raise MonitorAutoError("A saved Hyprland Studio display output is duplicated.")
-        outputs.add(output)
+        outputs[output] = format_mode(*parsed_mode)
     return outputs
 
 
-def load_studio_monitor_outputs(home: Path | None = None) -> set[str]:
+def studio_monitor_outputs(state: object) -> set[str]:
+    """Return outputs with explicit saved Studio profiles; reject corrupt state."""
+    return set(studio_monitor_profiles(state))
+
+
+def load_studio_monitor_profiles(home: Path | None = None) -> dict[str, str]:
     """Read saved Studio profiles without following symlinks or leaving the home."""
     current_home = (home or Path.home()).resolve(strict=True)
     if current_home == Path("/mnt/storage") or Path("/mnt/storage") in current_home.parents:
@@ -116,14 +127,18 @@ def load_studio_monitor_outputs(home: Path | None = None) -> set[str]:
     try:
         raw = state_path.read_bytes()
     except FileNotFoundError:
-        return set()
+        return {}
     except OSError as exc:
         raise MonitorAutoError("Could not read Hyprland Studio preferences safely.") from exc
     try:
         state = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise MonitorAutoError("Hyprland Studio preferences are invalid; no display modes were changed.") from exc
-    return studio_monitor_outputs(state)
+    return studio_monitor_profiles(state)
+
+
+def load_studio_monitor_outputs(home: Path | None = None) -> set[str]:
+    return set(load_studio_monitor_profiles(home))
 
 
 def _hyprctl(arguments: list[str], timeout: float = 4.0) -> str:
@@ -209,7 +224,10 @@ def _find_monitor(output: str) -> dict[str, object] | None:
 def _wait_for_mode(output: str, requested: str) -> bool:
     deadline = time.monotonic() + VERIFY_TIMEOUT
     while True:
-        current = _find_monitor(output)
+        try:
+            current = _find_monitor(output)
+        except MonitorAutoError:
+            current = None
         if current is not None and not current.get("disabled", False) and _is_current_mode(current, requested):
             return True
         remaining = deadline - time.monotonic()
@@ -247,34 +265,52 @@ def _valid_active_monitor(monitor: dict[str, object]) -> str | None:
     return output
 
 
-def select_modes(dry_run: bool = False) -> int:
-    """Select/verify the best available mode for every active, uncustomized output."""
+def select_modes(dry_run: bool = False, check: bool = False) -> int:
+    """Select or verify the best mode for each active, uncustomized output."""
     try:
-        protected_outputs = load_studio_monitor_outputs()
+        studio_profiles = load_studio_monitor_profiles()
         initial = monitor_inventory()
     except (MonitorAutoError, OSError, ValueError) as exc:
         print(f"Monitor auto-selection skipped: {exc}", file=sys.stderr)
         return 1
 
     processed = 0
+    failed = False
     for monitor in initial:
         output = _valid_active_monitor(monitor)
         if output is None:
             continue
-        if output in protected_outputs:
-            print(f"SKIP {output}: an explicit Hyprland Studio display profile takes priority.")
-            continue
         best = select_best_mode(monitor.get("availableModes"))
+        expected = studio_profiles.get(output, best)
         current = _current_mode(monitor)
-        if best is None:
+        if expected is None:
             print(f"SKIP {output}: Hyprland did not report any usable display modes.")
             continue
         processed += 1
-        if current is not None and _is_current_mode(monitor, best):
-            print(f"PASS {output}: already using the best advertised mode {best}.")
+        if _is_current_mode(monitor, expected):
+            if output in studio_profiles:
+                print(f"PASS {output}: saved Studio mode {expected} is active.")
+            else:
+                print(f"PASS {output}: highest advertised resolution/refresh {expected} is active.")
+            continue
+        if check:
+            print(
+                f"FAIL {output}: active mode {current or 'unknown'}; "
+                f"expected {'saved Studio mode' if output in studio_profiles else 'best advertised mode'} "
+                f"{expected}.",
+                file=sys.stderr,
+            )
+            failed = True
+            continue
+        if output in studio_profiles:
+            print(
+                f"SKIP {output}: saved Studio mode {expected} takes priority; "
+                f"current mode is {current or 'unknown'}.",
+                file=sys.stderr,
+            )
             continue
         if dry_run:
-            print(f"PLAN {output}: {current or 'unknown'} -> {best} (highest resolution, then refresh).")
+            print(f"PLAN {output}: {current or 'unknown'} -> {expected} (highest resolution, then refresh).")
             continue
         try:
             scale = monitor.get("scale", 1.0)
@@ -282,12 +318,13 @@ def select_modes(dry_run: bool = False) -> int:
                 scale = 1.0
             _hyprctl([
                 "keyword", "monitor",
-                f"{output},{best},auto,{float(scale):.2f}",
+                f"{output},{expected},auto,{float(scale):.2f}",
             ])
-            if not _wait_for_mode(output, best):
-                raise MonitorAutoError(f"{output} did not settle at the requested mode {best}.")
-            print(f"PASS {output}: selected and verified {best}.")
+            if not _wait_for_mode(output, expected):
+                raise MonitorAutoError(f"{output} did not settle at the requested mode {expected}.")
+            print(f"PASS {output}: selected and verified {expected}.")
         except MonitorAutoError as exc:
+            failed = True
             try:
                 _rollback_monitor(output, monitor)
                 print(
@@ -299,23 +336,28 @@ def select_modes(dry_run: bool = False) -> int:
                     f"ERROR {output}: {exc} Restoration also failed: {rollback_exc}",
                     file=sys.stderr,
                 )
-            continue
     if processed == 0:
-        print("PASS: no display needed automatic mode selection.")
-    return 0
+        print("PASS: no active display needed automatic mode selection.")
+    return 1 if failed else 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Choose each active display's highest resolution and refresh rate."
     )
-    parser.add_argument(
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument(
         "--dry-run",
         action="store_true",
         help="show the selected mode for each output without changing display settings",
     )
+    actions.add_argument(
+        "--check",
+        action="store_true",
+        help="verify that each output is using its Studio profile or the best advertised mode",
+    )
     args = parser.parse_args()
-    return select_modes(dry_run=args.dry_run)
+    return select_modes(dry_run=args.dry_run, check=args.check)
 
 
 if __name__ == "__main__":
