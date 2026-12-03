@@ -8,7 +8,7 @@ On a clean Arch Linux installation, run the following from an interactive termin
 curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash
 ```
 
-Run this as your normal desktop user, never as root. The streamed entry point downloads the full repository into a temporary directory, ensures Git/Python are installed, runs the complete preflight, and asks once before applying changes. To preview only, append `-s -- --dry-run` before `| bash`.
+Run this as your normal desktop user, never as root. The streamed entry point downloads the full repository into a temporary directory, ensures Git/Python are installed if needed, runs the complete preflight, and asks once before applying changes. The temporary checkout is removed when the installer exits. To preview only, use `curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash -s -- --dry-run`.
 
 ## Required starting state
 
