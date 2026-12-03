@@ -49,11 +49,15 @@ def validate() -> list[str]:
     if selected_names != set(application_data["packages"]):
         raise ValueError("the fixed workstation set must include every declared application")
 
-    protected = config.get("storage", {}).get("protected_paths", [])
-    if "/mnt/storage" not in protected:
-        raise ValueError("/mnt/storage must remain in storage.protected_paths")
-    if config.get("storage", {}).get("manifest") != "manifests/storage-mounts.local.tsv":
-        raise ValueError("storage manifest must use the ignored machine-local allowlist")
+    storage = config.get("storage", {})
+    if storage.get("protected_paths") != []:
+        raise ValueError("storage must not retain a project-wide protected-path exclusion")
+    if storage.get("automatic_mounting") != "all-eligible-filesystems":
+        raise ValueError("storage must discover all eligible data filesystems automatically")
+    if storage.get("boot_persistence") != "etc-fstab-nofail":
+        raise ValueError("automatic data mounts must use persistent nofail fstab entries")
+    if not (ROOT / "scripts/install/discover-data-disks.py").is_file():
+        raise ValueError("automatic data-volume discovery helper is required")
     display = config.get("display", {})
     if display.get("mode_policy") != "highest-resolution-then-highest-refresh-at-that-resolution":
         raise ValueError("display mode policy must select the highest resolution, then refresh at that resolution")
