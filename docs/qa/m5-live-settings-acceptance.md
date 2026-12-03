@@ -63,3 +63,21 @@ Run these checks after deploying the current branch from a logged-in Hyprland se
 - Verify no Plasma/KDE desktop session or KDE System Settings package was installed.
 - Verify the machine's existing disks and mounts are unchanged and `/mnt/storage` remains untouched.
 - Verify the project still deploys with the single user-level deployment command. SDDM changes are delayed until greeter start; the other supported settings should be immediate.
+
+## Final owner-operated Settings acceptance — 2026-12-03
+
+The owner completed the live desktop acceptance checks and confirmed the following functions work correctly:
+
+- Appearance: Light/Dark switching applies immediately.
+- Waybar: all seven surface themes work; module visibility, placement and ordering controls work.
+- Hyprland Studio: gaps, borders, corner radius and opacity changes work and persist after reload.
+- Keybindings: editing shortcuts works and the resulting bindings activate correctly.
+- Audio: per-device volume, mute and default-output controls work; physical-device profile Off/restore works.
+- Notifications: selected styling and behavior apply correctly.
+- Network: Wi-Fi controls, including connection and disconnection, work.
+- Login Screen: SDDM theme preview and application work at the next greeter start.
+- Updates: read-only update checks correctly report updates without applying them.
+- Input: US International dead-key layout and special-character input work.
+- Backup/recovery: backup creation and restoration of a test configuration work.
+
+**M5 owner-operated live acceptance: PASS for the functions listed above.** This records the owner's physical-desktop confirmation and does not expand the documented scope of backup/recovery into whole-system, package, service or boot rollback.
