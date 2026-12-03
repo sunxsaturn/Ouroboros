@@ -83,7 +83,7 @@ class WaybarSettingsTests(unittest.TestCase):
         expected = {
             "launcher", "workspaces", "window", "clock", "media", "cpu", "memory",
             "temperature", "disk", "network", "bluetooth", "audio", "notifications",
-            "language", "idle", "tray",
+            "language", "idle", "updates", "tray",
         }
         self.assertEqual(set(waybar.MODULE_KEYS), expected)
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
