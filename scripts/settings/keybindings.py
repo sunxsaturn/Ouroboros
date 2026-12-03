@@ -211,18 +211,25 @@ def _defaults(source: str) -> dict[str, str]:
     modifier_match = re.search(r'^local mainMod = "([A-Z]+)"$', source, re.MULTILINE)
     if modifier_match is None or modifier_match.group(1) not in MODIFIERS:
         raise KeybindingError("The main modifier declaration is not recognized.")
-    for variable in ("terminal", "fileManager", "menu"):
+    for variable in ("terminal", "fileManager", "menu", "browser"):
         if re.search(rf'^local {variable} = "[A-Za-z0-9_.+-]+"$', source, re.MULTILINE) is None:
             raise KeybindingError(f"The {variable} command declaration is not recognized.")
 
     required = (
-        r'^hl\.bind\(mainMod \.\. " \+ Q", hl\.dsp\.exec_cmd\(terminal\)\)$',
+        r'^hl\.bind\(mainMod \.\. " \+ Return", hl\.dsp\.exec_cmd\(terminal\)\)$',
         r'^hl\.bind\(mainMod \.\. " \+ E", hl\.dsp\.exec_cmd\(fileManager\)\)$',
-        r'^hl\.bind\(mainMod \.\. " \+ R", hl\.dsp\.exec_cmd\(menu\)\)$',
+        r'^hl\.bind\(mainMod \.\. " \+ D", hl\.dsp\.exec_cmd\(menu\)\)$',
+        r'^hl\.bind\(mainMod \.\. " \+ R", hl\.dsp\.exec_cmd\(browser\)\)$',
         r'^hl\.bind\("Print", hl\.dsp\.exec_cmd\("hyprshot -m output -m active"\)\)$',
         r'^hl\.bind\(mainMod \.\. " \+ Print", hl\.dsp\.exec_cmd\("hyprshot -m window -m active"\)\)$',
         r'^hl\.bind\(mainMod \.\. " \+ SHIFT \+ Print", hl\.dsp\.exec_cmd\("hyprshot -m region"\)\)$',
-        r'^hl\.bind\(mainMod \.\. " \+ C", hl\.dsp\.window\.close\(\)\)$',
+        r'^hl\.bind\(mainMod \.\. " \+ Q", hl\.dsp\.window\.close\(\)\)$',
+        r'^hl\.bind\("XF86AudioRaiseVolume", hl\.dsp\.exec_cmd\("wpctl set-volume -l 1\.0 @DEFAULT_AUDIO_SINK@ 5%\+"\), \{ repeating = true, locked = true \}\)$',
+        r'^hl\.bind\("XF86AudioLowerVolume", hl\.dsp\.exec_cmd\("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"\), \{ repeating = true, locked = true \}\)$',
+        r'^hl\.bind\("XF86AudioMute", hl\.dsp\.exec_cmd\("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"\), \{ locked = true \}\)$',
+        r'^hl\.bind\("XF86AudioPlay", hl\.dsp\.exec_cmd\("playerctl play-pause"\), \{ locked = true \}\)$',
+        r'^hl\.bind\("XF86AudioPrev", hl\.dsp\.exec_cmd\("playerctl previous"\), \{ locked = true \}\)$',
+        r'^hl\.bind\("XF86AudioNext", hl\.dsp\.exec_cmd\("playerctl next"\), \{ locked = true \}\)$',
         r'^hl\.bind\(mainMod \.\. " \+ V", hl\.dsp\.window\.float\(\{ action = "toggle" \}\)\)$',
         r'^hl\.bind\(mainMod \.\. " \+ mouse:272", hl\.dsp\.window\.drag\(\), \{ mouse = true \}\)$',
         r'^hl\.bind\(mainMod \.\. " \+ mouse:273", hl\.dsp\.window\.resize\(\), \{ mouse = true \}\)$',
@@ -251,13 +258,20 @@ def _defaults(source: str) -> dict[str, str]:
         raise KeybindingError("The tracked Hyprland profile has a modified workspace binding loop.")
 
     allowed_lines = {
-        'hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))',
+        'hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal))',
         'hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))',
-        'hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))',
+        'hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(menu))',
+        'hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(browser))',
         'hl.bind("Print", hl.dsp.exec_cmd("hyprshot -m output -m active"))',
         'hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("hyprshot -m window -m active"))',
         'hl.bind(mainMod .. " + SHIFT + Print", hl.dsp.exec_cmd("hyprshot -m region"))',
-        'hl.bind(mainMod .. " + C", hl.dsp.window.close())',
+        'hl.bind(mainMod .. " + Q", hl.dsp.window.close())',
+        'hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"), { repeating = true, locked = true })',
+        'hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { repeating = true, locked = true })',
+        'hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })',
+        'hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })',
+        'hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })',
+        'hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })',
         'hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))',
         'hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })',
         'hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })',
@@ -296,7 +310,7 @@ def _defaults(source: str) -> dict[str, str]:
 
 def _command_labels(source: str) -> dict[str, str]:
     values: dict[str, str] = {}
-    for variable in ("terminal", "fileManager", "menu"):
+    for variable in ("terminal", "fileManager", "menu", "browser"):
         match = re.search(rf'^local {variable} = "([A-Za-z0-9_.+-]+)"$', source, re.MULTILINE)
         if match is None:
             raise KeybindingError(f"The {variable} command declaration is not recognized.")
@@ -310,6 +324,7 @@ def _items(shortcuts: dict[str, str], source: str) -> tuple[Keybinding, ...]:
         "terminal": f"Open terminal ({commands['terminal']})",
         "file-manager": f"Open file manager ({commands['fileManager']})",
         "launcher": f"Open application launcher ({commands['menu']})",
+        "firefox": f"Open Firefox ({commands['browser']})",
     }
     return tuple(
         Keybinding(
