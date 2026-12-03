@@ -1,9 +1,8 @@
 # Runner Security Architecture
 
-## Current state — Ouroboros Beta 1.0.0-beta.1 (2026-12-01)
+## Current state — Ouroboros 1.0.0 (2026-12-03)
 
-The dedicated, unprivileged self-hosted Physical CI runner is **online** after the 2026-11-30 Arch workstation reinstall. Exact-head Physical CI **#538 passed** on the current Beta source head. It completed manifest and safety validation, the full automated suite, application preflight, shell syntax checks, project-update journal checks, Control Center and installer dry-runs, read-only physical host package/source acceptance and Wallpaper readiness checks. This does not inspect or control the logged-in Wayland session and does not replace owner-operated application/runtime tests or a clean-install rehearsal.
-The dedicated, unprivileged self-hosted Physical CI runner is **online** after the 2026-11-30 Arch workstation reinstall. Exact-head Physical CI run **#470** validated Alpha.109.3 (372 tests); exact-head run **#474** validated Alpha.109.4 (372 tests). Both completed the package/source checks on the physical Arch host. Run #474 confirmed all 43 declared base packages, all 12 official native application packages and all 4 official Flathub fallbacks. The runner remains an isolated system service; it cannot access the interactive user's home or graphical Wayland session. The Wallpapers app's own live-session check must therefore be run from the logged-in Hyprland session.
+Ouroboros 1.0.0 is published and the restricted, unprivileged Arch Physical CI runner is online. Exact-head Main Physical CI [#766](https://github.com/sunxsaturn/Ouroboros/actions/runs/47046150088) passed on the stable main commit `13cdc0a4a5da80a40b3a4e1591e96e35ed8eb9d9`. The runner has also executed the current owner-authored pull-request checks. Its service account remains isolated from the interactive desktop account and graphical Wayland session; therefore, a green CI result does not prove interactive desktop behavior or visual acceptance.
 
 The Physical CI workflow is deliberately restricted:
 
@@ -21,7 +20,7 @@ Runner labels are `self-hosted`, `linux`, `x64`, `arch-desktop`.
 Only use the following procedure if the dedicated runner has been deliberately retired or its registration has been removed. **Do not rerun it while the current runner is online.** Run it from the normal desktop account after a future OS reinstall:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/m5/unified-appearance-audio-alpha.74/scripts/ci/reconfigure-physical-runner.sh -o /tmp/reconfigure-physical-runner.sh && sudo bash /tmp/reconfigure-physical-runner.sh
+curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/scripts/ci/reconfigure-physical-runner.sh -o /tmp/reconfigure-physical-runner.sh && sudo bash /tmp/reconfigure-physical-runner.sh
 ```
 
 The script:
@@ -41,7 +40,7 @@ The script refuses to overwrite an existing runner directory or reuse an existin
 If the setup output says **Runner successfully added** and then reports `Must run from runner root or install is corrupt`, do not rerun the full re-enrollment script. The account, runner directory and GitHub registration already exist. Complete the service setup with the resume-only helper:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/m5/unified-appearance-audio-alpha.74/scripts/ci/complete-physical-runner-service.sh -o /tmp/complete-physical-runner-service.sh && sudo bash /tmp/complete-physical-runner-service.sh
+curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/scripts/ci/complete-physical-runner-service.sh -o /tmp/complete-physical-runner-service.sh && sudo bash /tmp/complete-physical-runner-service.sh
 ```
 
 This helper validates the existing local account, runner metadata, repository URL, host name and GitHub registration. It reads the runner's `.runner` JSON as UTF-8 with optional BOM support because the upstream registration file may include a byte-order mark. It verifies repository ownership using `gitHubUrl`; `serverUrl` identifies the Actions service endpoint, not the repository URL. It does not request a registration token, register a replacement, delete files or overwrite the runner. It installs the service from the runner root only when the `.service` marker is absent, then applies and verifies the same restricted systemd sandbox. If an unexpected partial service installation is detected, it stops and preserves the existing state for inspection.

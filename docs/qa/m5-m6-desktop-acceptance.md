@@ -1,4 +1,4 @@
-# M5/M6 Interactive Desktop Acceptance — Ouroboros Beta 1.0.0-beta.1
+# M5/M6 Interactive Desktop Acceptance — Ouroboros 1.0.0
 
 ## Purpose and evidence boundary
 

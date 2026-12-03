@@ -5,8 +5,9 @@ set -Eeuo pipefail
 umask 077
 
 readonly REPO_OWNER="sunxsaturn"
-readonly REPO_NAME="arch-hyprland-desktop"
+readonly REPO_NAME="Ouroboros"
 readonly REPO_URL="https://github.com/$REPO_OWNER/$REPO_NAME"
+readonly LEGACY_REPO_URL="https://github.com/$REPO_OWNER/arch-hyprland-desktop"
 readonly RUNNER_USER="arch-hyprland-ci"
 readonly RUNNER_HOME="/var/lib/$RUNNER_USER"
 readonly RUNNER_DIR="/opt/arch-hyprland-desktop-runner"
@@ -64,7 +65,7 @@ print(str(data.get("gitHubUrl", "")) + "\t" + str(data.get("agentName", "")))
 PY
 )" || fail "could not read the registered runner metadata."
 IFS=$'\t' read -r CONFIG_GITHUB_URL CONFIG_AGENT_NAME <<< "$CONFIG_INFO"
-[[ "$CONFIG_GITHUB_URL" == "$REPO_URL" ]] || fail "registered runner belongs to a different repository."
+[[ "$CONFIG_GITHUB_URL" == "$REPO_URL" || "$CONFIG_GITHUB_URL" == "$LEGACY_REPO_URL" ]] || fail "registered runner belongs to a different repository."
 [[ "$CONFIG_AGENT_NAME" == "$RUNNER_NAME" ]] || fail "registered runner name does not match this host."
 
 info "Verifying the existing GitHub registration without creating a new token."

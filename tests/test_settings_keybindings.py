@@ -1,3 +1,4 @@
+import ast
 from pathlib import Path
 import os
 import subprocess
@@ -26,6 +27,17 @@ class KeybindingSettingsTests(unittest.TestCase):
         self.environment.stop()
         self.temporary.cleanup()
 
+    def test_keybinding_module_has_one_definition_per_controller_function(self):
+        path = ROOT / "scripts/settings/keybindings.py"
+        module = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        names = (
+            "_command_labels", "_items", "_render_source", "load_keybindings",
+            "_atomic_write", "_reload_hyprland", "apply_binding", "filter_keybindings",
+        )
+        definitions = [node.name for node in module.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        for name in names:
+            with self.subTest(name=name):
+                self.assertEqual(definitions.count(name), 1)
     def test_loads_all_42_default_shortcuts_from_tracked_profile(self):
         items = keybindings.load_keybindings(ROOT)
         self.assertEqual(len(items), 42)

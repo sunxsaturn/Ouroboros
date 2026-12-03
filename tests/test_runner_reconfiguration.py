@@ -14,6 +14,7 @@ class PhysicalRunnerReconfigurationTests(unittest.TestCase):
     def test_registration_token_is_short_lived_and_download_is_verified(self):
         source = SCRIPT.read_text(encoding="utf-8")
         self.assertIn("/actions/runners/registration-token", source)
+        self.assertIn('REPO_NAME="Ouroboros"', source)
         self.assertIn("sha256sum --check --status", source)
         self.assertIn("unset REG_TOKEN", source)
         self.assertIn("/proc/sys/kernel/hostname", source)
@@ -33,6 +34,8 @@ class PhysicalRunnerReconfigurationTests(unittest.TestCase):
             './svc.sh install "$RUNNER_USER"',
             'encoding="utf-8-sig"',
             'data.get("gitHubUrl", "")',
+            'REPO_NAME="Ouroboros"',
+            'LEGACY_REPO_URL="https://github.com/$REPO_OWNER/arch-hyprland-desktop"',
             'NoNewPrivileges=true',
             'PrivateDevices=true',
             'PrivateTmp=true',
