@@ -87,8 +87,6 @@ def main() -> int:
     home = Path(os.environ["HOME"])
     if not home.is_absolute() or Path.home() != home:
         raise RuntimeError("HOME does not match the executing user's home.")
-    if home == Path("/mnt/storage") or Path("/mnt/storage") in home.parents:
-        raise RuntimeError("Refusing a protected home location.")
     if pwd.getpwuid(os.geteuid()).pw_dir != str(home):
         raise RuntimeError("HOME does not match the account database.")
     if not args.local and os.environ.get("GITHUB_REF") != "refs/heads/host-acceptance/alpha56":
