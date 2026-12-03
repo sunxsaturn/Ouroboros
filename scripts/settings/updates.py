@@ -7,8 +7,8 @@ from typing import Callable
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-GITHUB_RELEASE_API="https://api.github.com/repos/sunxsaturn/arch-hyprland-desktop/releases?per_page=20"
-GITHUB_RELEASES_PAGE="https://github.com/sunxsaturn/arch-hyprland-desktop/releases"
+GITHUB_RELEASE_API="https://api.github.com/repos/sunxsaturn/Ouroboros/releases?per_page=20"
+GITHUB_RELEASES_PAGE="https://github.com/sunxsaturn/Ouroboros/releases"
 MAX_OUTPUT_BYTES=128*1024
 MAX_ITEMS=100
 
