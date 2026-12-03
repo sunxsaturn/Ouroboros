@@ -26,7 +26,7 @@ The root `install.sh` is the single complete-workstation entry point. Running it
 After confirmation, the installer:
 
 1. Captures a private pre-change Pacman package inventory and creates a private phase journal.
-2. Upgrades Arch and installs the official-repository base manifest, including ACL utilities required by the SDDM wallpaper snapshot helper.
+2. Disables enabled Arch testing repositories (with a one-time `.ouroboros-backup` beside each modified Pacman config), upgrades Arch, and installs the official-repository base manifest, including ACL utilities required by the SDDM wallpaper snapshot helper.
 3. Installs the entire fixed application manifest: 16 applications, with official Arch packages preferred and Flathub used only for the four declared fallbacks. AUR is not used. Ouroboros selects base and native application packages only through explicitly qualified official Arch repository targets; Pacman's full-system upgrade still honors the repositories configured on the host.
 4. Configures Wake-on-LAN and discovers every eligible attached data filesystem, adding UUID-based persistent mounts to `/etc/fstab`.
 5. Enables NetworkManager, Bluetooth and SDDM for boot.
@@ -50,7 +50,7 @@ Open **Settings** to customize the desktop. Supported changes apply immediately.
 
 ## Application source policy
 
-The fixed list is in `manifests/applications.toml`; every entry is installed on every normal installation. Native packages are pinned to official `core`, `extra` and `multilib` repositories. Only explicitly declared fallback applications use the canonical Flathub remote. The installer refuses AUR package sources and does not silently widen Flatpak permissions. Additional Pacman repositories may remain configured, but Ouroboros package targets are explicitly qualified to official Arch repositories; the normal full-system upgrade follows the host's Pacman configuration.
+The fixed list is in `manifests/applications.toml`; every entry is installed on every normal installation. Native packages are pinned to official `core`, `extra` and `multilib` repositories. Only explicitly declared fallback applications use the canonical Flathub remote. The installer automatically disables Arch testing repositories before the system upgrade, preserving a `.ouroboros-backup` of each changed Pacman configuration file. It refuses AUR package sources and unrelated unapproved Pacman repositories, and does not silently widen Flatpak permissions. Ouroboros package targets are explicitly qualified to official Arch repositories.
 
 ## Storage and safety boundaries
 
