@@ -36,10 +36,13 @@ def _run_optional(command: Sequence[str], runner: RUNNER, timeout: int = 12) -> 
 
 
 def _log(home: Path, lines: Sequence[str]) -> None:
-    """Append bounded, user-local startup diagnostics; never write to external disks."""
+    """Append bounded, user-local startup diagnostics; never follow symlinked paths."""
     try:
         state = home / ".local" / "state" / "ouroboros"
-        if state.is_symlink():
+        for parent in (home / ".local", home / ".local" / "state", state):
+            if parent.is_symlink():
+                return
+        if state.resolve(strict=False) != state:
             return
         state.mkdir(parents=True, exist_ok=True, mode=0o700)
         log_path = state / "session-startup.log"
