@@ -26,7 +26,7 @@ trap cleanup EXIT
 
 [[ $EUID -ne 0 ]] || fail "Run as your normal desktop user, never with sudo."
 [[ -n "${HOME:-}" && -d "$HOME" ]] || fail "HOME is missing or unavailable."
-[[ "$HOME" != *[[:space:]]* ]] || fail "A home directory containing whitespace is not supported by this runner service."
+[[ "$HOME" =~ ^/[A-Za-z0-9._/-]+$ ]] || fail "The home path contains characters unsupported by the hardened systemd runner unit."
 [[ "$(uname -m)" == "x86_64" ]] || fail "This runner setup currently supports x86_64 only."
 [[ -r /etc/os-release ]] || fail "Cannot identify the operating system."
 # shellcheck disable=SC1091
@@ -61,7 +61,9 @@ fi
 chmod 0700 "$RUNNER_PARENT"
 
 write_and_enable_service() {
-    cat > "$SERVICE_FILE" <<EOF
+    local temporary
+    temporary="$(mktemp "$SERVICE_DIR/.ouroboros-github-runner.XXXXXXXX")"
+    cat > "$temporary" <<EOF
 # Managed by Ouroboros runner setup
 [Unit]
 Description=Ouroboros trusted physical GitHub Actions runner
@@ -77,11 +79,20 @@ RestartSec=5
 KillSignal=SIGINT
 TimeoutStopSec=30
 UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=graphical-session.target
 EOF
-    chmod 0600 "$SERVICE_FILE"
+    chmod 0600 "$temporary"
+    mv -f -- "$temporary" "$SERVICE_FILE"
+    systemd-analyze --user verify "$SERVICE_FILE"
     systemctl --user daemon-reload
     systemctl --user enable --now ouroboros-github-runner.service
 }
@@ -182,6 +193,11 @@ HOST="$(hostname | tr -cd 'A-Za-z0-9_.-' | cut -c1-32)"
 RUNNER_NAME="$HOST-arch-desktop-$(date -u +%Y%m%d%H%M%S)"
 "$STAGING/config.sh" --url "https://github.com/$REPOSITORY" --token "$REGISTRATION_TOKEN" --name "$RUNNER_NAME" --labels "$RUNNER_LABELS" --work "_work" --unattended
 REGISTRATION_TOKEN=""
+for private_file in .runner .credentials .credentials_rsaparams; do
+    [[ -f "$STAGING/$private_file" && ! -L "$STAGING/$private_file" && -O "$STAGING/$private_file" ]] || \
+        fail "Runner registration did not create a safe owner-owned file: $private_file"
+    chmod 0600 "$STAGING/$private_file"
+done
 
 # Keep only the installed runner; do not retain a second archive or metadata file.
 rm -f -- "$ARCHIVE" "$META"
