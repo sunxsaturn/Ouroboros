@@ -54,7 +54,7 @@ Settings should eventually expose safe, understandable controls for:
 - Window rules and application-specific behavior through validated, curated choices.
 - Monitor selection and supported mode/scale options based on actual connected hardware.
 - Keyboard layout, repeat rate and input preferences.
-- Keybindings, with a readable searchable reference and safe preset-based customization.
+- Keybindings, with searchable editable shortcuts, validation, immediate apply, a dated backup and automatic rollback if Hyprland cannot reload.
 - Startup applications and supported session components.
 - Hyprlock appearance and manually invoked lock behavior.
 
