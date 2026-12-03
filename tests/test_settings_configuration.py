@@ -60,7 +60,7 @@ class SettingsConfigurationTests(unittest.TestCase):
             "custom/launcher": "≡",
             "hyprland/window": "▣",
             "mpris": "{player_icon}",
-            "clock": "◷",
+            "clock": "{:%a %d %b  %H:%M}",
             "cpu": "◉",
             "memory": "▤",
             "temperature": "♨",
@@ -82,6 +82,26 @@ class SettingsConfigurationTests(unittest.TestCase):
         audio_source = (ROOT / "scripts" / "settings" / "audio.py").read_text(encoding="utf-8")
         self.assertIn('def run_volume_slider()', audio_source)
         self.assertIn("Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)", audio_source)
+
+    def test_clock_is_the_only_text_module_and_uses_large_readable_type(self):
+        config = json.loads((ROOT / "config" / "waybar" / "config.jsonc").read_text(encoding="utf-8"))
+        self.assertEqual(config["clock"]["format"], "{:%a %d %b  %H:%M}")
+        for icon_style, cpu_icon, memory_icon in (
+            ("text", "◉", "▤"),
+            ("nerd", "", ""),
+        ):
+            with self.subTest(icon_style=icon_style):
+                preferences = waybar.default_preferences()
+                preferences["icon_style"] = icon_style
+                rendered = waybar._update_config(config, preferences)
+                self.assertEqual(rendered["cpu"]["format"], cpu_icon)
+                self.assertEqual(rendered["memory"]["format"], memory_icon)
+        for theme in ("dark.css", "light.css"):
+            css = (ROOT / "config" / "waybar" / "themes" / theme).read_text(encoding="utf-8")
+            self.assertIn("font-size: 24px", css)
+        renderer = (ROOT / "scripts" / "settings" / "waybar.py").read_text(encoding="utf-8")
+        self.assertIn("#clock { font-size: 24px; font-weight: 800;", renderer)
+        self.assertIn('module["format"] = "◉" if name == "cpu" else "▤"', renderer)
 
     def test_login_screen_uses_current_wallpaper_snapshot_and_glass_theme(self):
         app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
