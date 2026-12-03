@@ -72,7 +72,7 @@ class StorageMountManifestTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn(UUID, result.stdout)
         self.assertNotIn("/mnt/private-data", result.stdout)
-        self.assertIn("No directories, filesystems, or mount configuration will be changed.", result.stdout)
+        self.assertIn("no directories, filesystems, or mount configuration will be changed.", result.stdout)
 
 
 if __name__ == "__main__":
