@@ -281,15 +281,20 @@ class SettingsDeploymentTests(unittest.TestCase):
         self.assertEqual(rendered["height"], 44)
         self.assertEqual(rendered["modules-left"], existing["modules-left"])
         self.assertEqual(rendered["modules-center"], existing["modules-center"])
-        self.assertEqual(rendered["modules-right"], existing["modules-right"])
+        self.assertEqual(rendered["modules-right"], [*existing["modules-right"], "custom/updates"])
         self.assertEqual(rendered["custom/example"], existing["custom/example"])
         self.assertEqual(rendered["custom/private"], existing["custom/private"])
-        self.assertEqual(rendered["custom/audio"]["format"], "CUSTOM AUDIO")
+        self.assertEqual(rendered["custom/audio"]["format"], "{text}")
         self.assertEqual(rendered["custom/audio"]["custom-user-field"], "keep")
         self.assertIn("--volume", rendered["custom/audio"]["on-click"])
         self.assertIn("--menu", rendered["custom/audio"]["on-click-right"])
         self.assertIn("--volume-up", rendered["custom/audio"]["on-scroll-up"])
         self.assertIn("--volume-down", rendered["custom/audio"]["on-scroll-down"])
+        self.assertEqual(rendered["custom/updates"]["format"], "{text}")
+        self.assertIn("--indicator", rendered["custom/updates"]["exec"])
+        self.assertIn("--page updates", rendered["custom/updates"]["on-click"])
+        self.assertEqual(rendered["clock"]["format"], "◷")
+        self.assertEqual(rendered["network"]["format-wifi"], "⌁")
 
     def test_waybar_deployment_rejects_jsonc_without_modifying_it(self):
         import importlib.util
