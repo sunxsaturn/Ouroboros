@@ -10,6 +10,7 @@ RUNNER_DIR="$RUNNER_PARENT/github-runner"
 SERVICE_DIR="$HOME/.config/systemd/user"
 SERVICE_FILE="$SERVICE_DIR/ouroboros-github-runner.service"
 STAGING=""
+SERVICE_TMP=""
 REGISTRATION_TOKEN=""
 
 fail() {
@@ -18,6 +19,9 @@ fail() {
 }
 cleanup() {
     REGISTRATION_TOKEN=""
+    if [[ -n "$SERVICE_TMP" && -e "$SERVICE_TMP" ]]; then
+        rm -f -- "$SERVICE_TMP"
+    fi
     if [[ -n "$STAGING" && -d "$STAGING" ]]; then
         rm -rf -- "$STAGING"
     fi
@@ -61,9 +65,8 @@ fi
 chmod 0700 "$RUNNER_PARENT"
 
 write_and_enable_service() {
-    local temporary
-    temporary="$(mktemp "$SERVICE_DIR/.ouroboros-github-runner.XXXXXXXX")"
-    cat > "$temporary" <<EOF
+    SERVICE_TMP="$(mktemp "$SERVICE_DIR/.ouroboros-github-runner.XXXXXXXX")"
+    cat > "$SERVICE_TMP" <<EOF
 # Managed by Ouroboros runner setup
 [Unit]
 Description=Ouroboros trusted physical GitHub Actions runner
@@ -90,8 +93,9 @@ SystemCallArchitectures=native
 [Install]
 WantedBy=graphical-session.target
 EOF
-    chmod 0600 "$temporary"
-    mv -f -- "$temporary" "$SERVICE_FILE"
+    chmod 0600 "$SERVICE_TMP"
+    mv -f -- "$SERVICE_TMP" "$SERVICE_FILE"
+    SERVICE_TMP=""
     systemd-analyze --user verify "$SERVICE_FILE"
     systemctl --user daemon-reload
     systemctl --user enable --now ouroboros-github-runner.service
