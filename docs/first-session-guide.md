@@ -15,9 +15,9 @@ Open **Settings** from the application menu.
 - **Login Screen** includes **Ouroboros Glass**, a translucent greeter theme. Choose **Use current desktop wallpaper for the login screen** to copy the current image to a root-owned boot-safe snapshot used by SDDM at startup. The username and password fields are translucent. Theme and wallpaper changes are authorized through Polkit and take effect at the next greeter start; the running session and authentication policy are untouched. Re-select the current wallpaper after changing it to refresh the login-screen snapshot.
 - **Updates** checks Ouroboros, Arch and Flathub versions. It is read-only and does not apply upgrades.
 
-### Enable the Login Screen editor on an existing installation
+### Existing installations only — Login Screen helper
 
-The full Ouroboros installer adds the restricted SDDM helper automatically. On an existing installation, run the following once from your repository clone:
+A clean installation through `install.sh` already installs the restricted SDDM helper, Polkit policy and Ouroboros Glass theme. No extra command is needed. This manual step is only for an older existing installation that was not created or updated by the full installer. Run it once from your repository clone:
 
 ```bash
 sudo bash scripts/install/install-sddm-helper.sh --apply
