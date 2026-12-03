@@ -10,6 +10,14 @@ DEPLOY = ROOT / "scripts" / "install" / "deploy-settings.py"
 
 
 class SettingsDeploymentTests(unittest.TestCase):
+    def test_power_menu_desktop_entry_uses_real_line_breaks(self):
+        source = DEPLOY.read_text(encoding="utf-8")
+        block = source.split("power_menu_desktop = (", 1)[1].split(
+            "    backup = _atomic_write(power_menu_entry", 1
+        )[0]
+        self.assertIn('"[Desktop Entry]\\n"', block)
+        self.assertNotIn('"[Desktop Entry]\\\\n"', block)
+
     def test_accent_backend_starts_as_a_supervised_user_service(self):
         import importlib.util
         from unittest.mock import patch
