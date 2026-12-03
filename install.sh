@@ -66,6 +66,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
     bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
     echo "Selected application set: complete workstation (all declared applications)"
     echo "The apply run upgrades Arch, installs the base and selected applications, configures Wake-on-LAN, core services and only explicitly allowlisted data disks, then deploys the Hyprland Lua config as its final stage."
+    echo "The managed Hyprland profile includes the requested Super/media shortcuts and per-app workspace/autostart rules."
     echo "Applications use official native Arch packages first; Flathub is used only for declared fallbacks. AUR is never used."
     echo "A private pre-change package inventory and phase journal are retained. The journal tracks completed stages; it does not automatically roll back packages, services or mounts."
     echo "The installer never partitions or formats disks and never accesses or modifies /mnt/storage."
