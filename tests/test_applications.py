@@ -229,6 +229,17 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertFalse(blockers)
         self.assertEqual(run.call_args_list[0].args[0], ["pacman", "-Si", "extra/firefox"])
 
+    def test_configured_pacman_repositories_filters_testing_repositories(self):
+        result = subprocess.CompletedProcess(
+            args=["pacman-conf", "--repo-list"], returncode=0,
+            stdout="core\\nextra\\nmultilib\\ncore-testing\\nextra-testing\\n", stderr=""
+        )
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman-conf"), \
+             patch.object(install_applications, "run_output", return_value=result):
+            repositories, error = install_applications.configured_pacman_repositories()
+        self.assertEqual(repositories, {"core", "extra", "multilib"})
+        self.assertIsNone(error)
+
     def test_configured_pacman_repositories_rejects_third_party_repositories(self):
         result = subprocess.CompletedProcess(
             args=["pacman-conf", "--repo-list"], returncode=0,
