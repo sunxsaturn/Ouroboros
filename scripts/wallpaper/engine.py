@@ -288,7 +288,7 @@ def _sync_sddm_background(path):
     temp=None
     try:
         directory_info=target_dir.lstat()
-        if not stat.S_ISDIR(directory_info.st_mode) or directory_info.st_uid!=0 or directory_info.st_mode&0o022:
+        if not stat.S_ISDIR(directory_info.st_mode) or directory_info.st_uid!=0 or directory_info.st_mode&0o002:
             raise WallpaperError("SDDM snapshot directory is not safely root-owned.")
         source=Path(path)
         flags=os.O_RDONLY|getattr(os,"O_NOFOLLOW",0)|getattr(os,"O_CLOEXEC",0)
