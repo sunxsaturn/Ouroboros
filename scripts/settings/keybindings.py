@@ -259,8 +259,21 @@ def _defaults(source: str) -> dict[str, str]:
     legacy_end = source.index(LEGACY_END)
     focus_patterns = tuple(
         re.compile(
-            rf'^hl\.bind\(mainMod \.\. " \+ {direction}",\s*'
-            rf'hl\.dsp\.focus\(\{{ direction = "{direction}" \}}\)\)
+            r'^hl\.bind\(mainMod \.\. " \+ ' + direction
+            + r'",\s*hl\.dsp\.focus\(\{ direction = "' + direction + r'" \}\)\)$'
+        )
+        for direction in ("left", "right", "up", "down")
+    )
+    for line in source[legacy_start:legacy_end].splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("--") or stripped in allowed_lines:
+            continue
+        if any(pattern.fullmatch(stripped) for pattern in focus_patterns):
+            continue
+        raise KeybindingError(
+            "Custom executable code exists inside the legacy shortcut section; move it outside that section before editing."
+        )
+
     modifier = modifier_match.group(1)
     return {item.binding_id: item.shortcut.replace("SUPER", modifier) for item in SPECS}
 
