@@ -79,7 +79,7 @@ class SettingsDeploymentTests(unittest.TestCase):
                 check=False, capture_output=True, text=True, env=env, timeout=10,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("only the Settings app", result.stdout)
+            self.assertIn("Waybar Power Menu module", result.stdout)
             self.assertIn("accent portal backend", result.stdout)
             self.assertNotIn("Waybar files:", result.stdout)
             self.assertFalse((home / ".config").exists())
