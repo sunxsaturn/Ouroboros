@@ -24,7 +24,7 @@ class ProjectManifestTests(unittest.TestCase):
     def test_installer_defaults_to_guided_install_with_optional_preview(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn('MODE="--apply"', installer)
-        self.assertIn('if [[ "$MODE" == "--dry-run" ]]\n', installer)
+        self.assertIn('if [[ "$MODE" == "--dry-run" ]]; then', installer)
         self.assertIn('read -r -p "Continue? [y/N] " answer', installer)
         self.assertIn('Usage: bash install.sh [--dry-run]', installer)
 
