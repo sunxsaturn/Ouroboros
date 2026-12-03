@@ -37,9 +37,9 @@ class UpdateChecksTests(unittest.TestCase):
         (self.root/"VERSION").write_text("1.0.0-beta.1\n",encoding="utf-8")
         release=[
             {"tag_name":"1.0.0-beta.10","name":"Beta 10","body":"","published_at":"2026-11-30T00:00:00Z",
-             "html_url":"https://github.com/sunxsaturn/arch-hyprland-desktop/releases/tag/1.0.0-beta.10"},
+             "html_url":"https://github.com/sunxsaturn/Ouroboros/releases/tag/1.0.0-beta.10"},
             {"tag_name":"1.0.0-beta.2","name":"Beta 2","body":"","published_at":"2026-12-01T00:00:00Z",
-             "html_url":"https://github.com/sunxsaturn/arch-hyprland-desktop/releases/tag/1.0.0-beta.2"},
+             "html_url":"https://github.com/sunxsaturn/Ouroboros/releases/tag/1.0.0-beta.2"},
         ]
         result=updates.check_project_release(self.root,opener=lambda *a,**k:FakeResponse(release))
         self.assertEqual(result["latest_version"],"1.0.0-beta.10")
@@ -47,7 +47,7 @@ class UpdateChecksTests(unittest.TestCase):
     def test_project_release_update(self):
         release=[{"tag_name":"1.0.0-beta.2","name":"Beta 2","body":"Release notes","prerelease":True,
                   "published_at":"2026-12-01T03:00:00Z",
-                  "html_url":"https://github.com/sunxsaturn/arch-hyprland-desktop/releases/tag/1.0.0-beta.2"}]
+                  "html_url":"https://github.com/sunxsaturn/Ouroboros/releases/tag/1.0.0-beta.2"}]
         result=updates.check_project_release(self.root,opener=lambda *a,**k:FakeResponse(release))
         self.assertEqual(result["status"],"update_available")
         self.assertEqual(result["current_version"],"1.0.0-beta.1")
@@ -87,7 +87,7 @@ class UpdateChecksTests(unittest.TestCase):
     def test_combined_report_is_read_only_and_checks_each_source(self):
         release=[{"tag_name":"1.0.0-beta.1","name":"same","body":"",
                   "published_at":"2026-12-01T02:00:00Z",
-                  "html_url":"https://github.com/sunxsaturn/arch-hyprland-desktop/releases"}]
+                  "html_url":"https://github.com/sunxsaturn/Ouroboros/releases"}]
         def runner(argv,**kwargs):
             code=2 if argv[0].endswith("checkupdates") else 0
             return subprocess.CompletedProcess(argv,code,stdout="",stderr="")
