@@ -1,7 +1,21 @@
 #!/usr/bin/env bash
 # Ouroboros one-command Arch Linux + Hyprland workstation installer.
 # Run as normal user, never as root.
-set -euo pipefail
+set -Eeuo pipefail
+
+INSTALL_PHASE="bootstrap"
+INSTALL_LOG=""
+on_install_error() {
+    local status=$?
+    printf '\nOUROBOROS INSTALLATION FAILED (exit %s) during: %s\n' "$status" "$INSTALL_PHASE" >&2
+    printf 'Failing command: %s\n' "$BASH_COMMAND" >&2
+    if [[ -n "$INSTALL_LOG" ]]; then
+        printf 'Diagnostic log: %s\n' "$INSTALL_LOG" >&2
+    fi
+    printf 'The project transaction journal, when created, records completed and failed stages. Earlier package/service/mount changes are not automatically rolled back.\n' >&2
+    exit "$status"
+}
+trap on_install_error ERR
 
 SOURCE_PATH="${BASH_SOURCE[0]:-}"
 ROOT=""
@@ -89,6 +103,7 @@ for required in \
     scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh \
     scripts/install/deploy-control-center.py scripts/install/deploy-settings.py \
     scripts/install/install-sddm-helper.sh \
+    scripts/ci/compile_python_sources.py scripts/ci/validate_manifest.py \
     scripts/maintenance/config-deploy-transaction.py \
     scripts/maintenance/project-update-transaction.py \
     scripts/maintenance/backup-recovery.py scripts/maintenance/package-inventory.py \
@@ -117,6 +132,7 @@ for required in \
     polkit/org.ouroboros.sddm.policy \
     systemd/arch-hyprland-desktop-wol.service \
     systemd/user/arch-hyprland-awww.service \
+    systemd/user/arch-hyprland-waybar.service \
     systemd/user/arch-hyprland-wallpaper.service \
     systemd/user/arch-hyprland-wallpaper.timer \
     systemd/user/arch-hyprland-wallpaper-restore.service; do
@@ -129,28 +145,68 @@ if [[ "$MODE" == "--apply" ]] && ! command -v sudo >/dev/null 2>&1; then
     echo "Refusing: sudo is required for the approved package and system-service operations." >&2
     exit 3
 fi
+if [[ -z "${HOME:-}" || ! -d "$HOME" || ! -w "$HOME" ]]; then
+    echo "Refusing: HOME must point to an existing, writable desktop-user directory." >&2
+    exit 3
+fi
+if ! command -v python >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1 || ! command -v bash >/dev/null 2>&1; then
+    echo "Refusing: Python 3 and Bash are required to validate and run the complete installer." >&2
+    exit 3
+fi
+
+# Keep a private diagnostic trail in the home filesystem, never on an external
+# data disk. The package/service/mount transaction journal remains authoritative.
+STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+LOG_DIR="$STATE_HOME/ouroboros"
+if [[ "$LOG_DIR" == "$HOME/"* && ! -L "$HOME/.local" && ! -L "$STATE_HOME" && ! -L "$LOG_DIR" ]]; then
+    install -d -m 0700 -- "$LOG_DIR"
+    INSTALL_LOG="$LOG_DIR/install-$(date -u +%Y%m%dT%H%M%SZ)-$.log"
+    (umask 077; : > "$INSTALL_LOG")
+    chmod 0600 "$INSTALL_LOG"
+    exec > >(tee -a "$INSTALL_LOG") 2>&1
+    echo "Private installer log: $INSTALL_LOG"
+else
+    echo "WARNING: a safe private log directory is unavailable; continuing without an installer log."
+fi
+
+run_phase() {
+    local name="$1"
+    shift
+    INSTALL_PHASE="$name"
+    printf '\n==> %s\n' "$INSTALL_PHASE"
+    "$@"
+}
 
 APP_ARGS=(--flatpak-will-be-installed)
 
 # Validate every package and deployment bundle before approval or system changes.
 run_complete_preflight() {
-    echo "Checking the complete Ouroboros installation plan..."
-    bash "$ROOT/scripts/install/install-base.sh" --dry-run
-    python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
-    python "$ROOT/scripts/maintenance/project-update-transaction.py"
-    bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --dry-run
-    python "$ROOT/scripts/install/deploy-control-center.py" --dry-run
-    python "$ROOT/scripts/install/deploy-settings.py" --dry-run
-    bash "$ROOT/scripts/install/install-sddm-helper.sh" --dry-run
-    bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
-    bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
-    bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
+    run_phase "Validate Python source syntax" python "$ROOT/scripts/ci/compile_python_sources.py"
+    run_phase "Validate fixed package/application manifests and safety defaults" python "$ROOT/scripts/ci/validate_manifest.py"
+    run_phase "Validate shell syntax" bash -c '
+        set -euo pipefail
+        root="$1"
+        bash -n "$root/install.sh"
+        while IFS= read -r -d "" script; do bash -n "$script"; done < <(find "$root/scripts" -type f -name "*.sh" -print0)
+    ' _ "$ROOT"
+    run_phase "Preflight base packages" bash "$ROOT/scripts/install/install-base.sh" --dry-run
+    run_phase "Preflight all declared applications" python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
+    run_phase "Preflight package transaction and recovery tools" python "$ROOT/scripts/maintenance/project-update-transaction.py"
+    run_phase "Preflight Hyprland deployment" bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --dry-run
+    run_phase "Preflight Control Center deployment" python "$ROOT/scripts/install/deploy-control-center.py" --dry-run
+    run_phase "Preflight Settings, Waybar and wallpaper deployment" python "$ROOT/scripts/install/deploy-settings.py" --dry-run
+    run_phase "Preflight SDDM helper and theme" bash "$ROOT/scripts/install/install-sddm-helper.sh" --dry-run
+    run_phase "Preflight Wake-on-LAN configuration" bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
+    run_phase "Preflight core services" bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
+    run_phase "Preflight safe data-volume mounting" bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
+    INSTALL_PHASE="preflight complete"
 }
 
 if [[ "$MODE" == "--dry-run" ]]; then
     echo "OUROBOROS PLAN ONLY — no packages, files, disks, or services will be changed."
     run_complete_preflight
     echo ""
+    echo "Preflight completed successfully. No package, file, service, mount or disk changes were made."
     echo "The single installer delivers the complete workstation: base packages, all declared apps, Hyprland defaults/keybindings, Settings, Power Menu, Wallpapers and rotation services, Control Center, SDDM theme/helper, audio/network/notification integrations and recovery tools."
     echo "Applications use official native Arch packages first; Flathub is used only for declared fallbacks. AUR is never used."
     echo "A private pre-change package inventory and phase journal are retained. Package, Flatpak, service and mount changes are not automatically rolled back."
@@ -197,13 +253,45 @@ if ! exec </dev/tty; then
     exit 3
 fi
 
-python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
-sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
-python "$ROOT/scripts/install/deploy-control-center.py"
-python "$ROOT/scripts/install/deploy-settings.py"
+run_phase "Apply journaled package, application, Wake-on-LAN, storage and core-service stages" python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
+run_phase "Install restricted SDDM helper, policy and greeter theme" sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
+run_phase "Deploy read-only Control Center" python "$ROOT/scripts/install/deploy-control-center.py"
+run_phase "Deploy Settings, Waybar, Wallpapers and Zsh" python "$ROOT/scripts/install/deploy-settings.py"
 
+# Verify that the exact startup assets the Hyprland hook consumes are present.
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+for required in \
+    "$CONFIG_HOME/waybar/config.jsonc" \
+    "$CONFIG_HOME/waybar/style.css" \
+    "$CONFIG_HOME/systemd/user/arch-hyprland-waybar.service" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py"; do
+    if [[ ! -s "$required" ]]; then
+        echo "Installation incomplete: required session asset is missing: $required" >&2
+        exit 5
+    fi
+done
+run_phase "Reload the user service manager" systemctl --user daemon-reload
+run_phase "Enable supervised Waybar service" systemctl --user enable arch-hyprland-waybar.service
+run_phase "Verify supervised Waybar service is enabled" systemctl --user is-enabled --quiet arch-hyprland-waybar.service
+run_phase "Enable graphical-session wallpaper restoration" systemctl --user enable arch-hyprland-wallpaper-restore.service
+run_phase "Verify graphical-session wallpaper restoration is enabled" systemctl --user is-enabled --quiet arch-hyprland-wallpaper-restore.service
+for binary in waybar awww-daemon zsh fastfetch firefox steam spotify-launcher flatpak easyeffects python3; do
+    if ! command -v "$binary" >/dev/null 2>&1; then
+        echo "Installation incomplete: required desktop executable is missing: $binary" >&2
+        exit 6
+    fi
+done
+run_phase "Verify installed startup Python sources compile" python -m py_compile \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/engine.py"
+run_phase "Verify deployed Waybar JSON configuration" python -c \
+    'import json,sys; json.load(open(sys.argv[1], encoding="utf-8"))' \
+    "$CONFIG_HOME/waybar/config.jsonc"
+run_phase "Verify deployed Waybar stylesheet is non-empty" test -s "$CONFIG_HOME/waybar/style.css"
+
+INSTALL_PHASE="installation complete"
 echo
-echo "Ouroboros installation completed."
+echo "Ouroboros installation completed and the required session assets were verified."
 echo "Settings, keybindings, all applications, Wallpapers, Power Menu, Control Center, audio/network integrations and SDDM customization are included in this install."
 echo "On first Hyprland login, an existing Wallpapers Sun folder on the SSD is selected automatically when found; otherwise choose a local folder in Wallpapers."
 echo "All eligible data filesystems detected during installation have been configured for persistent mounting; unavailable or unsupported volumes are skipped."

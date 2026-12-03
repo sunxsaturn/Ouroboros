@@ -1,0 +1,17 @@
+[Unit]
+Description=Ouroboros Waybar panel
+After=graphical-session-pre.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStartPre=/usr/bin/test -s %h/.config/waybar/config.jsonc
+ExecStartPre=/usr/bin/test -s %h/.config/waybar/style.css
+ExecStart=/usr/bin/waybar --config %h/.config/waybar/config.jsonc --style %h/.config/waybar/style.css
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=5
+KillSignal=SIGINT
+
+[Install]
+WantedBy=graphical-session.target

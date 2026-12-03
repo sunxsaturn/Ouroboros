@@ -66,10 +66,13 @@ class WorkstationProfileTests(unittest.TestCase):
         for command in commands:
             with self.subTest(command=command):
                 self.assertIn(command, startup)
+        self.assertIn('hl.on("hyprland.start", function()', self.lua)
+        self.assertIn('local home = os.getenv("HOME")', self.lua)
         self.assertIn(
-            'hl.exec_cmd("python3 ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py")',
+            'hl.exec_cmd("/usr/bin/python3 " .. string.format("%q", startup))',
             self.lua,
         )
+        self.assertIn('current/scripts/session/startup.py', self.lua)
 
     def test_requested_applications_remain_in_the_single_fixed_manifest(self):
         names = set(self.apps["workstation"]["packages"])
