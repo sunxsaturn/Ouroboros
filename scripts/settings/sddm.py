@@ -89,7 +89,16 @@ def list_themes() -> list[Theme]:
     except OSError as exc:
         raise SDDMSettingsError(f"Could not list installed SDDM themes: {exc}") from exc
     for directory in directories:
-        if not THEME_NAME_RE.fullmatch(directory.name) or directory.is_symlink() or not directory.is_dir():
+        # The installer preserves replaced managed themes as sibling directories
+        # named <theme>.backup.<timestamp>. They are recovery artifacts, not
+        # selectable themes; showing them creates duplicate display names and
+        # can accidentally activate a backup copy.
+        if (
+            not THEME_NAME_RE.fullmatch(directory.name)
+            or ".backup." in directory.name.casefold()
+            or directory.is_symlink()
+            or not directory.is_dir()
+        ):
             continue
         metadata_path = directory / "metadata.desktop"
         if metadata_path.is_symlink() or not metadata_path.is_file():
