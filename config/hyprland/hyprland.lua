@@ -124,8 +124,13 @@ hl.window_rule({
     no_initial_focus = true,
 })
 
+-- Start the Polkit authentication agent explicitly. The package is part of the
+-- fixed base manifest, but its desktop autostart entry targets desktop environments
+-- that Ouroboros does not use. Without this process, pkexec has no graphical prompt.
+-- Keep it inside the session start hook so it inherits the live Wayland/D-Bus session.
 -- Start the full user desktop stack on every new Hyprland session.
 hl.on("hyprland.start", function()
+    hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
     hl.exec_cmd("waybar")
     hl.exec_cmd("easyeffects --service-mode --hide-window")
     hl.exec_cmd("flatpak run com.discordapp.Discord")
