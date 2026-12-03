@@ -10,6 +10,7 @@ ADDITIONAL_PACKAGES = {
     "awww",
     "alsa-utils",
     "libva-utils",
+    "wlogout",
 }
 CUSTOMIZATION_PACKAGES = {
     "gsettings-desktop-schemas",

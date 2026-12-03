@@ -1,0 +1,20 @@
+* { font-family: "Noto Sans", sans-serif; font-size: 18px; }
+window { background-color: rgba(5, 5, 8, 0.78); }
+button {
+  color: @FOREGROUND@;
+  background-color: @SURFACE_TINT@;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 22%;
+  border: 2px solid @BORDER@;
+  border-radius: 18px;
+  margin: 12px;
+  padding: 28px;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+button:hover, button:focus {
+  color: @ACCENT_FOREGROUND@;
+  background-color: @ACCENT@;
+  border-color: @ACCENT@;
+}
+button:active { background-color: @BORDER@; }
