@@ -1,5 +1,7 @@
 # Arch Installation Strategy
 
+> **Supported user workflow:** use the complete one-command [`install.sh` workflow](installation.md). The staged commands below explain the lower-level architecture and are not the normal clean-workstation installation path.
+
 ## Why a staged installer
 
 The base operating system, package baseline and user desktop configuration have different risk profiles. The official Arch installation process handles partitioning, filesystems, bootloader and base-system setup. This project manages a repeatable post-install package baseline and the project's user configuration. It does not attempt automatic disk selection.
