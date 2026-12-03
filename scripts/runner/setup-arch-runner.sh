@@ -100,18 +100,26 @@ if [[ -e "$RUNNER_DIR" || -L "$RUNNER_DIR" ]]; then
     fail "An incomplete path already exists at $RUNNER_DIR; it was left untouched."
 fi
 
-if ! gh auth status --hostname github.com >/dev/null 2>&1; then
-    echo "GitHub CLI needs to authenticate as the repository owner."
-    gh auth login --hostname github.com --git-protocol https --web --scopes repo
+# Use a private, temporary GitHub CLI profile. Existing user credentials are
+# never reused, and this short-lived OAuth profile is deleted before the runner
+# starts listening for jobs.
+STAGING="$(mktemp -d "$RUNNER_PARENT/.runner-setup.XXXXXXXX")"
+GH_CONFIG_DIR="$STAGING/gh-auth"
+mkdir -m 0700 -- "$GH_CONFIG_DIR"
+gh_cli() {
+    GH_CONFIG_DIR="$GH_CONFIG_DIR" gh "$@"
+}
+if ! gh_cli auth status --hostname github.com >/dev/null 2>&1; then
+    echo "GitHub CLI needs temporary browser authentication as the repository owner."
+    gh_cli auth login --hostname github.com --git-protocol https --web --scopes repo
 fi
-gh auth status --hostname github.com >/dev/null 2>&1 || fail "GitHub CLI authentication did not complete."
-LOGIN="$(gh api user --jq .login)"
-[[ "$LOGIN" == "sunxsaturn" ]] || fail "GitHub CLI is authenticated as '$LOGIN', not 'sunxsaturn'."
+gh_cli auth status --hostname github.com >/dev/null 2>&1 || fail "Temporary GitHub CLI authentication did not complete."
+LOGIN="$(gh_cli api user --jq .login)"
+[[ "$LOGIN" == "sunxsaturn" ]] || fail "GitHub CLI authenticated as '$LOGIN', not 'sunxsaturn'."
 
 # Use the current stable official release and require its published SHA-256.
-STAGING="$(mktemp -d "$RUNNER_PARENT/.runner-setup.XXXXXXXX")"
 META="$STAGING/release.json"
-if ! gh api repos/actions/runner/releases/latest > "$META"; then
+if ! gh_cli api repos/actions/runner/releases/latest > "$META"; then
     fail "Could not retrieve official GitHub Actions runner release metadata."
 fi
 RELEASE_INFO="$(python - "$META" <<'PY'
@@ -149,12 +157,17 @@ tar -xzf "$ARCHIVE" -C "$STAGING"
 [[ -x "$STAGING/config.sh" && -x "$STAGING/run.sh" ]] || fail "The official runner archive is incomplete."
 
 # The registration token expires after one hour; hold it only in this process.
-if ! REGISTRATION_TOKEN="$(gh api --method POST "repos/$REPOSITORY/actions/runners/registration-token" --jq .token 2>/dev/null)" || [[ -z "$REGISTRATION_TOKEN" ]]; then
-    echo "Refreshing GitHub CLI repository scope for runner registration..."
-    gh auth refresh --hostname github.com --scopes repo
-    REGISTRATION_TOKEN="$(gh api --method POST "repos/$REPOSITORY/actions/runners/registration-token" --jq .token)" || fail "GitHub refused runner registration. The account needs repository Administration access."
+if ! REGISTRATION_TOKEN="$(gh_cli api --method POST "repos/$REPOSITORY/actions/runners/registration-token" --jq .token 2>/dev/null)" || [[ -z "$REGISTRATION_TOKEN" ]]; then
+    echo "Refreshing temporary GitHub CLI repository scope for runner registration..."
+    gh_cli auth refresh --hostname github.com --scopes repo
+    REGISTRATION_TOKEN="$(gh_cli api --method POST "repos/$REPOSITORY/actions/runners/registration-token" --jq .token)" || fail "GitHub refused runner registration. The account needs repository Administration access."
 fi
 [[ -n "$REGISTRATION_TOKEN" ]] || fail "GitHub returned an empty registration token."
+
+# Remove the temporary OAuth credentials before starting or installing the
+# runner service. Do not leave a reusable repo-scope token in the desktop home.
+rm -rf -- "$GH_CONFIG_DIR"
+GH_CONFIG_DIR=""
 
 HOST="$(hostname | tr -cd 'A-Za-z0-9_.-' | cut -c1-32)"
 RUNNER_NAME="$HOST-arch-desktop-$(date -u +%Y%m%d%H%M%S)"
