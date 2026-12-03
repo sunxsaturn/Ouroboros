@@ -685,7 +685,9 @@ def reload_and_verify(value: object) -> None:
         for profile in preferences["monitors"]:
             active = connected.get(profile["output"])
             if active is None:
-                continue
+                raise HyprlandSettingsError(
+                    f"Configured output {profile['output']} disappeared before its mode could be verified."
+                )
             if not active["enabled"]:
                 raise HyprlandSettingsError(
                     f"Hyprland did not enable the configured output {profile['output']}."

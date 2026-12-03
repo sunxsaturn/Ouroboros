@@ -418,6 +418,10 @@ class HyprlandStudioTests(unittest.TestCase):
         with patch.object(hyprland, "_hyprctl", side_effect=responses):
             with self.assertRaisesRegex(hyprland.HyprlandSettingsError, "did not enable"):
                 hyprland.reload_and_verify(prefs)
+        responses[-1] = json.dumps([])
+        with patch.object(hyprland, "_hyprctl", side_effect=responses):
+            with self.assertRaisesRegex(hyprland.HyprlandSettingsError, "disappeared"):
+                hyprland.reload_and_verify(prefs)
 
 
 if __name__ == "__main__":

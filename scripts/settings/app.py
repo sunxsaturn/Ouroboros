@@ -1538,6 +1538,7 @@ class SettingsApplication:
                 return
             labels = [
                 f"{item['output']} — {item['width']}×{item['height']} @ {item['refresh_rate']:.3f} Hz"
+                + ("" if item["enabled"] else " — disabled")
                 for item in inventory
             ]
             self.hyprland_monitor_dropdown.set_model(self.Gtk.StringList.new(labels))

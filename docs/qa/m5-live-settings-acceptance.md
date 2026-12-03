@@ -26,6 +26,16 @@ Run these checks after deploying the current branch from a logged-in Hyprland se
 - Confirm changes take effect immediately. Check that opacity values persist after `hyprctl reload` and that no config errors appear.
 - Restore defaults. Confirm a failed/invalid write leaves the last-known-good module in place.
 
+## Displays and pointer
+
+- Open **Settings → Hyprland → Displays**. Confirm every connected output is listed, including outputs that are connected but currently disabled. Disabled outputs must be clearly labelled.
+- For each output, confirm the mode selector contains only modes reported by Hyprland. Confirm the scale selector updates when the mode changes and offers only scales that divide both pixel dimensions into whole logical dimensions.
+- Apply a known-safe mode and scale to one output at a time. Verify the compositor reports the selected resolution, refresh rate and scale after reload.
+- Test Automatic placement. On a multi-monitor setup, test Place to the right and Place to the left using a secondary display only. Confirm that the desktop remains reachable and that the displays do not become unintentionally overlapped or stranded. Do not change the primary display during the first test.
+- Select a connected-but-disabled output only when ready to enable it. Confirm the editor reports success only after Hyprland reports the output enabled with the requested mode and scale. A disconnected or unverified output change must roll back and restore the previous settings.
+- Change pointer sensitivity and Adaptive/Flat acceleration. Confirm cursor movement changes as expected and preferences survive a compositor reload.
+- Test left-handed mouse buttons, natural scrolling, tap-to-click and disable-while-typing only on a device that supports the relevant input capability. Record unavailable hardware as not applicable rather than as a failure.
+- Restore the previous display and pointer settings after acceptance. Do not alter the US International keyboard layout, existing keybindings or any disk/mount settings during this check.
 ## Keybindings
 - Open Settings → Keybindings and search for a known shortcut and mouse gesture.
 - Change one shortcut, press Enter and verify the new binding immediately works after Hyprland reload. Confirm duplicate/invalid bindings are rejected, a dated backup exists and a failed reload restores the original configuration. Restore the original shortcut after the check.
