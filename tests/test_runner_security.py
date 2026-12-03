@@ -27,6 +27,8 @@ class SelfHostedRunnerSecurityTests(unittest.TestCase):
         self.assertIn("UMask=0077", script)
         self.assertIn("WantedBy=graphical-session.target", script)
         self.assertIn("systemctl --user enable --now", script)
+        self.assertIn('GH_CONFIG_DIR="$STAGING/gh-auth"', script)
+        self.assertIn('rm -rf -- "$GH_CONFIG_DIR"', script)
         self.assertNotIn("sudo systemctl", script)
         self.assertNotIn("sudo ./run.sh", script)
 
