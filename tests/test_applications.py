@@ -232,7 +232,7 @@ class ApplicationManifestTests(unittest.TestCase):
     def test_configured_pacman_repositories_filters_testing_repositories(self):
         result = subprocess.CompletedProcess(
             args=["pacman-conf", "--repo-list"], returncode=0,
-            stdout="core\\nextra\\nmultilib\\ncore-testing\\nextra-testing\\n", stderr=""
+            stdout="core\nextra\nmultilib\ncore-testing\nextra-testing\n", stderr=""
         )
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman-conf"), \
              patch.object(install_applications, "run_output", return_value=result):
@@ -243,7 +243,7 @@ class ApplicationManifestTests(unittest.TestCase):
     def test_configured_pacman_repositories_rejects_third_party_repositories(self):
         result = subprocess.CompletedProcess(
             args=["pacman-conf", "--repo-list"], returncode=0,
-            stdout="core\\nextra\\nmultilib\\nchaotic-aur\\n", stderr=""
+            stdout="core\nextra\nmultilib\nchaotic-aur\n", stderr=""
         )
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman-conf"), \
              patch.object(install_applications, "run_output", return_value=result):
