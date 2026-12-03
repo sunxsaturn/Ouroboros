@@ -233,6 +233,37 @@ def _defaults(source: str) -> dict[str, str]:
     )
     if loop not in source:
         raise KeybindingError("The tracked Hyprland profile has a modified workspace binding loop.")
+
+    allowed_lines = {
+        'hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))',
+        'hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))',
+        'hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))',
+        'hl.bind("Print", hl.dsp.exec_cmd("hyprshot -m output -m active"))',
+        'hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("hyprshot -m window -m active"))',
+        'hl.bind(mainMod .. " + SHIFT + Print", hl.dsp.exec_cmd("hyprshot -m region"))',
+        'hl.bind(mainMod .. " + C", hl.dsp.window.close())',
+        'hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))',
+        'hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })',
+        'hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })',
+        "for i = 1, 10 do",
+        "    local key = i % 10",
+        '    hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))',
+        '    hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))',
+        "end",
+    }
+    allowed_lines.update(
+        f'hl.bind(mainMod .. " + {direction}", hl.dsp.focus({{ direction = "{direction}" }}))'
+        for direction in ("left", "right", "up", "down")
+    )
+    legacy_start = source.index(LEGACY_START) + len(LEGACY_START)
+    legacy_end = source.index(LEGACY_END)
+    for line in source[legacy_start:legacy_end].splitlines():
+        stripped = line.strip()
+        if stripped and not stripped.startswith("--") and stripped not in allowed_lines:
+            raise KeybindingError(
+                "Custom executable code exists inside the legacy shortcut section; move it outside that section before editing."
+            )
+
     modifier = modifier_match.group(1)
     return {item.binding_id: item.shortcut.replace("SUPER", modifier) for item in SPECS}
 
@@ -274,6 +305,13 @@ def _render_source(source: str, shortcuts: dict[str, str]) -> str:
         return source[:start] + block + source[end:]
     start = source.index(LEGACY_START)
     end = source.index(LEGACY_END) + len(LEGACY_END)
+    legacy_comments = [
+        line for line in source[start:end].splitlines()
+        if line.strip().startswith("--")
+        and line.strip() not in {LEGACY_START, LEGACY_END}
+    ]
+    if legacy_comments:
+        block = "\\n".join([*legacy_comments, block])
     return source[:start] + block + source[end:]
 
 
