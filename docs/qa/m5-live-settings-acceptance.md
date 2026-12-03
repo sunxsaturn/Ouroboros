@@ -6,7 +6,8 @@ Run these checks after deploying the current branch from a logged-in Hyprland se
 - Open Settings → Network and confirm NetworkManager state, device names/states, saved profiles and nearby Wi-Fi access points appear.
 - Toggle Wi-Fi off and on. Confirm the switch tracks the real radio state and connectivity returns.
 - Connect and disconnect one already-saved profile. Confirm the active device and connection update. Do not use a critical remote session for this test.
-- Confirm secured networks do not display passwords and Settings does not request or store Wi-Fi secrets. New/advanced profiles remain inside NetworkManager's own secure editor.
+- Change a saved profile's name/SSID and IPv6 method. On Ethernet, toggle speed negotiation; with it disabled, choose a supported speed and duplex pair. Confirm NetworkManager read-back matches the values.
+- Open All NetworkManager options and confirm the native editor exposes the remaining profile properties (DNS, routes, 802.1X, VPN and other fields). Do not enter or expose secrets in Settings.
 
 ## Appearance
 - Change System → Light → Dark and back. Verify GTK/portal-aware apps follow the preference; restart apps that do not live-update.
@@ -15,9 +16,10 @@ Run these checks after deploying the current branch from a logged-in Hyprland se
 ## Waybar
 - Change panel position, thickness, font size, icon style, module placement and clock format one at a time. Confirm each change appears without an Apply button.
 - Try Capsule, Minimal, Flat, Translucent, Islands, Outline and Compact. Confirm only neutral surface geometry/opacity changes; wallpaper-derived accents stay synchronized and module order/custom modules remain unchanged.
+- Confirm every shipped Waybar module displays an icon only (no inline labels, counters or status text). Hover for details in tooltips. Click the Updates glyph and confirm Settings opens directly on Updates.
 - Hide and restore one optional module, reorder modules, and load each layout preset.
 - Use Restore defaults and confirm the previous default layout returns.
-- Left-click the Waybar audio icon. Choose a playback device and microphone independently, set each level in five-percent steps, and toggle mute. Right-click to switch the default device; scroll over the icon to adjust default playback volume by five percent.
+- Left-click the Waybar audio icon. Confirm each playback device and microphone has a continuous 0-100% slider and mute switch. Move a slider to an arbitrary value (for example 37%) and verify PipeWire reports the same value. Right-click to switch default devices; scroll over the icon for quick five-percent playback adjustments.
 
 ## Hyprland
 - Change inner/outer gaps, layout, border width, corner radius, active/inactive opacity and each animation preset.
@@ -26,7 +28,7 @@ Run these checks after deploying the current branch from a logged-in Hyprland se
 
 ## Keybindings
 - Open Settings → Keybindings and search for a known shortcut and mouse gesture.
-- Confirm the list filters by key, action and category and clearly states that rebinding is not yet available.
+- Change one shortcut, press Enter and verify the new binding immediately works after Hyprland reload. Confirm duplicate/invalid bindings are rejected, a dated backup exists and a failed reload restores the original configuration. Restore the original shortcut after the check.
 
 ## Audio
 - Change the default output and microphone; verify new streams use the selected defaults. Existing streams should not be moved automatically.
@@ -38,9 +40,9 @@ Run these checks after deploying the current branch from a logged-in Hyprland se
 - Trigger a test notification from a terminal using `notify-send "Ouroboros test" "Live notification styling"`. Confirm popup styling and actions still work.
 
 ## Login Screen
-- Preview an installed SDDM theme in test mode. This must not replace the active greeter.
-- Change one theme/font/cursor setting. Confirm Polkit authorization appears and the change is saved for the next greeter start only.
-- Do not restart SDDM during an active session. At the next planned logout/reboot, verify the greeter appearance.
+- Preview Ouroboros Glass in test mode. This must not replace the active greeter.
+- Click Use current desktop wallpaper for the login screen. Confirm the Polkit helper copies it to /var/lib/sddm/ouroboros and the selected theme uses that image with translucent username/password fields.
+- Do not restart SDDM during an active session. At the next planned reboot, verify the image loads before user login, even when the original wallpaper volume is not mounted.
 - Confirm autologin, account authentication and session selection are unchanged.
 
 ## Updates
