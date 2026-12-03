@@ -31,7 +31,7 @@ jobs:
             --workdir /workspace \
             archlinux:latest bash -euo pipefail -c '
               if ! pacman-conf --repo-list | grep -qx multilib; then
-                printf "\\n[multilib]\\nInclude = /etc/pacman.d/mirrorlist\\n" >> /etc/pacman.conf
+                printf "\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n" >> /etc/pacman.conf
               fi
               pacman -Syu --noconfirm --needed python python-gobject python-pyqt6 git
               python scripts/ci/validate_manifest.py
