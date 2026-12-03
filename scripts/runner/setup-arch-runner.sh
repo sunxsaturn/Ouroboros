@@ -37,6 +37,7 @@ trap cleanup EXIT
 . /etc/os-release
 [[ "${ID:-}" == "arch" ]] || fail "This runner requires Arch Linux."
 [[ -n "${WAYLAND_DISPLAY:-}" && -n "${XDG_RUNTIME_DIR:-}" && -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] || fail "Start an Ouroboros Hyprland session first."
+systemctl --user is-active --quiet graphical-session.target || fail "The graphical-session.target is not active; log into Hyprland and retry."
 [[ -r /dev/tty ]] || fail "Run this setup from an interactive terminal."
 exec </dev/tty
 
@@ -99,6 +100,9 @@ EOF
     systemd-analyze --user verify "$SERVICE_FILE"
     systemctl --user daemon-reload
     systemctl --user enable --now ouroboros-github-runner.service
+    sleep 2
+    systemctl --user is-enabled --quiet ouroboros-github-runner.service
+    systemctl --user is-active --quiet ouroboros-github-runner.service
 }
 
 if [[ -e "$RUNNER_DIR" || -L "$RUNNER_DIR" ]]; then
