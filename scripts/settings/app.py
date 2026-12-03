@@ -2,6 +2,7 @@
 """GTK4 user-level Settings application for Ouroboros."""
 from __future__ import annotations
 
+import argparse
 import shutil
 import subprocess
 import sys
@@ -12,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from settings import appearance, audio, hyprland, keybindings, navigation, network, notifications, sddm, updates, waybar  # noqa: E402
+from wallpaper import engine as wallpaper_engine  # noqa: E402
 
 
 CSS = """
@@ -105,7 +107,8 @@ def _gtk():
 
 
 class SettingsApplication:
-    def __init__(self):
+    def __init__(self, initial_page: str = "appearance"):
+        self.initial_page = initial_page if initial_page in {page.key for page in navigation.PAGES} else "appearance"
         self.Gio, self.Gtk = _gtk()
         self.app = self.Gtk.Application(
             application_id="org.archhyprland.Settings",
@@ -120,6 +123,15 @@ class SettingsApplication:
         self.network_wifi_switch = None
         self.network_devices_label = None
         self.network_wifi_label = None
+        self.network_profile_name_entry = None
+        self.network_ipv6_dropdown = None
+        self.network_auto_negotiate_switch = None
+        self.network_speed_dropdown = None
+        self.network_duplex_dropdown = None
+        self.network_profile_editor_button = None
+        self.network_profile_status = None
+        self.network_profile_settings = None
+        self.network_profile_initial_name = ""
         self.output_devices = []
         self.input_devices = []
         self.output_dropdown = None
@@ -291,11 +303,11 @@ class SettingsApplication:
         Gtk = self.Gtk
         page = self._page_shell(
             "Network",
-            "Manage Wi-Fi, wired interfaces and saved NetworkManager profiles. Secrets remain inside NetworkManager; this page never displays or stores passwords.",
+            "NetworkManager device, saved-profile and connection settings. Passwords and secrets remain inside NetworkManager.",
         )
         wifi_card = self._card(
             "Wi-Fi",
-            "Turn the Wi-Fi radio on or off. Available access points are listed after a refresh; saved profiles can be connected or disconnected below.",
+            "Toggle the wireless radio and inspect nearby access points.",
         )
         wifi_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         self.network_wifi_switch = Gtk.Switch()
@@ -308,22 +320,53 @@ class SettingsApplication:
         page.append(wifi_card)
 
         connections_card = self._card(
-            "Saved connections",
-            "Select a connection already saved by NetworkManager. Connecting may briefly interrupt the current session. New passwords and advanced VPN setup are handled by NetworkManager's secure connection editor.",
+            "Connections",
+            "Choose a saved Wi-Fi, Ethernet, VPN or other NetworkManager profile. You can connect, disconnect, refresh, or edit every property.",
         )
         self.network_connection_dropdown = Gtk.DropDown.new_from_strings(["No saved connections"])
         self.network_connection_dropdown.set_hexpand(True)
-        connections_card.append(self._setting_field("Connection profile", self.network_connection_dropdown))
+        connections_card.append(self._setting_field("Saved profile", self.network_connection_dropdown))
         connection_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         connection_actions.append(self._button("Connect", self.connect_network_profile))
         connection_actions.append(self._button("Disconnect", self.disconnect_network_profile))
         connection_actions.append(self._button("Refresh", self.refresh_network))
+        self.network_profile_editor_button = self._button("All NetworkManager options…", self.open_network_profile_editor)
+        connection_actions.append(self.network_profile_editor_button)
         connections_card.append(connection_actions)
         page.append(connections_card)
 
+        profile_card = self._card(
+            "Profile properties",
+            "Edit common NetworkManager properties here. For every advanced property, including routes, DNS, 802.1X, VLAN, proxy, VPN and device-specific settings, use the full NetworkManager editor.",
+        )
+        self.network_profile_name_entry = Gtk.Entry()
+        self.network_profile_name_entry.set_placeholder_text("Connection name or Wi-Fi network name")
+        profile_card.append(self._setting_field("Network name / SSID", self.network_profile_name_entry))
+        self.network_ipv6_dropdown = Gtk.DropDown.new_from_strings([
+            "Automatic", "DHCP", "Link-local", "Manual", "Shared", "Disabled", "Ignore"
+        ])
+        profile_card.append(self._setting_field("IPv6 method", self.network_ipv6_dropdown))
+        negotiation_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        self.network_auto_negotiate_switch = Gtk.Switch()
+        negotiation_row.append(self._label("Ethernet speed negotiation"))
+        negotiation_row.append(self.network_auto_negotiate_switch)
+        profile_card.append(negotiation_row)
+        speed_grid = Gtk.Grid(column_spacing=14, row_spacing=8)
+        self.network_speed_dropdown = Gtk.DropDown.new_from_strings([
+            "Choose speed", "10 Mbps", "100 Mbps", "1 Gbps", "2.5 Gbps",
+            "5 Gbps", "10 Gbps", "20 Gbps", "25 Gbps", "40 Gbps", "50 Gbps", "100 Gbps"
+        ])
+        self.network_duplex_dropdown = Gtk.DropDown.new_from_strings(["Choose duplex", "Half", "Full"])
+        speed_grid.attach(self._setting_field("Manual link speed", self.network_speed_dropdown), 0, 0, 1, 1)
+        speed_grid.attach(self._setting_field("Duplex mode", self.network_duplex_dropdown), 1, 0, 1, 1)
+        profile_card.append(speed_grid)
+        self.network_profile_status = self._label("Choose a saved connection to edit its properties.", css_class="settings-status")
+        profile_card.append(self.network_profile_status)
+        page.append(profile_card)
+
         devices_card = self._card(
             "Network devices",
-            "Live device state reported by NetworkManager. Wired Ethernet, Wi-Fi, Bluetooth PAN and VPN device state are shown when present.",
+            "Live device state reported by NetworkManager, including Ethernet, Wi-Fi, Bluetooth PAN and VPN devices.",
         )
         self.network_devices_label = self._label("No device information yet.")
         devices_card.append(self.network_devices_label)
@@ -331,13 +374,19 @@ class SettingsApplication:
 
         access_points_card = self._card(
             "Available Wi-Fi networks",
-            "This is a read-only scan. To connect to a new secured network, create its profile using your trusted NetworkManager connection editor first; Settings never handles Wi-Fi secrets.",
+            "Nearby access points are listed for discovery. Create or edit secured profiles using NetworkManager so credentials are handled by its secret agent.",
         )
         self.network_wifi_label = self._label("No scan has been performed.")
         access_points_card.append(self.network_wifi_label)
         page.append(access_points_card)
 
         self.network_wifi_switch.connect("notify::active", self._on_network_wifi_toggled)
+        self.network_connection_dropdown.connect("notify::selected", self._on_network_connection_selected)
+        self.network_profile_name_entry.connect("activate", self.apply_network_profile_settings)
+        self.network_ipv6_dropdown.connect("notify::selected", self.apply_network_profile_settings)
+        self.network_auto_negotiate_switch.connect("notify::active", self.apply_network_profile_settings)
+        self.network_speed_dropdown.connect("notify::selected", self.apply_network_profile_settings)
+        self.network_duplex_dropdown.connect("notify::selected", self.apply_network_profile_settings)
         return page
 
     def refresh_network(self, *_args):
@@ -1225,10 +1274,10 @@ class SettingsApplication:
         Gtk = self.Gtk
         card = self._card(
             "Keyboard and mouse controls",
-            "Search the keyboard shortcuts and mouse gestures shipped with this desktop profile. This reference is read-only; it does not capture input, change bindings or reload Hyprland.",
+            "Search and edit each shortcut. Enter a new key combination and press Enter to save it, reload Hyprland and verify the change. Duplicate or unsupported shortcuts are rejected; failed reloads roll back.",
         )
         try:
-            bindings = keybindings.load_keybindings(ROOT)
+            bindings = keybindings.load_keybindings(ROOT, home=Path.home())
         except (keybindings.KeybindingError, OSError) as exc:
             card.append(self._label(
                 f"Shortcut reference unavailable: {exc}",
@@ -1239,9 +1288,8 @@ class SettingsApplication:
         search = Gtk.SearchEntry()
         search.set_placeholder_text("Search shortcut, action or category")
         card.append(search)
-        count = self._label(f"{len(bindings)} controls", css_class="settings-status")
+        count = self._label(f"{len(bindings)} editable controls", css_class="settings-status")
         card.append(count)
-
         listing = Gtk.ListBox()
         listing.set_selection_mode(Gtk.SelectionMode.NONE)
         rows = []
@@ -1250,9 +1298,12 @@ class SettingsApplication:
             item.set_selectable(False)
             item.set_activatable(False)
             line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
-            shortcut = self._label(binding.shortcut, True)
-            shortcut.set_width_chars(18)
-            shortcut.set_xalign(0)
+            shortcut = Gtk.Entry()
+            shortcut.set_text(binding.shortcut)
+            shortcut.set_placeholder_text("SUPER + Q")
+            shortcut.set_width_chars(22)
+            shortcut.set_hexpand(False)
+            shortcut.connect("activate", self.apply_keybinding_edit, binding.binding_id)
             detail = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
             detail.set_hexpand(True)
             detail.append(self._label(binding.action, True))
@@ -1262,12 +1313,12 @@ class SettingsApplication:
             item.set_child(line)
             listing.append(item)
             searchable = " ".join((binding.shortcut, binding.action, binding.category)).casefold()
-            rows.append((item, searchable))
+            rows.append((item, searchable, shortcut))
 
         def filter_rows(entry):
             query = entry.get_text().casefold().strip()
             visible = 0
-            for item, searchable in rows:
+            for item, searchable, _editor in rows:
                 matches = not query or query in searchable
                 item.set_visible(matches)
                 visible += int(matches)
@@ -1276,11 +1327,33 @@ class SettingsApplication:
         search.connect("search-changed", filter_rows)
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroll.set_min_content_height(250)
-        scroll.set_max_content_height(360)
+        scroll.set_min_content_height(300)
+        scroll.set_max_content_height(460)
         scroll.set_child(listing)
         card.append(scroll)
         return card
+
+    def apply_keybinding_edit(self, entry, binding_id):
+        try:
+            message = keybindings.apply_binding(
+                binding_id, entry.get_text().strip(), home=Path.home()
+            )
+            current = next(
+                item for item in keybindings.load_keybindings(home=Path.home())
+                if item.binding_id == binding_id
+            )
+            entry.set_text(current.shortcut)
+            self._update_status(f"{current.action}: {message}")
+        except (keybindings.KeybindingError, OSError, ValueError) as exc:
+            self._update_status(f"Keybinding unchanged: {exc}")
+            try:
+                current = next(
+                    item for item in keybindings.load_keybindings(ROOT, home=Path.home())
+                    if item.binding_id == binding_id
+                )
+                entry.set_text(current.shortcut)
+            except (keybindings.KeybindingError, OSError, StopIteration):
+                pass
 
     def _set_hyprland_controls(self, preferences):
         was_syncing = self._syncing_controls
@@ -1929,7 +2002,7 @@ class SettingsApplication:
             else:
                 raise RuntimeError(f"No Settings page builder is registered for {spec.key!r}.")
             self.stack.add_titled(child, spec.key, spec.title)
-        self.stack.set_visible_child_name("appearance")
+        self.stack.set_visible_child_name(self.initial_page)
 
         stack_sidebar = Gtk.StackSidebar()
         stack_sidebar.set_stack(self.stack)
@@ -2227,14 +2300,22 @@ class SettingsApplication:
         except (audio.AudioControlError, ValueError) as exc:
             self._update_status(f"Could not change {kind}: {exc}")
             self.refresh_audio()
-    def run(self):
-        return self.app.run(sys.argv)
+    def run(self, argv=None):
+        return self.app.run(argv if argv is not None else [sys.argv[0]])
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Ouroboros desktop Settings")
+    parser.add_argument(
+        "--page",
+        choices=tuple(spec.key for spec in navigation.PAGES),
+        default="appearance",
+        help="Open Settings on a specific page.",
+    )
+    args = parser.parse_args()
     try:
-        app = SettingsApplication()
-        return app.run()
+        app = SettingsApplication(initial_page=args.page)
+        return app.run([sys.argv[0]])
     except Exception as exc:
         _report_startup_failure(exc, traceback.format_exc())
         return 1
