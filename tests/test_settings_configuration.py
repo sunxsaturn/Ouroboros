@@ -23,6 +23,54 @@ class SettingsConfigurationTests(unittest.TestCase):
         for source in (settings_deployer, control_deployer):
             self.assertNotIn("Name=Arch Hyprland", source)
 
+    def test_waybar_shipped_modules_are_icon_only_and_updates_opens_its_settings_page(self):
+        config = json.loads((ROOT / "config/waybar/config.jsonc").read_text(encoding="utf-8"))
+        self.assertIn("custom/updates", config["modules-right"])
+        expected = {
+            "custom/launcher": "≡",
+            "hyprland/window": "▣",
+            "mpris": "{player_icon}",
+            "clock": "◷",
+            "cpu": "◉",
+            "memory": "▤",
+            "temperature": "♨",
+            "disk": "▣",
+            "network": "⌁",
+            "bluetooth": "ᛒ",
+            "custom/audio": "{text}",
+            "custom/notifications": "{icon}",
+            "hyprland/language": "⌨",
+            "custom/updates": "{text}",
+        }
+        for module, icon_format in expected.items():
+            with self.subTest(module=module):
+                self.assertEqual(config[module]["format"], icon_format)
+        self.assertIn("--page updates", config["custom/updates"]["on-click"])
+        self.assertIn("--indicator", config["custom/updates"]["exec"])
+        audio_source = (ROOT / "scripts" / "settings" / "audio.py").read_text(encoding="utf-8")
+        self.assertIn('def run_volume_slider()', audio_source)
+        self.assertIn("Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)", audio_source)
+
+    def test_login_screen_uses_current_wallpaper_snapshot_and_glass_theme(self):
+        app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        helper = (ROOT / "scripts" / "maintenance" / "sddm-privileged.py").read_text(encoding="utf-8")
+        installer = (ROOT / "scripts" / "install" / "install-sddm-helper.sh").read_text(encoding="utf-8")
+        qml = (ROOT / "config" / "sddm" / "ouroboros-glass" / "Main.qml").read_text(encoding="utf-8")
+        self.assertIn("apply_current_wallpaper_to_login_screen", app)
+        self.assertIn("wallpaper_engine.load_preferences()", app)
+        self.assertIn("BACKGROUND_ROOT = Path(\"/var/lib/sddm/ouroboros\")", helper)
+        self.assertIn("source: config.background", qml)
+        self.assertIn('color: "#4dffffff"', qml)
+        self.assertIn("ouroboros-glass", installer)
+
+    def test_settings_can_open_directly_on_the_updates_page(self):
+        app = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        self.assertIn('parser.add_argument(', app)
+        self.assertIn('"--page"', app)
+        self.assertIn('self.stack.set_visible_child_name(self.initial_page)', app)
+        deployer = (ROOT / "scripts" / "install" / "deploy-settings.py").read_text(encoding="utf-8")
+        self.assertIn('"VERSION"', deployer)
+
     def test_settings_editors_apply_changes_without_manual_apply_buttons(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         for label in ("Apply appearance", "Set default", "Apply preset", "Apply login screen"):
