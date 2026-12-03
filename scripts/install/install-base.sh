@@ -87,5 +87,5 @@ for package in "${PACKAGES[@]}"; do
 done
 
 printf 'This will run an interactive system upgrade and install %d official-repository packages.\n' "${#PACKAGES[@]}"
-echo 'It will not partition, format, mount disks, edit fstab, enable services, or modify /mnt/storage.'
+echo 'This base-package phase does not partition or format disks. The unified installer handles eligible data-volume mounts in its separate storage stage.'
 pacman -Syu --needed "${PACKAGES[@]}"
