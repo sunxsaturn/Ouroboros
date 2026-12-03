@@ -98,6 +98,7 @@ for i = 1, 10 do
     hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
 end
 
+-- Start the panel on every new Hyprland session.
 -- Keep the requested applications on their assigned workspaces.
 -- Discord and Steam must not switch workspace or take initial focus.
 hl.window_rule({
