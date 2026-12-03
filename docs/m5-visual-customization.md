@@ -1,12 +1,12 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Current Beta status — 1.0.0-beta.1:** Wallpaper-derived accents are owner-confirmed across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty after a second wallpaper change; automatic timed rotation also updates accents in sync, while preserving the selected Light/Dark mode. M6 is accepted. M5 remains in progress for the full live Settings/Waybar review, optional audio meters/mute, advanced Hyprland monitor/input/keybinding editing, remaining notification customization, and the explicit Updates apply/recovery workflow. Updates remains read-only until safe authorization and recovery are complete.
+**Current stable status — Ouroboros 1.0.0: PASS (owner-accepted).** M5 was accepted on the physical workstation: global Light/Dark appearance, seven Waybar themes and module controls, Hyprland Studio, editable keybindings, audio device/profile controls, notification styling, Wi-Fi controls, SDDM theme preview/application, and read-only Updates checks. The documented boundaries remain: advanced monitor/input editors and applying system/project updates are not part of this release. The Alpha/Beta implementation notes below are a historical development record; their earlier open-work statements describe those earlier milestones, not the current 1.0.0 release.
 
 ## Product direction
 
 The project has one central **Settings** application. There is no separate Customization application. Customization is a primary area inside Settings, alongside system appearance, Waybar, Hyprland, audio, notifications and updates.
 
-The **Wallpaper** application is separate and belongs to M6. It owns local wallpaper-folder selection, image rotation and wallpaper-derived color palettes. Settings may display the currently selected wallpaper folder and expose a shortcut to Wallpaper, but Wallpaper remains its own application and service.
+The **Wallpapers** application is separate and belongs to M6. It owns local wallpaper-folder selection, image rotation and wallpaper-derived color palettes. Settings may display the currently selected wallpaper folder and expose a shortcut to Wallpaper, but Wallpaper remains its own application and service.
 
 The design should have the completeness and polish of established Hyprland dotfile distributions such as JaKooLit and HyDE: a deliberate desktop layout, modular configuration, useful presets, coordinated themes, keybinding guidance and user-accessible customization. Those projects are visual/architectural inspiration only; this repository must implement and license its own configuration, scripts, styles and assets.
 
