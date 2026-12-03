@@ -451,7 +451,7 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertIn("font-size: 15px;", css)
         state = self.config_home / "arch-hyprland-desktop" / "waybar.json"
         saved_state = json.loads(state.read_text(encoding="utf-8"))
-        self.assertEqual(saved_state["schema"], 7)
+        self.assertEqual(saved_state["schema"], 8)
         self.assertEqual(saved_state["surface_style"], "flat")
         self.assertEqual(saved_state["font_size"], 15)
         self.assertEqual(saved_state["clock_format"], "compact_24")
