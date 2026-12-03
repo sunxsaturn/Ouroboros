@@ -153,6 +153,14 @@ class SettingsApplication:
         self.waybar_preview_css = None
         self.waybar_load_error = ""
         self.hyprland_controls = {}
+        self.hyprland_monitor_inventory = []
+        self.hyprland_monitor_dropdown = None
+        self.hyprland_monitor_mode_dropdown = None
+        self.hyprland_monitor_scale = None
+        self.hyprland_monitor_position = None
+        self.hyprland_monitor_status = None
+        self.hyprland_input_controls = {}
+        self.hyprland_input_status = None
         self.hyprland_preview = None
         self.hyprland_preview_css = None
         self.hyprland_load_error = ""
@@ -1391,6 +1399,9 @@ class SettingsApplication:
         animation_card.append(animation_grid)
         page.append(animation_card)
 
+        page.append(self._build_hyprland_monitor_card())
+        page.append(self._build_hyprland_input_card())
+
         preview_card = self._card(
             "Window preview",
             "A live schematic of active and inactive window settings.",
@@ -1413,7 +1424,7 @@ class SettingsApplication:
         actions.append(self._button("Restore defaults", self.restore_hyprland_defaults))
         page.append(actions)
         page.append(self._label(
-            "Each change is validated, saved with a dated backup, reloaded and verified against the running compositor. Failed reloads restore the last-known-good module and preferences. Monitor, input, keybinding, startup, lock and idle editors remain separate work.",
+            "Window, display, pointer and touchpad changes are validated, saved with a dated backup, reloaded and verified against the running compositor. Failed changes restore the last-known-good module and preferences. Keyboard shortcuts are edited on the separate Keybindings page.",
             css_class="settings-status",
         ))
         if self.hyprland_load_error:
@@ -1427,6 +1438,224 @@ class SettingsApplication:
             self._connect_live_control(control, signal, self._on_hyprland_control_changed)
         self.preview_hyprland()
         return page
+
+    def _build_hyprland_monitor_card(self):
+        Gtk = self.Gtk
+        card = self._card(
+            "Displays",
+            "Choose an active output, select a mode reported by that display, and tune refresh rate, scaling and automatic placement. Settings applies each change immediately and restores the previous profile if verification fails.",
+        )
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.hyprland_monitor_dropdown = Gtk.DropDown.new_from_strings(["Detecting displays…"])
+        self.hyprland_monitor_dropdown.set_hexpand(True)
+        top.append(self._setting_field("Connected display", self.hyprland_monitor_dropdown))
+        top.append(self._button("Refresh", self.refresh_hyprland_monitors))
+        card.append(top)
+        grid = Gtk.Grid(column_spacing=14, row_spacing=10)
+        self.hyprland_monitor_mode_dropdown = Gtk.DropDown.new_from_strings(["Detecting modes…"])
+        self.hyprland_monitor_scale = Gtk.SpinButton.new_with_range(0.50, 3.00, 0.05)
+        self.hyprland_monitor_scale.set_digits(2)
+        self.hyprland_monitor_position = Gtk.DropDown.new_from_strings([
+            "Automatic", "Place to the right", "Place to the left"
+        ])
+        grid.attach(self._setting_field("Resolution and refresh rate", self.hyprland_monitor_mode_dropdown), 0, 0, 1, 1)
+        grid.attach(self._setting_field("Display scale", self.hyprland_monitor_scale), 1, 0, 1, 1)
+        grid.attach(self._setting_field("Position", self.hyprland_monitor_position), 0, 1, 2, 1)
+        card.append(grid)
+        self.hyprland_monitor_status = self._label(
+            "Display inventory has not been read yet.", css_class="settings-status"
+        )
+        card.append(self.hyprland_monitor_status)
+        self.hyprland_monitor_dropdown.connect("notify::selected", self._on_hyprland_monitor_selected)
+        self.hyprland_monitor_mode_dropdown.connect("notify::selected", self.apply_hyprland_monitor)
+        self.hyprland_monitor_scale.connect("value-changed", self.apply_hyprland_monitor)
+        self.hyprland_monitor_position.connect("notify::selected", self.apply_hyprland_monitor)
+        self.refresh_hyprland_monitors()
+        return card
+
+    def _build_hyprland_input_card(self):
+        Gtk = self.Gtk
+        card = self._card(
+            "Pointer and touchpad",
+            "Tune pointer sensitivity and acceleration, left-handed mouse buttons, natural scrolling, tap-to-click and disable-while-typing. Touchpad options are retained even when a touchpad is not currently connected.",
+        )
+        grid = Gtk.Grid(column_spacing=14, row_spacing=10)
+        self.hyprland_input_controls["sensitivity"] = Gtk.SpinButton.new_with_range(-1.00, 1.00, 0.05)
+        self.hyprland_input_controls["sensitivity"].set_digits(2)
+        self.hyprland_input_controls["accel_profile"] = Gtk.DropDown.new_from_strings(["Adaptive", "Flat"])
+        self.hyprland_input_controls["left_handed"] = Gtk.Switch()
+        grid.attach(self._setting_field("Pointer sensitivity", self.hyprland_input_controls["sensitivity"]), 0, 0, 1, 1)
+        grid.attach(self._setting_field("Acceleration profile", self.hyprland_input_controls["accel_profile"]), 1, 0, 1, 1)
+        grid.attach(self._setting_field("Left-handed mouse", self.hyprland_input_controls["left_handed"]), 0, 1, 1, 1)
+        card.append(grid)
+        touchpad_grid = Gtk.Grid(column_spacing=14, row_spacing=8)
+        for row, (key, label) in enumerate((
+            ("touchpad_natural_scroll", "Natural scrolling"),
+            ("tap_to_click", "Tap to click"),
+            ("disable_while_typing", "Disable touchpad while typing"),
+        )):
+            switch = Gtk.Switch()
+            self.hyprland_input_controls[key] = switch
+            touchpad_grid.attach(self._setting_field(label, switch), 0, row, 1, 1)
+        card.append(touchpad_grid)
+        self.hyprland_input_status = self._label(
+            "Input settings apply immediately and are verified against the running compositor.",
+            css_class="settings-status",
+        )
+        card.append(self.hyprland_input_status)
+        self._set_hyprland_input_controls(self.hyprland_preferences["input"])
+        for key, control in self.hyprland_input_controls.items():
+            signal = "value-changed" if key == "sensitivity" else (
+                "notify::selected" if key == "accel_profile" else "notify::active"
+            )
+            self._connect_live_control(control, signal, self.apply_hyprland_input)
+        return card
+
+    def _selected_hyprland_monitor(self):
+        selected = self.hyprland_monitor_dropdown.get_selected()
+        if selected >= len(self.hyprland_monitor_inventory):
+            return None
+        return self.hyprland_monitor_inventory[selected]
+
+    def refresh_hyprland_monitors(self, *_args):
+        if self.hyprland_monitor_dropdown is None:
+            return
+        try:
+            previous = self._selected_hyprland_monitor()
+            previous_name = previous["output"] if previous else None
+            inventory = hyprland.get_connected_monitors()
+            self.hyprland_monitor_inventory = inventory
+            self._syncing_controls = True
+            if not inventory:
+                self.hyprland_monitor_dropdown.set_model(self.Gtk.StringList.new(["No connected displays"]))
+                self.hyprland_monitor_dropdown.set_selected(0)
+                self.hyprland_monitor_mode_dropdown.set_model(self.Gtk.StringList.new(["No available modes"]))
+                for control in (self.hyprland_monitor_mode_dropdown, self.hyprland_monitor_scale, self.hyprland_monitor_position):
+                    control.set_sensitive(False)
+                self.hyprland_monitor_status.set_text("No active displays were reported by Hyprland.")
+                return
+            labels = [
+                f"{item['output']} — {item['width']}×{item['height']} @ {item['refresh_rate']:.2f} Hz"
+                for item in inventory
+            ]
+            self.hyprland_monitor_dropdown.set_model(self.Gtk.StringList.new(labels))
+            index = next((i for i, item in enumerate(inventory) if item["output"] == previous_name), 0)
+            self.hyprland_monitor_dropdown.set_selected(index)
+            for control in (self.hyprland_monitor_mode_dropdown, self.hyprland_monitor_scale, self.hyprland_monitor_position):
+                control.set_sensitive(True)
+            self._load_selected_hyprland_monitor()
+        except (hyprland.HyprlandSettingsError, OSError, ValueError) as exc:
+            self.hyprland_monitor_inventory = []
+            self.hyprland_monitor_status.set_text(f"Display editor unavailable: {exc}")
+            self.hyprland_monitor_dropdown.set_model(self.Gtk.StringList.new(["Display inventory unavailable"]))
+        finally:
+            self._syncing_controls = False
+
+    def _on_hyprland_monitor_selected(self, *_args):
+        if self._syncing_controls:
+            return
+        self._load_selected_hyprland_monitor()
+
+    def _load_selected_hyprland_monitor(self):
+        monitor = self._selected_hyprland_monitor()
+        if monitor is None:
+            return
+        saved = next(
+            (item for item in self.hyprland_preferences["monitors"] if item["output"] == monitor["output"]),
+            None,
+        )
+        mode = saved["mode"] if saved and saved["mode"] in monitor["available_modes"] else monitor["current_mode"]
+        scale = saved["scale"] if saved else monitor["scale"]
+        position = saved["position"] if saved else "auto"
+        self._syncing_controls = True
+        try:
+            modes = monitor["available_modes"]
+            self.hyprland_monitor_mode_dropdown.set_model(self.Gtk.StringList.new(modes))
+            self.hyprland_monitor_mode_dropdown.set_selected(modes.index(mode) if mode in modes else 0)
+            self.hyprland_monitor_scale.set_value(float(scale))
+            self.hyprland_monitor_position.set_selected({"auto": 0, "auto-right": 1, "auto-left": 2}[position])
+            self.hyprland_monitor_status.set_text(
+                f"{monitor['output']}: {len(modes)} available modes. Changes are persistent and apply immediately."
+            )
+        finally:
+            self._syncing_controls = False
+
+    def apply_hyprland_monitor(self, *_args):
+        if self._syncing_controls:
+            return
+        monitor = self._selected_hyprland_monitor()
+        if monitor is None:
+            return
+        mode_index = self.hyprland_monitor_mode_dropdown.get_selected()
+        position_index = self.hyprland_monitor_position.get_selected()
+        modes = monitor["available_modes"]
+        if mode_index >= len(modes) or position_index not in (0, 1, 2):
+            self.hyprland_monitor_status.set_text("Choose a valid display mode and position.")
+            return
+        profile = {
+            "output": monitor["output"],
+            "mode": modes[mode_index],
+            "position": ("auto", "auto-right", "auto-left")[position_index],
+            "scale": round(self.hyprland_monitor_scale.get_value(), 2),
+        }
+        try:
+            profiles = [
+                item for item in self.hyprland_preferences["monitors"]
+                if item["output"] != monitor["output"]
+            ]
+            profiles.append(profile)
+            preferences = hyprland.normalize_preferences({
+                **self.hyprland_preferences, "monitors": profiles
+            })
+            hyprland.apply_settings(preferences)
+            self.hyprland_preferences = preferences
+            self.hyprland_monitor_status.set_text(
+                f"{monitor['output']} applied: {profile['mode']}, scale {profile['scale']:.2f}, {profile['position']}."
+            )
+            self._update_status(f"Display {monitor['output']} updated and verified.")
+        except (hyprland.HyprlandSettingsError, OSError, ValueError) as exc:
+            self._load_selected_hyprland_monitor()
+            self.hyprland_monitor_status.set_text(f"Display change rolled back: {exc}")
+
+    def _set_hyprland_input_controls(self, preferences):
+        was_syncing = self._syncing_controls
+        self._syncing_controls = True
+        try:
+            self.hyprland_input_controls["sensitivity"].set_value(float(preferences["sensitivity"]))
+            self.hyprland_input_controls["accel_profile"].set_selected(
+                0 if preferences["accel_profile"] == "adaptive" else 1
+            )
+            for key in ("left_handed", "touchpad_natural_scroll", "tap_to_click", "disable_while_typing"):
+                self.hyprland_input_controls[key].set_active(bool(preferences[key]))
+        finally:
+            self._syncing_controls = was_syncing
+
+    def apply_hyprland_input(self, *_args):
+        if self._syncing_controls:
+            return
+        selected = self.hyprland_input_controls["accel_profile"].get_selected()
+        if selected not in (0, 1):
+            self.hyprland_input_status.set_text("Choose Adaptive or Flat acceleration.")
+            return
+        values = {
+            "sensitivity": round(self.hyprland_input_controls["sensitivity"].get_value(), 2),
+            "accel_profile": ("adaptive", "flat")[selected],
+            "left_handed": self.hyprland_input_controls["left_handed"].get_active(),
+            "touchpad_natural_scroll": self.hyprland_input_controls["touchpad_natural_scroll"].get_active(),
+            "tap_to_click": self.hyprland_input_controls["tap_to_click"].get_active(),
+            "disable_while_typing": self.hyprland_input_controls["disable_while_typing"].get_active(),
+        }
+        try:
+            preferences = hyprland.normalize_preferences({
+                **self.hyprland_preferences, "input": values
+            })
+            hyprland.apply_settings(preferences)
+            self.hyprland_preferences = preferences
+            self.hyprland_input_status.set_text("Pointer and touchpad preferences applied and verified.")
+            self._update_status("Input preferences updated.")
+        except (hyprland.HyprlandSettingsError, OSError, ValueError) as exc:
+            self._set_hyprland_input_controls(self.hyprland_preferences["input"])
+            self.hyprland_input_status.set_text(f"Input change rolled back: {exc}")
 
     def _build_hyprland_keybindings_card(self):
         Gtk = self.Gtk
@@ -1550,6 +1779,8 @@ class SettingsApplication:
                 if self.hyprland_controls["animation_preset"].get_selected() in (0, 1, 2) else 0
             ],
             "animation_speed": self.hyprland_controls["animation_speed"].get_value_as_int(),
+            "monitors": self.hyprland_preferences["monitors"],
+            "input": self.hyprland_preferences["input"],
         }
         return hyprland.normalize_preferences(values)
 
@@ -1604,8 +1835,11 @@ class SettingsApplication:
             preferences = self._read_hyprland_controls()
             hyprland.apply_settings(preferences)
             self.hyprland_preferences = preferences
+            self._set_hyprland_input_controls(preferences["input"])
+            if self.hyprland_monitor_inventory:
+                self._load_selected_hyprland_monitor()
             self._update_status(
-                "Hyprland Studio applied. The compositor reloaded and every selected option was verified."
+                "Hyprland Studio applied. Window, display and input settings were reloaded and verified."
             )
         except (hyprland.HyprlandSettingsError, OSError, ValueError) as exc:
             self._update_status(f"Hyprland Studio was not applied: {exc}")
@@ -1613,8 +1847,12 @@ class SettingsApplication:
     def restore_hyprland_defaults(self, *_args):
         preferences = hyprland.default_preferences()
         self._set_hyprland_controls(preferences)
+        self._set_hyprland_input_controls(preferences["input"])
+        self.hyprland_preferences = preferences
         self.preview_hyprland()
         self.apply_hyprland()
+        if self.hyprland_monitor_inventory:
+            self._load_selected_hyprland_monitor()
 
     def _build_keybindings_page(self):
         page = self._page_shell(

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import os
 from pathlib import Path
 import shutil
@@ -26,6 +27,138 @@ class HyprlandSettingsError(RuntimeError):
     """A Hyprland Studio preference could not be safely applied."""
 
 
+def default_input_preferences() -> dict[str, object]:
+    return {
+        "sensitivity": 0.0,
+        "accel_profile": "adaptive",
+        "left_handed": False,
+        "touchpad_natural_scroll": False,
+        "tap_to_click": True,
+        "disable_while_typing": True,
+    }
+
+
+def normalize_monitor_mode(value: object) -> str:
+    if not isinstance(value, str):
+        raise HyprlandSettingsError("Choose a mode reported by the connected display.")
+    match = re.fullmatch(r"([0-9]{3,5})x([0-9]{3,5})@([0-9]{1,3}(?:\.[0-9]{1,2})?)(?:Hz)?", value.strip())
+    if not match:
+        raise HyprlandSettingsError("The display mode is not in a supported resolution@refresh format.")
+    width, height, refresh = int(match.group(1)), int(match.group(2)), float(match.group(3))
+    if not 320 <= width <= 16384 or not 200 <= height <= 16384 or not 1 <= refresh <= 1000:
+        raise HyprlandSettingsError("The display mode is outside the supported hardware limits.")
+    refresh_text = f"{refresh:.2f}".rstrip("0").rstrip(".")
+    return f"{width}x{height}@{refresh_text}"
+
+
+def normalize_monitor_profiles(value: object) -> list[dict[str, object]]:
+    if not isinstance(value, list) or len(value) > 16:
+        raise HyprlandSettingsError("Display profiles must be a list containing at most 16 outputs.")
+    result = []
+    seen = set()
+    for entry in value:
+        if not isinstance(entry, dict) or set(entry) != {"output", "mode", "position", "scale"}:
+            raise HyprlandSettingsError("A display profile contains missing or unknown fields.")
+        output = entry["output"]
+        if not isinstance(output, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", output):
+            raise HyprlandSettingsError("A display output name is invalid.")
+        if output in seen:
+            raise HyprlandSettingsError("A display output may have only one saved profile.")
+        seen.add(output)
+        mode = normalize_monitor_mode(entry["mode"])
+        position = entry["position"]
+        if not isinstance(position, str) or position not in {"auto", "auto-right", "auto-left"}:
+            raise HyprlandSettingsError("Choose Automatic, Auto right or Auto left display placement.")
+        scale = entry["scale"]
+        if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not math.isfinite(float(scale)):
+            raise HyprlandSettingsError("Display scale must be a finite number.")
+        scale = float(scale)
+        if not 0.5 <= scale <= 3.0:
+            raise HyprlandSettingsError("Display scale must be between 0.50 and 3.00.")
+        step = round((scale - 0.5) / 0.05)
+        if not math.isclose(scale, 0.5 + step * 0.05, rel_tol=0.0, abs_tol=1e-7):
+            raise HyprlandSettingsError("Display scale must use 0.05 increments.")
+        result.append({"output": output, "mode": mode, "position": position, "scale": round(scale, 2)})
+    return result
+
+
+def normalize_input_preferences(value: object) -> dict[str, object]:
+    defaults = default_input_preferences()
+    if not isinstance(value, dict) or set(value) != set(defaults):
+        raise HyprlandSettingsError("Input preferences contain missing or unknown fields.")
+    result = dict(defaults)
+    result.update(value)
+    sensitivity = result["sensitivity"]
+    if isinstance(sensitivity, bool) or not isinstance(sensitivity, (int, float)) or not math.isfinite(float(sensitivity)):
+        raise HyprlandSettingsError("Pointer sensitivity must be a finite number.")
+    sensitivity = float(sensitivity)
+    if not -1.0 <= sensitivity <= 1.0:
+        raise HyprlandSettingsError("Pointer sensitivity must be between -1.00 and 1.00.")
+    quantized = round(sensitivity / 0.05) * 0.05
+    if not math.isclose(sensitivity, quantized, rel_tol=0.0, abs_tol=1e-7):
+        raise HyprlandSettingsError("Pointer sensitivity must use 0.05 increments.")
+    result["sensitivity"] = round(quantized, 2)
+    if result["accel_profile"] not in {"adaptive", "flat"}:
+        raise HyprlandSettingsError("Choose Adaptive or Flat pointer acceleration.")
+    for key in ("left_handed", "touchpad_natural_scroll", "tap_to_click", "disable_while_typing"):
+        if not isinstance(result[key], bool):
+            raise HyprlandSettingsError(f"{key.replace('_', ' ').title()} must be enabled or disabled.")
+    return result
+
+
+def parse_monitor_inventory(raw: object) -> list[dict[str, object]]:
+    try:
+        payload = json.loads(raw) if isinstance(raw, (str, bytes, bytearray)) else raw
+    except (json.JSONDecodeError, UnicodeError, TypeError) as exc:
+        raise HyprlandSettingsError("Hyprland returned an invalid monitor inventory.") from exc
+    if not isinstance(payload, list) or len(payload) > 16:
+        raise HyprlandSettingsError("Hyprland returned an unsupported monitor inventory.")
+    result = []
+    seen = set()
+    for entry in payload:
+        if not isinstance(entry, dict):
+            continue
+        output = entry.get("name")
+        if not isinstance(output, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", output) or output in seen:
+            continue
+        width, height = entry.get("width"), entry.get("height")
+        refresh, scale = entry.get("refreshRate"), entry.get("scale")
+        if any(isinstance(number, bool) or not isinstance(number, (int, float)) for number in (width, height, refresh, scale)):
+            continue
+        if int(width) <= 0 or int(height) <= 0 or not math.isfinite(float(refresh)) or not math.isfinite(float(scale)):
+            continue
+        current_mode = normalize_monitor_mode(f"{int(width)}x{int(height)}@{float(refresh):.2f}")
+        modes = []
+        raw_modes = entry.get("availableModes", [])
+        if isinstance(raw_modes, list):
+            for candidate in raw_modes[:256]:
+                try:
+                    mode = normalize_monitor_mode(candidate)
+                except HyprlandSettingsError:
+                    continue
+                if mode not in modes:
+                    modes.append(mode)
+        if current_mode not in modes:
+            modes.insert(0, current_mode)
+        result.append({
+            "output": output,
+            "width": int(width),
+            "height": int(height),
+            "refresh_rate": float(refresh),
+            "scale": float(scale),
+            "x": int(entry.get("x", 0)) if isinstance(entry.get("x", 0), int) else 0,
+            "y": int(entry.get("y", 0)) if isinstance(entry.get("y", 0), int) else 0,
+            "current_mode": current_mode,
+            "available_modes": modes,
+        })
+        seen.add(output)
+    return result
+
+
+def get_connected_monitors() -> list[dict[str, object]]:
+    return parse_monitor_inventory(_hyprctl(["-j", "monitors"]))
+
+
 def default_preferences() -> dict[str, object]:
     return {
         "layout": "dwindle",
@@ -37,6 +170,8 @@ def default_preferences() -> dict[str, object]:
         "inactive_opacity": 1.0,
         "animation_preset": "balanced",
         "animation_speed": 8,
+        "monitors": [],
+        "input": default_input_preferences(),
     }
 
 
@@ -46,6 +181,8 @@ def normalize_preferences(value: object) -> dict[str, object]:
         raise HyprlandSettingsError("Hyprland preferences contain missing or unknown fields.")
     result = dict(defaults)
     result.update(value)
+    result["monitors"] = normalize_monitor_profiles(result["monitors"])
+    result["input"] = normalize_input_preferences(result["input"])
     if result["layout"] not in LAYOUTS:
         raise HyprlandSettingsError("Choose the Dwindle or Master layout.")
     for name, minimum, maximum in (
@@ -101,6 +238,32 @@ hl.config({{
     }},
 }})
 '''
+    input_preferences = preferences["input"]
+    source += f"""
+-- Validated pointer and touchpad preferences from Hyprland Studio.
+hl.config({{
+    input = {{
+        sensitivity = {input_preferences["sensitivity"]:.2f},
+        accel_profile = "{input_preferences["accel_profile"]}",
+        left_handed = {str(input_preferences["left_handed"]).lower()},
+        touchpad = {{
+            natural_scroll = {str(input_preferences["touchpad_natural_scroll"]).lower()},
+            tap_to_click = {str(input_preferences["tap_to_click"]).lower()},
+            disable_while_typing = {str(input_preferences["disable_while_typing"]).lower()},
+        }},
+    }},
+}})
+"""
+    for monitor in preferences["monitors"]:
+        source += f"""
+-- Saved display profile for {monitor["output"]}.
+hl.monitor({{
+    output = "{monitor["output"]}",
+    mode = "{monitor["mode"]}",
+    position = "{monitor["position"]}",
+    scale = {monitor["scale"]:.2f},
+}})
+"""
     preset = preferences["animation_preset"]
     if preset == "reduced_motion":
         source += """
@@ -225,11 +388,18 @@ def load_preferences(home: Path | None = None) -> dict[str, object]:
         state = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise HyprlandSettingsError("Saved Hyprland preferences are invalid; no settings were changed.") from exc
-    if not isinstance(state, dict) or state.get("schema") not in {1, 2}:
+    if not isinstance(state, dict) or state.get("schema") not in {1, 2, 3}:
         raise HyprlandSettingsError("Saved Hyprland preferences use an unsupported schema.")
     schema = state["schema"]
     payload = {key: item for key, item in state.items() if key != "schema"}
     if schema == 1 and set(payload) == LEGACY_FIELDS:
+        migrated = default_preferences()
+        migrated.update(payload)
+        payload = migrated
+    elif schema == 2:
+        legacy_fields = set(default_preferences()) - {"monitors", "input"}
+        if set(payload) != legacy_fields:
+            raise HyprlandSettingsError("Saved schema-2 Hyprland preferences are incomplete.")
         migrated = default_preferences()
         migrated.update(payload)
         payload = migrated
@@ -415,6 +585,15 @@ def reload_and_verify(value: object) -> None:
         "decoration.active_opacity": ("float", preferences["active_opacity"]),
         "decoration.inactive_opacity": ("float", preferences["inactive_opacity"]),
     }
+    input_preferences = preferences["input"]
+    expected.update({
+        "input.sensitivity": ("float", input_preferences["sensitivity"]),
+        "input.accel_profile": ("str", input_preferences["accel_profile"]),
+        "input.left_handed": ("int", int(input_preferences["left_handed"])),
+        "input.touchpad.natural_scroll": ("int", int(input_preferences["touchpad_natural_scroll"])),
+        "input.touchpad.tap_to_click": ("int", int(input_preferences["tap_to_click"])),
+        "input.touchpad.disable_while_typing": ("int", int(input_preferences["disable_while_typing"])),
+    })
     for option, (kind, target) in expected.items():
         try:
             actual_data = json.loads(_hyprctl(["-j", "getoption", option]))
@@ -437,6 +616,27 @@ def reload_and_verify(value: object) -> None:
                 f"Hyprland reloaded but {option} did not match the selected value."
             )
 
+    if preferences["monitors"]:
+        connected = {item["output"]: item for item in get_connected_monitors()}
+        for profile in preferences["monitors"]:
+            active = connected.get(profile["output"])
+            if active is None:
+                continue
+            match = re.fullmatch(r"([0-9]+)x([0-9]+)@([0-9]+(?:\.[0-9]+)?)", profile["mode"])
+            if not match:
+                raise HyprlandSettingsError("A saved display mode could not be verified.")
+            width, height, refresh = int(match.group(1)), int(match.group(2)), float(match.group(3))
+            if active["width"] != width or active["height"] != height or not math.isclose(
+                float(active["refresh_rate"]), refresh, rel_tol=0.0, abs_tol=0.15
+            ):
+                raise HyprlandSettingsError(
+                    f"Hyprland did not activate {profile['mode']} on {profile['output']}."
+                )
+            if not math.isclose(float(active["scale"]), float(profile["scale"]), rel_tol=0.0, abs_tol=0.01):
+                raise HyprlandSettingsError(
+                    f"Hyprland did not apply scale {profile['scale']:.2f} on {profile['output']}."
+                )
+
 
 def apply_settings(
     value: object,
@@ -448,7 +648,7 @@ def apply_settings(
     current_home = _home_path(home)
     preferences = normalize_preferences(value)
     module_path, state_path = _paths(current_home)
-    state = {"schema": 2, **preferences}
+    state = {"schema": 3, **preferences}
     state_bytes = (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups, snapshots = _publish(
         {
