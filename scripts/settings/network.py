@@ -11,7 +11,7 @@ import re
 import shutil
 import subprocess
 
-UUID_RE = re.compile(r"^[0-9a-fA-F-]{36}$")
+UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 MAX_ROWS = 128
 MAX_OUTPUT = 128 * 1024
 
