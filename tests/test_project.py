@@ -23,7 +23,7 @@ class ProjectManifestTests(unittest.TestCase):
 
     def test_single_installer_preflights_every_deployed_application_bundle(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
-        dry_run = installer.split('if [[ "$MODE" == "--dry-run" ]]', 1)[1].split("\\nfi", 1)[0]
+        dry_run = installer.split('if [[ "$MODE" == "--dry-run" ]]', 1)[1].split("\nfi", 1)[0]
         self.assertIn("run_complete_preflight", dry_run)
         self.assertIn("run_complete_preflight", installer.split("# Validate every package", 1)[1])
         for command in (
@@ -265,8 +265,8 @@ class ProjectManifestTests(unittest.TestCase):
 
     def test_unified_installer_dry_run_does_not_invoke_sudo(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
-        dry_run = installer.split('if [[ "$MODE" == "--dry-run" ]]', 1)[1].split("\\nfi", 1)[0]
-        preflight = installer.split("run_complete_preflight() {", 1)[1].split("\\n}", 1)[0]
+        dry_run = installer.split('if [[ "$MODE" == "--dry-run" ]]', 1)[1].split("\nfi", 1)[0]
+        preflight = installer.split("run_complete_preflight() {", 1)[1].split("\n}", 1)[0]
         self.assertIn("run_complete_preflight", dry_run)
         self.assertIn('bash "$ROOT/scripts/install/install-base.sh" --dry-run', preflight)
         self.assertNotIn("sudo ", dry_run + preflight)
