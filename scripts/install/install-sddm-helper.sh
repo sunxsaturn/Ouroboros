@@ -14,9 +14,19 @@ HELPER_SOURCE="$ROOT/scripts/maintenance/sddm-privileged.py"
 POLICY_SOURCE="$ROOT/polkit/org.ouroboros.sddm.policy"
 THEME_SOURCE="$ROOT/config/sddm/ouroboros-glass"
 THEME_TARGET="/usr/share/sddm/themes/ouroboros-glass"
+for source in "$HELPER_SOURCE" "$POLICY_SOURCE" \
+  "$THEME_SOURCE" "$THEME_SOURCE/metadata.desktop" \
+  "$THEME_SOURCE/theme.conf" "$THEME_SOURCE/Main.qml" \
+  "$THEME_SOURCE/.ouroboros-managed"; do
+  [[ ! -L "$source" ]] || {
+    echo "Refusing a symlinked SDDM installation source: $source" >&2
+    exit 3
+  }
+done
 [[ -f "$HELPER_SOURCE" && -f "$POLICY_SOURCE" &&
-   -f "$THEME_SOURCE/metadata.desktop" && -f "$THEME_SOURCE/theme.conf" &&
-   -f "$THEME_SOURCE/Main.qml" && -f "$THEME_SOURCE/.ouroboros-managed" ]] || {
+   -d "$THEME_SOURCE" && -f "$THEME_SOURCE/metadata.desktop" &&
+   -f "$THEME_SOURCE/theme.conf" && -f "$THEME_SOURCE/Main.qml" &&
+   -f "$THEME_SOURCE/.ouroboros-managed" ]] || {
   echo "Refusing: the SDDM helper, policy or Ouroboros Glass theme source is incomplete." >&2
   exit 3
 }
@@ -43,6 +53,13 @@ if [[ -e "$THEME_TARGET" || -L "$THEME_TARGET" ]]; then
     echo "Refusing to overwrite an unowned or symlinked SDDM theme: $THEME_TARGET" >&2
     exit 5
   }
+  for name in metadata.desktop theme.conf Main.qml .ouroboros-managed; do
+    target_file="$THEME_TARGET/$name"
+    [[ ! -L "$target_file" && ( ! -e "$target_file" || -f "$target_file" ) ]] || {
+      echo "Refusing an unexpected or symlinked managed theme file: $target_file" >&2
+      exit 5
+    }
+  done
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   backup="$THEME_TARGET.backup.$stamp"
   suffix=0
