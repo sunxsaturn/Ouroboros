@@ -10,7 +10,7 @@
   "modules-right": [
     "cpu", "memory", "temperature", "disk", "network", "bluetooth",
     "custom/audio", "custom/notifications", "hyprland/language",
-    "idle_inhibitor", "custom/updates", "tray"
+    "idle_inhibitor", "custom/updates", "custom/power-menu", "tray"
   ],
   "custom/launcher": {
     "format": "≡",
@@ -99,6 +99,11 @@
     "on-scroll-down": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --volume-down",
     "tooltip": true,
     "escape": true
+  },
+  "custom/power-menu": {
+    "format": "⏻",
+    "tooltip": "Power menu",
+    "on-click": "@PYTHON@ @SETTINGS_ROOT@/scripts/power_menu/app.py"
   },
   "custom/notifications": {
     "format": "{icon}",
