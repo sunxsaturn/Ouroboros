@@ -853,6 +853,7 @@ class SettingsApplication:
             "notifications": "Notifications / DND",
             "language": "Keyboard layout",
             "idle": "Idle inhibitor",
+            "updates": "Software updates",
             "tray": "System tray",
         }
         module_options = {

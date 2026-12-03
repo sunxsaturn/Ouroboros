@@ -14,6 +14,21 @@ from settings import app as settings_app, appearance, waybar  # noqa: E402
 
 
 class SettingsConfigurationTests(unittest.TestCase):
+    def test_waybar_studio_has_a_label_for_every_module(self):
+        source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        assignment = next(
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.Assign)
+            and any(
+                isinstance(target, ast.Attribute) and target.attr == "waybar_module_labels"
+                for target in node.targets
+            )
+        )
+        labels = ast.literal_eval(assignment.value)
+        self.assertEqual(set(labels), set(waybar.MODULE_KEYS))
+        self.assertEqual(labels["updates"], "Software updates")
+
     def test_keybindings_page_exposes_customizable_shortcuts(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         start = source.index("def _build_keybindings_page")
