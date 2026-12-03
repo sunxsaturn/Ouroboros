@@ -165,6 +165,39 @@ class SessionStartupTests(unittest.TestCase):
             self.assertTrue(any("Waybar config.jsonc or style.css is missing" in report
                                 for report in result["reports"]))
 
+    def test_recovers_a_rotation_previously_paused_by_an_unmounted_wallpaper_volume(self):
+        import json
+
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            folder = home / "Wallpapers Sun"
+            folder.mkdir()
+            image = folder / "saved.png"
+            image.write_bytes(b"image")
+            saved = dict(
+                startup.engine.defaults(),
+                folder=str(folder),
+                current=str(image),
+                active=False,
+                next_change=0,
+                last_error="Rotation paused: selected folder is unavailable.",
+            )
+            raw = (json.dumps(saved) + "\\n").encode("utf-8")
+            with (
+                patch.object(startup.engine, "_read", return_value=raw),
+                patch.object(startup, "_wait_for_image_folder", return_value=folder.resolve()),
+                patch.object(startup.engine, "load_preferences", return_value=saved),
+                patch.object(startup.engine, "restore_current", return_value=True),
+                patch.object(startup.engine, "set_rotation_active") as resume,
+            ):
+                report = startup._prepare_wallpaper(
+                    home, directories=[folder], wait_seconds=0,
+                    sleep=lambda _seconds: None, monotonic=lambda: 0.0,
+                )
+            resume.assert_called_once_with(True, home)
+            self.assertIn("rotation preference", report)
+
     def test_wallpaper_mount_wait_finds_existing_local_images(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary) / "Wallpapers Sun"
