@@ -1,6 +1,6 @@
 # Repository governance and main-branch protection
 
-Ouroboros uses `main` as its stable source of truth. The current repository state has no active ruleset protecting `main`; configure the following GitHub ruleset before relying on server-side merge enforcement.
+Ouroboros uses `main` as its stable source of truth. The GitHub integration used for this review could not read the repository's administrative branch-protection or ruleset settings, so the presence of active server-side protection has **not been verified**. Check the live setting in GitHub before relying on merge enforcement. If no active ruleset already protects `main`, configure the policy below.
 
 ## Recommended ruleset
 
