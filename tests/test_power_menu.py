@@ -1,6 +1,11 @@
 import unittest
 from scripts.power_menu import app
 class PowerMenuTests(unittest.TestCase):
+ def test_window_title_matches_launcher_name(self):
+  from pathlib import Path
+  source=Path(app.__file__).read_text(encoding="utf-8")
+  self.assertIn('win.set_title("Power Menu")',source)
+  self.assertIn('"Name=Power Menu\\n"',Path(__file__).resolve().parents[1].joinpath("scripts/install/deploy-settings.py").read_text(encoding="utf-8"))
  def test_fixed_commands(self):
   self.assertEqual(app.ACTIONS["logout"][2],("hyprctl","dispatch","exit"))
   self.assertEqual(app.ACTIONS["suspend"][2],("systemctl","suspend"))
