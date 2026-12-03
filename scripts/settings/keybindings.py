@@ -20,7 +20,7 @@ LEGACY_END = "-- Start the panel on every new Hyprland session."
 MAX_CONFIG_BYTES = 256_000
 MODIFIERS = {"SUPER", "ALT", "CTRL", "SHIFT"}
 KEY_PATTERN = re.compile(
-    r"(?:[A-Z]|[0-9]|Print|left|right|up|down|Return|Escape|space|Tab|F(?:[1-9]|1[0-2])|mouse:[0-9]{1,3})\Z"
+    r"(?:[A-Z]|[0-9]|Print|left|right|up|down|Return|Escape|space|Tab|F(?:[1-9]|1[0-2])|XF86Audio(?:RaiseVolume|LowerVolume|Mute|Play|Prev|Next)|mouse:[0-9]{1,3})\Z"
 )
 
 
@@ -44,16 +44,25 @@ class BindingSpec:
     category: str
     lua_action: str
     mouse: bool = False
+    repeating: bool = False
+    locked: bool = False
 
 
 SPECS = (
-    BindingSpec("terminal", "SUPER + Q", "Open terminal", "Applications", "hl.dsp.exec_cmd(terminal)"),
+    BindingSpec("terminal", "SUPER + Return", "Open terminal", "Applications", "hl.dsp.exec_cmd(terminal)"),
     BindingSpec("file-manager", "SUPER + E", "Open file manager", "Applications", "hl.dsp.exec_cmd(fileManager)"),
-    BindingSpec("launcher", "SUPER + R", "Open application launcher", "Applications", "hl.dsp.exec_cmd(menu)"),
+    BindingSpec("launcher", "SUPER + D", "Open application launcher", "Applications", "hl.dsp.exec_cmd(menu)"),
+    BindingSpec("firefox", "SUPER + R", "Open Firefox", "Applications", "hl.dsp.exec_cmd(browser)"),
     BindingSpec("screenshot-monitor", "Print", "Capture active monitor", "Screenshots", 'hl.dsp.exec_cmd("hyprshot -m output -m active")'),
     BindingSpec("screenshot-window", "SUPER + Print", "Capture active window", "Screenshots", 'hl.dsp.exec_cmd("hyprshot -m window -m active")'),
     BindingSpec("screenshot-region", "SUPER + SHIFT + Print", "Select screenshot region", "Screenshots", 'hl.dsp.exec_cmd("hyprshot -m region")'),
-    BindingSpec("close-window", "SUPER + C", "Close active window", "Window management", "hl.dsp.window.close()"),
+    BindingSpec("close-window", "SUPER + Q", "Close active window", "Window management", "hl.dsp.window.close()"),
+    BindingSpec("volume-up", "XF86AudioRaiseVolume", "Volume up (Fn + F11)", "Audio", 'hl.dsp.exec_cmd("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+")', repeating=True, locked=True),
+    BindingSpec("volume-down", "XF86AudioLowerVolume", "Volume down (Fn + F10)", "Audio", 'hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")', repeating=True, locked=True),
+    BindingSpec("mute", "XF86AudioMute", "Mute / unmute (Fn + F9)", "Audio", 'hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")', locked=True),
+    BindingSpec("play-pause", "XF86AudioPlay", "Pause / resume (Fn + F7)", "Media", 'hl.dsp.exec_cmd("playerctl play-pause")', locked=True),
+    BindingSpec("previous-track", "XF86AudioPrev", "Previous track (Fn + F6)", "Media", 'hl.dsp.exec_cmd("playerctl previous")', locked=True),
+    BindingSpec("next-track", "XF86AudioNext", "Next track (Fn + F8)", "Media", 'hl.dsp.exec_cmd("playerctl next")', locked=True),
     BindingSpec("toggle-floating", "SUPER + V", "Toggle floating window", "Window management", 'hl.dsp.window.float({ action = "toggle" })'),
     BindingSpec("focus-left", "SUPER + left", "Focus window left", "Focus navigation", 'hl.dsp.focus({ direction = "left" })'),
     BindingSpec("focus-right", "SUPER + right", "Focus window right", "Focus navigation", 'hl.dsp.focus({ direction = "right" })'),
@@ -79,7 +88,7 @@ SPECS = (
     ),
 )
 SPEC_BY_ID = {item.binding_id: item for item in SPECS}
-if len(SPEC_BY_ID) != 34:
+if len(SPEC_BY_ID) != 41:
     raise RuntimeError("The built-in keybinding catalogue is incomplete.")
 
 
@@ -135,8 +144,8 @@ def _validate_shortcut(value: object, binding_id: str) -> str:
     if any(char in value for char in "\r\n\x00"):
         raise KeybindingError("A shortcut must fit on one line.")
     parts = [part.strip() for part in value.split("+")]
-    if len(parts) < 2 or len(parts) > 5 or any(not part for part in parts):
-        raise KeybindingError("Use modifier + key format, such as SUPER + Q.")
+    if len(parts) < 1 or len(parts) > 5 or any(not part for part in parts):
+        raise KeybindingError("Use a key or modifier + key format, such as SUPER + Q.")
     modifiers, key = parts[:-1], parts[-1]
     if len(set(modifiers)) != len(modifiers) or any(item not in MODIFIERS for item in modifiers):
         raise KeybindingError("Modifiers must be unique SUPER, ALT, CTRL or SHIFT values.")
@@ -156,7 +165,14 @@ def _render_block(shortcuts: dict[str, str]) -> str:
     for item in SPECS:
         shortcut = shortcuts[item.binding_id]
         lines.append(f"-- @ouroboros-binding {item.binding_id}: {shortcut}")
-        suffix = ", { mouse = true }" if item.mouse else ""
+        flags = []
+        if item.mouse:
+            flags.append("mouse = true")
+        if item.repeating:
+            flags.append("repeating = true")
+        if item.locked:
+            flags.append("locked = true")
+        suffix = ", { " + ", ".join(flags) + " }" if flags else ""
         lines.append(f'hl.bind("{shortcut}", {item.lua_action}{suffix})')
     lines.append(END_MARKER)
     return "\n".join(lines)
@@ -178,7 +194,7 @@ def _managed_shortcuts(source: str) -> dict[str, str] | None:
             raise KeybindingError("The managed keybinding block contains an unknown or duplicated entry.")
         found[binding_id] = _validate_shortcut(shortcut, binding_id)
     if set(found) != set(SPEC_BY_ID):
-        raise KeybindingError("The managed keybinding block does not contain all 34 controls.")
+        raise KeybindingError("The managed keybinding block does not contain all 41 controls.")
     if len({value.casefold() for value in found.values()}) != len(found):
         raise KeybindingError("Two actions use the same shortcut.")
     if block != _render_block(found):
