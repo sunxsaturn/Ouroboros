@@ -17,7 +17,7 @@ THEME_TARGET="/usr/share/sddm/themes/ouroboros-glass"
 for source in "$HELPER_SOURCE" "$POLICY_SOURCE" \
   "$THEME_SOURCE" "$THEME_SOURCE/metadata.desktop" \
   "$THEME_SOURCE/theme.conf" "$THEME_SOURCE/Main.qml" \
-  "$THEME_SOURCE/.ouroboros-managed"; do
+  "$THEME_SOURCE/arrow-down.svg" "$THEME_SOURCE/.ouroboros-managed"; do
   [[ ! -L "$source" ]] || {
     echo "Refusing a symlinked SDDM installation source: $source" >&2
     exit 3
@@ -26,6 +26,7 @@ done
 [[ -f "$HELPER_SOURCE" && -f "$POLICY_SOURCE" &&
    -d "$THEME_SOURCE" && -f "$THEME_SOURCE/metadata.desktop" &&
    -f "$THEME_SOURCE/theme.conf" && -f "$THEME_SOURCE/Main.qml" &&
+   -f "$THEME_SOURCE/arrow-down.svg" &&
    -f "$THEME_SOURCE/.ouroboros-managed" ]] || {
   echo "Refusing: the SDDM helper, policy or Ouroboros Glass theme source is incomplete." >&2
   exit 3
@@ -53,7 +54,7 @@ if [[ -e "$THEME_TARGET" || -L "$THEME_TARGET" ]]; then
     echo "Refusing to overwrite an unowned or symlinked SDDM theme: $THEME_TARGET" >&2
     exit 5
   }
-  for name in metadata.desktop theme.conf Main.qml .ouroboros-managed; do
+  for name in metadata.desktop theme.conf Main.qml arrow-down.svg .ouroboros-managed; do
     target_file="$THEME_TARGET/$name"
     [[ ! -L "$target_file" && ( ! -e "$target_file" || -f "$target_file" ) ]] || {
       echo "Refusing an unexpected or symlinked managed theme file: $target_file" >&2
@@ -71,7 +72,7 @@ if [[ -e "$THEME_TARGET" || -L "$THEME_TARGET" ]]; then
   echo "Preserved existing managed theme: $backup"
 fi
 install -d -o root -g root -m 0755 "$THEME_TARGET"
-for name in metadata.desktop theme.conf Main.qml .ouroboros-managed; do
+for name in metadata.desktop theme.conf Main.qml arrow-down.svg .ouroboros-managed; do
   install -o root -g root -m 0644 "$THEME_SOURCE/$name" "$THEME_TARGET/$name"
 done
 chown root:root "$THEME_TARGET"

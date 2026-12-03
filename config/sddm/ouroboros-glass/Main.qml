@@ -1,7 +1,7 @@
 import QtQuick 2.15
-import QtQuick.Controls 2.15
+import QtQuick.Controls 2.15 as QQC2
 import QtQuick.Window 2.15
-import SddmComponents 2.0
+import SddmComponents 2.0 as SDDM
 
 Item {
     id: root
@@ -14,7 +14,7 @@ Item {
             return
         }
         message.text = ""
-        sddm.login(username.text, password.text, session.currentIndex)
+        sddm.login(username.text, password.text, session.index)
     }
 
     Image {
@@ -76,7 +76,7 @@ Item {
 
             Item { width: 1; height: 4 }
 
-            TextField {
+            QQC2.TextField {
                 id: username
                 width: parent.width
                 height: 52
@@ -96,7 +96,7 @@ Item {
                 onAccepted: password.forceActiveFocus()
             }
 
-            TextField {
+            QQC2.TextField {
                 id: password
                 width: parent.width
                 height: 52
@@ -116,29 +116,24 @@ Item {
                 onAccepted: root.performLogin()
             }
 
-            ComboBox {
+            SDDM.ComboBox {
                 id: session
                 width: parent.width
                 height: 46
                 model: sessionModel
-                currentIndex: sessionModel.lastIndex
-                textRole: "name"
-                background: Rectangle {
-                    radius: 12
-                    color: "#38ffffff"
-                    border.width: 1
-                    border.color: "#55ffffff"
-                }
-                contentItem: Text {
-                    leftPadding: 14
-                    text: session.displayText
-                    color: "#f4f5f7"
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-                }
+                index: sessionModel.lastIndex
+                color: "#38ffffff"
+                borderColor: "#55ffffff"
+                focusColor: "#c4ccd8"
+                hoverColor: "#aebbd0"
+                menuColor: "#171b24"
+                textColor: "#f4f5f7"
+                arrowColor: "#f4f5f7"
+                arrowIcon: Qt.resolvedUrl("arrow-down.svg")
+                font.pixelSize: 14
             }
 
-            Button {
+            QQC2.Button {
                 id: loginButton
                 width: parent.width
                 height: 52

@@ -113,7 +113,19 @@ class SDDMPrivilegedHelperTests(unittest.TestCase):
         self.assertIn("source: config.background", qml)
         self.assertIn('color: "#4dffffff"', qml)
         self.assertIn("echoMode: TextInput.Password", qml)
-        self.assertIn("sddm.login(username.text, password.text, session.currentIndex)", qml)
+        self.assertIn("sddm.login(username.text, password.text, session.index)", qml)
+        self.assertIn("import QtQuick.Controls 2.15 as QQC2", qml)
+        self.assertIn("import SddmComponents 2.0 as SDDM", qml)
+        self.assertIn("QQC2.TextField", qml)
+        self.assertIn("QQC2.Button", qml)
+        self.assertIn("SDDM.ComboBox", qml)
+        self.assertIn("index: sessionModel.lastIndex", qml)
+        self.assertIn('arrowIcon: Qt.resolvedUrl("arrow-down.svg")', qml)
+        self.assertNotIn("\n            ComboBox {", qml)
+        self.assertNotIn("\n            Button {", qml)
+        arrow = theme / "arrow-down.svg"
+        self.assertTrue(arrow.is_file())
+        self.assertIn("<svg", arrow.read_text(encoding="utf-8"))
 
     def test_polkit_actions_are_unique_and_bound_to_the_fixed_helper(self):
         policy = ROOT / "polkit" / "org.ouroboros.sddm.policy"
@@ -146,6 +158,9 @@ class SDDMPrivilegedHelperTests(unittest.TestCase):
         self.assertIn("PLAN ONLY", result.stdout)
         self.assertIn("/usr/libexec/ouroboros-sddm-settings", result.stdout)
         self.assertIn("/usr/share/sddm/themes/ouroboros-glass", result.stdout)
+        installer = (ROOT / "scripts" / "install" / "install-sddm-helper.sh").read_text(encoding="utf-8")
+        self.assertIn('"$THEME_SOURCE/arrow-down.svg"', installer)
+        self.assertIn("arrow-down.svg", installer)
         self.assertIn("/var/lib/sddm/ouroboros", result.stdout)
         self.assertIn("No SDDM configuration", result.stdout)
 

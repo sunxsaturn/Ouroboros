@@ -41,6 +41,7 @@ Run these checks after deploying the current branch from a logged-in Hyprland se
 
 ## Login Screen
 - Confirm installer backup directories are not shown as duplicate theme choices.
+- Confirm the Ouroboros Glass Qt Quick controls use explicit QQC2 and SDDM component namespaces and that the session chooser uses the SDDM model index API.
 - Select Ouroboros Glass and confirm selection alone does not request administrator authorization or change SDDM. Preview it in test mode; this must not replace the active greeter.
 - Change font, cursor theme and cursor size rapidly. Confirm the changes are coalesced into one Polkit request, the Settings window remains responsive during authorization, and only one privileged request can run at a time.
 - Confirm a graphical Polkit password dialog appears when an SDDM operation is requested. If it does not, verify the authentication agent process is running in the Hyprland session.
