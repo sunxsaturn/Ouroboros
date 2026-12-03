@@ -192,17 +192,14 @@ def _read_user_image(path_value: object, uid: int) -> tuple[bytes, str] | None:
     path = Path(path_value)
     if not path.is_absolute() or path.suffix.casefold() not in IMAGE_SUFFIXES:
         fail("Background must be a PNG, JPEG or WebP image.")
-    home = Path(pwd.getpwuid(uid).pw_dir)
-    resolved_home = home.resolve(strict=True)
     absolute = Path(os.path.abspath(path))
-    try:
-        relative = absolute.relative_to(resolved_home)
-    except ValueError:
-        fail("Background images must be inside the invoking user's home directory.")
     if absolute == Path("/mnt/storage") or Path("/mnt/storage") in absolute.parents:
         fail("The protected /mnt/storage path cannot be used.")
-    current = resolved_home
-    for part in relative.parts:
+    # Current wallpapers may live on a mounted user data volume outside HOME.
+    # Permit any direct, non-symlink path when the image itself is owned by the
+    # invoking user; never resolve or follow links on the way to the file.
+    current = Path(absolute.anchor)
+    for part in absolute.parts[1:]:
         current = current / part
         if current.is_symlink():
             fail("Background image paths cannot contain symlinks.")
@@ -239,60 +236,6 @@ def _read_user_image(path_value: object, uid: int) -> tuple[bytes, str] | None:
     if not valid:
         fail("Background file contents do not match the selected PNG/JPEG/WebP format.")
     return data, suffix
-
-
-def _update_background_override(
-    theme_dir: Path, config_name: str, section_name: str, key_name: str, background: str
-) -> tuple[Path, bytes]:
-    path = theme_dir / f"{config_name}.user"
-    existing, _mode = _read_file(path, MAX_CONFIG_BYTES)
-    text = existing.decode("utf-8") if existing is not None else ""
-    lines = text.splitlines()
-    section_pattern = re.compile(r"^\s*\[([^]]+)\]\s*(?:[;#].*)?$")
-    key_pattern = re.compile(r"^(\s*)" + re.escape(key_name) + r"(\s*=\s*)(.*)$", re.IGNORECASE)
-    start = None
-    end = len(lines)
-    for index, line in enumerate(lines):
-        match = section_pattern.match(line)
-        if not match:
-            continue
-        if start is not None:
-            end = index
-            break
-        if match.group(1).strip().casefold() == section_name.casefold():
-            start = index
-    if start is None:
-        if lines and lines[-1].strip():
-            lines.append("")
-        lines.extend((f"[{section_name}]", f"{key_name}={background}"))
-    else:
-        replaced = False
-        for index in range(start + 1, end):
-            match = key_pattern.match(lines[index])
-            if match:
-                if replaced:
-                    lines.pop(index)
-                    end -= 1
-                    break
-                lines[index] = f"{match.group(1)}{key_name}={background}"
-                replaced = True
-        if not replaced:
-            lines.insert(end, f"{key_name}={background}")
-    return path, ("\n".join(lines).rstrip() + "\n").encode("utf-8")
-
-
-def _state_load() -> dict:
-    _is_root_owned_directory(STATE_ROOT, 0o700)
-    data, _mode = _read_file(STATE_PATH, MAX_STATE_BYTES)
-    if data is None:
-        return {"schema": 1, "files": {}, "backgrounds": []}
-    try:
-        state = json.loads(data.decode("utf-8"))
-    except (UnicodeError, json.JSONDecodeError) as exc:
-        fail(f"Saved SDDM recovery state is invalid: {exc}")
-    if not isinstance(state, dict) or state.get("schema") != 1 or not isinstance(state.get("files"), dict):
-        fail("Saved SDDM recovery state has an unsupported schema.")
-    return state
 
 
 def _validate_managed_target(path_value: str) -> Path:
