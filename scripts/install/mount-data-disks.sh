@@ -7,6 +7,12 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 MANIFEST="${OUROBOROS_STORAGE_MANIFEST:-$ROOT/manifests/storage-mounts.local.tsv}"
 MODE="${1:---dry-run}"
 
+# Reviewed filesystem and mount-option allowlists. No arbitrary mount helpers,
+# user-mount permissions or external systemd dependencies are accepted.
+FSTYPE_PATTERN='^(ext2|ext3|ext4|btrfs|xfs|vfat|exfat|ntfs3|f2fs|jfs)$'
+OPTIONS_PATTERN='^[A-Za-z0-9][A-Za-z0-9@._=:+-]*(,[A-Za-z0-9][A-Za-z0-9@._=:+-]*){0,31}$'
+MAX_OPTIONS_LENGTH=256
+
 # Validate the manifest path lexically before any filesystem operation.
 # This rejects the protected path before -f, read, or any path resolution can
 # inspect it. Symlink components are refused to prevent indirect traversal.
@@ -71,6 +77,41 @@ while IFS=$'\t' read -r uuid target fstype options || [[ -n "${uuid:-}" ]]; do
         echo "Invalid storage allowlist row; expected a UUID, direct /mnt target, filesystem type and options." >&2
         exit 4
     fi
+    if [[ ! "$fstype" =~ $FSTYPE_PATTERN ]]; then
+        echo "Refusing unsafe or unsupported filesystem type in the storage allowlist." >&2
+        exit 4
+    fi
+    if (( ${#options} > MAX_OPTIONS_LENGTH )) || [[ ! "$options" =~ $OPTIONS_PATTERN ]]; then
+        echo "Refusing unsafe mount-option syntax; use up to 32 comma-separated fstab option tokens." >&2
+        exit 4
+    fi
+    IFS=',' read -r -a option_tokens <<< "$options"
+    declare -A SEEN_OPTION=()
+    for option in "${option_tokens[@]}"; do
+        if [[ -n "${SEEN_OPTION[$option]:-}" ]]; then
+            echo "Refusing duplicate mount option: $option" >&2
+            exit 4
+        fi
+        SEEN_OPTION[$option]=1
+        case "$option" in
+            defaults|noatime|relatime|strictatime|nodiratime|lazytime|sync|async|ro|rw|nofail|noauto|discard|nodiscard|flush|nodev|nosuid|noexec|utf8|windows_names|x-systemd.automount)
+                ;;
+            *)
+                if [[ "$option" =~ ^(uid|gid)=[0-9]{1,10}$ ||
+                      "$option" =~ ^(umask|fmask|dmask)=[0-7]{3,4}$ ||
+                      "$option" =~ ^shortname=(lower|winnt|mixed)$ ||
+                      "$option" =~ ^x-systemd.(device|mount)-timeout=[0-9]+(ms|s|min)$ ||
+                      "$option" =~ ^subvol=[A-Za-z0-9@._+-]{1,128}$ ||
+                      "$option" =~ ^subvolid=[0-9]{1,12}$ ||
+                      "$option" =~ ^(compress|compress-force)=(zlib|lzo|zstd(:[0-9]{1,2})?)$ ]]; then
+                    :
+                else
+                    echo "Refusing unsupported or privileged mount option: $option" >&2
+                    exit 4
+                fi
+                ;;
+        esac
+    done
     target_name="${target#/mnt/}"
     if [[ ! "$target" =~ ^/mnt/[^/]+$ || "$target" == /mnt/storage || "$target_name" == "." || "$target_name" == ".." ]]; then
         echo "Refusing protected or unsupported mount target: $target" >&2
