@@ -189,3 +189,130 @@ def overview() -> dict[str, object]:
         "wifi_networks": networks,
         "wifi_error": wifi_error,
     }
+
+
+def _validate_uuid(uuid: str) -> str:
+    if not isinstance(uuid, str) or not UUID_RE.fullmatch(uuid):
+        raise NetworkControlError("The selected saved connection has an invalid identifier.")
+    return uuid
+
+
+def connection_properties(uuid: str) -> dict[str, str]:
+    """Read common connection profile properties without retrieving secrets."""
+    uuid = _validate_uuid(uuid)
+    fields = (
+        "connection.id,connection.type,802-11-wireless.ssid,"
+        "802-3-ethernet.auto-negotiate,802-3-ethernet.speed,"
+        "802-3-ethernet.duplex,ipv6.method"
+    )
+    output = _nmcli([
+        "--get-values", fields, "connection", "show", "uuid", uuid
+    ])
+    values = output.splitlines()
+    values.extend([""] * (7 - len(values)))
+    name, kind, ssid, auto, speed, duplex, ipv6 = values[:7]
+    return {
+        "uuid": uuid,
+        "name": name,
+        "type": kind,
+        "ssid": ssid,
+        "auto_negotiate": auto.casefold(),
+        "speed": speed,
+        "duplex": duplex,
+        "ipv6_method": ipv6.casefold() or "auto",
+    }
+
+
+IPV6_METHODS = ("auto", "dhcp", "link-local", "manual", "shared", "disabled", "ignore")
+DUPLEX_MODES = ("half", "full")
+
+
+def update_connection(
+    uuid: str,
+    *,
+    name: str | None = None,
+    ipv6_method: str | None = None,
+    auto_negotiate: bool | None = None,
+    speed: int | None = None,
+    duplex: str | None = None,
+) -> dict[str, str]:
+    """Apply a bounded subset of NetworkManager connection profile fields."""
+    uuid = _validate_uuid(uuid)
+    current = connection_properties(uuid)
+    args: list[str] = []
+    if name is not None:
+        if (not isinstance(name, str) or not name.strip() or len(name) > 128
+                or any(char in name for char in "\r\n\x00")):
+            raise NetworkControlError("The network/profile name must contain 1–128 printable characters.")
+        clean_name = name.strip()
+        args.extend(["connection.id", clean_name])
+        if current["type"] == "802-11-wireless":
+            if len(clean_name.encode("utf-8")) > 32:
+                raise NetworkControlError("A Wi-Fi network name (SSID) cannot exceed 32 UTF-8 bytes.")
+            args.extend(["802-11-wireless.ssid", clean_name])
+    if ipv6_method is not None:
+        if ipv6_method not in IPV6_METHODS:
+            raise NetworkControlError("Choose a supported NetworkManager IPv6 method.")
+        args.extend(["ipv6.method", ipv6_method])
+    if auto_negotiate is not None:
+        if not isinstance(auto_negotiate, bool):
+            raise NetworkControlError("Speed negotiation must be enabled or disabled.")
+        if current["type"] != "802-3-ethernet":
+            raise NetworkControlError("Speed negotiation is available only for Ethernet profiles.")
+        args.extend(["802-3-ethernet.auto-negotiate", "yes" if auto_negotiate else "no"])
+    if speed is not None or duplex is not None:
+        if current["type"] != "802-3-ethernet":
+            raise NetworkControlError("Manual speed and duplex are available only for Ethernet profiles.")
+        if isinstance(speed, bool) or not isinstance(speed, int) or speed not in {
+            10, 100, 1000, 2500, 5000, 10000, 20000, 25000, 40000, 50000, 100000
+        }:
+            raise NetworkControlError("Choose a supported Ethernet speed in Mbps.")
+        if duplex not in DUPLEX_MODES:
+            raise NetworkControlError("Choose Half or Full duplex.")
+        args.extend(["802-3-ethernet.speed", str(speed), "802-3-ethernet.duplex", duplex])
+    if not args:
+        return current
+    _nmcli(["connection", "modify", "uuid", uuid, *args])
+    updated = connection_properties(uuid)
+    if name is not None and updated["name"] != name.strip():
+        raise NetworkControlError("NetworkManager did not confirm the new connection name.")
+    if ipv6_method is not None and updated["ipv6_method"] != ipv6_method:
+        raise NetworkControlError("NetworkManager did not confirm the IPv6 method.")
+    if auto_negotiate is not None and updated["auto_negotiate"] != ("yes" if auto_negotiate else "no"):
+        raise NetworkControlError("NetworkManager did not confirm the speed-negotiation setting.")
+    if speed is not None and updated["speed"] != str(speed):
+        raise NetworkControlError("NetworkManager did not confirm the Ethernet speed.")
+    if duplex is not None and updated["duplex"].casefold() != duplex:
+        raise NetworkControlError("NetworkManager did not confirm the Ethernet duplex mode.")
+    return updated
+
+
+def open_connection_editor(uuid: str) -> str:
+    """Open NetworkManager's native editor in a terminal, exposing every profile field."""
+    uuid = _validate_uuid(uuid)
+    terminal = shutil.which("kitty", path="/usr/bin:/bin") or shutil.which("foot", path="/usr/bin:/bin")
+    nmcli = shutil.which("nmcli", path="/usr/bin:/bin")
+    if not terminal or not nmcli:
+        raise NetworkControlError("Install Kitty or Foot and NetworkManager to open the full profile editor.")
+    try:
+        subprocess.Popen(
+            [terminal, "--title", "NetworkManager connection editor", "--", nmcli,
+             "connection", "edit", "uuid", uuid],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+            shell=False,
+            env={
+                "PATH": "/usr/bin:/bin",
+                "HOME": os.environ.get("HOME", str(Path.home())),
+                **{
+                    key: os.environ[key]
+                    for key in ("XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS")
+                    if key in os.environ
+                },
+            },
+        )
+    except OSError as exc:
+        raise NetworkControlError(f"Could not open NetworkManager's profile editor ({type(exc).__name__}).") from exc
+    return "Opened NetworkManager's full connection editor."
