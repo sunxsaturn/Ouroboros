@@ -51,7 +51,7 @@ class KeybindingSettingsTests(unittest.TestCase):
     def test_home_lookup_falls_back_to_tracked_defaults_without_writing(self):
         self.config.unlink()
         items = keybindings.load_keybindings(ROOT, home=self.home)
-        self.assertEqual(len(items), 34)
+        self.assertEqual(len(items), 41)
         self.assertFalse(self.config.exists())
 
     def test_reflects_modified_main_modifier_and_application_commands(self):
@@ -70,7 +70,7 @@ class KeybindingSettingsTests(unittest.TestCase):
 
     def test_rejects_changed_legacy_declarations_before_allowing_edits(self):
         damaged = SOURCE.replace(
-            'hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))',
+            'hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal))',
             'hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(terminal))',
         )
         self.config.write_text(damaged, encoding="utf-8")
@@ -84,7 +84,7 @@ class KeybindingSettingsTests(unittest.TestCase):
     def test_refuses_to_overwrite_custom_executable_code_in_legacy_section(self):
         custom = SOURCE.replace(
             'hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(menu))',
-            'hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))\n'
+            'hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(menu))\n'
             'hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("personal-script"))',
         )
         self.config.write_text(custom, encoding="utf-8")
