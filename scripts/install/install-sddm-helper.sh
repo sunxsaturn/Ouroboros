@@ -91,6 +91,8 @@ command -v setfacl >/dev/null 2>&1 || {
   exit 6
 }
 install -d -o root -g root -m 0755 /var/lib/sddm/ouroboros
+setfacl -b /var/lib/sddm/ouroboros
+chmod 0755 /var/lib/sddm/ouroboros
 setfacl -m "u:${desktop_uid}:rwx" /var/lib/sddm/ouroboros
 echo "Installed the restricted Ouroboros SDDM helper, Polkit policy and Ouroboros Glass theme."
 echo "The active desktop wallpaper will be copied to the SDDM snapshot automatically; only the invoking user can update it."
