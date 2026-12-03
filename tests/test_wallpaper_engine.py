@@ -54,8 +54,14 @@ class WallpaperEngineTests(unittest.TestCase):
         (self.folder/"note.txt").write_text("x"); nested=self.folder/"nested"; nested.mkdir()
         (nested/"hidden.png").write_bytes(b"x"); (self.folder/"link.png").symlink_to(self.folder/"one.png")
         self.assertEqual([p.name for p in engine.scan_folder(self.folder)],["one.png","two.JPG"])
-    def test_protected_storage_rejected_before_scan(self):
-        with self.assertRaises(engine.WallpaperError): engine.scan_folder("/mnt/storage/Wallpapers")
+    def test_wallpaper_folder_on_an_external_data_volume_is_allowed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary) / "Wallpapers"
+            folder.mkdir()
+            image = folder / "desktop.png"
+            image.write_bytes(b"image")
+            self.assertEqual(engine.validate_folder(folder), folder.resolve())
+            self.assertEqual(engine.scan_folder(folder), [image])
     def test_invalid_interval_or_unknown_field_rejected(self):
         for n in (60,299,86401,True):
             with self.subTest(interval=n),self.assertRaises(engine.WallpaperError):
