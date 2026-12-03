@@ -13,7 +13,6 @@ import tempfile
 import time
 from datetime import datetime, timezone
 
-PROTECTED = Path("/mnt/storage")
 LAYOUTS = ("dwindle", "master")
 ANIMATION_PRESETS = ("balanced", "expressive", "reduced_motion")
 ANIMATION_SPEED_MIN = 3
@@ -386,15 +385,11 @@ def _home_path(home: Path | None = None) -> Path:
         resolved = (home if home is not None else Path.home()).resolve(strict=True)
     except OSError as exc:
         raise HyprlandSettingsError("The user's home directory is unavailable.") from exc
-    if resolved == PROTECTED or PROTECTED in resolved.parents:
-        raise HyprlandSettingsError("Refusing to use the protected /mnt/storage path.")
     return resolved
 
 
 def _safe_path(path: Path, home: Path) -> Path:
     absolute = Path(os.path.abspath(os.fspath(path)))
-    if absolute == PROTECTED or PROTECTED in absolute.parents:
-        raise HyprlandSettingsError("Refusing to access or modify the protected /mnt/storage path.")
     if absolute == home or home not in absolute.parents:
         raise HyprlandSettingsError("Refusing a Hyprland Studio path outside the user's home.")
     current = home
@@ -406,8 +401,6 @@ def _safe_path(path: Path, home: Path) -> Path:
         if index < len(parts) - 1 and current.exists() and not current.is_dir():
             raise HyprlandSettingsError("A Hyprland Studio parent path is not a directory.")
     resolved = absolute.resolve(strict=False)
-    if resolved == PROTECTED or PROTECTED in resolved.parents:
-        raise HyprlandSettingsError("Refusing to access or modify the protected /mnt/storage path.")
     if resolved == home or home not in resolved.parents:
         raise HyprlandSettingsError("Refusing a Hyprland Studio path outside the user's home.")
     return absolute
