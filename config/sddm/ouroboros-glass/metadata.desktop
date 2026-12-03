@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=Ouroboros Glass
+Description=Current-wallpaper greeter with translucent credential fields
+Author=Ouroboros
+Copyright=Copyright 2026 Ouroboros
+License=MIT
+Type=sddm-theme
+Version=1.0.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+QtVersion=6
