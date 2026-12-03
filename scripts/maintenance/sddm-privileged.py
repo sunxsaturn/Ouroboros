@@ -193,8 +193,6 @@ def _read_user_image(path_value: object, uid: int) -> tuple[bytes, str] | None:
     if not path.is_absolute() or path.suffix.casefold() not in IMAGE_SUFFIXES:
         fail("Background must be a PNG, JPEG or WebP image.")
     absolute = Path(os.path.abspath(path))
-    if absolute == Path("/mnt/storage") or Path("/mnt/storage") in absolute.parents:
-        fail("The protected /mnt/storage path cannot be used.")
     # Current wallpapers may live on a mounted user data volume outside HOME.
     # Permit any direct, non-symlink path when the image itself is owned by the
     # invoking user; never resolve or follow links on the way to the file.
