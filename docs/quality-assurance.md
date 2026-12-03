@@ -30,7 +30,7 @@ A successful prior install or a green preflight does not prove clean-install rep
 
 - Verify `lspci -nnk`, `glxinfo -B`, `vulkaninfo --summary` and `vainfo` on the physical workstation as available.
 - Confirm the RX 6750 XT uses `amdgpu`, RADV Vulkan initializes, and both 64-bit and 32-bit Vulkan work after multilib is introduced.
-- Confirm the monitor's actual EDID modes before selecting 2560×1440 at 155 Hz.
+- Confirm Hyprland enumerates each connected monitor's actual supported modes. Ouroboros selects the highest resolution and then the highest refresh at that resolution after Hyprland starts; saved Studio profiles override automatic selection, and failed switches restore the previous mode.
 - Verify PipeWire default sink/source, qpwgraph routing, microphone capture and playback.
 - Verify `us(intl)` dead keys and intended disk mounts using stable UUIDs; preserve protected paths.
 - Verify persistent Wake-on-LAN configuration and perform a magic-packet test from a second device.

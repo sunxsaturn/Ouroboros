@@ -30,7 +30,7 @@ After confirmation, the installer:
 3. Installs the entire fixed application manifest: 16 applications, with official Arch packages preferred and Flathub used only for the four declared fallbacks. AUR and third-party native repositories are not used.
 4. Configures Wake-on-LAN and only those data-disk mounts explicitly declared in the machine-local UUID allowlist.
 5. Enables NetworkManager, Bluetooth and SDDM for boot.
-6. Deploys the managed Hyprland Lua desktop configuration, including the default keyboard shortcuts, media keys, window management, workspace rules, startup applications and Power Menu binding.
+6. Deploys the managed Hyprland Lua desktop configuration, including automatic display selection. When Hyprland starts, after the compositor enumerates each connected display's advertised modes, Ouroboros selects the highest resolution and then the highest refresh rate available at that resolution. The initial `preferred` mode is a safe fallback. A saved Hyprland Studio display profile always takes precedence; if a requested mode cannot be verified, the helper restores that display's previous mode. The same deployment includes default keyboard shortcuts, media keys, window management, workspace rules, startup applications and Power Menu binding.
 7. Installs the read-only GTK4 Control Center with its offline Quick Start guide.
 8. Installs the restricted SDDM settings helper, Polkit policy and Ouroboros Glass greeter theme. It does not change authentication policy, enable autologin or restart SDDM during the active session.
 9. Deploys the Settings application and its Appearance, Network, Waybar, Hyprland, Keybindings, Audio, Notifications, Login Screen and Updates sections.
@@ -42,7 +42,7 @@ The full installer does not require separate manual commands to install or deplo
 
 ## First session
 
-After installation, reboot when convenient to start the configured graphical session. The installer does not reboot automatically.
+After installation, reboot when convenient to start the configured graphical session. The installer does not reboot automatically. On Hyprland startup, display modes are detected from the active compositor inventory rather than from a hardcoded monitor model or DisplayPort connector.
 
 Open **Wallpapers** and choose the local folder containing the images you want to use. This is the only intentionally personal wallpaper setup step: the installer does not guess a path, mount a disk, search online or download images. Choose the rotation interval and sequential/random behavior in the app.
 

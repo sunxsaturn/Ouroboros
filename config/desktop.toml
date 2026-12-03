@@ -3,12 +3,10 @@ name = "Ouroboros"
 release_channel = "stable"
 
 [display]
-width = 2560
-height = 1440
-refresh_rate_hz = 155
-output = "DP-2"
-mode_policy = "fixed-reference-target"
-connector_policy = "fixed-reference-output"
+mode_policy = "highest-resolution-then-highest-refresh-at-that-resolution"
+selection_timing = "hyprland-start-after-mode-enumeration"
+connector_policy = "runtime-detected"
+fallback_mode = "preferred"
 
 [keyboard]
 layout = "us"

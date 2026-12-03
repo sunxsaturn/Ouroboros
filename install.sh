@@ -97,7 +97,7 @@ for required in \
     scripts/settings/__init__.py scripts/settings/app.py \
     scripts/settings/appearance.py scripts/settings/network.py \
     scripts/settings/waybar.py scripts/settings/hyprland.py \
-    scripts/settings/keybindings.py scripts/settings/audio.py \
+    scripts/settings/monitor_auto.py scripts/settings/keybindings.py scripts/settings/audio.py \
     scripts/settings/notifications.py scripts/settings/sddm.py scripts/settings/updates.py \
     scripts/settings/accent_portal.py \
     scripts/power_menu/__init__.py scripts/power_menu/app.py \

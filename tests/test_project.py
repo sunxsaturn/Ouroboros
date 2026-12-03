@@ -72,9 +72,16 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertFalse(config["session"]["inactivity_lock"])
         self.assertEqual(config["keyboard"]["variant"], "intl")
         self.assertEqual(config["storage"]["manifest"], "manifests/storage-mounts.local.tsv")
-        self.assertEqual(config["display"]["output"], "DP-2")
-        self.assertEqual(config["display"]["mode_policy"], "fixed-reference-target")
-        self.assertEqual(config["display"]["connector_policy"], "fixed-reference-output")
+        self.assertEqual(
+            config["display"]["mode_policy"],
+            "highest-resolution-then-highest-refresh-at-that-resolution",
+        )
+        self.assertEqual(
+            config["display"]["selection_timing"],
+            "hyprland-start-after-mode-enumeration",
+        )
+        self.assertEqual(config["display"]["connector_policy"], "runtime-detected")
+        self.assertEqual(config["display"]["fallback_mode"], "preferred")
         self.assertIn("hyprland", packages)
         self.assertIn("ethtool", packages)
         self.assertEqual(config["storage"]["automatic_mounting"], "explicit-uuid-allowlist")
@@ -218,8 +225,13 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertIn('CONFIG_RELATIVE = Path(".config/hypr/hyprland.lua")', transaction)
         self.assertIn('SOURCE_RELATIVE = Path("config/hyprland/hyprland.lua")', transaction)
         lua = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
-        self.assertIn('output   = "DP-2"', lua)
-        self.assertIn('mode     = "2560x1440@155"', lua)
+        self.assertIn('output   = ""', lua)
+        self.assertIn('mode     = "preferred"', lua)
+        self.assertIn("monitor_auto.py", lua)
+        settings_deploy = (ROOT / "scripts" / "install" / "deploy-settings.py").read_text(encoding="utf-8")
+        self.assertIn('"scripts/settings/monitor_auto.py"', settings_deploy)
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("scripts/settings/monitor_auto.py", installer)
         for obsolete in ("hyprland.conf", "input.conf", "monitors.conf"):
             self.assertFalse((ROOT / "config" / "hyprland" / obsolete).exists())
 

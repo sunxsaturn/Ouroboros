@@ -1,10 +1,11 @@
 -- Arch Hyprland Desktop
--- Physical workstation baseline: AOC Q27G2, 2560x1440 at 155 Hz.
--- This profile targets the primary display used by the reference workstation.
-
+-- Start with each display's preferred safe mode. Once Hyprland has enumerated
+-- its actual mode list, monitor_auto.py selects highest resolution first and
+-- highest refresh rate among modes at that resolution. Saved Studio profiles
+-- take precedence and are never overridden by automatic selection.
 hl.monitor({
-    output   = "DP-2",
-    mode     = "2560x1440@155",
+    output   = "",
+    mode     = "preferred",
     position = "auto",
     scale    = 1,
 })
@@ -132,6 +133,8 @@ hl.window_rule({
 -- Keep it inside the session start hook so it inherits the live Wayland/D-Bus session.
 -- Start the full user desktop stack on every new Hyprland session.
 hl.on("hyprland.start", function()
+    -- Monitors are enumerable only after the compositor's start event.
+    hl.exec_cmd("python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/monitor_auto.py")
     hl.exec_cmd("/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
     hl.exec_cmd("waybar")
     hl.exec_cmd("easyeffects --service-mode --hide-window")

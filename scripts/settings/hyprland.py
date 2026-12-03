@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import os
 from pathlib import Path
 import shutil
 import stat
 import subprocess
 import tempfile
+import time
 from datetime import datetime, timezone
 
 PROTECTED = Path("/mnt/storage")
@@ -26,6 +28,202 @@ class HyprlandSettingsError(RuntimeError):
     """A Hyprland Studio preference could not be safely applied."""
 
 
+def default_input_preferences() -> dict[str, object]:
+    return {
+        "sensitivity": 0.0,
+        "accel_profile": "adaptive",
+        "left_handed": False,
+        "touchpad_natural_scroll": False,
+        "tap_to_click": True,
+        "disable_while_typing": True,
+    }
+
+
+def normalize_monitor_mode(value: object) -> str:
+    if not isinstance(value, str):
+        raise HyprlandSettingsError("Choose a mode reported by the connected display.")
+    match = re.fullmatch(r"([0-9]{3,5})x([0-9]{3,5})@([0-9]{1,3}(?:\.[0-9]{1,3})?)(?:Hz)?", value.strip())
+    if not match:
+        raise HyprlandSettingsError("The display mode is not in a supported resolution@refresh format.")
+    width, height, refresh = int(match.group(1)), int(match.group(2)), float(match.group(3))
+    if not 320 <= width <= 16384 or not 200 <= height <= 16384 or not 1 <= refresh <= 1000:
+        raise HyprlandSettingsError("The display mode is outside the supported hardware limits.")
+    refresh_text = f"{refresh:.3f}".rstrip("0").rstrip(".")
+    return f"{width}x{height}@{refresh_text}"
+
+
+def available_monitor_scales(mode: object) -> list[float]:
+    normalized = normalize_monitor_mode(mode)
+    match = re.fullmatch(r"([0-9]+)x([0-9]+)@[0-9]+(?:\.[0-9]+)?", normalized)
+    if match is None:
+        raise HyprlandSettingsError("The selected display mode has an invalid resolution.")
+    width, height = int(match.group(1)), int(match.group(2))
+    scales = []
+    for step in range(51):
+        scale = round(0.5 + step * 0.05, 2)
+        logical_width, logical_height = width / scale, height / scale
+        if math.isclose(logical_width, round(logical_width), rel_tol=0.0, abs_tol=1e-7) and math.isclose(
+            logical_height, round(logical_height), rel_tol=0.0, abs_tol=1e-7
+        ):
+            scales.append(scale)
+    return scales
+
+
+def normalize_monitor_profiles(value: object) -> list[dict[str, object]]:
+    if not isinstance(value, list) or len(value) > 16:
+        raise HyprlandSettingsError("Display profiles must be a list containing at most 16 outputs.")
+    result = []
+    seen = set()
+    for entry in value:
+        if not isinstance(entry, dict) or set(entry) != {"output", "mode", "position", "scale"}:
+            raise HyprlandSettingsError("A display profile contains missing or unknown fields.")
+        output = entry["output"]
+        if not isinstance(output, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", output):
+            raise HyprlandSettingsError("A display output name is invalid.")
+        if output in seen:
+            raise HyprlandSettingsError("A display output may have only one saved profile.")
+        seen.add(output)
+        mode = normalize_monitor_mode(entry["mode"])
+        position = entry["position"]
+        if not isinstance(position, str) or position not in {"auto", "auto-right", "auto-left"}:
+            raise HyprlandSettingsError("Choose Automatic, Auto right or Auto left display placement.")
+        scale = entry["scale"]
+        if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not math.isfinite(float(scale)):
+            raise HyprlandSettingsError("Display scale must be a finite number.")
+        scale = float(scale)
+        if not 0.5 <= scale <= 3.0:
+            raise HyprlandSettingsError("Display scale must be between 0.50 and 3.00.")
+        step = round((scale - 0.5) / 0.05)
+        if not math.isclose(scale, 0.5 + step * 0.05, rel_tol=0.0, abs_tol=1e-7):
+            raise HyprlandSettingsError("Display scale must use 0.05 increments.")
+        if scale not in available_monitor_scales(mode):
+            raise HyprlandSettingsError(
+                f"Scale {scale:.2f} does not divide the selected display resolution into whole logical pixels."
+            )
+        result.append({"output": output, "mode": mode, "position": position, "scale": round(scale, 2)})
+    return result
+
+
+def normalize_input_preferences(value: object) -> dict[str, object]:
+    defaults = default_input_preferences()
+    if not isinstance(value, dict) or set(value) != set(defaults):
+        raise HyprlandSettingsError("Input preferences contain missing or unknown fields.")
+    result = dict(defaults)
+    result.update(value)
+    sensitivity = result["sensitivity"]
+    if isinstance(sensitivity, bool) or not isinstance(sensitivity, (int, float)) or not math.isfinite(float(sensitivity)):
+        raise HyprlandSettingsError("Pointer sensitivity must be a finite number.")
+    sensitivity = float(sensitivity)
+    if not -1.0 <= sensitivity <= 1.0:
+        raise HyprlandSettingsError("Pointer sensitivity must be between -1.00 and 1.00.")
+    quantized = round(sensitivity / 0.05) * 0.05
+    if not math.isclose(sensitivity, quantized, rel_tol=0.0, abs_tol=1e-7):
+        raise HyprlandSettingsError("Pointer sensitivity must use 0.05 increments.")
+    result["sensitivity"] = round(quantized, 2)
+    if not isinstance(result["accel_profile"], str) or result["accel_profile"] not in {"adaptive", "flat"}:
+        raise HyprlandSettingsError("Choose Adaptive or Flat pointer acceleration.")
+    for key in ("left_handed", "touchpad_natural_scroll", "tap_to_click", "disable_while_typing"):
+        if not isinstance(result[key], bool):
+            raise HyprlandSettingsError(f"{key.replace('_', ' ').title()} must be enabled or disabled.")
+    return result
+
+
+def parse_monitor_inventory(raw: object) -> list[dict[str, object]]:
+    try:
+        payload = json.loads(raw) if isinstance(raw, (str, bytes, bytearray)) else raw
+    except (json.JSONDecodeError, UnicodeError, TypeError) as exc:
+        raise HyprlandSettingsError("Hyprland returned an invalid monitor inventory.") from exc
+    if not isinstance(payload, list) or len(payload) > 16:
+        raise HyprlandSettingsError("Hyprland returned an unsupported monitor inventory.")
+    result = []
+    seen = set()
+    for entry in payload:
+        if not isinstance(entry, dict):
+            continue
+        output = entry.get("name")
+        if not isinstance(output, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", output) or output in seen:
+            continue
+        disabled = entry.get("disabled", False)
+        if not isinstance(disabled, bool):
+            continue
+
+        modes = []
+        raw_modes = entry.get("availableModes", [])
+        if isinstance(raw_modes, list):
+            for candidate in raw_modes[:256]:
+                try:
+                    mode = normalize_monitor_mode(candidate)
+                except HyprlandSettingsError:
+                    continue
+                if mode not in modes:
+                    modes.append(mode)
+
+        width, height = entry.get("width"), entry.get("height")
+        refresh, scale = entry.get("refreshRate"), entry.get("scale")
+        numeric_mode_valid = all(
+            not isinstance(number, bool) and isinstance(number, (int, float))
+            and math.isfinite(float(number))
+            for number in (width, height, refresh)
+        )
+        current_mode = None
+        if numeric_mode_valid:
+            width_value, height_value, refresh_value = float(width), float(height), float(refresh)
+            if (
+                width_value.is_integer() and height_value.is_integer()
+                and 320 <= width_value <= 16384 and 200 <= height_value <= 16384
+                and 0 < refresh_value <= 1000
+            ):
+                current_mode = normalize_monitor_mode(
+                    f"{int(width_value)}x{int(height_value)}@{refresh_value:.3f}"
+                )
+
+        # A disabled output can have zero current geometry while still advertising modes.
+        # Use its first compositor-reported mode so it can be configured from the UI.
+        if current_mode is None:
+            if not disabled or not modes:
+                continue
+            current_mode = modes[0]
+            match = re.fullmatch(r"([0-9]+)x([0-9]+)@([0-9]+(?:\.[0-9]+)?)", current_mode)
+            if match is None:
+                continue
+            width_value, height_value, refresh_value = (
+                float(match.group(1)), float(match.group(2)), float(match.group(3))
+            )
+
+        scale_valid = (
+            not isinstance(scale, bool) and isinstance(scale, (int, float))
+            and math.isfinite(float(scale)) and 0.5 <= float(scale) <= 3.0
+        )
+        if not scale_valid:
+            if not disabled:
+                continue
+            scale_value = 1.0
+        else:
+            scale_value = float(scale)
+
+        if current_mode not in modes:
+            modes.insert(0, current_mode)
+        x_value, y_value = entry.get("x", 0), entry.get("y", 0)
+        result.append({
+            "output": output,
+            "enabled": not disabled,
+            "width": int(width_value),
+            "height": int(height_value),
+            "refresh_rate": float(refresh_value),
+            "scale": scale_value,
+            "x": int(x_value) if isinstance(x_value, int) and not isinstance(x_value, bool) else 0,
+            "y": int(y_value) if isinstance(y_value, int) and not isinstance(y_value, bool) else 0,
+            "current_mode": current_mode,
+            "available_modes": modes,
+        })
+        seen.add(output)
+    return result
+
+def get_connected_monitors() -> list[dict[str, object]]:
+    # Include connected but inactive outputs so the editor can configure them too.
+    return parse_monitor_inventory(_hyprctl(["-j", "monitors", "all"]))
+
+
 def default_preferences() -> dict[str, object]:
     return {
         "layout": "dwindle",
@@ -37,6 +235,8 @@ def default_preferences() -> dict[str, object]:
         "inactive_opacity": 1.0,
         "animation_preset": "balanced",
         "animation_speed": 8,
+        "monitors": [],
+        "input": default_input_preferences(),
     }
 
 
@@ -46,6 +246,8 @@ def normalize_preferences(value: object) -> dict[str, object]:
         raise HyprlandSettingsError("Hyprland preferences contain missing or unknown fields.")
     result = dict(defaults)
     result.update(value)
+    result["monitors"] = normalize_monitor_profiles(result["monitors"])
+    result["input"] = normalize_input_preferences(result["input"])
     if result["layout"] not in LAYOUTS:
         raise HyprlandSettingsError("Choose the Dwindle or Master layout.")
     for name, minimum, maximum in (
@@ -101,6 +303,32 @@ hl.config({{
     }},
 }})
 '''
+    input_preferences = preferences["input"]
+    source += f"""
+-- Validated pointer and touchpad preferences from Hyprland Studio.
+hl.config({{
+    input = {{
+        sensitivity = {input_preferences["sensitivity"]:.2f},
+        accel_profile = "{input_preferences["accel_profile"]}",
+        left_handed = {str(input_preferences["left_handed"]).lower()},
+        touchpad = {{
+            natural_scroll = {str(input_preferences["touchpad_natural_scroll"]).lower()},
+            tap_to_click = {str(input_preferences["tap_to_click"]).lower()},
+            disable_while_typing = {str(input_preferences["disable_while_typing"]).lower()},
+        }},
+    }},
+}})
+"""
+    for monitor in preferences["monitors"]:
+        source += f"""
+-- Saved display profile for {monitor["output"]}.
+hl.monitor({{
+    output = "{monitor["output"]}",
+    mode = "{monitor["mode"]}",
+    position = "{monitor["position"]}",
+    scale = {monitor["scale"]:.2f},
+}})
+"""
     preset = preferences["animation_preset"]
     if preset == "reduced_motion":
         source += """
@@ -225,11 +453,18 @@ def load_preferences(home: Path | None = None) -> dict[str, object]:
         state = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise HyprlandSettingsError("Saved Hyprland preferences are invalid; no settings were changed.") from exc
-    if not isinstance(state, dict) or state.get("schema") not in {1, 2}:
+    if not isinstance(state, dict) or state.get("schema") not in {1, 2, 3}:
         raise HyprlandSettingsError("Saved Hyprland preferences use an unsupported schema.")
     schema = state["schema"]
     payload = {key: item for key, item in state.items() if key != "schema"}
     if schema == 1 and set(payload) == LEGACY_FIELDS:
+        migrated = default_preferences()
+        migrated.update(payload)
+        payload = migrated
+    elif schema == 2:
+        legacy_fields = set(default_preferences()) - {"monitors", "input"}
+        if set(payload) != legacy_fields:
+            raise HyprlandSettingsError("Saved schema-2 Hyprland preferences are incomplete.")
         migrated = default_preferences()
         migrated.update(payload)
         payload = migrated
@@ -399,6 +634,89 @@ def _css_gaps_match(value: object, target: int) -> bool:
     )
 
 
+def wait_for_monitor_profiles(
+    profiles: list[dict[str, object]],
+    timeout_seconds: float = 8.0,
+    poll_interval: float = 0.15,
+) -> None:
+    """Wait for Hyprland to finish applying monitor modes before verifying them.
+
+    A successful config reload can return while DRM/KMS is still switching the
+    output. Reading the previous mode immediately can trigger a false rollback
+    (and a visible black-screen flash). Poll only the compositor's read-only
+    monitor inventory and accept the transaction once every requested output
+    reports its expected enabled state, resolution, refresh rate and scale.
+    """
+    if not profiles:
+        return
+    if (
+        isinstance(timeout_seconds, bool)
+        or not isinstance(timeout_seconds, (int, float))
+        or not math.isfinite(float(timeout_seconds))
+        or timeout_seconds < 0
+        or isinstance(poll_interval, bool)
+        or not isinstance(poll_interval, (int, float))
+        or not math.isfinite(float(poll_interval))
+        or poll_interval <= 0
+    ):
+        raise HyprlandSettingsError("Monitor verification timing values are invalid.")
+
+    deadline = time.monotonic() + float(timeout_seconds)
+    last_problem = "Hyprland has not reported the requested monitor state yet."
+    while True:
+        try:
+            connected = {item["output"]: item for item in get_connected_monitors()}
+            problems = []
+            for profile in profiles:
+                output = profile["output"]
+                active = connected.get(output)
+                if active is None:
+                    problems.append(f"output {output} is not currently reported")
+                    continue
+                if not active["enabled"]:
+                    problems.append(f"output {output} is still disabled")
+                    continue
+                match = re.fullmatch(
+                    r"([0-9]+)x([0-9]+)@([0-9]+(?:\.[0-9]+)?)",
+                    profile["mode"],
+                )
+                if match is None:
+                    problems.append(f"requested mode for {output} is invalid")
+                    continue
+                width, height, refresh = int(match.group(1)), int(match.group(2)), float(match.group(3))
+                if active["width"] != width or active["height"] != height:
+                    problems.append(
+                        f"{output} reports {active['width']}x{active['height']}, expected {width}x{height}"
+                    )
+                    continue
+                if not math.isclose(
+                    float(active["refresh_rate"]), refresh, rel_tol=0.0, abs_tol=0.15
+                ):
+                    problems.append(
+                        f"{output} reports {active['refresh_rate']:.3f} Hz, expected {refresh:.3f} Hz"
+                    )
+                    continue
+                if not math.isclose(
+                    float(active["scale"]), float(profile["scale"]), rel_tol=0.0, abs_tol=0.01
+                ):
+                    problems.append(
+                        f"{output} reports scale {active['scale']:.2f}, expected {float(profile['scale']):.2f}"
+                    )
+            if not problems:
+                return
+            last_problem = "; ".join(problems)
+        except (HyprlandSettingsError, OSError, ValueError, TypeError) as exc:
+            last_problem = str(exc) or type(exc).__name__
+
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise HyprlandSettingsError(
+                f"Hyprland did not settle into the requested display mode within "
+                f"{float(timeout_seconds):.1f} seconds: {last_problem}."
+            )
+        time.sleep(min(float(poll_interval), remaining))
+
+
 def reload_and_verify(value: object) -> None:
     preferences = normalize_preferences(value)
     _hyprctl(["reload"])
@@ -415,6 +733,15 @@ def reload_and_verify(value: object) -> None:
         "decoration.active_opacity": ("float", preferences["active_opacity"]),
         "decoration.inactive_opacity": ("float", preferences["inactive_opacity"]),
     }
+    input_preferences = preferences["input"]
+    expected.update({
+        "input.sensitivity": ("float", input_preferences["sensitivity"]),
+        "input.accel_profile": ("str", input_preferences["accel_profile"]),
+        "input.left_handed": ("bool", input_preferences["left_handed"]),
+        "input.touchpad.natural_scroll": ("bool", input_preferences["touchpad_natural_scroll"]),
+        "input.touchpad.tap_to_click": ("bool", input_preferences["tap_to_click"]),
+        "input.touchpad.disable_while_typing": ("bool", input_preferences["disable_while_typing"]),
+    })
     for option, (kind, target) in expected.items():
         try:
             actual_data = json.loads(_hyprctl(["-j", "getoption", option]))
@@ -437,6 +764,9 @@ def reload_and_verify(value: object) -> None:
                 f"Hyprland reloaded but {option} did not match the selected value."
             )
 
+    if preferences["monitors"]:
+        wait_for_monitor_profiles(preferences["monitors"])
+
 
 def apply_settings(
     value: object,
@@ -448,7 +778,7 @@ def apply_settings(
     current_home = _home_path(home)
     preferences = normalize_preferences(value)
     module_path, state_path = _paths(current_home)
-    state = {"schema": 2, **preferences}
+    state = {"schema": 3, **preferences}
     state_bytes = (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups, snapshots = _publish(
         {
@@ -469,7 +799,7 @@ def apply_settings(
                 _hyprctl(["reload"])
             except Exception as rollback_exc:
                 rollback_error = rollback_exc
-            message = "Hyprland settings were rejected; the previous files were restored."
+            message = f"Hyprland settings were rejected; the previous files were restored. Cause: {exc}"
             if rollback_error is not None:
                 message += f" Reload after rollback also failed: {rollback_error}"
             raise HyprlandSettingsError(message) from exc
