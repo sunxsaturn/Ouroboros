@@ -22,6 +22,11 @@ compinit -C -d "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
 autoload -Uz colors && colors
 PROMPT='%F{blue}%n@%m%f %F{cyan}%~%f %# '
 
+# Show the Arch Linux logo and system summary in every interactive Zsh session.
+if command -v fastfetch >/dev/null 2>&1; then
+    fastfetch --logo arch
+fi
+
 alias ll='ls -lah --color=auto'
 alias la='ls -A --color=auto'
 alias l='ls -CF --color=auto'
