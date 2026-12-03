@@ -1,6 +1,6 @@
 # M3 — Backup, Recovery, Rollback and Diagnostics
 
-**Implementation state:** Initial safe backup/restore foundation implemented. M3 is not complete.
+**Implementation and owner acceptance state:** PASS within the documented allowlisted configuration backup/restore scope. The owner confirmed backup creation and successful restoration of a test configuration on 2026-12-03. This is not whole-system recovery.
 
 ## Design constraints
 
@@ -808,3 +808,8 @@ until that one-pass acceptance completes successfully.
 The owner confirmed that the backup tool successfully creates a backup and restores a test configuration. This closes the owner-operated configuration backup/restore exercise for the documented allowlisted scope.
 
 **Recovery acceptance boundary:** this does not mean whole-system backup or rollback. Package transactions, Flatpak changes, services, mounts, boot state, system upgrades, arbitrary application data and external volumes remain outside the recovery guarantee. The protected `/mnt/storage` path remains untouched and out of scope.
+
+
+## Final owner-operated recovery acceptance — 2026-12-03
+
+The owner confirmed that the backup tool creates a configuration backup and successfully restores a test configuration. M3 is accepted for this defined scope. The guarantees and exclusions above remain unchanged: this does not roll back packages, services, mounts, boot state, arbitrary application data, external volumes or a whole operating system. The protected `/mnt/storage` path remains untouched and out of scope.
