@@ -30,6 +30,7 @@ SOURCE_FILES = (
     "scripts/settings/app.py",
     "scripts/settings/waybar.py",
     "scripts/settings/hyprland.py",
+    "scripts/settings/monitor_auto.py",
     "scripts/settings/keybindings.py",
     "scripts/settings/accent_portal.py",
     "scripts/power_menu/__init__.py",
