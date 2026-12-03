@@ -3,7 +3,7 @@
 
 Only the project-managed Hyprland Lua config is included in this first M3
 increment. Restore is plan-only unless --apply is supplied. No sudo, package
-changes, service changes, mount traversal, or access to /mnt/storage occurs.
+changes, service changes, or mount traversal occurs.
 """
 from __future__ import annotations
 
@@ -25,7 +25,6 @@ _OPEN_SUPPORTS_DIR_FD = os.open in os.supports_dir_fd
 MAX_MANIFEST_BYTES = 1024 * 1024
 ALLOWED_RELATIVE_PATHS = (".config/hypr/hyprland.lua",)
 BACKUP_RELATIVE = Path(".local/share/arch-hyprland-desktop/backups")
-PROTECTED = Path("/mnt/storage")
 
 
 class SafetyError(Exception):
@@ -43,8 +42,6 @@ class JournalCleanupUncertain(SafetyError):
 
 def home_dir() -> Path:
     home = Path(os.environ.get("HOME", str(Path.home()))).expanduser().absolute()
-    if home == PROTECTED or PROTECTED in home.parents:
-        raise SafetyError("Refusing to use /mnt/storage as the home or backup location.")
     current = Path(home.anchor)
     for part in home.parts[1:]:
         current = current / part
@@ -59,8 +56,6 @@ def ensure_inside_home(path: Path, home: Path) -> Path:
         absolute.relative_to(home)
     except ValueError as exc:
         raise SafetyError("Refusing a path outside the current user's home directory.") from exc
-    if absolute == PROTECTED or PROTECTED in absolute.parents:
-        raise SafetyError("Refusing any path under the protected /mnt/storage location.")
     return absolute
 
 
