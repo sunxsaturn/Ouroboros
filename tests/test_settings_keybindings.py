@@ -1,6 +1,8 @@
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from scripts.settings import keybindings
 
@@ -9,118 +11,116 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "config/hyprland/hyprland.lua").read_text(encoding="utf-8")
 
 
-class KeybindingReferenceTests(unittest.TestCase):
+class KeybindingSettingsTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
-        self.root = Path(self.temporary.name)
-        config = self.root / "config/hyprland"
-        config.mkdir(parents=True)
-        self.path = config / "hyprland.lua"
-        self.path.write_text(SOURCE, encoding="utf-8")
+        self.home = Path(self.temporary.name)
+        self.config = self.home / ".config/hypr/hyprland.lua"
+        self.config.parent.mkdir(parents=True)
+        self.config.write_text(SOURCE, encoding="utf-8")
 
     def tearDown(self):
         self.temporary.cleanup()
 
-    def test_parses_the_complete_read_only_shortcut_reference(self):
-        items = keybindings.load_keybindings(self.root)
+    def test_loads_all_34_default_shortcuts_from_tracked_profile(self):
+        items = keybindings.load_keybindings(ROOT)
         self.assertEqual(len(items), 34)
-        self.assertEqual(
-            next(item for item in items if item.shortcut == "Print").action,
-            "Capture active monitor",
-        )
-        self.assertEqual(
-            next(item for item in items if item.shortcut == "SUPER + Print").action,
-            "Capture active window",
-        )
-        self.assertEqual(
-            next(item for item in items if item.shortcut == "SUPER + SHIFT + Print").action,
-            "Select screenshot region",
-        )
-        self.assertEqual(
-            next(item for item in items if item.shortcut == "SUPER + 0").action,
-            "Switch to workspace 10",
-        )
-        self.assertEqual(
-            next(item for item in items if item.shortcut == "SUPER + SHIFT + 0").action,
-            "Move active window to workspace 10",
-        )
-        self.assertEqual(
-            next(item for item in items if item.shortcut == "SUPER + Left Mouse Button").action,
-            "Move window within the workspace",
-        )
-        self.assertEqual(
-            next(item for item in items if item.shortcut == "SUPER + Right Mouse Button").action,
-            "Resize active window",
-        )
+        self.assertEqual(next(x for x in items if x.binding_id == "screenshot-monitor").shortcut, "Print")
+        self.assertEqual(next(x for x in items if x.binding_id == "workspace-10").shortcut, "SUPER + 0")
+        self.assertEqual(next(x for x in items if x.binding_id == "move-window").shortcut, "SUPER + mouse:272")
 
-    def test_reflects_the_configured_modifier_and_application_names(self):
+    def test_home_lookup_falls_back_to_tracked_defaults_without_writing(self):
+        self.config.unlink()
+        items = keybindings.load_keybindings(ROOT, home=self.home)
+        self.assertEqual(len(items), 34)
+        self.assertFalse(self.config.exists())
+
+    def test_reflects_modified_main_modifier_and_application_commands(self):
         source = SOURCE.replace('local mainMod = "SUPER"', 'local mainMod = "ALT"')
         source = source.replace('local terminal = "kitty"', 'local terminal = "foot"')
-        self.path.write_text(source, encoding="utf-8")
-        items = keybindings.load_keybindings(self.root)
+        self.config.write_text(source, encoding="utf-8")
+        items = keybindings.load_keybindings(home=self.home)
         self.assertEqual(items[0].shortcut, "ALT + Q")
         self.assertEqual(items[0].action, "Open terminal (foot)")
 
-    def test_search_matches_shortcut_action_and_category_case_insensitively(self):
-        items = keybindings.load_keybindings(self.root)
+    def test_filters_shortcut_action_and_category(self):
+        items = keybindings.load_keybindings(ROOT)
         self.assertEqual(len(keybindings.filter_keybindings(items, "shift + 0")), 1)
-        self.assertIn(
-            "Switch to workspace 10",
-            [item.action for item in keybindings.filter_keybindings(items, "workspace 10")],
-        )
+        self.assertIn("Switch to workspace 10", [x.action for x in keybindings.filter_keybindings(items, "workspace 10")])
         self.assertEqual(len(keybindings.filter_keybindings(items, "APPLICATIONS")), 3)
 
-    def test_rejects_changed_binding_unsupported_modifier_and_changed_workspace_loop(self):
-        self.path.write_text(SOURCE.replace('" + Q"', '" + T"'), encoding="utf-8")
+    def test_rejects_changed_legacy_declarations_before_allowing_edits(self):
+        damaged = SOURCE.replace('"+ Q"', '"+ T"')
+        self.config.write_text(damaged, encoding="utf-8")
         with self.assertRaises(keybindings.KeybindingError):
-            keybindings.load_keybindings(self.root)
-        changed_modifier = SOURCE.replace('local mainMod = "SUPER"', 'local mainMod = "ALTGR"')
-        self.path.write_text(changed_modifier, encoding="utf-8")
+            keybindings.load_keybindings(home=self.home)
+        unsupported = SOURCE.replace('local mainMod = "SUPER"', 'local mainMod = "ALTGR"')
+        self.config.write_text(unsupported, encoding="utf-8")
         with self.assertRaises(keybindings.KeybindingError):
-            keybindings.load_keybindings(self.root)
-        changed_loop = SOURCE.replace("for i = 1, 10 do", "for i = 1, 9 do")
-        self.path.write_text(changed_loop, encoding="utf-8")
-        with self.assertRaises(keybindings.KeybindingError):
-            keybindings.load_keybindings(self.root)
+            keybindings.load_keybindings(home=self.home)
 
-    def test_rejects_modified_screenshot_binding(self):
-        source = SOURCE.replace('hl.bind("Print", hl.dsp.exec_cmd("hyprshot -m output -m active"))',
-                                'hl.bind("Print", hl.dsp.exec_cmd("grim"))')
-        self.path.write_text(source, encoding="utf-8")
+    def test_rejects_invalid_and_duplicate_shortcuts(self):
+        items = keybindings.load_keybindings(ROOT)
         with self.assertRaises(keybindings.KeybindingError):
-            keybindings.load_keybindings(self.root)
-
-    def test_rejects_noncanonical_uppercase_print_keysym(self):
-        source = SOURCE.replace('hl.bind("Print", hl.dsp.exec_cmd("hyprshot -m output -m active"))',
-                                'hl.bind("PRINT", hl.dsp.exec_cmd("hyprshot -m output -m active"))')
-        self.path.write_text(source, encoding="utf-8")
+            keybindings._validate_shortcut("SUPER ; touch /tmp/x", "terminal")
+        values = {item.binding_id: item.shortcut for item in items}
+        values["terminal"] = values["file-manager"]
         with self.assertRaises(keybindings.KeybindingError):
-            keybindings.load_keybindings(self.root)
+            keybindings._render_block(values)  # duplicate check is enforced by apply_binding
 
-    def test_rejects_missing_or_modified_mouse_window_bindings(self):
-        source = SOURCE.replace(
-            'hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })',
-            'hl.bind(mainMod .. " + mouse:272", hl.dsp.exec_cmd("kitty"), { mouse = true })',
+    def test_apply_saves_backup_and_reloads_hyprland(self):
+        calls = []
+        def runner(argv, **kwargs):
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, 0, "ok", "")
+        with patch.object(keybindings.shutil, "which", return_value="/usr/bin/hyprctl"):
+            message = keybindings.apply_binding(
+                "terminal", "SUPER + CTRL + T", home=self.home, runner=runner
+            )
+        self.assertIn("Saved and reloaded", message)
+        self.assertIn("SUPER + CTRL + T", self.config.read_text(encoding="utf-8"))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][-1], "reload")
+        self.assertTrue(list(self.config.parent.glob("hyprland.lua.backup.*")))
+
+    def test_duplicate_binding_is_rejected_without_writing(self):
+        before = self.config.read_bytes()
+        with patch.object(keybindings.shutil, "which", return_value="/usr/bin/hyprctl"):
+            with self.assertRaises(keybindings.KeybindingError):
+                keybindings.apply_binding("terminal", "SUPER + E", home=self.home)
+        self.assertEqual(self.config.read_bytes(), before)
+
+    def test_failed_reload_rolls_back_file_and_retries_reload(self):
+        before = self.config.read_bytes()
+        attempts = []
+        def runner(argv, **kwargs):
+            attempts.append(argv)
+            code = 1 if len(attempts) == 1 else 0
+            return subprocess.CompletedProcess(argv, code, "", "synthetic reload failure" if code else "")
+        with patch.object(keybindings.shutil, "which", return_value="/usr/bin/hyprctl"):
+            with self.assertRaisesRegex(keybindings.KeybindingError, "rolled back"):
+                keybindings.apply_binding("terminal", "SUPER + T", home=self.home, runner=runner)
+        self.assertEqual(self.config.read_bytes(), before)
+        self.assertEqual(len(attempts), 2)
+
+    def test_managed_block_metadata_must_match_actual_bind_declarations(self):
+        with patch.object(keybindings.shutil, "which", return_value="/usr/bin/hyprctl"):
+            keybindings.apply_binding("terminal", "SUPER + T", home=self.home, runner=lambda argv, **kw: subprocess.CompletedProcess(argv, 0, "", ""))
+        raw = self.config.read_text(encoding="utf-8").replace(
+            'hl.bind("SUPER + T", hl.dsp.exec_cmd(terminal))',
+            'hl.bind("SUPER + Q", hl.dsp.exec_cmd(terminal))',
         )
-        self.path.write_text(source, encoding="utf-8")
+        self.config.write_text(raw, encoding="utf-8")
         with self.assertRaises(keybindings.KeybindingError):
-            keybindings.load_keybindings(self.root)
+            keybindings.load_keybindings(home=self.home)
 
-        source = SOURCE.replace(
-            'hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })',
-            '',
-        )
-        self.path.write_text(source, encoding="utf-8")
+    def test_rejects_symlinked_active_configuration(self):
+        target = self.home / "real.lua"
+        target.write_text(SOURCE, encoding="utf-8")
+        self.config.unlink()
+        self.config.symlink_to(target)
         with self.assertRaises(keybindings.KeybindingError):
-            keybindings.load_keybindings(self.root)
-
-    def test_rejects_symlinked_configuration(self):
-        real = self.root / "real.lua"
-        real.write_text(SOURCE, encoding="utf-8")
-        self.path.unlink()
-        self.path.symlink_to(real)
-        with self.assertRaises(keybindings.KeybindingError):
-            keybindings.load_keybindings(self.root)
+            keybindings.load_keybindings(home=self.home)
 
 
 if __name__ == "__main__":
