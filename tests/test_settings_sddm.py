@@ -43,7 +43,12 @@ class SDDMSettingsTests(unittest.TestCase):
             for directory in (theme, backup):
                 directory.mkdir()
                 (directory / "metadata.desktop").write_text(
-                    "[SddmGreeterTheme]\\nName=Ouroboros Glass\\nConfigFile=theme.conf\\n",
+                    "\\n".join((
+                        "[SddmGreeterTheme]",
+                        "Name=Ouroboros Glass",
+                        "ConfigFile=theme.conf",
+                        "",
+                    )),
                     encoding="utf-8",
                 )
                 (directory / "theme.conf").write_text(
