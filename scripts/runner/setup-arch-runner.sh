@@ -12,10 +12,18 @@ SERVICE_FILE="$SERVICE_DIR/ouroboros-github-runner.service"
 STAGING=""
 SERVICE_TMP=""
 REGISTRATION_TOKEN=""
+CURRENT_STAGE="startup"
 
 fail() {
     printf 'Runner setup stopped: %s\n' "$*" >&2
     exit 1
+}
+on_error() {
+    local status=$?
+    trap - ERR
+    printf '\nRunner setup failed during: %s (exit %s).\n' "$CURRENT_STAGE" "$status" >&2
+    printf 'No existing runner directory or user configuration was intentionally removed.\n' >&2
+    exit "$status"
 }
 cleanup() {
     REGISTRATION_TOKEN=""
@@ -26,8 +34,25 @@ cleanup() {
         rm -rf -- "$STAGING"
     fi
 }
+trap on_error ERR
 trap cleanup EXIT
 
+stage() {
+    CURRENT_STAGE="$1"
+    printf '\n==> %s\n' "$CURRENT_STAGE"
+}
+run_limited() {
+    local seconds="$1"
+    local description="$2"
+    shift 2
+    printf '%s (timeout: %ss)\n' "$description" "$seconds"
+    timeout --foreground --signal=TERM --kill-after=10 "${seconds}s" "$@"
+}
+user_systemctl() {
+    run_limited 20 "systemctl --user $*" systemctl --user "$@"
+}
+
+stage "Check the live, unprivileged Arch desktop session"
 [[ $EUID -ne 0 ]] || fail "Run as your normal desktop user, never with sudo."
 [[ -n "${HOME:-}" && -d "$HOME" ]] || fail "HOME is missing or unavailable."
 [[ "$HOME" =~ ^/[A-Za-z0-9._/-]+$ ]] || fail "The home path contains characters unsupported by the hardened systemd runner unit."
@@ -37,7 +62,7 @@ trap cleanup EXIT
 . /etc/os-release
 [[ "${ID:-}" == "arch" ]] || fail "This runner requires Arch Linux."
 [[ -n "${WAYLAND_DISPLAY:-}" && -n "${XDG_RUNTIME_DIR:-}" && -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] || fail "Start an Ouroboros Hyprland session first."
-systemctl --user is-active --quiet graphical-session.target || fail "The graphical-session.target is not active; log into Hyprland and retry."
+run_limited 15 "Checking graphical-session.target" systemctl --user is-active --quiet graphical-session.target || fail "The graphical-session.target is not active; log into Hyprland and retry."
 [[ -r /dev/tty ]] || fail "Run this setup from an interactive terminal."
 exec </dev/tty
 
@@ -45,16 +70,18 @@ for protected in "$HOME/.local" "$HOME/.local/share" "$RUNNER_PARENT" "$HOME/.co
     [[ ! -L "$protected" ]] || fail "Refusing a symlinked runner path: $protected"
 done
 
-for executable in curl tar sha256sum python systemctl stat ldd; do
+stage "Check required local tools"
+for executable in curl tar sha256sum python systemctl systemd-analyze stat ldd timeout; do
     command -v "$executable" >/dev/null 2>&1 || fail "Required command is missing: $executable"
 done
 
 if ! command -v gh >/dev/null 2>&1; then
     command -v sudo >/dev/null 2>&1 || fail "Install github-cli from the official Arch repositories first."
-    sudo pacman -S --needed github-cli
+    run_limited 900 "Installing the official Arch github-cli package (sudo may ask for your password)" sudo pacman -S --needed github-cli
 fi
 command -v gh >/dev/null 2>&1 || fail "GitHub CLI installation did not provide gh."
 
+stage "Prepare private runner directories"
 mkdir -p -- "$RUNNER_PARENT" "$SERVICE_DIR"
 for protected in "$RUNNER_PARENT" "$SERVICE_DIR"; do
     [[ ! -L "$protected" && -d "$protected" && -O "$protected" ]] || fail "Unsafe or unowned directory: $protected"
@@ -66,6 +93,7 @@ fi
 chmod 0700 "$RUNNER_PARENT"
 
 write_and_enable_service() {
+    stage "Install and validate the restricted user service"
     SERVICE_TMP="$(mktemp "$SERVICE_DIR/.ouroboros-github-runner.XXXXXXXX")"
     cat > "$SERVICE_TMP" <<EOF
 # Managed by Ouroboros runner setup
@@ -97,15 +125,16 @@ EOF
     chmod 0600 "$SERVICE_TMP"
     mv -f -- "$SERVICE_TMP" "$SERVICE_FILE"
     SERVICE_TMP=""
-    systemd-analyze --user verify "$SERVICE_FILE"
-    systemctl --user daemon-reload
-    systemctl --user enable --now ouroboros-github-runner.service
+    run_limited 20 "Verifying the systemd service unit" systemd-analyze --user verify "$SERVICE_FILE"
+    user_systemctl daemon-reload
+    user_systemctl enable --now ouroboros-github-runner.service
     sleep 2
-    systemctl --user is-enabled --quiet ouroboros-github-runner.service
-    systemctl --user is-active --quiet ouroboros-github-runner.service
+    run_limited 15 "Verifying the runner service is enabled" systemctl --user is-enabled --quiet ouroboros-github-runner.service
+    run_limited 15 "Verifying the runner service is active" systemctl --user is-active --quiet ouroboros-github-runner.service
 }
 
 if [[ -e "$RUNNER_DIR" || -L "$RUNNER_DIR" ]]; then
+    stage "Check for an existing runner registration"
     [[ ! -L "$RUNNER_DIR" && -d "$RUNNER_DIR" && -O "$RUNNER_DIR" ]] || fail "The existing runner directory is unsafe."
     for private_file in .runner .credentials .credentials_rsaparams; do
         if [[ -e "$RUNNER_DIR/$private_file" || -L "$RUNNER_DIR/$private_file" ]]; then
@@ -126,28 +155,28 @@ if [[ -e "$RUNNER_DIR" || -L "$RUNNER_DIR" ]]; then
     fail "An incomplete path already exists at $RUNNER_DIR; it was left untouched."
 fi
 
-# Use a private, temporary GitHub CLI profile. Existing user credentials are
-# never reused, and this short-lived OAuth profile is deleted before the runner
-# starts listening for jobs.
+stage "Create isolated temporary GitHub CLI authentication"
+# Existing desktop GitHub CLI credentials are never read or modified.
 STAGING="$(mktemp -d "$RUNNER_PARENT/.runner-setup.XXXXXXXX")"
 GH_CONFIG_DIR="$STAGING/gh-auth"
 mkdir -m 0700 -- "$GH_CONFIG_DIR"
 gh_cli() {
-    GH_CONFIG_DIR="$GH_CONFIG_DIR" gh "$@"
+    run_limited 45 "GitHub API/CLI request: gh $*" env GH_CONFIG_DIR="$GH_CONFIG_DIR" gh "$@"
 }
-if ! gh_cli auth status --hostname github.com >/dev/null 2>&1; then
-    echo "GitHub CLI needs temporary browser authentication as the repository owner."
-    gh_cli auth login --hostname github.com --git-protocol https --web --scopes repo
+if ! run_limited 15 "Checking temporary GitHub CLI authentication" env GH_CONFIG_DIR="$GH_CONFIG_DIR" gh auth status --hostname github.com >/dev/null 2>&1; then
+    echo
+    echo "GitHub browser authentication is required."
+    echo "The next step should display a one-time code and a GitHub verification URL."
+    echo "Open the URL, enter the code, and approve access as sunxsaturn."
+    run_limited 240 "Waiting up to four minutes for browser authentication" env GH_CONFIG_DIR="$GH_CONFIG_DIR" gh auth login --hostname github.com --git-protocol https --web --scopes repo
 fi
-gh_cli auth status --hostname github.com >/dev/null 2>&1 || fail "Temporary GitHub CLI authentication did not complete."
+gh_cli auth status --hostname github.com >/dev/null || fail "Temporary GitHub CLI authentication did not complete."
 LOGIN="$(gh_cli api user --jq .login)"
 [[ "$LOGIN" == "sunxsaturn" ]] || fail "GitHub CLI authenticated as '$LOGIN', not 'sunxsaturn'."
 
-# Use the current stable official release and require its published SHA-256.
+stage "Retrieve and verify official GitHub Actions runner release metadata"
 META="$STAGING/release.json"
-if ! gh_cli api repos/actions/runner/releases/latest > "$META"; then
-    fail "Could not retrieve official GitHub Actions runner release metadata."
-fi
+gh_cli api repos/actions/runner/releases/latest > "$META"
 RELEASE_INFO="$(python - "$META" <<'PY'
 import json
 import re
@@ -174,32 +203,35 @@ PY
 read -r VERSION ASSET SHA256 <<< "$RELEASE_INFO"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Invalid runner version returned by GitHub."
 
+stage "Download the official runner archive with visible progress"
 ARCHIVE="$STAGING/$ASSET"
 URL="https://github.com/actions/runner/releases/download/v$VERSION/$ASSET"
-echo "Downloading official GitHub Actions runner v$VERSION..."
-curl --fail --location --silent --show-error --retry 3 --retry-all-errors "$URL" --output "$ARCHIVE"
+run_limited 300 "Downloading official runner v$VERSION (progress bar enabled)" \
+    curl --fail --location --show-error --progress-bar --connect-timeout 15 --max-time 180 \
+    --retry 2 --retry-all-errors --retry-max-time 240 "$URL" --output "$ARCHIVE"
 printf '%s  %s\n' "$SHA256" "$ARCHIVE" | sha256sum --check --status || fail "Runner archive failed its published SHA-256 check."
-tar -xzf "$ARCHIVE" -C "$STAGING"
+
+stage "Extract and verify the downloaded runner"
+run_limited 120 "Extracting the verified runner archive" tar -xzf "$ARCHIVE" -C "$STAGING"
 [[ -x "$STAGING/config.sh" && -x "$STAGING/run.sh" && -x "$STAGING/bin/Runner.Listener" ]] || fail "The official runner archive is incomplete."
 MISSING_LIBRARIES="$(ldd "$STAGING/bin/Runner.Listener" 2>/dev/null | awk '/not found/ {print $1}' | sort -u)"
 [[ -z "$MISSING_LIBRARIES" ]] || fail "Runner runtime libraries are missing: $MISSING_LIBRARIES. Install the listed official Arch library packages, then retry."
 
-# The registration token expires after one hour; hold it only in this process.
-if ! REGISTRATION_TOKEN="$(gh_cli api --method POST "repos/$REPOSITORY/actions/runners/registration-token" --jq .token 2>/dev/null)" || [[ -z "$REGISTRATION_TOKEN" ]]; then
-    echo "Refreshing temporary GitHub CLI repository scope for runner registration..."
-    gh_cli auth refresh --hostname github.com --scopes repo
-    REGISTRATION_TOKEN="$(gh_cli api --method POST "repos/$REPOSITORY/actions/runners/registration-token" --jq .token)" || fail "GitHub refused runner registration. The account needs repository Administration access."
-fi
+stage "Request a short-lived repository runner registration token"
+# The token is captured in memory only; never print it or write it to disk.
+REGISTRATION_TOKEN="$(gh_cli api --method POST "repos/$REPOSITORY/actions/runners/registration-token" --jq .token)"
 [[ -n "$REGISTRATION_TOKEN" ]] || fail "GitHub returned an empty registration token."
 
-# Remove the temporary OAuth credentials before starting or installing the
-# runner service. Do not leave a reusable repo-scope token in the desktop home.
+stage "Remove temporary GitHub CLI credentials"
 rm -rf -- "$GH_CONFIG_DIR"
 GH_CONFIG_DIR=""
 
+stage "Register this desktop with GitHub"
 HOST="$(hostname | tr -cd 'A-Za-z0-9_.-' | cut -c1-32)"
 RUNNER_NAME="$HOST-arch-desktop-$(date -u +%Y%m%d%H%M%S)"
-"$STAGING/config.sh" --url "https://github.com/$REPOSITORY" --token "$REGISTRATION_TOKEN" --name "$RUNNER_NAME" --labels "$RUNNER_LABELS" --work "_work" --unattended
+run_limited 180 "Registering runner '$RUNNER_NAME' (no token will be displayed)" \
+    "$STAGING/config.sh" --url "https://github.com/$REPOSITORY" --token "$REGISTRATION_TOKEN" \
+    --name "$RUNNER_NAME" --labels "$RUNNER_LABELS" --work "_work" --unattended
 REGISTRATION_TOKEN=""
 for private_file in .runner .credentials .credentials_rsaparams; do
     [[ -f "$STAGING/$private_file" && ! -L "$STAGING/$private_file" && -O "$STAGING/$private_file" ]] || \
@@ -207,7 +239,7 @@ for private_file in .runner .credentials .credentials_rsaparams; do
     chmod 0600 "$STAGING/$private_file"
 done
 
-# Keep only the installed runner; do not retain a second archive or metadata file.
+stage "Install the registered runner in its permanent private directory"
 rm -f -- "$ARCHIVE" "$META"
 mv -- "$STAGING" "$RUNNER_DIR"
 STAGING=""
@@ -216,9 +248,10 @@ chmod 0700 "$RUNNER_DIR"
 chmod 0600 "$RUNNER_DIR/.ouroboros-managed"
 
 write_and_enable_service
+stage "Complete"
 echo
 echo "PASS: runner registered as $RUNNER_NAME with labels: self-hosted, linux, x64, $RUNNER_LABELS"
 echo "PASS: runner service runs as the normal desktop user, never as root."
-echo "The runner is enabled only for the Hyprland graphical session."
+echo "PASS: runner service is enabled only for the Hyprland graphical session."
 echo "Only trusted main-branch pushes and manual runs are sent to this machine."
 echo "Runner logs: journalctl --user -u ouroboros-github-runner.service -f"
