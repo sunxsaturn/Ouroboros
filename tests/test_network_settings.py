@@ -50,7 +50,7 @@ class NetworkSettingsTests(unittest.TestCase):
 
     def test_ethernet_speed_negotiation_speed_and_duplex_are_profile_scoped(self):
         before = "Wired\n802-3-ethernet\n\nyes\n\n\nauto\n"
-        after = "Wired\n802-3-ethernet\n\n\nno\n1000\nfull\nauto\n"
+        after = "Wired\n802-3-ethernet\n\nno\n1000\nfull\nauto\n"
         with patch.object(network, "_nmcli", side_effect=[before, "", after]) as run:
             values = network.update_connection(
                 "12345678-1234-1234-1234-123456789abc",
