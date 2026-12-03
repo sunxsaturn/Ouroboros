@@ -608,17 +608,22 @@ class SettingsApplication:
                 existing_speed = int(current.get("speed", ""))
             except (TypeError, ValueError):
                 existing_speed = -1
-            if speed == existing_speed:
-                speed = None
-            if duplex == current.get("duplex", "").casefold():
-                duplex = None
-            # NetworkManager requires speed and duplex together when auto-negotiation is off.
-            if auto is False and (speed is None or duplex is None):
-                speed = speed_values[speed_index - 1]
-                duplex = ("", "half", "full")[duplex_index]
-            if current_auto and auto is False and (speed is None or duplex is None):
+            if current_auto and auto is False and (
+                speed_index <= 0 or duplex_index not in {1, 2}
+            ):
                 self.network_profile_status.set_text("Choose a manual link speed and duplex; both are required when auto-negotiation is off.")
                 return
+            # NetworkManager expects speed and duplex as a pair whenever
+            # auto-negotiation is disabled, even when only one changed.
+            if not self.network_auto_negotiate_switch.get_active():
+                speed = speed_values[speed_index - 1]
+                duplex = ("", "half", "full")[duplex_index]
+            elif speed == existing_speed:
+                speed = None
+            else:
+                speed = None
+            if self.network_auto_negotiate_switch.get_active():
+                duplex = None
         if name is None and ipv6 is None and auto is None and speed is None and duplex is None:
             return
         def operation():
