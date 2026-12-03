@@ -948,9 +948,6 @@ def run_volume_slider() -> None:
         window.set_default_size(390, -1)
         window.set_resizable(False)
         window.set_decorated(False)
-        if hasattr(window, "set_hide_on_close"):
-            window.set_hide_on_close(True)
-
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         root.set_margin_top(18)
         root.set_margin_bottom(18)
