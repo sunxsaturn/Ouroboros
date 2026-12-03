@@ -466,14 +466,36 @@ def rotate(direction="next",home=None,now=None,runner=None):
     raise WallpaperError("No image could be applied. "+" | ".join(errors[:3]))
 
 def default_wallpaper_directories(home=None):
-    """Known personal wallpaper locations, including the stable SSD label mount."""
+    """Known local wallpaper folders, including stable and desktop-auto-mounted SSD paths."""
     root = _home(home)
-    return [
-        Path("/mnt/SSD SATA/Wallpapers Sun"),
+    candidates = [
         Path("/mnt/SSD-SATA/Wallpapers Sun"),
+        Path("/mnt/SSD SATA/Wallpapers Sun"),
         root / "Pictures" / "Wallpapers Sun",
         root / "Pictures" / "Wallpapers",
     ]
+    # A removable volume can still be mounted by the desktop at /run/media
+    # during the first install. Include only the current user's mount directory.
+    username = os.environ.get("USER") or root.name
+    for mount_root in (Path("/run/media") / username, Path("/media") / username):
+        try:
+            volumes = sorted(
+                (item for item in mount_root.iterdir() if item.is_dir() and not item.is_symlink()),
+                key=lambda item: item.name.casefold(),
+            )
+        except OSError:
+            continue
+        for volume in volumes:
+            candidates.append(volume / "Wallpapers Sun")
+    # Keep deterministic order and avoid duplicate entries.
+    unique = []
+    seen = set()
+    for candidate in candidates:
+        key = str(candidate)
+        if key not in seen:
+            seen.add(key)
+            unique.append(candidate)
+    return unique
 
 
 def initialize_default_library(home=None, directories=None):
