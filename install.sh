@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# One-command orchestrator for the Arch Hyprland desktop.
+# Ouroboros one-command Arch Linux + Hyprland workstation installer.
 # Run as normal user, never as root.
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 MODE="--dry-run"
-PROFILE="desktop"
 MODE_SET=0
 
 while (( $# )); do
@@ -19,20 +18,15 @@ while (( $# )); do
             MODE_SET=1
             shift
             ;;
-        --profile)
-            if (( $# < 2 )); then echo "Missing value for --profile." >&2; exit 2; fi
-            PROFILE="$2"
-            shift 2
-            ;;
         *)
-            echo "Usage: ./install.sh [--dry-run|--apply] [--profile NAME]" >&2
+            echo "Usage: bash install.sh [--dry-run|--apply]" >&2
             exit 2
             ;;
     esac
 done
 
 if (( EUID == 0 )); then
-    echo "Refusing: run ./install.sh as your normal desktop user, without sudo." >&2
+    echo "Refusing: run bash install.sh as your normal desktop user, without sudo." >&2
     exit 3
 fi
 if [[ ! -r /etc/os-release ]]; then
@@ -46,46 +40,99 @@ if [[ "${ID:-}" != "arch" ]]; then
     exit 3
 fi
 
-for required in scripts/install/install-base.sh scripts/install/install_applications.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh manifests/applications.toml manifests/storage-mounts.tsv systemd/arch-hyprland-desktop-wol.service; do
+for required in \
+    manifests/base.txt manifests/applications.toml \
+    scripts/install/install-base.sh scripts/install/install_applications.py \
+    scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh \
+    scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh \
+    scripts/install/deploy-control-center.py scripts/install/deploy-settings.py \
+    scripts/install/install-sddm-helper.sh \
+    scripts/maintenance/config-deploy-transaction.py \
+    scripts/maintenance/project-update-transaction.py \
+    scripts/maintenance/backup-recovery.py scripts/maintenance/package-inventory.py \
+    scripts/maintenance/sddm-privileged.py \
+    scripts/control_center/__init__.py scripts/control_center/app.py \
+    scripts/control_center/system_manager.py \
+    scripts/settings/__init__.py scripts/settings/app.py \
+    scripts/settings/appearance.py scripts/settings/network.py \
+    scripts/settings/waybar.py scripts/settings/hyprland.py \
+    scripts/settings/keybindings.py scripts/settings/audio.py \
+    scripts/settings/notifications.py scripts/settings/sddm.py scripts/settings/updates.py \
+    scripts/settings/accent_portal.py \
+    scripts/power_menu/__init__.py scripts/power_menu/app.py \
+    scripts/wallpaper/__init__.py scripts/wallpaper/app.py \
+    scripts/wallpaper/engine.py scripts/wallpaper/session.py \
+    config/hyprland/hyprland.lua config/waybar/config.jsonc \
+    config/waybar/themes/dark.css config/waybar/themes/light.css \
+    config/qt-colors/dark.conf config/qt-colors/light.conf \
+    config/fuzzel/themes/dark.ini config/fuzzel/themes/light.ini \
+    config/zsh/.zshrc \
+    config/sddm/ouroboros-glass/metadata.desktop \
+    config/sddm/ouroboros-glass/theme.conf \
+    config/sddm/ouroboros-glass/Main.qml \
+    config/sddm/ouroboros-glass/arrow-down.svg \
+    config/sddm/ouroboros-glass/.ouroboros-managed \
+    polkit/org.ouroboros.sddm.policy \
+    systemd/arch-hyprland-desktop-wol.service \
+    systemd/user/arch-hyprland-awww.service \
+    systemd/user/arch-hyprland-wallpaper.service \
+    systemd/user/arch-hyprland-wallpaper.timer \
+    systemd/user/arch-hyprland-wallpaper-restore.service; do
     if [[ ! -f "$ROOT/$required" ]]; then
         echo "Refusing: missing installer component: $required" >&2
         exit 4
     fi
 done
-if ! command -v sudo >/dev/null 2>&1; then
-    echo "Refusing: sudo is required for package installation and system service setup." >&2
+if [[ "$MODE" == "--apply" ]] && ! command -v sudo >/dev/null 2>&1; then
+    echo "Refusing: sudo is required for the approved package and system-service operations." >&2
     exit 3
 fi
 
-APP_ARGS=(--profile "$PROFILE" --flatpak-will-be-installed)
+APP_ARGS=(--flatpak-will-be-installed)
 
-if [[ "$MODE" == "--dry-run" ]]; then
-    echo "PLAN ONLY — no packages, files, disks, or services will be changed."
-    sudo bash "$ROOT/scripts/install/install-base.sh" --dry-run
+# Validate every package and deployment bundle before approval or system changes.
+run_complete_preflight() {
+    echo "Checking the complete Ouroboros installation plan..."
+    bash "$ROOT/scripts/install/install-base.sh" --dry-run
     python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
+    python "$ROOT/scripts/maintenance/project-update-transaction.py"
     bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --dry-run
+    python "$ROOT/scripts/install/deploy-control-center.py" --dry-run
+    python "$ROOT/scripts/install/deploy-settings.py" --dry-run
+    bash "$ROOT/scripts/install/install-sddm-helper.sh" --dry-run
     bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
     bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
-    sudo bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
-    echo "Selected application profile: $PROFILE"
-    echo "The apply run upgrades Arch, installs the base and selected applications, deploys the Hyprland Lua config, enables Wake-on-LAN and core services, and configures only the explicitly allowlisted data disks."
+    bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
+}
+
+if [[ "$MODE" == "--dry-run" ]]; then
+    echo "OUROBOROS PLAN ONLY — no packages, files, disks, or services will be changed."
+    run_complete_preflight
+    echo ""
+    echo "The single installer delivers the complete workstation: base packages, all declared apps, Hyprland defaults/keybindings, Settings, Power Menu, Wallpapers and rotation services, Control Center, SDDM theme/helper, audio/network/notification integrations and recovery tools."
     echo "Applications use official native Arch packages first; Flathub is used only for declared fallbacks. AUR is never used."
+    echo "A private pre-change package inventory and phase journal are retained. Package, Flatpak, service and mount changes are not automatically rolled back."
     echo "The installer never partitions or formats disks and never accesses or modifies /mnt/storage."
-    echo "Review the plan, then run: ./install.sh --apply --profile $PROFILE"
+    echo "Review the plan, then run: bash install.sh --apply"
     exit 0
 fi
 
-# Run application availability checks before the first system change.
-python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
+# Validate every package and deployment component before the first system change.
+run_complete_preflight
 
 printf '%s\n' \
     "This will:" \
-    "  1. Upgrade Arch and install the native base package manifest." \
-    "  2. Install application profile: $PROFILE (official native packages first; Flathub fallback only)." \
-    "  3. Back up and deploy ~/.config/hypr/hyprland.lua." \
-    "  4. Enable persistent magic-packet Wake-on-LAN on enp8s0." \
+    "  1. Capture a private pre-change package inventory." \
+    "  2. Upgrade Arch and install the native base package manifest." \
+    "  3. Install the complete workstation application set (official native packages first; Flathub fallback only)." \
+    "  4. Enable persistent magic-packet Wake-on-LAN." \
     "  5. Configure only explicitly allowlisted data disks for persistent mounting." \
     "  6. Enable NetworkManager, Bluetooth and SDDM at boot." \
+    "  7. Deploy ~/.config/hypr/hyprland.lua through its dedicated transaction." \
+    "  8. Install the read-only Control Center and Quick Start guide." \
+    "  9. Install the SDDM helper, Polkit policy and Ouroboros Glass greeter theme." \
+    " 10. Deploy Settings, editable keybindings, Waybar/Hyprland Studio, Power Menu and Wallpapers." \
+    " 11. Install wallpaper restoration/rotation services, wallpaper accent synchronization and Zsh." \
     "" \
     "It will NOT partition or format disks, guess mounts for unknown disks, or access/modify /mnt/storage."
 read -r -p "Continue? [y/N] " answer
@@ -94,16 +141,15 @@ case "$answer" in
     *) echo "Installation cancelled."; exit 0 ;;
 esac
 
-sudo -v
-sudo bash "$ROOT/scripts/install/install-base.sh" --apply
-python "$ROOT/scripts/install/install_applications.py" --apply --yes "${APP_ARGS[@]}"
-bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --apply
-sudo bash "$ROOT/scripts/install/enable-wol.sh" --apply
-sudo bash "$ROOT/scripts/install/mount-data-disks.sh" --apply
-sudo bash "$ROOT/scripts/install/enable-core-services.sh" --apply
+python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
+sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
+python "$ROOT/scripts/install/deploy-control-center.py"
+python "$ROOT/scripts/install/deploy-settings.py"
 
 echo
-echo "Installation completed."
-echo "Configured allowlisted data disks are mounted now and set to mount at boot."
+echo "Ouroboros installation completed."
+echo "Settings, keybindings, all applications, Wallpapers, Power Menu, Control Center, audio/network integrations and SDDM customization are included in this install."
+echo "Choose your personal wallpaper folder in Wallpapers; no disk or folder is guessed by the installer."
+echo "Any configured machine-local data-disk allowlist has been processed; without one, disk setup is safely skipped."
 echo "Reboot when convenient to start the configured graphical session."
 echo "No reboot was initiated."

@@ -1,0 +1,12 @@
+[Unit]
+Description=Ouroboros: restore the selected wallpaper at graphical session start
+After=graphical-session.target arch-hyprland-awww.service
+Requires=arch-hyprland-awww.service
+
+[Service]
+Type=oneshot
+ExecStart=@PYTHON@ @WALLPAPER_ROOT@/scripts/wallpaper/engine.py --restore
+TimeoutStartSec=25
+
+[Install]
+WantedBy=graphical-session.target

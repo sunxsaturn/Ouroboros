@@ -1,0 +1,84 @@
+/* Ouroboros — monochrome dark surface. Wallpaper supplies all accent color. */
+* {
+  border: none;
+  border-radius: 0;
+  font-family: "Noto Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 0;
+}
+window#waybar {
+  background: rgba(12, 12, 12, 0.96);
+  color: #f2f2f2;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+#workspaces {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 13px;
+  margin: 4px 4px;
+  padding: 2px 4px;
+}
+#workspaces button {
+  color: #c8c8c8;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  min-width: 20px;
+  padding: 0 9px;
+  margin: 0 2px;
+}
+#workspaces button.focused {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.20);
+  border-bottom: 2px solid #ffffff;
+}
+#workspaces button.active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+#workspaces button:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.10);
+}
+#custom-launcher {
+  color: #f2f2f2;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 12px;
+  padding: 0 13px;
+  margin: 4px 4px;
+}
+#window {
+  color: #d4d4d4;
+  background: transparent;
+  padding: 0 10px;
+}
+#clock, #mpris, #cpu, #memory, #temperature, #disk, #network,
+#bluetooth, #custom-audio, #custom-notifications, #custom-power-menu, #language,
+#idle_inhibitor, #tray {
+  color: #dedede;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.055);
+  padding: 0 10px;
+  margin: 4px 2px;
+}
+#clock { color: #ffffff; font-size: 24px; font-weight: 800; letter-spacing: 0.3px; padding-left: 14px; padding-right: 14px; }
+#custom-audio { color: #ffffff; font-size: 15px; }
+#custom-power-menu { color: #ffffff; font-size: 16px; }
+#custom-power-menu:hover { border-color: rgba(255, 255, 255, 0.30); }
+#custom-audio.audio-warning, #custom-audio.audio-error { color: #f2f2f2; }
+#idle_inhibitor.activated { color: #ffffff; }
+#tray { background: rgba(255, 255, 255, 0.045); padding: 0 9px; }
+#temperature.critical { color: #ffffff; }
+#custom-audio.audio-muted { opacity: 0.60; }
+#custom-audio:hover { border-color: rgba(255, 255, 255, 0.30); }
+tooltip {
+  background: #171717;
+  color: #f2f2f2;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  padding: 7px 10px;
+}

@@ -19,6 +19,7 @@ class BackupRecoveryTests(unittest.TestCase):
             text=True,
             env=env,
             check=False,
+            timeout=10,
         )
 
     def test_create_verify_and_restore_are_explicit(self):
@@ -54,6 +55,54 @@ class BackupRecoveryTests(unittest.TestCase):
                 (safety_copy / "files/.config/hypr/hyprland.lua").read_text(encoding="utf-8"),
                 "changed config\n",
             )
+
+    def test_oversized_manifest_is_rejected_before_parsing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            config = home / ".config" / "hypr" / "hyprland.lua"
+            config.parent.mkdir(parents=True)
+            config.write_text("safe\n", encoding="utf-8")
+            created = self.run_tool(home, "create")
+            self.assertEqual(created.returncode, 0, created.stderr)
+            snapshot = next((home / ".local/share/arch-hyprland-desktop/backups").glob("snapshot-*"))
+            (snapshot / "manifest.json").write_bytes(b" " * (1024 * 1024 + 1))
+            checked = self.run_tool(home, "verify", snapshot)
+            self.assertEqual(checked.returncode, 4)
+            self.assertIn("exceeds the 1 MiB safety limit", checked.stderr)
+
+    def test_manifest_json_recursion_error_is_rejected_without_traceback(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            config = home / ".config" / "hypr" / "hyprland.lua"
+            config.parent.mkdir(parents=True)
+            config.write_text("safe\\n", encoding="utf-8")
+            created = self.run_tool(home, "create")
+            self.assertEqual(created.returncode, 0, created.stderr)
+            snapshot = next((home / ".local/share/arch-hyprland-desktop/backups").glob("snapshot-*"))
+
+            # Inject the decoder failure directly: JSON nesting limits vary by
+            # Python build/runtime, so a byte-depth fixture is not portable.
+            script = (
+                "import importlib.util, sys; "
+                "from unittest.mock import patch; "
+                "spec = importlib.util.spec_from_file_location('backup_recovery', sys.argv[1]); "
+                "module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module); "
+                "patcher = patch.object(module.json, 'loads', side_effect=RecursionError('decoder depth')); "
+                "patcher.start(); "
+                "sys.argv = [sys.argv[1], 'verify', sys.argv[2]]; "
+                "raise SystemExit(module.main())"
+            )
+            env = {**os.environ, "HOME": str(home)}
+            checked = subprocess.run(
+                [sys.executable, "-c", script, str(TOOL), str(snapshot)],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
+            self.assertEqual(checked.returncode, 4)
+            self.assertIn("Cannot read snapshot manifest", checked.stderr)
+            self.assertNotIn("Traceback", checked.stderr)
 
     def test_snapshot_checksum_mismatch_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:

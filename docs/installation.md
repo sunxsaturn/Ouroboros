@@ -1,62 +1,89 @@
-# Supported Installation
+# Supported Installation — Ouroboros 1.0.0
 
-## The one default command
+## The complete clean-install command
 
-On the target Arch Linux installation, open a terminal as your normal desktop user (not root) and run this exact command:
+On a clean Arch Linux installation, run the following from an interactive terminal as your normal desktop user:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sunxsaturn/arch-hyprland-desktop/install/install.sh | bash
+sudo pacman -S --needed git python && git clone --depth=1 --branch main https://github.com/sunxsaturn/arch-hyprland-desktop.git "$HOME/Ouroboros" && cd "$HOME/Ouroboros" && bash install.sh --dry-run && bash install.sh --apply
 ```
 
-This is the canonical installation entry point. Do not substitute an older direct-clone command, reuse a previous checkout, or start a branch-local `install.sh` manually.
+Do not run the installer as root and do not prefix `install.sh` with `sudo`. The script uses `sudo` only for the privileged Arch package and system-service operations that require it. The installer asks for a separate confirmation before making system changes.
 
 ## Required starting state
 
-- Arch Linux is already installed and connected to the network.
-- `curl` is available.
-- The current desktop user has a home directory under `/home` and working `sudo` access.
-- Run the command as your normal desktop user from an interactive terminal. Do not use `sudo` before the command and do not switch to a root shell.
-- The account must have working `sudo` access so the launcher can request authorization for system-level package operations.
+- Arch Linux is installed, network access works, and the user has a writable home directory.
+- The user has working `sudo` access.
+- Git and Python are installed by the bootstrap command above.
+- The command runs from a real interactive terminal so Pacman, sudo and the installer's confirmation prompt can interact normally.
 
-The launcher installs the small official-repository prerequisites `git` and `python`. It does not run `pacman -Sy`; the full installer performs the supported system-upgrade transaction.
+The project does not install Arch from an ISO or choose partitions. The Arch operating system must already be installed.
 
-## What the command does
+## What install.sh delivers
 
-1. Checks that it is running as a normal user on Arch Linux, that the interactive terminal is available, and that the user's home directory is writable.
-2. Requests `sudo` authorization, then installs `git` and `python` from the configured official Arch repositories.
-3. Creates a brand-new, uniquely named checkout under the current user's home directory. It never reuses, validates, deletes, or overwrites an older installer directory. Existing folders—including the former `arch-hyprland-desktop-bootstrap` path—are left alone.
-4. Clones the pinned installer source branch `m1/native-first-acceptance-alpha.60-stack` (version `0.1.0-alpha.61`) into a checkout owned by the current user and checks that the required installer files exist.
-5. Starts `install.sh --apply` directly as the current normal user, with no root shell or `runuser` step. The bootstrap explicitly connects the installer's standard input to `/dev/tty`, so its confirmation prompt still works even though the launcher itself was started through a `curl | bash` pipeline. The installer uses `sudo` only where privileged system changes are required.
-6. The installer performs application and system preflight before system changes. The application list shown during this phase is a readiness report—not proof that installation has finished.
-7. At `Continue? [y/N]`, enter `y` to start the complete fixed workstation transaction. There is one application set; all declared applications are selected automatically. There is no profile or optional-app selection.
-8. The transaction records a private pre-change package inventory and phase journal, upgrades Arch, installs the base and complete application set, configures Wake-on-LAN and core services, processes only explicitly allowlisted data disks, and deploys the Hyprland Lua configuration as its final stage.
+The root `install.sh` is the single complete-workstation entry point. Before the first system change, both `--dry-run` and `--apply` execute the same non-mutating preflight across the full set of components. This checks the manifests and required source files, validates package availability, and runs the dry-runs for every deployment bundle.
 
-## Fixed application and package policy
+After confirmation, the installer:
 
-Every normal installation selects the complete 15-application set. Official Arch packages are preferred; Flathub is used only for the explicitly declared fallback apps. AUR packages, AUR helpers, PKGBUILDs, and third-party native package repositories are not used. There are no selectable profiles or optional application groups.
+1. Captures a private pre-change Pacman package inventory and creates a private phase journal.
+2. Upgrades Arch and installs the official-repository base manifest, including ACL utilities required by the SDDM wallpaper snapshot helper.
+3. Installs the entire fixed application manifest: 16 applications, with official Arch packages preferred and Flathub used only for the four declared fallbacks. AUR and third-party native repositories are not used.
+4. Configures Wake-on-LAN and only those data-disk mounts explicitly declared in the machine-local UUID allowlist.
+5. Enables NetworkManager, Bluetooth and SDDM for boot.
+6. Deploys the managed Hyprland Lua desktop configuration, including the default keyboard shortcuts, media keys, window management, workspace rules, startup applications and Power Menu binding.
+7. Installs the read-only GTK4 Control Center with its offline Quick Start guide.
+8. Installs the restricted SDDM settings helper, Polkit policy and Ouroboros Glass greeter theme. It does not change authentication policy, enable autologin or restart SDDM during the active session.
+9. Deploys the Settings application and its Appearance, Network, Waybar, Hyprland, Keybindings, Audio, Notifications, Login Screen and Updates sections.
+10. Installs the Power Menu application and launcher.
+11. Installs the Wallpapers application, wallpaper daemon/restore/rotation units, and wallpaper-derived accent portal. Wallpaper rotation is activated when a personal folder is selected in Wallpapers.
+12. Deploys the Waybar defaults and themes, wallpaper-linked GTK/Qt/Fuzzel/SwayNC/Hyprland accent integration, and the managed Zsh configuration.
 
-## Safety boundaries
+The full installer does not require separate manual commands to install or deploy Settings, keybindings, applications, Power Menu, Wallpapers, wallpaper services, Control Center or the SDDM helper. These are all included in the one `install.sh` apply path.
 
-- The installer does not partition or format disks.
-- It does not guess mount points for unknown disks; only an explicit machine-local allowlist may be used.
-- It never accesses or modifies `/mnt/storage`.
-- The Hyprland user configuration is deployed last, with its transactional backup/rollback handling.
+## First session
+
+After installation, reboot when convenient to start the configured graphical session. The installer does not reboot automatically.
+
+Open **Wallpapers** and choose the local folder containing the images you want to use. This is the only intentionally personal wallpaper setup step: the installer does not guess a path, mount a disk, search online or download images. Choose the rotation interval and sequential/random behavior in the app.
+
+Open **Settings** to customize the desktop. Supported changes apply immediately. The Keybindings page can edit and validate shortcut combinations, and Hyprland Studio/Waybar Studio retain the preferences you choose. The Control Center is read-only and provides status and an offline Quick Start guide.
+
+## Application source policy
+
+The fixed list is in `manifests/applications.toml`; every entry is installed on every normal installation. Native packages are pinned to official `core`, `extra` and `multilib` repositories. Only explicitly declared fallback applications use the canonical Flathub remote. The installer refuses AUR and unapproved Pacman repositories and does not silently widen Flatpak permissions.
+
+## Storage and safety boundaries
+
+- The installer does not partition, format, repair or guess disks.
+- Persistent data mounts are processed only from the explicit machine-local UUID allowlist. No disk is mounted merely because it is present.
+- The protected path `/mnt/storage` is never read, traversed, mounted, backed up, restored to or modified.
+- Hyprland configuration deployment is performed through a dedicated snapshot-and-rollback transaction.
+- Package, Flatpak, service and mount changes are journaled but are not automatically rolled back after a failed later phase.
+- The SDDM helper writes only its narrow managed theme/settings files and never changes autologin or authentication policy.
 - No automatic reboot is performed.
 
-## Troubleshooting decisions captured from real installation attempts
+## Backup and recovery scope
 
-**An old checkout directory already exists.** Do not delete it. The launcher now uses `mktemp` to create a unique new checkout every time, rather than refusing because a legacy directory is present.
+The backup tool covers only the project-managed Hyprland Lua configuration and verifies snapshots before restore. A restore preview is plan-only unless the explicit `--apply` argument is supplied. This is not a whole-system backup or rollback system and does not restore package databases, arbitrary application data, system services, mounts, boot state, or external disks.
 
-**The installer prints a list of applications.** That is the preflight report. The apply stage has not started yet. Continue only when the separate `Continue? [y/N]` prompt appears; enter `y` to begin the complete transaction.
+## Troubleshooting
 
-**The confirmation prompt does not appear or cannot read input.** Run the exact command from an interactive terminal as your normal user. The launcher passes `/dev/tty` into the installer so a piped bootstrap does not consume the installer's answer.
+**The preflight stops.** No system-change stage has started. Keep the checkout and the error output; correct the reported missing package/source and rerun the preflight.
 
-**A preflight check fails.** The transaction stops before its system-change stages. Keep the printed checkout path; do not delete it or replace it with a different branch.
+**A transaction stops after package or service changes.** Keep the checkout and the private transaction journal. Earlier package, Flatpak, service or mount changes may remain. Do not assume automatic rollback or repeatedly rerun the installer without checking the recorded failed phase.
 
-**A later transaction stage fails.** Keep both the checkout and the private transaction journal. Do not repeatedly rerun installation or manually undo package/service changes; use the recorded stage and error to determine the recovery action.
+**The SDDM helper reports that setfacl is missing.** Confirm the base manifest installed the official Arch `acl` package, then rerun the normal installer flow.
 
-**A download or clone fails.** Existing project directories are not changed. The newly created checkout, if any, is retained for diagnosis.
+**The wallpaper does not rotate yet.** Open Wallpapers, choose the personal local image folder and enable rotation. The timer intentionally stays inactive when there is no valid selected folder.
 
-## After installation
+**A custom configuration is preserved.** Waybar merges managed modules while preserving user module order and supported custom configuration. Hyprland configuration has a dated backup before the managed file is replaced. Review the printed backup paths before restoring.
 
-The installer prints its result and preserved checkout path. Review any failure message before taking further action. When installation completes, reboot when convenient to start the configured graphical session; the installer never reboots automatically.
+## Optional acceptance evidence
+
+The read-only post-install package/source checker is:
+
+```bash
+python scripts/ci/host_m1_complete_acceptance.py
+```
+
+This is QA evidence, not a required installation or feature-deployment step. Application runtime, physical hardware and visual acceptance are documented separately in the QA records.

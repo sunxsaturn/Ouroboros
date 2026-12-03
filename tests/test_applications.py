@@ -1,4 +1,5 @@
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -20,25 +21,34 @@ class ApplicationManifestTests(unittest.TestCase):
         fallback = {name for name, item in packages.items() if item["source"] == "flatpak"}
         self.assertEqual(native, {
             "firefox", "easyeffects", "qpwgraph", "guitarix", "calf-plugins",
-            "steam", "steam-32bit-mesa", "steam-32bit-vulkan-radeon", "prismlauncher", "reaper", "spotify",
+            "steam", "steam-32bit-mesa", "steam-32bit-vulkan-radeon", "prismlauncher", "reaper", "spotify", "hyprshot",
         })
         self.assertEqual(fallback, {"heroic-games-launcher", "discord", "whatsie", "rpcs3"})
 
-    def test_gaming_profile_includes_native_amd_32bit_graphics_support(self):
-        gaming = install_applications.resolve_profile(self.manifest, "gaming")
-        names = [item["name"] for item in gaming]
-        self.assertLess(names.index("steam-32bit-mesa"), names.index("steam"))
-        self.assertLess(names.index("steam-32bit-vulkan-radeon"), names.index("steam"))
-        self.assertEqual(self.manifest["packages"]["steam-32bit-mesa"]["package"], "lib32-mesa")
-        self.assertEqual(self.manifest["packages"]["steam-32bit-vulkan-radeon"]["package"], "lib32-vulkan-radeon")
-        self.assertTrue(all(item["repository"] == "multilib" for item in gaming if item["source"] == "official" and item["name"].startswith("steam")))
+    def test_single_fixed_workstation_set_contains_every_application(self):
+        self.assertEqual(set(self.manifest), {"workstation", "packages"})
+        selected = install_applications.resolve_applications(self.manifest)
+        names = {item["name"] for item in selected}
+        self.assertEqual(names, set(self.manifest["packages"]))
+        self.assertEqual(len(selected), len(self.manifest["packages"]))
+        self.assertEqual(len(names), 16)
 
-    def test_desktop_profile_uses_native_packages(self):
-        desktop = install_applications.resolve_profile(self.manifest, "desktop")
-        self.assertEqual({p["name"] for p in desktop}, {
-            "firefox", "easyeffects", "qpwgraph", "guitarix", "calf-plugins"
-        })
-        self.assertTrue(all(p["source"] == "official" for p in desktop))
+    def test_complete_set_includes_native_amd_gaming_support_and_all_fallbacks(self):
+        selected = install_applications.resolve_applications(self.manifest)
+        by_name = {item["name"]: item for item in selected}
+        self.assertEqual(by_name["steam-32bit-mesa"]["package"], "lib32-mesa")
+        self.assertEqual(by_name["steam-32bit-vulkan-radeon"]["package"], "lib32-vulkan-radeon")
+        self.assertTrue(all(by_name[name]["repository"] == "multilib"
+                            for name in ("steam-32bit-mesa", "steam-32bit-vulkan-radeon", "steam")))
+        fallbacks = {name for name, item in by_name.items() if item["source"] == "flatpak"}
+        self.assertEqual(fallbacks, {"rpcs3", "heroic-games-launcher", "discord", "whatsie"})
+
+    def test_hyprshot_is_a_required_official_extra_application(self):
+        self.assertIn("hyprshot", self.manifest["workstation"]["packages"])
+        self.assertEqual(
+            self.manifest["packages"]["hyprshot"],
+            {"source": "official", "package": "hyprshot", "repository": "extra"},
+        )
 
     def test_firefox_is_stable_native_package(self):
         package = self.manifest["packages"]["firefox"]
@@ -51,7 +61,7 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_manifest_rejects_aur_and_unknown_sources(self):
         for source in ("aur", "git", "official-untrusted"):
-            content = f'[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="{source}"\npackage="sample"\n'
+            content = f'[workstation]\npackages=["sample"]\n[packages.sample]\nsource="{source}"\npackage="sample"\n'
             with self.subTest(source=source), tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / "applications.toml"
                 path.write_text(content, encoding="utf-8")
@@ -60,8 +70,8 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_native_records_require_package_names_and_no_flatpak_fields(self):
         cases = [
-            '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="../bad"\n',
-            '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="firefox"\napp_id="org.example.App"\n',
+            '[workstation]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="../bad"\n',
+            '[workstation]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="firefox"\napp_id="org.example.App"\n',
         ]
         for content in cases:
             with self.subTest(content=content), tempfile.TemporaryDirectory() as directory:
@@ -72,8 +82,8 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_flatpak_records_require_valid_ids_and_branches(self):
         cases = [
-            '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="flatpak"\napp_id="invalid"\n',
-            '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="flatpak"\napp_id="org.example.App"\nbranch="../unsafe"\n',
+            '[workstation]\npackages=["sample"]\n[packages.sample]\nsource="flatpak"\napp_id="invalid"\n',
+            '[workstation]\npackages=["sample"]\n[packages.sample]\nsource="flatpak"\napp_id="org.example.App"\nbranch="../unsafe"\n',
         ]
         for content in cases:
             with self.subTest(content=content), tempfile.TemporaryDirectory() as directory:
@@ -82,38 +92,167 @@ class ApplicationManifestTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     install_applications.load_manifest(path)
 
-    def test_full_profile_deduplicates_packages(self):
-        full = install_applications.resolve_profile(self.manifest, "full")
-        names = [item["name"] for item in full]
+    def test_fixed_workstation_set_has_no_duplicate_applications(self):
+        selected = install_applications.resolve_applications(self.manifest)
+        names = [item["name"] for item in selected]
         self.assertEqual(len(names), len(set(names)))
 
-    def test_unknown_profile_and_cycles_are_rejected(self):
-        with self.assertRaisesRegex(ValueError, "unknown profile"):
-            install_applications.resolve_profile(self.manifest, "does-not-exist")
-        data = {"profiles": {"one": {"includes": ["two"]}, "two": {"includes": ["one"]}},
-                "packages": {"sample": {"source": "official", "package": "sample"}}}
-        with self.assertRaisesRegex(ValueError, "cycle"):
-            install_applications.resolve_profile(data, "one")
+    def test_cli_rejects_application_subset_selection(self):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "install" / "install_applications.py"),
+             "--profile", "gaming"],
+            check=False, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unrecognized arguments: --profile", result.stderr)
+
+    def test_legacy_profile_schema_is_rejected(self):
+        lines = [
+            '[profiles.desktop]',
+            'packages=["sample"]',
+            '[packages.sample]',
+            'source="official"',
+            'package="sample"',
+            'repository="extra"',
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "applications.toml"
+            path.write_text("\n".join(lines), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "one fixed workstation set"):
+                install_applications.load_manifest(path)
+
+    def test_manifest_rejects_non_string_fields_and_unknown_record_keys(self):
+        cases = [
+            [
+                '[workstation]', 'packages=["sample"]', '[packages.sample]',
+                'source="official"', 'package=42', 'repository="extra"',
+            ],
+            [
+                '[workstation]', 'packages=["sample"]', '[packages.sample]',
+                'source="flatpak"', 'app_id=42',
+            ],
+            [
+                '[workstation]', 'packages=["sample"]', '[packages.sample]',
+                'source="flatpak"', 'app_id="org.example.App"', 'branch=42',
+            ],
+            [
+                '[workstation]', 'packages=["sample"]', '[packages.sample]',
+                'source="official"', 'package="sample"', 'repository="extra"',
+                'unknown="field"',
+            ],
+        ]
+        for lines in cases:
+            with self.subTest(lines=lines), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "applications.toml"
+                path.write_text("\n".join(lines), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    install_applications.load_manifest(path)
+
+    def test_fixed_workstation_schema_rejects_duplicates_and_unselected_records(self):
+        duplicate = [
+            '[workstation]', 'packages=["sample","sample"]', '[packages.sample]',
+            'source="official"', 'package="sample"', 'repository="extra"',
+        ]
+        unselected = [
+            '[workstation]', 'packages=["sample"]', '[packages.sample]',
+            'source="official"', 'package="sample"', 'repository="extra"',
+            '[packages.other]', 'source="official"', 'package="other"',
+            'repository="extra"',
+        ]
+        for lines, expected in (
+            (duplicate, "duplicate"),
+            (unselected, "every declared application"),
+        ):
+            with self.subTest(expected=expected), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "applications.toml"
+                path.write_text("\n".join(lines), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, expected):
+                    install_applications.load_manifest(path)
 
     def test_manifest_rejects_unknown_application_reference(self):
-        content = '[profiles.demo]\npackages=["missing"]\n[packages.present]\nsource="official"\npackage="present"\nrepository="extra"\n'
+        content = '[workstation]\npackages=["missing"]\n[packages.present]\nsource="official"\npackage="present"\nrepository="extra"\n'
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "applications.toml"
             path.write_text(content, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "unknown application"):
                 install_applications.load_manifest(path)
 
-    def test_native_preflight_uses_only_official_pacman_database(self):
+    def test_apply_reports_success_when_all_fixed_workstation_apps_are_installed(self):
+        data = {
+            "workstation": {"packages": ["firefox", "discord"]},
+            "packages": {
+                "firefox": {"source": "official", "package": "firefox", "repository": "extra"},
+                "discord": {"source": "flatpak", "app_id": "com.discordapp.Discord"},
+            },
+        }
+        with patch.object(sys, "argv", ["install_applications.py", "--dry-run"]), \
+             patch.object(install_applications.os, "geteuid", return_value=1000), \
+             patch.object(install_applications, "load_manifest", return_value=data), \
+             patch.object(install_applications, "preflight", return_value=([], [], [])), \
+             patch.object(install_applications, "flatpak_remote_configured", side_effect=AssertionError("no remote setup needed")), \
+             patch("builtins.print") as output:
+            result = install_applications.main()
+        self.assertEqual(result, 0)
+        output.assert_any_call("All selected applications are already installed.")
+
+    def test_flatpak_origin_rejects_embedded_newline(self):
+        result = subprocess.CompletedProcess(
+            args=["flatpak", "info"], returncode=0, stdout="flathub\nother\n", stderr=""
+        )
+        with patch.object(install_applications, "run_output", return_value=result):
+            origin, error = install_applications.flatpak_app_origin("org.example.App")
+        self.assertIsNone(origin)
+        self.assertIsNotNone(error)
+
+    def test_native_preflight_uses_only_approved_repositories(self):
         selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
-             patch.object(install_applications, "run_check", side_effect=[False, True]):
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra", "multilib"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
+             patch.object(install_applications, "run_check", side_effect=[True, False]):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertEqual(native, selected)
         self.assertFalse(flatpak)
         self.assertFalse(blockers)
 
+    def test_native_preflight_rejects_non_official_repositories(self):
+        selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra", "chaotic-aur"}, "unapproved Pacman repositories are enabled: chaotic-aur")), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
+             patch.object(install_applications, "run_check") as run:
+            native, flatpak, blockers = install_applications.preflight(selected)
+        self.assertFalse(native)
+        self.assertFalse(flatpak)
+        self.assertTrue(any("unapproved Pacman repositories" in item for item in blockers))
+        run.assert_not_called()
+
+    def test_installed_native_package_from_foreign_source_is_rejected(self):
+        selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=({"firefox"}, None)), \
+             patch.object(install_applications, "run_check", side_effect=[True, True]):
+            native, flatpak, blockers = install_applications.preflight(selected)
+        self.assertFalse(native)
+        self.assertTrue(any("foreign package" in item for item in blockers))
+
+    def test_official_package_source_is_verified_even_when_installed(self):
+        selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
+             patch.object(install_applications, "run_check", return_value=False):
+            native, flatpak, blockers = install_applications.preflight(selected)
+        self.assertFalse(native)
+        self.assertTrue(any("not available in the official extra repository" in item for item in blockers))
+
     def test_native_manifest_requires_an_official_repository(self):
-        content = '[profiles.demo]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="sample"\nrepository="chaotic-aur"\n'
+        content = '[workstation]\npackages=["sample"]\n[packages.sample]\nsource="official"\npackage="sample"\nrepository="chaotic-aur"\n'
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "applications.toml"
             path.write_text(content, encoding="utf-8")
@@ -131,19 +270,44 @@ class ApplicationManifestTests(unittest.TestCase):
     def test_native_package_missing_from_official_repositories_blocks(self):
         selected = [{"name": "firefox", "source": "official", "package": "firefox", "repository": "extra"}]
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"), \
-             patch.object(install_applications, "run_check", side_effect=[False, False]):
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
+             patch.object(install_applications, "run_check", return_value=False):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertFalse(native)
         self.assertTrue(any("official extra repository" in item for item in blockers))
 
+    def test_empty_foreign_package_query_accepts_pacman_empty_result(self):
+        result = subprocess.CompletedProcess(
+            args=["pacman", "-Qm"], returncode=1, stdout="", stderr=""
+        )
+        with patch.object(install_applications, "run_output", return_value=result):
+            names, error = install_applications.foreign_package_names()
+        self.assertEqual(names, set())
+        self.assertIsNone(error)
+
+    def test_foreign_package_query_rejects_unexpected_failure(self):
+        result = subprocess.CompletedProcess(
+            args=["pacman", "-Qm"], returncode=1, stdout="", stderr="database error"
+        )
+        with patch.object(install_applications, "run_output", return_value=result):
+            names, error = install_applications.foreign_package_names()
+        self.assertEqual(names, set())
+        self.assertIsNotNone(error)
+
     def test_steam_requires_the_official_multilib_repository(self):
         selected = [{"name": "steam", "source": "official", "package": "steam", "repository": "multilib"}]
         with (patch.object(install_applications.shutil, "which", return_value="/usr/bin/pacman"),
-              patch.object(install_applications, "run_check", side_effect=[False, False])):
+              patch.object(install_applications, "configured_pacman_repositories",
+                           return_value=({"core", "extra"}, None)),
+              patch.object(install_applications, "foreign_package_names", return_value=(set(), None)),
+              patch.object(install_applications, "run_check") as run):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertFalse(native)
         self.assertFalse(flatpak)
         self.assertTrue(any("[multilib]" in item for item in blockers))
+        run.assert_not_called()
 
     def test_flatpak_fallback_is_verified_before_native_transaction(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
@@ -158,12 +322,36 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertIn("remote-info", check.call_args_list[-1].args[0])
 
     def test_flathub_remote_url_is_verified(self):
-        with patch.object(install_applications.subprocess, "run") as run:
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
+             patch.object(install_applications.subprocess, "run") as run:
             run.return_value.returncode = 0
             run.return_value.stdout = "flathub https://dl.flathub.org/repo/\n"
             self.assertTrue(install_applications.flatpak_remote_configured())
             run.return_value.stdout = "flathub https://mirror.example.invalid/repo/\n"
             self.assertFalse(install_applications.flatpak_remote_configured())
+
+    def test_flatpak_remote_parser_rejects_additional_system_remote(self):
+        result = subprocess.CompletedProcess(
+            args=["flatpak", "remotes"],
+            returncode=0,
+            stdout="flathub https://dl.flathub.org/repo/\nthird-party https://example.invalid/\n",
+            stderr="",
+        )
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
+             patch.object(install_applications, "run_output", return_value=result) as run:
+            remotes, error = install_applications.flatpak_system_remotes()
+        self.assertIn("third-party", remotes)
+        self.assertIn("unapproved system Flatpak remotes", error)
+        self.assertIn("--show-disabled", run.call_args.args[0])
+
+    def test_provenance_probe_uses_fixed_system_path(self):
+        completed = subprocess.CompletedProcess(
+            args=["pacman", "-Q"], returncode=0, stdout="sample 1.0\n", stderr=""
+        )
+        with patch.object(install_applications.subprocess, "run", return_value=completed) as run:
+            install_applications.run_output(["pacman", "-Q"])
+        self.assertEqual(run.call_args.kwargs["env"]["PATH"], "/usr/bin:/bin")
+        self.assertFalse(run.call_args.kwargs["shell"])
 
     def test_existing_non_flathub_remote_named_flathub_is_rejected(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
@@ -176,9 +364,13 @@ class ApplicationManifestTests(unittest.TestCase):
 
     def test_flatpak_fallback_can_bootstrap_from_official_arch_repo(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
-        with patch.object(install_applications.shutil, "which", side_effect=[None, "/usr/bin/pacman"]), \
+        with patch.object(install_applications.shutil, "which",
+                          side_effect=lambda name, path=None: "/usr/bin/pacman" if name == "pacman" else None), \
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
              patch.object(install_applications, "run_check", side_effect=[True, False]), \
-             patch.object(install_applications, "flatpak_remote_configured", return_value=False):
+             patch.object(install_applications, "flatpak_system_remotes", return_value=({}, None)):
             native, flatpak, blockers = install_applications.preflight(
                 selected, flatpak_will_be_installed=True
             )
@@ -189,12 +381,43 @@ class ApplicationManifestTests(unittest.TestCase):
     def test_flathub_lookup_failure_blocks_fallback(self):
         selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
         with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
-             patch.object(install_applications, "flatpak_remote_configured", return_value=True), \
-             patch.object(install_applications, "run_check", return_value=False):
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
+             patch.object(install_applications, "flatpak_system_remotes",
+                          return_value=({"flathub": install_applications.FLATHUB_REPO_URL.rstrip("/")}, None)), \
+             patch.object(install_applications, "run_check", side_effect=[True, True, False, False]):
             native, flatpak, blockers = install_applications.preflight(selected)
         self.assertEqual(flatpak, selected)
         self.assertFalse(native)
         self.assertTrue(any("unavailable" in item for item in blockers))
+
+    def test_flatpak_preflight_rejects_other_system_remotes(self):
+        selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
+             patch.object(install_applications, "flatpak_system_remotes",
+                          return_value=({"flathub": install_applications.FLATHUB_REPO_URL.rstrip("/"), "third-party": "https://example.invalid/"}, "unapproved system Flatpak remotes are enabled: third-party")), \
+             patch.object(install_applications, "run_check", side_effect=[True, True, False]):
+            native, flatpak, blockers = install_applications.preflight(selected)
+        self.assertFalse(native)
+        self.assertTrue(any("unapproved system Flatpak remotes" in item for item in blockers))
+
+    def test_installed_flatpak_from_non_flathub_origin_is_rejected(self):
+        selected = [{"name": "discord", "source": "flatpak", "app_id": "com.discordapp.Discord"}]
+        with patch.object(install_applications.shutil, "which", return_value="/usr/bin/flatpak"), \
+             patch.object(install_applications, "configured_pacman_repositories",
+                          return_value=({"core", "extra"}, None)), \
+             patch.object(install_applications, "foreign_package_names", return_value=(set(), None)), \
+             patch.object(install_applications, "flatpak_system_remotes",
+                          return_value=({"flathub": install_applications.FLATHUB_REPO_URL.rstrip("/")}, None)), \
+             patch.object(install_applications, "run_check", side_effect=[True, True, True]), \
+             patch.object(install_applications, "flatpak_app_origin", return_value=("third-party", None)):
+            native, flatpak, blockers = install_applications.preflight(selected)
+        self.assertFalse(native)
+        self.assertTrue(any("unapproved Flatpak origin" in item for item in blockers))
 
 
 if __name__ == "__main__":

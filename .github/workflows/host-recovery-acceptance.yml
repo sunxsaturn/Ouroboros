@@ -1,0 +1,31 @@
+name: Real-host recovery acceptance
+
+on:
+  push:
+    branches:
+      - host-acceptance/alpha56
+    paths:
+      - docs/maintenance/host-acceptance-alpha56.trigger
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-host-recovery-acceptance
+  cancel-in-progress: false
+
+jobs:
+  host-acceptance:
+    runs-on:
+      - self-hosted
+      - linux
+      - x64
+      - arch-desktop
+    timeout-minutes: 5
+    steps:
+      - name: Check out source without persisting credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run explicitly scoped real-host acceptance
+        run: python scripts/ci/host_recovery_acceptance.py
