@@ -50,8 +50,8 @@ PAGES = (
         "keybindings",
         "Keybindings",
         "Searchable keyboard shortcuts and mouse gestures supplied by the desktop profile.",
-        "Reference available",
-        "The keyboard and mouse shortcut inventory is searchable by key, action and category. It is read-only; editing and rebinding will be added only with a validated Hyprland configuration transaction.",
+        "Available",
+        "Search and edit keyboard and mouse shortcuts by key, action or category. Each change is validated, backed up, applied immediately and rolled back automatically if Hyprland cannot reload it.",
     ),
     SettingsPage(
         "audio",
