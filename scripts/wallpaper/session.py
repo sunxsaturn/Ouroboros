@@ -86,8 +86,8 @@ def collect_session() -> dict[str, object]:
     blockers: list[str] = report["blockers"]  # type: ignore[assignment]
     checks: dict[str, object] = report["checks"]  # type: ignore[assignment]
 
-    if _under_protected(runtime) or _has_symlink_component(runtime):
-        blockers.append("The runtime path is unsafe or resolves through a symlink; protected storage is never inspected.")
+    if _has_symlink_component(runtime):
+        blockers.append("The runtime path is unsafe or resolves through a symlink.")
         report["status"] = "unsafe_runtime_path"
         return report
     try:
@@ -113,8 +113,8 @@ def collect_session() -> dict[str, object]:
     if not wayland_socket.is_absolute():
         wayland_socket = runtime / wayland_socket
     wayland_socket = Path(os.path.abspath(wayland_socket))
-    if _under_protected(wayland_socket) or _has_symlink_component(wayland_socket):
-        blockers.append("The Wayland socket path is unsafe; protected storage is never inspected.")
+    if _has_symlink_component(wayland_socket):
+        blockers.append("The Wayland socket path is unsafe.")
         report["status"] = "unsafe_runtime_path"
         return report
     wayland_ok = _socket_owned_by_user(wayland_socket, uid)
@@ -131,7 +131,7 @@ def collect_session() -> dict[str, object]:
         return report
     instance_dir = runtime / "hypr" / signature if signature else runtime / "hypr"
     hypr_socket = instance_dir / ".socket.sock"
-    if _under_protected(hypr_socket) or _has_symlink_component(hypr_socket):
+    if _has_symlink_component(hypr_socket):
         blockers.append("The Hyprland control socket path is unsafe.")
         report["status"] = "unsafe_runtime_path"
         return report
@@ -203,7 +203,7 @@ def collect_session() -> dict[str, object]:
 
 def _read_user_file(path: Path, home: Path) -> bytes | None:
     absolute = Path(os.path.abspath(path))
-    if _under_protected(absolute) or home not in absolute.parents or _has_symlink_component(absolute):
+    if home not in absolute.parents or _has_symlink_component(absolute):
         raise engine.WallpaperError(f"Refusing an unsafe acceptance-check path: {path.name}.")
     try:
         info = absolute.lstat()
