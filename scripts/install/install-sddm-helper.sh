@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the fixed, root-owned SDDM helper and its Polkit action.
+# Install the fixed, root-owned SDDM helper, policy and Ouroboros Glass theme.
 set -Eeuo pipefail
 PATH=/usr/bin:/bin
 export PATH
@@ -12,14 +12,20 @@ MODE="${1:---dry-run}"
 }
 HELPER_SOURCE="$ROOT/scripts/maintenance/sddm-privileged.py"
 POLICY_SOURCE="$ROOT/polkit/org.ouroboros.sddm.policy"
-[[ -f "$HELPER_SOURCE" && -f "$POLICY_SOURCE" ]] || {
-  echo "Refusing: the SDDM helper or Polkit policy source is missing." >&2
+THEME_SOURCE="$ROOT/config/sddm/ouroboros-glass"
+THEME_TARGET="/usr/share/sddm/themes/ouroboros-glass"
+[[ -f "$HELPER_SOURCE" && -f "$POLICY_SOURCE" &&
+   -f "$THEME_SOURCE/metadata.desktop" && -f "$THEME_SOURCE/theme.conf" &&
+   -f "$THEME_SOURCE/Main.qml" && -f "$THEME_SOURCE/.ouroboros-managed" ]] || {
+  echo "Refusing: the SDDM helper, policy or Ouroboros Glass theme source is incomplete." >&2
   exit 3
 }
 if [[ "$MODE" == "--dry-run" ]]; then
   echo "PLAN ONLY — install the fixed root-owned SDDM helper:"
   echo "  /usr/libexec/ouroboros-sddm-settings (root:root, 0755)"
   echo "  /usr/share/polkit-1/actions/org.ouroboros.sddm.policy (root:root, 0644)"
+  echo "  $THEME_TARGET (root:root, 0755; QML files 0644)"
+  echo "The theme reads the boot-safe wallpaper snapshot from /var/lib/sddm/ouroboros."
   echo "No SDDM configuration or running service will be changed."
   exit 0
 fi
@@ -31,7 +37,30 @@ fi
   echo "Refusing: this helper installer supports Arch Linux only." >&2
   exit 4
 }
+if [[ -e "$THEME_TARGET" || -L "$THEME_TARGET" ]]; then
+  [[ ! -L "$THEME_TARGET" && -d "$THEME_TARGET" &&
+     -f "$THEME_TARGET/.ouroboros-managed" && ! -L "$THEME_TARGET/.ouroboros-managed" ]] || {
+    echo "Refusing to overwrite an unowned or symlinked SDDM theme: $THEME_TARGET" >&2
+    exit 5
+  }
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  backup="$THEME_TARGET.backup.$stamp"
+  suffix=0
+  while [[ -e "$backup" || -L "$backup" ]]; do
+    suffix=$((suffix + 1))
+    backup="$THEME_TARGET.backup.$stamp.$suffix"
+  done
+  cp -a -- "$THEME_TARGET" "$backup"
+  echo "Preserved existing managed theme: $backup"
+fi
+install -d -o root -g root -m 0755 "$THEME_TARGET"
+for name in metadata.desktop theme.conf Main.qml .ouroboros-managed; do
+  install -o root -g root -m 0644 "$THEME_SOURCE/$name" "$THEME_TARGET/$name"
+done
+chown root:root "$THEME_TARGET"
+chmod 0755 "$THEME_TARGET"
 install -D -o root -g root -m 0755 "$HELPER_SOURCE" /usr/libexec/ouroboros-sddm-settings
 install -D -o root -g root -m 0644 "$POLICY_SOURCE" /usr/share/polkit-1/actions/org.ouroboros.sddm.policy
-echo "Installed the restricted Ouroboros SDDM helper and Polkit policy."
-echo "No SDDM config was changed and the SDDM service was not restarted."
+echo "Installed the restricted Ouroboros SDDM helper, Polkit policy and Ouroboros Glass theme."
+echo "The next greeter start will read the root-owned wallpaper snapshot when configured."
+echo "No SDDM configuration was changed and the SDDM service was not restarted."
