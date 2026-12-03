@@ -34,7 +34,7 @@ jobs:
               python scripts/ci/validate_manifest.py
               python scripts/ci/compile_python_sources.py
               test_home="$(mktemp -d)"
-              trap 'rm -rf "$test_home"' EXIT
+              trap "rm -rf \"$test_home\"" EXIT
               chown nobody:nobody "$test_home"
               runuser -u nobody -- env HOME="$test_home" python -m unittest discover -s tests -v
               bash -n install.sh
