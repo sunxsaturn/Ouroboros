@@ -721,13 +721,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         else "XDG Desktop Portal was not restarted because the accent backend did not start successfully."
     )
 
-    if settings_only:
-        zsh_backup = _configure_zsh(payload["config/zsh/.zshrc"], home)
-        print("Zsh is the default login shell. Open a new terminal or log in again to use it.")
-        if zsh_backup:
-            print(f"Preserved existing .zshrc: {zsh_backup}")
-        print(f"Installed Settings application bundle: {release}")
-        power_menu_app = current / "scripts/power_menu/app.py"
+    power_menu_app = current / "scripts/power_menu/app.py"
     power_menu_entry = _safe_path(home / Path(".local/share/applications/org.archhyprland.PowerMenu.desktop"), home)
     power_menu_desktop = (
         "[Desktop Entry]\\n"
@@ -746,7 +740,13 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     if backup:
         backups["power-menu-desktop-entry"] = backup
 
-    print(f"Installed Settings application menu entry: {desktop_path}")
+    if settings_only:
+        zsh_backup = _configure_zsh(payload["config/zsh/.zshrc"], home)
+        print("Zsh is the default login shell. Open a new terminal or log in again to use it.")
+        if zsh_backup:
+            print(f"Preserved existing .zshrc: {zsh_backup}")
+        print(f"Installed Settings application bundle: {release}")
+        print(f"Installed Power Menu launcher: {power_menu_entry}")
         print("Settings-only deployment left Waybar files, Wallpaper launcher and rotation services untouched.")
         return {"release": release, "desktop": desktop_path, "portal": portal_paths["descriptor"]}
 
