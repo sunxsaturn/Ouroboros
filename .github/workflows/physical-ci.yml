@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Only one physical desktop validation may run at a time.
+concurrency:
+  group: ouroboros-physical-arch-desktop
+  cancel-in-progress: false
+
 jobs:
   validate:
     if: github.ref == 'refs/heads/main'
