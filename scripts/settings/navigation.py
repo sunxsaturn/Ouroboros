@@ -44,7 +44,7 @@ PAGES = (
         "Hyprland",
         "Window layout, borders, opacity, animations and desktop behavior.",
         "Core Studio available",
-        "Dwindle/Master layout, inner/outer gaps, border width, corner radius, active/inactive opacity, Balanced/Expressive/Reduced motion presets and bounded animation duration apply immediately through a verified Lua transaction with last-known-good rollback. Monitor and input editors remain in development; Keybindings has its own dedicated searchable, read-only reference.",
+        "Dwindle/Master layout, inner/outer gaps, border width, corner radius, active/inactive opacity, Balanced/Expressive/Reduced motion presets and bounded animation duration apply immediately through a verified Lua transaction with live-value verification and last-known-good rollback. Monitor and input editors remain in development; Keybindings has its own dedicated searchable, read-only reference.",
     ),
     SettingsPage(
         "keybindings",
