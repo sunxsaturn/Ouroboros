@@ -33,11 +33,14 @@ jobs:
               pacman -Syu --noconfirm --needed python python-gobject python-pyqt6 git
               python scripts/ci/validate_manifest.py
               python scripts/ci/compile_python_sources.py
-              python -m unittest discover -s tests -v
+              test_home="$(mktemp -d)"
+              trap 'rm -rf "$test_home"' EXIT
+              chown nobody:nobody "$test_home"
+              runuser -u nobody -- env HOME="$test_home" python -m unittest discover -s tests -v
               bash -n install.sh
               mapfile -d "" scripts < <(find scripts -type f -name "*.sh" -print0)
               bash -n "${scripts[@]}"
-              bash install.sh --dry-run
-              bash scripts/install/install-base.sh --dry-run
-              runuser -u nobody -- python scripts/install/install_applications.py --dry-run --flatpak-will-be-installed
+              runuser -u nobody -- env HOME="$test_home" bash install.sh --dry-run
+              runuser -u nobody -- env HOME="$test_home" bash scripts/install/install-base.sh --dry-run
+              runuser -u nobody -- env HOME="$test_home" python scripts/install/install_applications.py --dry-run --flatpak-will-be-installed
             '
