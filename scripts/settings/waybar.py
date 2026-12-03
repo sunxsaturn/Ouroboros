@@ -24,7 +24,7 @@ CLOCK_FORMATS = ("compact_24", "standard_24", "standard_12", "long_24")
 MODULE_KEYS = (
     "launcher", "workspaces", "window", "clock", "media", "cpu", "memory",
     "temperature", "disk", "network", "bluetooth", "audio", "notifications",
-    "language", "idle", "tray",
+    "language", "idle", "updates", "tray",
 )
 MODULE_IDS = {
     "launcher": "custom/launcher",
@@ -42,6 +42,7 @@ MODULE_IDS = {
     "notifications": "custom/notifications",
     "language": "hyprland/language",
     "idle": "idle_inhibitor",
+    "updates": "custom/updates",
     "tray": "tray",
 }
 MODULE_ZONES = ("left", "center", "right")
@@ -49,22 +50,22 @@ MODULE_ORDER_PRESETS = {
     "project": (
         "launcher", "workspaces", "window", "clock", "media",
         "cpu", "memory", "temperature", "disk", "network", "bluetooth",
-        "audio", "notifications", "language", "idle", "tray",
+        "audio", "notifications", "language", "idle", "updates", "tray",
     ),
     "audio_first": (
         "launcher", "workspaces", "window", "clock", "audio", "network",
         "bluetooth", "media", "cpu", "memory", "temperature", "disk",
-        "notifications", "language", "idle", "tray",
+        "notifications", "language", "idle", "updates", "tray",
     ),
     "metrics_first": (
         "launcher", "workspaces", "window", "cpu", "memory", "temperature",
         "disk", "clock", "network", "bluetooth", "media", "audio",
-        "notifications", "language", "idle", "tray",
+        "notifications", "language", "idle", "updates", "tray",
     ),
     "tray_first": (
         "launcher", "workspaces", "window", "clock", "tray", "audio",
         "network", "bluetooth", "cpu", "memory", "temperature", "disk",
-        "media", "notifications", "language", "idle",
+        "media", "notifications", "language", "idle", "updates",
     ),
 }
 LAYOUT_PRESETS = ("balanced", "compact", "metrics", "minimal")
@@ -118,6 +119,7 @@ def default_preferences() -> dict[str, object]:
             "notifications": "right",
             "language": "right",
             "idle": "right",
+            "updates": "right",
             "tray": "right",
         },
     }
@@ -145,7 +147,7 @@ def apply_layout_preset(name: str, current: object | None = None) -> dict[str, o
                 "memory": "hidden", "temperature": "hidden", "disk": "hidden",
                 "network": "right", "bluetooth": "hidden", "audio": "right",
                 "notifications": "right", "language": "hidden", "idle": "hidden",
-                "tray": "right",
+                "updates": "right", "tray": "right",
             },
         },
         "metrics": {
@@ -157,7 +159,7 @@ def apply_layout_preset(name: str, current: object | None = None) -> dict[str, o
                 "memory": "right", "temperature": "right", "disk": "right",
                 "network": "right", "bluetooth": "right", "audio": "right",
                 "notifications": "right", "language": "hidden", "idle": "hidden",
-                "tray": "right",
+                "updates": "right", "tray": "right",
             },
         },
         "minimal": {
@@ -169,7 +171,7 @@ def apply_layout_preset(name: str, current: object | None = None) -> dict[str, o
                 "memory": "hidden", "temperature": "hidden", "disk": "hidden",
                 "network": "hidden", "bluetooth": "hidden", "audio": "right",
                 "notifications": "hidden", "language": "hidden", "idle": "hidden",
-                "tray": "hidden",
+                "updates": "right", "tray": "hidden",
             },
         },
     }
