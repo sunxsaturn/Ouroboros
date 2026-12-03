@@ -102,6 +102,8 @@
   },
   "custom/power-menu": {
     "format": "⏻",
+    "exec": "printf 'power\\n'",
+    "interval": "once",
     "tooltip": "Power menu",
     "on-click": "@PYTHON@ @SETTINGS_ROOT@/scripts/power_menu/app.py"
   },
