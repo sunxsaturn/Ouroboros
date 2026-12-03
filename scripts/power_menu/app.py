@@ -1,6 +1,6 @@
 """Native GTK4 Ouroboros session and power menu."""
 from __future__ import annotations
-import sys, subprocess, re
+import sys, subprocess, re, os
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"))
@@ -42,6 +42,17 @@ def build_css(palette):
     .power-action label {{ font-size: 1.05em; font-weight: 650; }}
     .cancel-action {{ background: transparent; border: 1px solid {p['border']}; }}
     """
+def session_environment():
+    """Preserve only the active graphical and user-bus session variables."""
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(Path.home())}
+    for key in ("XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE",
+                "DBUS_SESSION_BUS_ADDRESS", "XDG_CURRENT_DESKTOP", "DISPLAY"):
+        value = os.environ.get(key, "")
+        if value and len(value) <= 1024 and "\\x00" not in value and "\\n" not in value:
+            env[key] = value
+    return env
+
+
 def _gtk():
     try:
         import gi
@@ -102,7 +113,7 @@ class PowerMenu:
         if response==self.Gtk.ResponseType.ACCEPT:self.execute(key)
     def execute(self,key):
         try:
-            subprocess.Popen(ACTIONS[key][2],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,close_fds=True,shell=False,env={"PATH":"/usr/bin:/bin","HOME":str(Path.home())})
+            subprocess.Popen(ACTIONS[key][2],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,close_fds=True,shell=False,env=session_environment())
         except OSError as exc:
             dialog=self.Gtk.MessageDialog(transient_for=self.window,modal=True,message_type=self.Gtk.MessageType.ERROR,buttons=self.Gtk.ButtonsType.CLOSE,text="Could not perform this action",secondary_text=str(exc)[:200])
             dialog.connect("response",lambda d,_:d.close());dialog.present();return
