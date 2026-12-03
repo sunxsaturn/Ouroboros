@@ -156,23 +156,557 @@ def _managed_shortcuts(source: str) -> dict[str, str] | None:
         raise KeybindingError("The managed keybinding block does not contain all 34 supported controls.")
     if len(set(value.casefold() for value in found.values())) != len(found):
         raise KeybindingError("Two actions use the same shortcut.")
+    if block != _render_block(found):
+        raise KeybindingError("The managed keybinding declarations do not match their validated metadata.")
     return found
 
 
 def _defaults(source: str) -> dict[str, str]:
-    """Require the exact shipped baseline before replacing its legacy binding block."""
+    """Validate the legacy block shape and import the shipped default shortcuts."""
     for marker in (LEGACY_START, LEGACY_END):
         if source.count(marker) != 1:
             raise KeybindingError("The tracked Hyprland profile does not contain one supported keybinding section.")
     if source.index(LEGACY_END) < source.index(LEGACY_START):
         raise KeybindingError("The tracked Hyprland keybinding section is malformed.")
-    if not re.search(r'^local terminal = "[A-Za-z0-9_.+-]+"$', source, re.MULTILINE):
-        raise KeybindingError("The terminal command declaration is not recognized.")
-    if not re.search(r'^local fileManager = "[A-Za-z0-9_.+-]+"$', source, re.MULTILINE):
-        raise KeybindingError("The file manager command declaration is not recognized.")
-    if not re.search(r'^local menu = "[A-Za-z0-9_.+-]+"$', source, re.MULTILINE):
-        raise KeybindingError("The launcher command declaration is not recognized.")
-    return {item.binding_id: item.shortcut for item in SPECS}
+    modifier_match = re.search(r'^local mainMod = "([A-Z]+)"
+
+def _render_block(shortcuts: dict[str, str]) -> str:
+    lines = [
+        START_MARKER,
+        "-- Generated from validated Settings values. Edits are backed up and reloaded transactionally.",
+    ]
+    for item in SPECS:
+        shortcut = shortcuts[item.binding_id]
+        lines.append(f"-- @ouroboros-binding {item.binding_id}: {shortcut}")
+        suffix = ", { mouse = true }" if item.mouse else ""
+        lines.append(f'hl.bind("{shortcut}", {item.lua_action}{suffix})')
+    lines.append(END_MARKER)
+    return "\n".join(lines)
+
+
+def _render_source(source: str, shortcuts: dict[str, str]) -> str:
+    block = _render_block(shortcuts)
+    managed = _managed_shortcuts(source)
+    if managed is not None:
+        start = source.index(START_MARKER)
+        end = source.index(END_MARKER) + len(END_MARKER)
+        return source[:start] + block + source[end:]
+    start = source.index(LEGACY_START)
+    end = source.index(LEGACY_END) + len(LEGACY_END)
+    return source[:start] + block + source[end:]
+
+
+def load_keybindings(
+    root: Path | None = None,
+    *,
+    home: Path | None = None,
+) -> tuple[Keybinding, ...]:
+    """Read the live config when available; otherwise show the shipped defaults."""
+    path = _config_path(root, home)
+    if not path.exists() and root is not None and home is not None:
+        # A fresh account may not yet have an active Hyprland config. Show the
+        # tracked profile defaults without writing to the repository or $HOME.
+        path = Path(root) / "config" / "hyprland" / "hyprland.lua"
+    source = _read_source(path)
+    shortcuts = _managed_shortcuts(source)
+    if shortcuts is None:
+        shortcuts = _defaults(source)
+    return _items(shortcuts, source)
+
+
+def _atomic_write(path: Path, payload: bytes, mode: int) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup = path.with_name(f"{path.name}.backup.{stamp}")
+    suffix = 0
+    while backup.exists() or backup.is_symlink():
+        suffix += 1
+        backup = path.with_name(f"{path.name}.backup.{stamp}.{suffix}")
+    original = path.read_bytes()
+    shutil.copy2(path, backup)
+    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temp_name, mode)
+        os.replace(temp_name, path)
+        dir_fd = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    except Exception:
+        try:
+            os.unlink(temp_name)
+        except FileNotFoundError:
+            pass
+        if path.is_file() and not path.is_symlink():
+            path.write_bytes(original)
+        raise
+    return backup
+
+
+def _reload_hyprland(runner=subprocess.run) -> None:
+    executable = shutil.which("hyprctl", path="/usr/bin:/bin")
+    if not executable:
+        raise KeybindingError("hyprctl is unavailable; open Settings inside the active Hyprland session.")
+    env = {
+        key: os.environ[key]
+        for key in ("HOME", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE")
+        if key in os.environ
+    }
+    env.update({"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
+    try:
+        result = runner(
+            [executable, "reload"], stdin=subprocess.DEVNULL,
+            capture_output=True, text=True, timeout=10, check=False,
+            shell=False, env=env,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise KeybindingError("Hyprland did not complete the keybinding reload.") from exc
+    if result.returncode != 0:
+        detail = " ".join((result.stderr or result.stdout).split())[:240]
+        raise KeybindingError(detail or "Hyprland rejected the updated keybindings.")
+
+
+def apply_binding(
+    binding_id: str,
+    shortcut: str,
+    root: Path | None = None,
+    *,
+    home: Path | None = None,
+    runner=subprocess.run,
+) -> str:
+    """Change one supported action; save a backup, reload, and roll back on failure."""
+    if binding_id not in SPEC_BY_ID:
+        raise KeybindingError("That keybinding action is not editable.")
+    path = _config_path(root, home)
+    source = _read_source(path)
+    shortcuts = _managed_shortcuts(source)
+    if shortcuts is None:
+        shortcuts = _defaults(source)
+    shortcuts[binding_id] = _validate_shortcut(shortcut, binding_id)
+    if len(set(value.casefold() for value in shortcuts.values())) != len(shortcuts):
+        raise KeybindingError("That shortcut is already assigned to another action.")
+    rendered = _render_source(source, shortcuts).encode("utf-8")
+    mode = stat.S_IMODE(path.stat().st_mode)
+    original = path.read_bytes()
+    backup = _atomic_write(path, rendered, mode)
+    try:
+        _reload_hyprland(runner)
+    except Exception as exc:
+        fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.rollback.", dir=path.parent)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(original)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.chmod(temp_name, mode)
+            os.replace(temp_name, path)
+        finally:
+            try:
+                os.unlink(temp_name)
+            except FileNotFoundError:
+                pass
+        try:
+            _reload_hyprland(runner)
+        except Exception:
+            pass
+        raise KeybindingError(f"Keybinding update was rolled back: {exc}") from exc
+    return f"Saved and reloaded. Backup: {backup.name}"
+
+
+def filter_keybindings(
+    bindings: tuple[Keybinding, ...] | list[Keybinding],
+    query: str,
+) -> tuple[Keybinding, ...]:
+    """Case-insensitive search across shortcut, action and category."""
+    needle = query.casefold().strip()
+    if not needle:
+        return tuple(bindings)
+    return tuple(
+        item for item in bindings
+        if needle in " ".join((item.shortcut, item.action, item.category)).casefold()
+    )
+, source, re.MULTILINE)
+    if not modifier_match or modifier_match.group(1) not in MODIFIERS:
+        raise KeybindingError("The main modifier declaration is not recognized.")
+    for variable in ("terminal", "fileManager", "menu"):
+        if not re.search(rf'^local {variable} = "[A-Za-z0-9_.+-]+"
+
+def _render_block(shortcuts: dict[str, str]) -> str:
+    lines = [
+        START_MARKER,
+        "-- Generated from validated Settings values. Edits are backed up and reloaded transactionally.",
+    ]
+    for item in SPECS:
+        shortcut = shortcuts[item.binding_id]
+        lines.append(f"-- @ouroboros-binding {item.binding_id}: {shortcut}")
+        suffix = ", { mouse = true }" if item.mouse else ""
+        lines.append(f'hl.bind("{shortcut}", {item.lua_action}{suffix})')
+    lines.append(END_MARKER)
+    return "\n".join(lines)
+
+
+def _render_source(source: str, shortcuts: dict[str, str]) -> str:
+    block = _render_block(shortcuts)
+    managed = _managed_shortcuts(source)
+    if managed is not None:
+        start = source.index(START_MARKER)
+        end = source.index(END_MARKER) + len(END_MARKER)
+        return source[:start] + block + source[end:]
+    start = source.index(LEGACY_START)
+    end = source.index(LEGACY_END) + len(LEGACY_END)
+    return source[:start] + block + source[end:]
+
+
+def load_keybindings(
+    root: Path | None = None,
+    *,
+    home: Path | None = None,
+) -> tuple[Keybinding, ...]:
+    """Read the live config when available; otherwise show the shipped defaults."""
+    path = _config_path(root, home)
+    if not path.exists():
+        if root is None:
+            raise KeybindingError("The active Hyprland configuration is not installed.")
+        source = _read_source(path)
+        shortcuts = _defaults(source)
+    else:
+        source = _read_source(path)
+        shortcuts = _managed_shortcuts(source)
+        if shortcuts is None:
+            shortcuts = _defaults(source)
+    return tuple(
+        Keybinding(
+            item.binding_id, shortcuts[item.binding_id], item.action, item.category
+        )
+        for item in SPECS
+    )
+
+
+def _atomic_write(path: Path, payload: bytes, mode: int) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup = path.with_name(f"{path.name}.backup.{stamp}")
+    suffix = 0
+    while backup.exists() or backup.is_symlink():
+        suffix += 1
+        backup = path.with_name(f"{path.name}.backup.{stamp}.{suffix}")
+    original = path.read_bytes()
+    shutil.copy2(path, backup)
+    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temp_name, mode)
+        os.replace(temp_name, path)
+        dir_fd = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    except Exception:
+        try:
+            os.unlink(temp_name)
+        except FileNotFoundError:
+            pass
+        if path.is_file() and not path.is_symlink():
+            path.write_bytes(original)
+        raise
+    return backup
+
+
+def _reload_hyprland(runner=subprocess.run) -> None:
+    executable = shutil.which("hyprctl", path="/usr/bin:/bin")
+    if not executable:
+        raise KeybindingError("hyprctl is unavailable; open Settings inside the active Hyprland session.")
+    env = {
+        key: os.environ[key]
+        for key in ("HOME", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE")
+        if key in os.environ
+    }
+    env.update({"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
+    try:
+        result = runner(
+            [executable, "reload"], stdin=subprocess.DEVNULL,
+            capture_output=True, text=True, timeout=10, check=False,
+            shell=False, env=env,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise KeybindingError("Hyprland did not complete the keybinding reload.") from exc
+    if result.returncode != 0:
+        detail = " ".join((result.stderr or result.stdout).split())[:240]
+        raise KeybindingError(detail or "Hyprland rejected the updated keybindings.")
+
+
+def apply_binding(
+    binding_id: str,
+    shortcut: str,
+    root: Path | None = None,
+    *,
+    home: Path | None = None,
+    runner=subprocess.run,
+) -> str:
+    """Change one supported action; save a backup, reload, and roll back on failure."""
+    if binding_id not in SPEC_BY_ID:
+        raise KeybindingError("That keybinding action is not editable.")
+    path = _config_path(root, home)
+    source = _read_source(path)
+    shortcuts = _managed_shortcuts(source)
+    if shortcuts is None:
+        shortcuts = _defaults(source)
+    shortcuts[binding_id] = _validate_shortcut(shortcut, binding_id)
+    if len(set(value.casefold() for value in shortcuts.values())) != len(shortcuts):
+        raise KeybindingError("That shortcut is already assigned to another action.")
+    rendered = _render_source(source, shortcuts).encode("utf-8")
+    mode = stat.S_IMODE(path.stat().st_mode)
+    original = path.read_bytes()
+    backup = _atomic_write(path, rendered, mode)
+    try:
+        _reload_hyprland(runner)
+    except Exception as exc:
+        fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.rollback.", dir=path.parent)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(original)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.chmod(temp_name, mode)
+            os.replace(temp_name, path)
+        finally:
+            try:
+                os.unlink(temp_name)
+            except FileNotFoundError:
+                pass
+        try:
+            _reload_hyprland(runner)
+        except Exception:
+            pass
+        raise KeybindingError(f"Keybinding update was rolled back: {exc}") from exc
+    return f"Saved and reloaded. Backup: {backup.name}"
+
+
+def filter_keybindings(
+    bindings: tuple[Keybinding, ...] | list[Keybinding],
+    query: str,
+) -> tuple[Keybinding, ...]:
+    """Case-insensitive search across shortcut, action and category."""
+    needle = query.casefold().strip()
+    if not needle:
+        return tuple(bindings)
+    return tuple(
+        item for item in bindings
+        if needle in " ".join((item.shortcut, item.action, item.category)).casefold()
+    )
+, source, re.MULTILINE):
+            raise KeybindingError(f"The {variable} command declaration is not recognized.")
+    modifier = modifier_match.group(1)
+    return {
+        item.binding_id: item.shortcut.replace("SUPER", modifier)
+        for item in SPECS
+    }
+
+
+def _command_labels(source: str) -> dict[str, str]:
+    values = {}
+    for variable in ("terminal", "fileManager", "menu"):
+        match = re.search(rf'^local {variable} = "([A-Za-z0-9_.+-]+)"
+
+def _render_block(shortcuts: dict[str, str]) -> str:
+    lines = [
+        START_MARKER,
+        "-- Generated from validated Settings values. Edits are backed up and reloaded transactionally.",
+    ]
+    for item in SPECS:
+        shortcut = shortcuts[item.binding_id]
+        lines.append(f"-- @ouroboros-binding {item.binding_id}: {shortcut}")
+        suffix = ", { mouse = true }" if item.mouse else ""
+        lines.append(f'hl.bind("{shortcut}", {item.lua_action}{suffix})')
+    lines.append(END_MARKER)
+    return "\n".join(lines)
+
+
+def _render_source(source: str, shortcuts: dict[str, str]) -> str:
+    block = _render_block(shortcuts)
+    managed = _managed_shortcuts(source)
+    if managed is not None:
+        start = source.index(START_MARKER)
+        end = source.index(END_MARKER) + len(END_MARKER)
+        return source[:start] + block + source[end:]
+    start = source.index(LEGACY_START)
+    end = source.index(LEGACY_END) + len(LEGACY_END)
+    return source[:start] + block + source[end:]
+
+
+def load_keybindings(
+    root: Path | None = None,
+    *,
+    home: Path | None = None,
+) -> tuple[Keybinding, ...]:
+    """Read the live config when available; otherwise show the shipped defaults."""
+    path = _config_path(root, home)
+    if not path.exists():
+        if root is None:
+            raise KeybindingError("The active Hyprland configuration is not installed.")
+        source = _read_source(path)
+        shortcuts = _defaults(source)
+    else:
+        source = _read_source(path)
+        shortcuts = _managed_shortcuts(source)
+        if shortcuts is None:
+            shortcuts = _defaults(source)
+    return tuple(
+        Keybinding(
+            item.binding_id, shortcuts[item.binding_id], item.action, item.category
+        )
+        for item in SPECS
+    )
+
+
+def _atomic_write(path: Path, payload: bytes, mode: int) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup = path.with_name(f"{path.name}.backup.{stamp}")
+    suffix = 0
+    while backup.exists() or backup.is_symlink():
+        suffix += 1
+        backup = path.with_name(f"{path.name}.backup.{stamp}.{suffix}")
+    original = path.read_bytes()
+    shutil.copy2(path, backup)
+    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temp_name, mode)
+        os.replace(temp_name, path)
+        dir_fd = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    except Exception:
+        try:
+            os.unlink(temp_name)
+        except FileNotFoundError:
+            pass
+        if path.is_file() and not path.is_symlink():
+            path.write_bytes(original)
+        raise
+    return backup
+
+
+def _reload_hyprland(runner=subprocess.run) -> None:
+    executable = shutil.which("hyprctl", path="/usr/bin:/bin")
+    if not executable:
+        raise KeybindingError("hyprctl is unavailable; open Settings inside the active Hyprland session.")
+    env = {
+        key: os.environ[key]
+        for key in ("HOME", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE")
+        if key in os.environ
+    }
+    env.update({"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
+    try:
+        result = runner(
+            [executable, "reload"], stdin=subprocess.DEVNULL,
+            capture_output=True, text=True, timeout=10, check=False,
+            shell=False, env=env,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise KeybindingError("Hyprland did not complete the keybinding reload.") from exc
+    if result.returncode != 0:
+        detail = " ".join((result.stderr or result.stdout).split())[:240]
+        raise KeybindingError(detail or "Hyprland rejected the updated keybindings.")
+
+
+def apply_binding(
+    binding_id: str,
+    shortcut: str,
+    root: Path | None = None,
+    *,
+    home: Path | None = None,
+    runner=subprocess.run,
+) -> str:
+    """Change one supported action; save a backup, reload, and roll back on failure."""
+    if binding_id not in SPEC_BY_ID:
+        raise KeybindingError("That keybinding action is not editable.")
+    path = _config_path(root, home)
+    source = _read_source(path)
+    shortcuts = _managed_shortcuts(source)
+    if shortcuts is None:
+        shortcuts = _defaults(source)
+    shortcuts[binding_id] = _validate_shortcut(shortcut, binding_id)
+    if len(set(value.casefold() for value in shortcuts.values())) != len(shortcuts):
+        raise KeybindingError("That shortcut is already assigned to another action.")
+    rendered = _render_source(source, shortcuts).encode("utf-8")
+    mode = stat.S_IMODE(path.stat().st_mode)
+    original = path.read_bytes()
+    backup = _atomic_write(path, rendered, mode)
+    try:
+        _reload_hyprland(runner)
+    except Exception as exc:
+        fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.rollback.", dir=path.parent)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(original)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.chmod(temp_name, mode)
+            os.replace(temp_name, path)
+        finally:
+            try:
+                os.unlink(temp_name)
+            except FileNotFoundError:
+                pass
+        try:
+            _reload_hyprland(runner)
+        except Exception:
+            pass
+        raise KeybindingError(f"Keybinding update was rolled back: {exc}") from exc
+    return f"Saved and reloaded. Backup: {backup.name}"
+
+
+def filter_keybindings(
+    bindings: tuple[Keybinding, ...] | list[Keybinding],
+    query: str,
+) -> tuple[Keybinding, ...]:
+    """Case-insensitive search across shortcut, action and category."""
+    needle = query.casefold().strip()
+    if not needle:
+        return tuple(bindings)
+    return tuple(
+        item for item in bindings
+        if needle in " ".join((item.shortcut, item.action, item.category)).casefold()
+    )
+, source, re.MULTILINE)
+        if match is None:
+            raise KeybindingError(f"The {variable} command declaration is not recognized.")
+        values[variable] = match.group(1)
+    return values
+
+
+def _items(shortcuts: dict[str, str], source: str) -> tuple[Keybinding, ...]:
+    commands = _command_labels(source)
+    labels = {
+        "terminal": f"Open terminal ({commands['terminal']})",
+        "file-manager": f"Open file manager ({commands['fileManager']})",
+        "launcher": f"Open application launcher ({commands['menu']})",
+    }
+    return tuple(
+        Keybinding(
+            item.binding_id,
+            shortcuts[item.binding_id],
+            labels.get(item.binding_id, item.action),
+            item.category,
+        )
+        for item in SPECS
+    )
 
 
 def _render_block(shortcuts: dict[str, str]) -> str:
