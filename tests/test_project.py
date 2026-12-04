@@ -86,7 +86,7 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertEqual(config["display"]["fallback_mode"], "preferred")
         self.assertIn("hyprland", packages)
         self.assertIn("ethtool", packages)
-        self.assertEqual(config["storage"]["automatic_mounting"], "all-eligible-filesystems")
+        self.assertEqual(config["storage"]["automatic_mounting"], "all-eligible-unprotected-filesystems")
         self.assertEqual(config["storage"]["boot_persistence"], "etc-fstab-nofail")
 
     def test_storage_installer_uses_automatic_data_volume_discovery(self):
