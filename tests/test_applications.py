@@ -195,6 +195,36 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertEqual(result, 0)
         output.assert_any_call("All selected applications are already installed.")
 
+    def test_apply_is_unattended_after_preflight(self):
+        data = {
+            "workstation": {"packages": ["firefox", "discord"]},
+            "packages": {
+                "firefox": {"source": "official", "package": "firefox", "repository": "extra"},
+                "discord": {"source": "flatpak", "app_id": "com.discordapp.Discord"},
+            },
+        }
+        selected = install_applications.resolve_applications(data)
+        native_pending = [selected[0]]
+        flatpak_pending = [selected[1]]
+        with patch.object(sys, "argv", ["install_applications.py", "--apply"]), \
+             patch.object(install_applications.os, "geteuid", return_value=1000), \
+             patch.object(install_applications, "Path") as path_factory, \
+             patch.object(install_applications, "load_manifest", return_value=data), \
+             patch.object(install_applications, "preflight",
+                          return_value=(native_pending, flatpak_pending, [])), \
+             patch.object(install_applications, "prepare_flatpak_apps", return_value=0) as prepare, \
+             patch.object(install_applications, "install_official_apps", return_value=0) as install_native, \
+             patch.object(install_applications, "install_flatpak_apps", return_value=0) as install_flatpak, \
+             patch("builtins.input", side_effect=AssertionError("apply mode must not prompt")) as prompt:
+            path_factory.return_value.is_file.return_value = True
+            path_factory.return_value.read_text.return_value = "ID=arch\\n"
+            result = install_applications.main()
+        self.assertEqual(result, 0)
+        prepare.assert_called_once_with([selected[1]])
+        install_native.assert_called_once_with([selected[0]])
+        install_flatpak.assert_called_once_with([selected[1]])
+        prompt.assert_not_called()
+
     def test_verify_mode_passes_only_when_every_fixed_application_is_installed(self):
         data = {
             "workstation": {"packages": ["firefox", "discord"]},
