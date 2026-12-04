@@ -1,4 +1,4 @@
-# Clean Reinstall Rehearsal — Ouroboros 1.1.9
+# Clean Reinstall Rehearsal — Ouroboros 1.2.0
 
 ## Purpose and authorization boundary
 
@@ -67,9 +67,11 @@ curl --fail --location --show-error --connect-timeout 10 --max-time 60 https://r
 
 The installer repeats all preflight checks, displays the complete change plan and proceeds automatically without an additional confirmation prompt. Starting the apply command is the operator's explicit approval. Do not interrupt a running package transaction. Keep the machine connected to reliable power and the internet.
 
-Ouroboros 1.1.9 upgrades Arch and installs the fixed desktop baseline and all 16 declared application records (12 official native packages and 4 Flathub fallbacks), configures the declared services, and deploys the project-managed Hyprland configuration. It does not partition, format, repair or resize disks. It automatically mounts every eligible supported data filesystem, including all Kingston SA400 variants, to a stable label- or UUID-based path below `/mnt`.
+Ouroboros 1.2.0 upgrades Arch and installs the fixed desktop baseline and all 16 declared application records (12 official native packages and 4 Flathub fallbacks), configures the declared services, and deploys the project-managed Hyprland configuration. It does not partition, format, repair or resize disks. It automatically mounts every eligible supported data filesystem, including all Kingston SA400 variants, to a stable label- or UUID-based path below `/mnt`.
 
 Do not run the apply command on the old installation to simulate a fresh install. Run it only after Stage A has completed successfully.
+
+If a preceding Ouroboros installation completed the system package transaction but stopped before Settings/Waybar deployment, do not erase and reinstall Arch again. On that newly installed Arch system, run the current main-branch preflight and then rerun the unified installer to finish deployment. Existing managed configuration is backed up before replacement.
 
 ## Stage C — package and automated acceptance
 
