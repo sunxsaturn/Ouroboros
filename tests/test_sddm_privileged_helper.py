@@ -193,31 +193,16 @@ class SDDMPrivilegedHelperTests(unittest.TestCase):
         self.assertIn('systemctl get-default', source)
         self.assertIn('systemctl is-enabled --quiet sddm.service', source)
 
-    def test_greeter_only_repair_skips_desktop_redeployment(self):
+    def test_full_installer_activates_sddm_greeter_as_part_of_complete_deployment(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
-        self.assertIn("--dry-run|--apply|--repair-greeter", installer)
-        self.assertIn('if [[ "$MODE" == "--repair-greeter" ]]; then', installer)
-        branch = installer.split('if [[ "$MODE" == "--repair-greeter" ]]; then', 1)[1].split("APP_ARGS=", 1)[0]
-        for required in (
-            "install-sddm-helper.sh",
-            "sudo -n pacman -S --needed --noconfirm sddm acl polkit",
-            "sudo -n systemctl enable sddm.service",
-            "sudo -n systemctl set-default graphical.target",
-            'systemctl get-default',
-            "/etc/sddm.conf.d/90-ouroboros.conf",
-        ):
-            with self.subTest(required=required):
-                self.assertIn(required, branch)
-        for forbidden in (
-            "project-update-transaction.py",
-            "install_applications.py",
-            "deploy-settings.py",
-            "discover-data-disks.py",
-            "systemctl restart sddm",
-            "systemctl reboot",
-        ):
-            with self.subTest(forbidden=forbidden):
-                self.assertNotIn(forbidden, branch)
+        self.assertNotIn("--repair-greeter", installer)
+        self.assertIn('run_phase "Install restricted SDDM helper, policy and greeter theme" sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply', installer)
+        self.assertIn('run_phase "Apply journaled package, application, Wake-on-LAN, storage and core-service stages" python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply', installer)
+        self.assertIn('"/etc/sddm.conf.d/90-ouroboros.conf"', installer)
+        self.assertIn('[[ "$(systemctl get-default)" != "graphical.target" ]]', installer)
+        self.assertIn('for unit in NetworkManager.service bluetooth.service sddm.service; do', installer)
+        self.assertIn('systemctl set-default "$DEFAULT_TARGET"', (ROOT / "scripts/install/enable-core-services.sh").read_text(encoding="utf-8"))
+        self.assertIn('if [[ -e "$SDDM_CONFIG_TARGET" ]]; then', (ROOT / "scripts/install/install-sddm-helper.sh").read_text(encoding="utf-8"))
 
     def test_sddm_installer_validates_acl_prerequisites_before_any_system_write(self):
         installer = (ROOT / "scripts/install/install-sddm-helper.sh").read_text(encoding="utf-8")
