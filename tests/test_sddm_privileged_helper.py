@@ -170,6 +170,8 @@ class SDDMPrivilegedHelperTests(unittest.TestCase):
         self.assertIn("/var/lib/sddm/ouroboros", result.stdout)
         self.assertIn("Ouroboros Glass SDDM theme selection", result.stdout)
         self.assertIn("Existing SDDM Settings preferences are preserved", result.stdout)
+        self.assertIn("The SDDM service was not restarted", installer)
+        self.assertNotIn('echo "No SDDM configuration was changed', installer)
         self.assertIn('SDDM_CONFIG_TARGET="/etc/sddm.conf.d/90-ouroboros.conf"', installer)
         self.assertIn('if [[ -e "$SDDM_CONFIG_TARGET" ]]; then', installer)
         self.assertIn(
