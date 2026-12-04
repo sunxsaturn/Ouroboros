@@ -16,6 +16,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 from wallpaper import engine  # noqa: E402
+from audio import volume as audio_volume  # noqa: E402
 
 
 class AcceptanceError(RuntimeError):
@@ -97,6 +98,50 @@ def verify_live_session() -> dict[str, object]:
 
     audio = command(["wpctl", "status"])
     require(audio.returncode == 0, "PipeWire/WirePlumber status could not be read.")
+
+
+    try:
+        h510_sink = audio_volume.find_verified_h510_sink()
+    except audio_volume.VolumeControlError as exc:
+        raise AcceptanceError(f"H510-PRO audio integration check failed: {exc}") from exc
+    if h510_sink is not None:
+        config_home = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+        deployed_rule = (
+            config_home / "wireplumber" / "wireplumber.conf.d"
+            / "51-h510-soft-mixer.conf"
+        )
+        shipped_rule = ROOT / "config/wireplumber/51-h510-soft-mixer.conf"
+        require(
+            deployed_rule.is_file() and not deployed_rule.is_symlink(),
+            "H510-PRO is connected but its WirePlumber software-mixer drop-in is missing or unsafe.",
+        )
+        require(
+            deployed_rule.read_bytes() == shipped_rule.read_bytes(),
+            "The installed H510-PRO WirePlumber rule differs from the tested project profile.",
+        )
+        h510_volume = command(["pactl", "get-sink-volume", h510_sink])
+        require(
+            h510_volume.returncode == 0
+            and "front-left:" in h510_volume.stdout
+            and "front-right:" in h510_volume.stdout,
+            "H510-PRO final output does not expose both stereo channels.",
+        )
+        deployed_controller = (
+            Path.home() / ".local/lib/arch-hyprland-desktop/settings/current/scripts/audio/volume.py"
+        )
+        require(
+            not deployed_controller.is_symlink(),
+            "The H510-aware final-output volume controller path is symlinked and unsafe.",
+        )
+        if deployed_controller.is_file():
+            print("PASS: H510-aware final-output volume controller is deployed.")
+        else:
+            print("NOTE: this existing user session has not yet received the updated Settings bundle; the next Ouroboros deployment installs the H510 controller.")
+        print("PASS: H510-PRO USB identity and WirePlumber software mixer are verified.")
+        print("PASS: H510 final PipeWire output exposes independent front-left and front-right channels.")
+        print("PASS: runtime acceptance read audio state only; no volume or hardware mixer was changed.")
+    else:
+        print("NOTE: H510-PRO is not connected; device-specific audio acceptance was skipped.")
 
     shell = pwd.getpwuid(os.getuid()).pw_shell
     zshrc = Path.home() / ".zshrc"

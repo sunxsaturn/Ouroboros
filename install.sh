@@ -118,6 +118,7 @@ for required in \
     scripts/settings/monitor_auto.py scripts/settings/keybindings.py scripts/settings/audio.py \
     scripts/settings/notifications.py scripts/settings/sddm.py scripts/settings/updates.py \
     scripts/settings/accent_portal.py \
+    scripts/audio/__init__.py scripts/audio/volume.py config/wireplumber/51-h510-soft-mixer.conf \
     scripts/power_menu/__init__.py scripts/power_menu/app.py \
     scripts/wallpaper/__init__.py scripts/wallpaper/app.py \
     scripts/wallpaper/engine.py scripts/wallpaper/session.py \
@@ -304,6 +305,10 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         "$current/scripts/settings/monitor_auto.py"
         "$current/scripts/settings/hyprland.py"
         "$current/scripts/settings/audio.py"
+        "$current/scripts/audio/__init__.py"
+        "$current/scripts/audio/volume.py"
+        "$current/config/wireplumber/51-h510-soft-mixer.conf"
+        "$config_home/wireplumber/wireplumber.conf.d/51-h510-soft-mixer.conf"
         "$current/scripts/settings/network.py"
         "$current/scripts/settings/notifications.py"
         "$current/scripts/settings/sddm.py"
