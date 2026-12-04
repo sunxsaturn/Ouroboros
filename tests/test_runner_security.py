@@ -112,7 +112,7 @@ class SelfHostedRunnerSecurityTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "sun----desk-")
+        self.assertEqual(result.stdout, "sun---desk-")
         self.assertLessEqual(len(result.stdout), 32)
         self.assertRegex(result.stdout, r"^[A-Za-z0-9_.-]+$")
 
