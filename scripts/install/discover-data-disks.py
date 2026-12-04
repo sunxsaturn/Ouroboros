@@ -103,9 +103,9 @@ def _effective_protected_paths(
         path = Path(raw)
         if not path.is_absolute() or ".." in path.parts:
             raise MountPlanError("Protected storage paths must be absolute, normalized paths.")
-        if mount_root != Path("/mnt") and path.is_relative_to(Path("/mnt")):
-            path = mount_root / path.relative_to(Path("/mnt"))
         result.append(path)
+        if mount_root != Path("/mnt") and path.is_relative_to(Path("/mnt")):
+            result.append(mount_root / path.relative_to(Path("/mnt")))
     return tuple(result)
 
 
