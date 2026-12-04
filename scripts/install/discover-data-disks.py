@@ -38,7 +38,7 @@ UUID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{1,63}$")
 DEVICE_TYPES = {"part", "disk", "crypt", "lvm", "raid0", "raid1", "raid5", "raid6", "raid10"}
 SYSTEM_MOUNTS = {"/", "/boot", "/efi", "/boot/efi", "/usr", "/var", "/home", "/swap"}
 PROTECTED_DEVICE_MODEL_TOKENS = ("SA400",)
-PROTECTED_MOUNT_NAME = "storage"
+PROTECTED_MOUNT_NAMES = ("storage", "SSD SATA")
 
 
 class MountPlanError(RuntimeError):
@@ -135,7 +135,7 @@ def _is_system_mount(target: str) -> bool:
 
 
 def _is_protected_mount(target: str, mount_root: Path) -> bool:
-    return Path(target) == mount_root / PROTECTED_MOUNT_NAME
+    return any(Path(target) == mount_root / name for name in PROTECTED_MOUNT_NAMES)
 
 
 def _is_protected_device(model: str) -> bool:
@@ -201,7 +201,7 @@ def _target_for(volume: Volume, used: set[str], mount_root: Path) -> str:
         candidates.append(f"{stem}-{volume.uuid[:8]}-{index}")
     for name in candidates:
         target = str(mount_root / name)
-        if target in used or name == PROTECTED_MOUNT_NAME:
+        if target in used or name in PROTECTED_MOUNT_NAMES:
             continue
         path = Path(target)
         if path.is_symlink():
