@@ -4,7 +4,7 @@
 
 - Parse TOML defaults and manifests with Python's standard library.
 - Validate package syntax, uniqueness, fixed application-set membership and official source policy.
-- Verify automatic discovery and persistent mounting of eligible data filesystems, while confirming that no partitioning, formatting or repair is attempted.
+- Verify automatic discovery and persistent mounting of eligible unprotected data filesystems; assert `/mnt/storage`, `/mnt/SSD SATA`, and Kingston SA400 devices are excluded, and confirm no partitioning, formatting or repair command is present.
 - Compile every tracked Python source file without writing bytecode, then run the complete standard-library unit-test suite.
 - Run `bash -n` over every tracked project shell script, including host and runner-management utilities.
 - Run Physical CI on trusted pushes and allowlisted same-repository owner-authored pull requests only.
@@ -32,7 +32,7 @@ A successful prior install or a green preflight does not prove clean-install rep
 - Confirm the RX 6750 XT uses `amdgpu`, RADV Vulkan initializes, and both 64-bit and 32-bit Vulkan work after multilib is introduced.
 - Confirm Hyprland enumerates each connected monitor's actual supported modes. Ouroboros selects the highest resolution and then the highest refresh at that resolution after Hyprland starts; saved Studio profiles override automatic selection, and failed switches restore the previous mode.
 - Verify PipeWire default sink/source, qpwgraph routing, microphone capture and playback.
-- Verify `us(intl)` dead keys and intended disk mounts using stable UUIDs; preserve protected paths.
+- Verify `us(intl)` dead keys and intended disk mounts using stable UUIDs; preserve `/mnt/storage`, `/mnt/SSD SATA`, and the Kingston SA400 SSD.
 - Verify persistent Wake-on-LAN configuration and perform a magic-packet test from a second device.
 
 ## M3 — backup and recovery
