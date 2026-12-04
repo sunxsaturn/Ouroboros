@@ -54,7 +54,7 @@ def validate() -> list[str]:
     # Keep the application apply path unattended. Preflight is the safety gate;
     # privileged authorization remains the operating system's responsibility.
     application_source = (ROOT / "scripts/install/install_applications.py").read_text(encoding="utf-8")
-    if re.search(r"\\binput\\s*\\(", application_source):
+    if re.search(r"\binput\s*\(", application_source):
         raise ValueError("application installation must not request interactive confirmation")
     if 'add_argument("--yes"' in application_source:
         raise ValueError("application installation must not depend on a confirmation-bypass flag")
