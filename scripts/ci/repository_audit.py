@@ -312,6 +312,8 @@ def audit() -> int:
 
     installer = (ROOT / "install.sh").read_text(encoding="utf-8")
     required = installer_required_paths(installer)
+    if 'cmp -s -- "$ROOT/config/hyprland/hyprland.lua" "$CONFIG_HOME/hypr/hyprland.lua"' not in installer:
+        errors.append("installer does not verify the complete deployed Hyprland configuration byte-for-byte")
     missing_required = sorted(required - {item.as_posix() for item in paths})
     if missing_required:
         errors.append("installer preflight references untracked/missing files: " + ", ".join(missing_required))

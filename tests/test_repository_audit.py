@@ -52,6 +52,7 @@ class RepositoryAuditTests(unittest.TestCase):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         required = repository_audit.installer_required_paths(installer)
         self.assertLessEqual(payloads, required)
+        self.assertIn('cmp -s -- "$ROOT/config/hyprland/hyprland.lua" "$CONFIG_HOME/hypr/hyprland.lua"', installer)
 
     def test_graphical_and_headless_runners_have_separate_labels(self):
         workflow = (ROOT / ".github/workflows/physical-ci.yml").read_text(encoding="utf-8")

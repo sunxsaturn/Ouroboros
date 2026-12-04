@@ -368,6 +368,10 @@ for binding in 'hl.bind(mainMod .. " + Return"' 'hl.bind(mainMod .. " + E"' 'hl.
         exit 7
     fi
 done
+if ! cmp -s -- "$ROOT/config/hyprland/hyprland.lua" "$CONFIG_HOME/hypr/hyprland.lua"; then
+    echo "Installation incomplete: deployed Hyprland configuration differs from the complete tested project config." >&2
+    exit 7
+fi
 run_phase "Verify every deployed desktop Python module without writing bytecode" bash -c '
     set -euo pipefail
     home="$1"

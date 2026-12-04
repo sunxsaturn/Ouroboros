@@ -242,6 +242,7 @@ class ProjectManifestTests(unittest.TestCase):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn('python "$ROOT/scripts/ci/host_m1_complete_acceptance.py"', installer)
         self.assertIn('grep -Fq -- "$binding" "$CONFIG_HOME/hypr/hyprland.lua"', installer)
+        self.assertIn('cmp -s -- "$ROOT/config/hyprland/hyprland.lua" "$CONFIG_HOME/hypr/hyprland.lua"', installer)
         self.assertIn('find "$root" -type f -name "*.py" -print0', installer)
         self.assertIn("without writing bytecode", installer)
         for asset in (
