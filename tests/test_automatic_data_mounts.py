@@ -76,7 +76,7 @@ class AutomaticDataMountTests(unittest.TestCase):
         self.assertTrue(all(not plan.already_in_fstab for plan in plans))
         self.assertTrue(all("nofail" in plan.options for plan in plans))
 
-    def test_mounts_storage_label_without_a_special_protection(self):
+    def test_reserved_storage_label_uses_an_alternate_mountpoint(self):
         inventory = {"blockdevices": [
             {"name": "/dev/sda1", "type": "part", "fstype": "ext4",
              "label": "storage", "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
@@ -90,7 +90,8 @@ class AutomaticDataMountTests(unittest.TestCase):
                 plan = MODULE.build_plan(MODULE.discover_volumes(inventory), "", root)[0]
             finally:
                 os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
-        self.assertEqual(plan.target, str(root / "storage"))
+        self.assertNotEqual(plan.target, str(root / "storage"))
+        self.assertIn("storage-", Path(plan.target).name)
 
     def test_system_boot_and_swap_are_skipped_but_desktop_removable_mounts_are_persisted(self):
         inventory = {"blockdevices": [
@@ -197,6 +198,21 @@ class AutomaticDataMountTests(unittest.TestCase):
                 os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
         self.assertEqual(len(plans), 1)
         self.assertNotEqual(plans[0].target, str(root / "storage"))
+
+    def test_filesystem_already_mounted_at_protected_storage_is_skipped(self):
+        inventory = {"blockdevices": [
+            {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Personal",
+             "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": ["/mnt/storage"], "ro": "0"}
+        ]}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "mnt"
+            root.mkdir()
+            os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+            try:
+                plans = MODULE.build_plan(MODULE.discover_volumes(inventory), "", root)
+            finally:
+                os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+        self.assertEqual(plans, [])
 
     def test_user_data_filesystems_never_receive_automatic_fsck(self):
         volume = MODULE.Volume("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "ext4", "Archive", (), False)
