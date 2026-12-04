@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SPECIAL_NAMES = {"VERSION", "Makefile", ".ouroboros-managed", ".gitignore", ".editorconfig"}
+SPECIAL_NAMES = {"VERSION", "Makefile", ".ouroboros-managed", ".gitignore", ".editorconfig", ".zshrc"}
 SUPPORTED_SUFFIXES = {
     ".editorconfig", ".gitignore", ".md", ".py", ".sh", ".toml", ".txt",
     ".json", ".jsonc", ".svg", ".policy", ".desktop", ".service", ".timer",
@@ -24,6 +24,14 @@ SECRET_PATTERNS = {
     "github-token": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b"),
     "aws-access-key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "slack-token": re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{20,}\b"),
+}
+TEST_SECRET_FIXTURES = {
+    "tests/test_diagnostics_redaction.py": (
+        "ghp_" + "abcdefghijklmnopqrstuvwxyz123456",
+        "AKIA" + "1234567890ABCDEF",
+        "-----BEGIN OPENSSH " + "PRIVATE KEY-----",
+        "-----END OPENSSH " + "PRIVATE KEY-----",
+    ),
 }
 
 
@@ -117,6 +125,15 @@ def parse_jsonc(source: str):
 
 def find_secret_patterns(source: str) -> list[str]:
     return [name for name, pattern in SECRET_PATTERNS.items() if pattern.search(source)]
+
+
+def mask_known_test_fixtures(path: str, source: str) -> str:
+    """Mask only fixed synthetic credentials used by the redaction regression test."""
+    for fixture in TEST_SECRET_FIXTURES.get(path, ()):
+        if fixture not in source:
+            raise ValueError(f"expected synthetic redaction fixture changed in {path}")
+        source = source.replace(fixture, "<SYNTHETIC_TEST_FIXTURE>")
+    return source
 
 
 def check_balanced_delimiters(source: str, language: str) -> None:
@@ -257,7 +274,12 @@ def audit() -> int:
             errors.append(f"cannot read UTF-8 file {name}: {exc}")
             continue
 
-        detected = find_secret_patterns(source)
+        try:
+            scan_source = mask_known_test_fixtures(name, source)
+        except ValueError as exc:
+            errors.append(str(exc))
+            scan_source = source
+        detected = find_secret_patterns(scan_source)
         if detected:
             errors.append(f"possible embedded credential in {name}: {', '.join(detected)}")
 
@@ -309,7 +331,7 @@ def audit() -> int:
         errors.append(f"VERSION is not a three-part semantic version: {version!r}")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     installation = (ROOT / "docs/installation.md").read_text(encoding="utf-8")
-    if f"**Current version: \`{version}\`.**" not in readme:
+    if f"**Current version: `{version}`.**" not in readme:
         errors.append("README current version does not match VERSION")
     if f"# Supported Installation — Ouroboros {version}" not in installation:
         errors.append("installation guide version does not match VERSION")

@@ -34,6 +34,14 @@ class RepositoryAuditTests(unittest.TestCase):
         self.assertIn("github-token", repository_audit.find_secret_patterns(token))
         self.assertEqual(repository_audit.find_secret_patterns("ghp_placeholder"), [])
 
+    def test_only_documented_synthetic_redaction_fixtures_are_masked(self):
+        path = "tests/test_diagnostics_redaction.py"
+        source = (ROOT / path).read_text(encoding="utf-8")
+        masked = repository_audit.mask_known_test_fixtures(path, source)
+        self.assertEqual(repository_audit.find_secret_patterns(masked), [])
+        with self.assertRaises(ValueError):
+            repository_audit.mask_known_test_fixtures(path, "changed fixture")
+
     def test_every_deployment_payload_is_required_by_installer_preflight(self):
         payloads = set()
         for path in (
