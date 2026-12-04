@@ -221,7 +221,8 @@ class AutomaticDataMountTests(unittest.TestCase):
                 {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Personal",
                  "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"}
             ]}
-            fstab = f"UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee {protected_path.replace(' ', r'\\040')} ext4 defaults,nofail 0 0\\n"
+            fstab_target = protected_path.replace(" ", "\\040")
+            fstab = f"UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee {fstab_target} ext4 defaults,nofail 0 0\n"
             with tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary) / "mnt"
                 root.mkdir()
