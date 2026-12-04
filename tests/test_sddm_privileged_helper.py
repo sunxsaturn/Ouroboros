@@ -162,7 +162,28 @@ class SDDMPrivilegedHelperTests(unittest.TestCase):
         self.assertIn('"$THEME_SOURCE/arrow-down.svg"', installer)
         self.assertIn("arrow-down.svg", installer)
         self.assertIn("/var/lib/sddm/ouroboros", result.stdout)
-        self.assertIn("No SDDM configuration", result.stdout)
+        self.assertIn("Ouroboros Glass SDDM theme selection", result.stdout)
+        self.assertIn("Existing SDDM Settings preferences are preserved", result.stdout)
+        self.assertIn('SDDM_CONFIG_TARGET="/etc/sddm.conf.d/90-ouroboros.conf"', installer)
+        self.assertIn('if [[ -e "$SDDM_CONFIG_TARGET" ]]; then', installer)
+        self.assertIn(
+            'install -o root -g root -m 0644 "$SDDM_CONFIG_SOURCE" "$SDDM_CONFIG_TARGET"',
+            installer,
+        )
+
+    def test_core_services_dry_run_requires_graphical_boot_for_sddm(self):
+        import subprocess
+        script = ROOT / "scripts" / "install" / "enable-core-services.sh"
+        result = subprocess.run(
+            ["bash", str(script), "--dry-run"],
+            check=False, capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("graphical.target", result.stdout)
+        source = script.read_text(encoding="utf-8")
+        self.assertIn('systemctl set-default "$DEFAULT_TARGET"', source)
+        self.assertIn('systemctl get-default', source)
+        self.assertIn('systemctl is-enabled --quiet sddm.service', source)
 
     def test_sddm_installer_validates_acl_prerequisites_before_any_system_write(self):
         installer = (ROOT / "scripts/install/install-sddm-helper.sh").read_text(encoding="utf-8")
