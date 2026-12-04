@@ -2,12 +2,12 @@
 
 ## Policy
 
-A normal Ouroboros installation automatically discovers eligible, unprotected local data filesystems attached and visible when the installer runs. Protected locations and devices are deliberately excluded.
+A normal Ouroboros installation automatically discovers eligible, unprotected local data filesystems attached and visible when the installer runs. The protected locations `/mnt/storage` and `/mnt/SSD SATA`, and Kingston SA400 SSD devices, are deliberately excluded.
 
 Every eligible unprotected supported data filesystem is assigned a stable mountpoint below `/mnt`, using a sanitized filesystem label when available and a UUID-derived name otherwise. The installer writes UUID-based entries to `/etc/fstab` with `nofail` and a bounded device timeout, then mounts the volumes immediately. These entries are processed by systemd at subsequent boots.
 
 **Never-managed storage boundaries:**
-- `/mnt/storage` is reserved and is never created, selected, covered or used as an automatic mountpoint.
+- `/mnt/storage` and `/mnt/SSD SATA` are reserved and are never created, selected, covered or used as automatic mountpoints.
 - Kingston SA400 SSD devices are excluded from automatic discovery, fstab changes and mounting. This protects the owner's 960 GB personal-data SSD.
 - Automatic fstab entries use filesystem-check pass `0`; Ouroboros never schedules boot-time filesystem checks or repairs for discovered data volumes.
 
