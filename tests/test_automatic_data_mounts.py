@@ -90,8 +90,7 @@ class AutomaticDataMountTests(unittest.TestCase):
                 plan = MODULE.build_plan(MODULE.discover_volumes(inventory), "", root)[0]
             finally:
                 os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
-        self.assertNotEqual(plan.target, str(root / "storage"))
-        self.assertIn("storage-", Path(plan.target).name)
+        self.assertEqual(plan.target, str(root / "storage"))
 
     def test_system_boot_and_swap_are_skipped_but_desktop_removable_mounts_are_persisted(self):
         inventory = {"blockdevices": [
