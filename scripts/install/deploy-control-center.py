@@ -18,7 +18,7 @@ SOURCE_FILES = (
 )
 APP_ID = "org.archhyprland.ControlCenter"
 INSTALL_RELATIVE = Path(".local/lib/arch-hyprland-desktop/control-center")
-DESKTOP_RELATIVE = Path(".local/share/applications") / f"{APP_ID}.desktop"
+DESKTOP_RELATIVE = Path("applications") / f"{APP_ID}.desktop"
 
 
 class DeploymentError(RuntimeError):
@@ -52,7 +52,12 @@ def deploy(project_root: Path, home: Path) -> Path:
         raise DeploymentError("Run the Control Center deployment as the normal desktop user.")
     home = home.resolve(strict=True)
     install_root = home / INSTALL_RELATIVE
-    desktop_path = home / DESKTOP_RELATIVE
+    data_home_value = os.environ.get("XDG_DATA_HOME")
+    data_home = Path(data_home_value) if data_home_value else home / ".local" / "share"
+    if not data_home.is_absolute():
+        raise DeploymentError("XDG_DATA_HOME must be an absolute path.")
+    _safe_directory(data_home, home)
+    desktop_path = data_home / DESKTOP_RELATIVE
     _safe_directory(install_root, home)
     _safe_directory(desktop_path.parent, home)
 
@@ -152,10 +157,15 @@ def main() -> int:
             for relative in SOURCE_FILES:
                 _regular_source(root / relative)
             home = Path.home().resolve(strict=True)
+            data_home_value = os.environ.get("XDG_DATA_HOME")
+            data_home = Path(data_home_value) if data_home_value else home / ".local" / "share"
+            if not data_home.is_absolute():
+                raise DeploymentError("XDG_DATA_HOME must be an absolute path.")
+            _safe_directory(data_home, home)
             print("PLAN ONLY — the Control Center would be deployed under:")
             print(home / INSTALL_RELATIVE)
             print("Application menu entry:")
-            print(home / DESKTOP_RELATIVE)
+            print(data_home / DESKTOP_RELATIVE)
             print("No files, directories, symlinks or desktop entries were created.")
             return 0
         deploy(root, Path.home())
