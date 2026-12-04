@@ -31,11 +31,13 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertIn('bash "$WORK_DIR/source/install.sh" "$@"', installer)
         self.assertIn('curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash', readme)
 
-    def test_installer_defaults_to_guided_install_with_optional_preview(self):
+    def test_installer_defaults_to_unattended_apply_with_optional_preview(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn('MODE="--apply"', installer)
         self.assertIn('if [[ "$MODE" == "--dry-run" ]]; then', installer)
-        self.assertIn('read -r -p "Continue? [y/N] " answer', installer)
+        self.assertIn('Automatic installation mode:', installer)
+        self.assertNotIn('read -r -p "Continue? [y/N] " answer', installer)
+        self.assertIn('pacman -Syu --needed --noconfirm', (ROOT / "scripts/install/install-base.sh").read_text(encoding="utf-8"))
         self.assertIn('Usage: bash install.sh [--dry-run]', installer)
 
     def test_single_installer_preflights_every_deployed_application_bundle(self):
