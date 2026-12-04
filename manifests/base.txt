@@ -40,6 +40,7 @@ xdg-desktop-portal-gtk
 xdg-desktop-portal-hyprland
 zsh
 shadow
+util-linux
 fuzzel
 qt6ct
 qt5ct
