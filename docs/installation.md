@@ -1,4 +1,4 @@
-# Supported Installation — Ouroboros 1.1.3
+# Supported Installation — Ouroboros 1.1.4
 
 ## The complete clean-install command
 
@@ -32,7 +32,7 @@ After the preflight passes, the unattended installer:
 5. Enables NetworkManager, Bluetooth and SDDM for boot.
 6. Deploys the managed Hyprland Lua desktop configuration, including automatic display selection. When Hyprland starts, after the compositor enumerates each connected display's advertised modes, Ouroboros selects the highest resolution and then the highest refresh rate available at that resolution. The initial `preferred` mode is a safe fallback. A saved Hyprland Studio display profile always takes precedence; if a requested mode cannot be verified, the helper restores that display's previous mode. The same deployment includes default keyboard shortcuts, media keys, window management, workspace rules, startup applications and Power Menu binding.
 7. Installs the read-only GTK4 Control Center with its offline Quick Start guide.
-8. Installs the restricted SDDM settings helper, Polkit policy and Ouroboros Glass greeter theme. It does not change authentication policy, enable autologin or restart SDDM during the active session.
+8. Installs the restricted SDDM settings helper, Polkit policy and Ouroboros Glass greeter theme. It does not change authentication policy, enable autologin or restart SDDM during the active session. If `/usr/libexec` is absent (permitted on Arch), the installer creates it as a root-owned `0755` directory after validating `/usr`; an existing symlink or unsafe directory is rejected.
 9. Deploys the Settings application and its Appearance, Network, Waybar, Hyprland, Keybindings, Audio, Notifications, Login Screen and Updates sections.
 10. Installs the Power Menu application and launcher.
 11. Installs the Wallpapers application, wallpaper daemon/restore/rotation units, and wallpaper-derived accent portal. On first graphical login, an existing Wallpapers Sun folder on the SSD is detected and activated automatically when present; otherwise the Wallpapers app offers the local folder picker.
