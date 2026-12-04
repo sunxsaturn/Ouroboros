@@ -22,6 +22,12 @@ class SelfHostedRunnerSecurityTests(unittest.TestCase):
     def test_runner_setup_is_unprivileged_and_verifies_official_archive(self):
         script = RUNNER_SETUP.read_text(encoding="utf-8")
         self.assertIn('[[ $EUID -ne 0 ]]', script)
+        # The setup script is commonly streamed via curl | bash. Never replace
+        # Bash's script-input descriptor with /dev/tty; attach the terminal only
+        # to the individual commands that need interactive input.
+        self.assertNotIn("exec </dev/tty", script)
+        self.assertIn("sudo pacman -S --needed github-cli </dev/tty", script)
+        self.assertIn("--scopes repo </dev/tty", script)
         self.assertIn("sha256sum --check --status", script)
         self.assertIn("actions/runners/registration-token", script)
         self.assertIn("UMask=0077", script)
