@@ -1,4 +1,4 @@
-# Supported Installation — Ouroboros 1.1.4
+# Supported Installation — Ouroboros 1.1.5
 
 ## The complete clean-install command
 
@@ -36,7 +36,7 @@ After the preflight passes, the unattended installer:
 9. Deploys the Settings application and its Appearance, Network, Waybar, Hyprland, Keybindings, Audio, Notifications, Login Screen and Updates sections.
 10. Installs the Power Menu application and launcher.
 11. Installs the Wallpapers application, wallpaper daemon/restore/rotation units, and wallpaper-derived accent portal. On first graphical login, an existing Wallpapers Sun folder on the SSD is detected and activated automatically when present; otherwise the Wallpapers app offers the local folder picker.
-12. Deploys the Waybar defaults and themes, wallpaper-linked GTK/Qt/Fuzzel/SwayNC/Hyprland accent integration, the managed Zsh configuration and built-in prompt theme.
+12. Deploys the Waybar defaults and themes, wallpaper-linked GTK/Qt/Fuzzel/SwayNC/Hyprland accent integration, the managed Zsh configuration and built-in prompt theme. The installer refreshes the already-approved sudo credential interactively, then updates the current user's login shell through a non-interactive privileged `chsh` call so PAM prompts cannot be hidden inside a captured subprocess.
 
 The full installer does not require separate manual commands to install or deploy Settings, keybindings, applications, Power Menu, Wallpapers, wallpaper services, Control Center or the SDDM helper. These are all included in the one `install.sh` apply path.
 

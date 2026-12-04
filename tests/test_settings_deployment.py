@@ -10,6 +10,17 @@ DEPLOY = ROOT / "scripts" / "install" / "deploy-settings.py"
 
 
 class SettingsDeploymentTests(unittest.TestCase):
+    def test_zsh_login_shell_change_uses_interactive_sudo_then_noninteractive_chsh(self):
+        source = DEPLOY.read_text(encoding="utf-8")
+        start = source.index("def _configure_zsh(")
+        end = source.index("\ndef _safe_path(", start)
+        block = source[start:end]
+        self.assertIn('sudo = shutil.which("sudo", path="/usr/bin:/bin")', block)
+        self.assertIn('[sudo, "-v"]', block)
+        self.assertIn("stdin=None", block)
+        self.assertIn('[sudo, "-n", chsh, "--shell", zsh, account.pw_name]', block)
+        self.assertIn("stdin=subprocess.DEVNULL", block)
+        self.assertNotIn('[chsh, "--shell", zsh, account.pw_name]', block)
     def test_power_menu_desktop_entry_uses_real_line_breaks(self):
         source = DEPLOY.read_text(encoding="utf-8")
         block = source.split("power_menu_desktop = (", 1)[1].split(
