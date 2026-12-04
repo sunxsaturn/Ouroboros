@@ -55,7 +55,7 @@ class BaseDesktopPackageTests(unittest.TestCase):
 
     def test_streamed_installer_routes_bootstrap_and_apply_input_to_tty_without_prompt(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
-        self.assertIn("sudo pacman -S --needed git python </dev/tty", installer)
+        self.assertIn("sudo pacman -S --needed --noconfirm git python </dev/tty", installer)
         self.assertIn("if ! exec </dev/tty; then", installer)
         self.assertIn('Automatic installation mode:', installer)
         self.assertNotIn('Continue? [y/N]', installer)
