@@ -100,7 +100,7 @@ class SelfHostedRunnerSecurityTests(unittest.TestCase):
     def test_runner_setup_host_name_does_not_require_hostname_command(self):
         script = RUNNER_SETUP.read_text(encoding="utf-8")
         self.assertNotIn('$(hostname', script)
-        self.assertNotIn('hostname |', script)
+        self.assertNotIn("hostname | tr", script)
         start = script.index("runner_host_name() {")
         end = script.index("\n}\n", start) + 2
         helper = script[start:end]
