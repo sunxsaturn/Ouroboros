@@ -301,17 +301,26 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         "$current/config/fuzzel/themes/light.ini"
         "$current/config/qt-colors/dark.conf"
         "$current/config/qt-colors/light.conf"
+        "$config_home/systemd/user/arch-hyprland-awww.service"
         "$config_home/systemd/user/arch-hyprland-waybar.service"
+        "$config_home/systemd/user/arch-hyprland-wallpaper.service"
         "$config_home/systemd/user/arch-hyprland-wallpaper.timer"
         "$config_home/systemd/user/arch-hyprland-wallpaper-restore.service"
         "$config_home/systemd/user/arch-hyprland-accent-portal.service"
+        "$current/config/zsh/.zshrc"
+        "/usr/share/sddm/themes/ouroboros-glass/metadata.desktop"
+        "/usr/share/sddm/themes/ouroboros-glass/theme.conf"
+        "/usr/share/sddm/themes/ouroboros-glass/Main.qml"
+        "/usr/share/sddm/themes/ouroboros-glass/arrow-down.svg"
+        "/usr/libexec/ouroboros-sddm-settings"
+        "/usr/share/polkit-1/actions/org.ouroboros.sddm.policy"
         "$data_home/applications/org.archhyprland.Settings.desktop"
         "$data_home/applications/org.archhyprland.PowerMenu.desktop"
         "$data_home/applications/org.archhyprland.Wallpaper.desktop"
         "$data_home/applications/org.archhyprland.ControlCenter.desktop"
     )
     for path in "${required[@]}"; do
-        if [[ ! -s "$path" ]]; then
+        if [[ ! -s "$path" || -L "$path" ]]; then
             echo "Installation incomplete: required desktop asset is missing: $path" >&2
             exit 1
         fi
