@@ -52,20 +52,10 @@ def validate() -> list[str]:
         raise ValueError("the fixed workstation set must include every declared application")
 
     storage = config.get("storage", {})
-    if storage.get("protected_paths") != ["/mnt/storage"]:
-        raise ValueError("storage must preserve the owner's protected /mnt/storage path")
-    if storage.get("protected_device_models") != ["SA400"]:
-        raise ValueError("storage must exclude the owner's Kingston SA400 SSD")
-    if storage.get("automatic_mounting") != "all-eligible-unprotected-filesystems-and-one-explicit-owner-mount":
-        raise ValueError("storage must discover eligible data filesystems and the one explicitly approved owner mount")
-    expected_owner_mounts = [{
-        "model": "KINGSTON SA400S37960G",
-        "label": "SSD SATA",
-        "filesystem": "ext4",
-        "mountpoint": "/mnt/SSD SATA",
-    }]
-    if storage.get("owner_managed_mounts") != expected_owner_mounts:
-        raise ValueError("storage must define only the exact Kingston SA400 ext4 wallpaper mount")
+    if "protected_device_models" in storage or "owner_managed_mounts" in storage:
+        raise ValueError("storage must not exclude disks by model or require a special owner-only mount allowlist")
+    if storage.get("automatic_mounting") != "all-eligible-supported-data-filesystems":
+        raise ValueError("storage must mount every eligible supported data filesystem")
     if storage.get("boot_persistence") != "etc-fstab-nofail":
         raise ValueError("automatic data mounts must use persistent nofail fstab entries")
     if not (ROOT / "scripts/install/discover-data-disks.py").is_file():
@@ -133,10 +123,12 @@ def validate() -> list[str]:
         raise ValueError("Hyprland defaults, keybindings or session startup hooks are incomplete: " + ", ".join(missing_settings))
 
     storage_helper = (ROOT / "scripts/install/discover-data-disks.py").read_text(encoding="utf-8")
-    if 'PROTECTED_DEVICE_MODEL_TOKENS = ("SA400",)' not in storage_helper or 'PROTECTED_MOUNT_NAME = "storage"' not in storage_helper:
-        raise ValueError("automatic storage discovery does not enforce the protected Kingston SSD and /mnt/storage boundaries")
-    if '("KINGSTON SA400S37960G", "SSD SATA", "ext4"): "SSD SATA"' not in storage_helper:
-        raise ValueError("automatic storage discovery is missing the exact owner-approved mount-only exception")
+    if "PROTECTED_DEVICE_MODEL_TOKENS" in storage_helper or "OWNER_MOUNT_PREFERENCES" in storage_helper:
+        raise ValueError("automatic storage discovery must not exclude disks by model or require a special mount allowlist")
+    if "os.fchmod(stream.fileno(), stat.S_IMODE(original_metadata.st_mode))" not in storage_helper:
+        raise ValueError("atomic fstab replacement must preserve the original file mode")
+    if "os.fchown(stream.fileno(), original_metadata.st_uid, original_metadata.st_gid)" not in storage_helper:
+        raise ValueError("atomic fstab replacement must preserve the original file ownership")
     if "return \",\".join(common), 0" not in storage_helper:
         raise ValueError("automatic data mounts must not schedule filesystem checks or repairs")
     return packages

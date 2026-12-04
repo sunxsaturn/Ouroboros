@@ -78,22 +78,24 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
         runbook = read('docs/qa/clean-reinstall-rehearsal.md')
         version = read('VERSION').strip()
         self.assertIn(f'Ouroboros {version}', runbook)
-        self.assertIn('`/mnt/storage` is a protected path', runbook)
         self.assertIn('Kingston SA400', runbook)
-        self.assertIn('allowlisted for UUID-based mounting only', runbook)
-        self.assertIn('mounts it at `/mnt/SSD SATA`', runbook)
+        self.assertIn('there is no model-specific allowlist', runbook)
+        self.assertIn('is mounted at `/mnt/SSD SATA`', runbook)
+        self.assertIn('Ouroboros 1.1.9', runbook)
+        self.assertNotIn('allowlisted for UUID-based mounting only', runbook)
         self.assertIn('proceeds automatically without an additional confirmation prompt', runbook)
         self.assertNotIn('Ouroboros 1.0.8', runbook)
         self.assertNotIn('including a volume assigned to `/mnt/storage`', runbook)
 
-    def test_storage_protections(self):
-        self.assertIn('/mnt/storage', self.desktop['storage']['protected_paths'])
-        self.assertIn('SA400', self.desktop['storage']['protected_device_models'])
-        self.assertEqual(self.desktop['storage']['owner_managed_mounts'], [{
-            'model': 'KINGSTON SA400S37960G',
-            'label': 'SSD SATA',
-            'filesystem': 'ext4',
-            'mountpoint': '/mnt/SSD SATA',
-        }])
+    def test_storage_mounts_every_eligible_supported_filesystem(self):
+        storage = self.desktop['storage']
+        self.assertEqual(storage['automatic_mounting'], 'all-eligible-supported-data-filesystems')
+        self.assertNotIn('protected_paths', storage)
+        self.assertNotIn('protected_device_models', storage)
+        self.assertNotIn('owner_managed_mounts', storage)
+        helper = read('scripts/install/discover-data-disks.py')
+        self.assertNotIn('PROTECTED_DEVICE_MODEL_TOKENS', helper)
+        self.assertNotIn('OWNER_MOUNT_PREFERENCES', helper)
+        self.assertIn('os.fchmod(stream.fileno(), stat.S_IMODE(original_metadata.st_mode))', helper)
 
 if __name__ == '__main__': unittest.main()
