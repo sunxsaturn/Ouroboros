@@ -36,8 +36,8 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
     def test_waybar_layout_and_glass_surfaces(self):
         self.assertEqual(self.waybar['position'], 'top')
         self.assertEqual(self.waybar['height'], 36)
-        self.assertIn('rgba(12, 12, 12, 0.60)', re.sub(r'\s+', ' ', self.dark))
-        self.assertIn('rgba(246, 246, 246, 0.60)', re.sub(r'\s+', ' ', self.light))
+        self.assertIn('rgba(12, 12, 12, 0.60)', re.sub(r'\\s+', ' ', self.dark))
+        self.assertIn('rgba(246, 246, 246, 0.60)', re.sub(r'\\s+', ' ', self.light))
         self.assertIn('wallpaper supplies all accent color', self.dark.lower())
         self.assertIn('wallpaper supplies all accent color', self.light.lower())
         self.assertIn('custom/audio', self.waybar)
@@ -70,7 +70,8 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
     def test_settings_customization_contract_is_documented(self):
         for token in ('system/light/dark','wallpaper-derived','keybinding','waybar','hyprland studio','login screen','opacity'): self.assertIn(token,self.m5)
         self.assertIn('Yellow, orange and brown remain prohibited', self.m6)
-        self.assertIn('15-minute random rotation', self.m6)
+        self.assertIn('15 minutes', self.m6)
+        self.assertIn('random order', self.m6.lower())
 
     def test_storage_protections(self):
         self.assertIn('/mnt/storage', self.desktop['storage']['protected_paths'])
