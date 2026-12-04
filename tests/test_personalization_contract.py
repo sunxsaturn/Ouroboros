@@ -28,7 +28,8 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
     def test_monitor_selection_and_saved_profile_precedence(self):
         self.assertEqual(self.desktop['display']['mode_policy'], 'highest-resolution-then-highest-refresh-at-that-resolution')
         monitor = read('scripts/settings/monitor_auto.py').lower()
-        for token in ('highest','refresh','saved','rollback'): self.assertIn(token, monitor)
+        for token in ('highest','refresh','saved','verify','no runtime mode mutation'): self.assertIn(token, monitor)
+        self.assertNotIn('"keyword", "monitor"', monitor)
 
     def test_hyprland_keybindings_and_window_personalizations(self):
         for token in ('hl.bind(mainMod .. " + Return"','hl.bind(mainMod .. " + E"','hl.bind(mainMod .. " + D"','hl.bind(mainMod .. " + R"','hl.bind("Print"','XF86AudioRaiseVolume','XF86AudioMute','hl.bind(mainMod .. " + SHIFT + X"','active_opacity = 0.95','inactive_opacity = 0.90','rounding = 10','gaps_in = 5','gaps_out = 20','no_initial_focus = true'): self.assertIn(token, self.hypr)

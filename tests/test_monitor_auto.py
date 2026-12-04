@@ -34,7 +34,7 @@ class MonitorAutoSelectionTests(unittest.TestCase):
         self.assertIsNone(monitor_auto.select_best_mode([]))
         self.assertIsNone(monitor_auto.select_best_mode("2560x1440@155"))
 
-    def test_runtime_mode_change_uses_existing_numeric_layout_position(self):
+    def test_runtime_mode_mismatch_is_reported_without_legacy_mutation(self):
         monitor = {
             "name": "DP-1",
             "disabled": False,
@@ -53,15 +53,15 @@ class MonitorAutoSelectionTests(unittest.TestCase):
             patch.object(
                 monitor_auto, "monitor_inventory", return_value=[monitor]
             ),
-            patch.object(
-                monitor_auto, "_wait_for_mode", return_value=True
-            ),
             patch.object(monitor_auto, "_hyprctl") as hyprctl,
         ):
-            self.assertEqual(monitor_auto.select_modes(), 0)
-        hyprctl.assert_called_once_with([
-            "keyword", "monitor", "DP-1,2560x1440@155,0x0,1.00"
-        ])
+            self.assertEqual(monitor_auto.select_modes(), 1)
+        hyprctl.assert_not_called()
+
+    def test_default_lua_monitor_rule_uses_highest_refresh_at_startup(self):
+        config = ROOT / "config" / "hyprland" / "hyprland.lua"
+        content = config.read_text(encoding="utf-8")
+        self.assertIn('mode     = "highrr"', content)
 
     def test_saved_studio_profiles_are_preserved(self):
         state = {

@@ -174,7 +174,7 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertIn('SOURCE_RELATIVE = Path("config/hyprland/hyprland.lua")', transaction)
         lua = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
         self.assertIn('output   = ""', lua)
-        self.assertIn('mode     = "preferred"', lua)
+        self.assertIn('mode     = "highrr"', lua)
         self.assertIn("monitor_auto.py", lua)
         settings_deploy = (ROOT / "scripts" / "install" / "deploy-settings.py").read_text(encoding="utf-8")
         self.assertIn('"scripts/settings/monitor_auto.py"', settings_deploy)
