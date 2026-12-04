@@ -318,7 +318,6 @@ for binding in 'hl.bind(mainMod .. " + Return"' 'hl.bind(mainMod .. " + E"' 'hl.
         exit 7
     fi
 done
-run_phase "Verify deployed Hyprland keybindings" true
 run_phase "Verify deployed application and Settings Python sources compile" python -m py_compile \
     "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py" \
     "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/app.py" \
