@@ -37,6 +37,8 @@ FILESYSTEMS = {
 UUID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{1,63}$")
 DEVICE_TYPES = {"part", "disk", "crypt", "lvm", "raid0", "raid1", "raid5", "raid6", "raid10"}
 SYSTEM_MOUNTS = {"/", "/boot", "/efi", "/boot/efi", "/usr", "/var", "/home", "/swap"}
+PROTECTED_DEVICE_MODEL_TOKENS = ("SA400",)
+PROTECTED_MOUNT_NAME = "storage"
 
 
 class MountPlanError(RuntimeError):
@@ -50,6 +52,7 @@ class Volume:
     label: str
     mounted_at: tuple[str, ...]
     readonly: bool
+    model: str = ""
 
 
 @dataclass(frozen=True)
@@ -69,12 +72,15 @@ def _as_mountpoints(value: object) -> tuple[str, ...]:
     return ()
 
 
-def _walk(nodes: list[dict]):
+def _walk(nodes: list[dict], parent_model: str = ""):
+    """Yield each block node with its disk model inherited by partitions."""
     for node in nodes:
-        yield node
+        raw_model = node.get("model")
+        model = raw_model.strip() if isinstance(raw_model, str) and raw_model.strip() else parent_model
+        yield node, model
         children = node.get("children")
         if isinstance(children, list):
-            yield from _walk(children)
+            yield from _walk(children, model)
 
 
 def discover_volumes(document: dict) -> list[Volume]:
@@ -83,7 +89,7 @@ def discover_volumes(document: dict) -> list[Volume]:
         raise MountPlanError("lsblk returned no block-device inventory.")
     volumes: list[Volume] = []
     seen: set[str] = set()
-    for node in _walk(blockdevices):
+    for node, model in _walk(blockdevices):
         if not isinstance(node, dict) or node.get("type") not in DEVICE_TYPES:
             continue
         raw_fs = node.get("fstype")
@@ -107,6 +113,7 @@ def discover_volumes(document: dict) -> list[Volume]:
                 label=label,
                 mounted_at=_as_mountpoints(node.get("mountpoints")),
                 readonly=readonly,
+                model=model,
             )
         )
     return volumes
@@ -125,6 +132,15 @@ def _under_mnt(target: str, mount_root: Path = Path("/mnt")) -> bool:
 
 def _is_system_mount(target: str) -> bool:
     return target in SYSTEM_MOUNTS or target.startswith(("/boot/", "/efi/", "/usr/", "/var/", "/home/"))
+
+
+def _is_protected_mount(target: str, mount_root: Path) -> bool:
+    return Path(target) == mount_root / PROTECTED_MOUNT_NAME
+
+
+def _is_protected_device(model: str) -> bool:
+    normalized = re.sub(r"[^A-Z0-9]", "", model.upper())
+    return any(token in normalized for token in PROTECTED_DEVICE_MODEL_TOKENS)
 
 
 def _is_removable_session_mount(target: str) -> bool:
@@ -174,7 +190,8 @@ def _options(volume: Volume, uid: int, gid: int) -> tuple[str, int]:
             common.extend(("shortname=winnt", "utf8"))
         return ",".join(common), 0
     common.append("noatime")
-    return ",".join(common), 2 if volume.fstype in {"ext2", "ext3", "ext4"} else 0
+    # Never schedule automatic filesystem checks/repairs for user data volumes.
+    return ",".join(common), 0
 
 
 def _target_for(volume: Volume, used: set[str], mount_root: Path) -> str:
@@ -184,7 +201,7 @@ def _target_for(volume: Volume, used: set[str], mount_root: Path) -> str:
         candidates.append(f"{stem}-{volume.uuid[:8]}-{index}")
     for name in candidates:
         target = str(mount_root / name)
-        if target in used:
+        if target in used or name == PROTECTED_MOUNT_NAME:
             continue
         path = Path(target)
         if path.is_symlink():
@@ -216,8 +233,13 @@ def build_plan(
     used = set(by_target)
     plans: list[MountPlan] = []
     for volume in volumes:
+        # The owner's Kingston SA400 SSD is deliberately outside automatic storage management.
+        if _is_protected_device(volume.model):
+            continue
         uuid_key = volume.uuid.casefold()
         mounted = volume.mounted_at
+        if any(_is_protected_mount(item, mount_root) for item in mounted):
+            continue
         data_mounts = [item for item in mounted if _under_mnt(item, mount_root)]
         if any(_is_system_mount(item) for item in mounted):
             continue
@@ -234,7 +256,7 @@ def build_plan(
                 expected_fstypes.add("ntfs")
             if existing_fs not in expected_fstypes:
                 raise MountPlanError(f"Existing fstab filesystem type conflicts for UUID {volume.uuid}.")
-            if not _under_mnt(target, mount_root):
+            if not _under_mnt(target, mount_root) or _is_protected_mount(target, mount_root):
                 continue
             if data_mounts and target not in data_mounts:
                 raise MountPlanError(f"Mounted path conflicts with the existing fstab target for UUID {volume.uuid}.")
@@ -245,13 +267,13 @@ def build_plan(
 
         if data_mounts:
             target = data_mounts[0]
-            if not _under_mnt(target, mount_root):
+            if not _under_mnt(target, mount_root) or _is_protected_mount(target, mount_root):
                 continue
         else:
             target = _target_for(volume, used, mount_root)
         if target in by_target and by_target[target] != f"UUID={volume.uuid}":
             target = _target_for(
-                Volume(volume.uuid, volume.fstype, f"{volume.label}-{volume.uuid[:8]}", (), volume.readonly),
+                Volume(volume.uuid, volume.fstype, f"{volume.label}-{volume.uuid[:8]}", (), volume.readonly, volume.model),
                 used,
                 mount_root,
             )
@@ -293,8 +315,8 @@ def _load_lsblk(apply: bool) -> dict:
 
     base = [executable, "--json", "--paths", "--output"]
     attempts = [
-        (base + ["NAME,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINTS,RO"], "MOUNTPOINTS"),
-        (base + ["NAME,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINT,RO"], "MOUNTPOINT"),
+        (base + ["NAME,TYPE,FSTYPE,LABEL,UUID,MODEL,MOUNTPOINTS,RO"], "MOUNTPOINTS"),
+        (base + ["NAME,TYPE,FSTYPE,LABEL,UUID,MODEL,MOUNTPOINT,RO"], "MOUNTPOINT"),
     ]
     last_error = ""
     for index, (command, mount_column) in enumerate(attempts):
