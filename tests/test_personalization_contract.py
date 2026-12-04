@@ -80,7 +80,7 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
         self.assertIn(f'Ouroboros {version}', runbook)
         self.assertIn('Kingston SA400', runbook)
         self.assertIn('there is no model-specific allowlist', runbook)
-        self.assertIn('mounts it at `/mnt/SSD SATA`', runbook)
+        self.assertIn('is mounted at `/mnt/SSD SATA`', runbook)
         self.assertIn('Ouroboros 1.1.9', runbook)
         self.assertNotIn('allowlisted for UUID-based mounting only', runbook)
         self.assertIn('proceeds automatically without an additional confirmation prompt', runbook)
