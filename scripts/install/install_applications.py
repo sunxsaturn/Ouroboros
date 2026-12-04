@@ -341,6 +341,7 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="show the plan without changing the system (default)")
     mode.add_argument("--apply", action="store_true", help="install the complete workstation application set")
+    mode.add_argument("--verify", action="store_true", help="fail unless every fixed workstation application is installed from its approved source")
     parser.add_argument("--flatpak-will-be-installed", action="store_true", help="allow clean-install preflight before base setup installs Flatpak")
     parser.add_argument("--yes", action="store_true", help="skip helper confirmation after unified installer confirmation")
     args = parser.parse_args()
@@ -377,6 +378,18 @@ def main() -> int:
         for blocker in blockers:
             print(f"  - {blocker}")
         return 4
+    if args.verify:
+        missing = [
+            package["name"] for package in selected
+            if package in (native_pending if package["source"] == "official" else flatpak_pending)
+        ]
+        if missing:
+            print("INSTALLATION INCOMPLETE — applications missing from their approved sources:")
+            for name in missing:
+                print(f"  - {name}")
+            return 5
+        print(f"Verified all {len(selected)} workstation applications and their approved package origins.")
+        return 0
     flatpak_selected = [package for package in selected if package["source"] == "flatpak"]
     if not native_pending and not flatpak_pending:
         print("All selected applications are already installed.")
