@@ -38,7 +38,6 @@ FILESYSTEMS = {
 UUID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{1,63}$")
 DEVICE_TYPES = {"part", "disk", "crypt", "lvm", "raid0", "raid1", "raid5", "raid6", "raid10"}
 SYSTEM_MOUNTS = {"/", "/boot", "/efi", "/boot/efi", "/usr", "/var", "/home", "/swap"}
-PROTECTED_MOUNT_NAME = "storage"
 
 
 class MountPlanError(RuntimeError):
@@ -136,10 +135,6 @@ def _is_system_mount(target: str) -> bool:
     return target in SYSTEM_MOUNTS or target.startswith(("/boot/", "/efi/", "/usr/", "/var/", "/home/"))
 
 
-def _is_protected_mount(target: str, mount_root: Path) -> bool:
-    return Path(target) == mount_root / PROTECTED_MOUNT_NAME
-
-
 def _is_removable_session_mount(target: str) -> bool:
     return target.startswith(("/run/media/", "/media/"))
 
@@ -198,7 +193,7 @@ def _target_for(volume: Volume, used: set[str], mount_root: Path) -> str:
         candidates.append(f"{stem}-{volume.uuid[:8]}-{index}")
     for name in candidates:
         target = str(mount_root / name)
-        if target in used or name == PROTECTED_MOUNT_NAME:
+        if target in used:
             continue
         path = Path(target)
         if path.is_symlink():
@@ -232,8 +227,6 @@ def build_plan(
     for volume in volumes:
         uuid_key = volume.uuid.casefold()
         mounted = volume.mounted_at
-        if any(_is_protected_mount(item, mount_root) for item in mounted):
-            continue
         data_mounts = [item for item in mounted if _under_mnt(item, mount_root)]
         if any(_is_system_mount(item) for item in mounted):
             continue
@@ -250,7 +243,7 @@ def build_plan(
                 expected_fstypes.add("ntfs")
             if existing_fs not in expected_fstypes:
                 raise MountPlanError(f"Existing fstab filesystem type conflicts for UUID {volume.uuid}.")
-            if not _under_mnt(target, mount_root) or _is_protected_mount(target, mount_root):
+            if not _under_mnt(target, mount_root):
                 continue
             if data_mounts and target not in data_mounts:
                 raise MountPlanError(f"Mounted path conflicts with the existing fstab target for UUID {volume.uuid}.")
@@ -261,7 +254,7 @@ def build_plan(
 
         if data_mounts:
             target = data_mounts[0]
-            if not _under_mnt(target, mount_root) or _is_protected_mount(target, mount_root):
+            if not _under_mnt(target, mount_root):
                 continue
         else:
             target = _target_for(volume, used, mount_root)
