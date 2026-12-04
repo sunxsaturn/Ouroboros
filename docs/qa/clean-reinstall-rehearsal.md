@@ -23,13 +23,13 @@ Before installing, identify the NVMe and SATA drives by their **model and capaci
 1. Back up any personal data on the OS disk that must survive. Verify that the backup can actually be read. A clean OS installation can erase the selected OS partitions and the home directory on them.
 2. Keep the Kingston SATA data disk intact. Do not repartition, format, repair or initialize it. Disconnecting it during OS installation is an extra safety measure when practical; otherwise, positively identify it by model and capacity and leave every partition unchanged.
 3. Preserve the contents of every data disk. Do not format or repair data volumes as part of the OS reinstall. The Ouroboros installer discovers eligible supported filesystems and mounts them below `/mnt`.
-4. If the SATA volume must be mounted automatically after installation, record its filesystem UUID and type before reinstalling. When `/mnt/SSD SATA` is currently mounted, this read-only command reports only that mount's backing device identity:
+4. Record the data disk's model, capacity, filesystem, label and UUID before reinstalling. This read-only inventory identifies the SATA disk without relying on device names:
 
    ```bash
-   source="$(findmnt --noheadings --raw --mountpoint "/mnt/SSD SATA" --output SOURCE)" && test -n "$source" && sudo blkid -s UUID -s TYPE "$source"
+   lsblk -o NAME,MODEL,SIZE,FSTYPE,LABEL,UUID,MOUNTPOINTS
    ```
 
-   Review filesystem UUIDs and labels with `lsblk -f`. No manual allowlist is required: the installer discovers eligible filesystems attached during installation and creates persistent UUID-based fstab entries.
+   Preserve its existing filesystem and label. No manual allowlist is required: after Arch itself is installed, reconnect the intact SATA disk **before running the Ouroboros installer**. The installer discovers attached eligible filesystems and creates persistent UUID-based fstab entries. A filesystem labelled `SSD SATA` is mounted at the normalized `/mnt/SSD-SATA` path, which is one of the wallpaper library locations the first-login initializer checks. If the dry-run does not list the SATA filesystem at the expected mountpoint, stop and resolve that before applying the installer.
 5. Ensure the official Arch installation media, network access, required login credentials and a recovery path are available before retiring the current installation.
 6. Ensure all intended project work is committed to GitHub. GitHub is the project source of truth; uncommitted files and personal application data are not protected by that statement.
 
