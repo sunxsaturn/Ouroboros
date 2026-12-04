@@ -63,7 +63,8 @@ class RepositoryAuditTests(unittest.TestCase):
         self.assertIn("wayland", graphical)
         self.assertIn("--labels arch-headless", headless)
         self.assertIn("arch-headless", resume)
-        self.assertIn('arch-headless,"* ]]', resume)
+        self.assertIn('EXPECTED_LABEL="arch-headless"', resume)
+        self.assertIn('EXPECTED_LABEL="arch-desktop"', resume)
         self.assertNotIn("--labels arch-desktop", headless)
 
 
