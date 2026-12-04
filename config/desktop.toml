@@ -22,17 +22,10 @@ inactivity_lock = false
 
 [storage]
 protected_paths = ["/mnt/storage"]
-protected_device_models = ["SA400"]
-automatic_mounting = "all-eligible-unprotected-filesystems-and-one-explicit-owner-mount"
+automatic_mounting = "all-eligible-supported-data-filesystems"
 discovery = "lsblk-filesystem-uuid"
 mount_root = "/mnt"
 boot_persistence = "etc-fstab-nofail"
-
-[[storage.owner_managed_mounts]]
-model = "KINGSTON SA400S37960G"
-label = "SSD SATA"
-filesystem = "ext4"
-mountpoint = "/mnt/SSD SATA"
 
 [updates]
 project_updates = "validated-and-rollback-capable"
