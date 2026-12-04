@@ -298,11 +298,13 @@ def build_plan(
             continue
 
         if owner_mount is not None:
-            target = _target_for(volume, used, mount_root)
+            target = str(mount_root / owner_mount)
             if data_mounts and data_mounts[0] != target:
                 raise MountPlanError(
                     f"Owner-approved Kingston SA400 filesystem is mounted at unexpected path {data_mounts[0]}."
                 )
+            if not data_mounts:
+                target = _target_for(volume, used, mount_root)
         elif data_mounts:
             target = data_mounts[0]
             if not _under_mnt(target, mount_root) or _is_protected_mount(target, mount_root):
