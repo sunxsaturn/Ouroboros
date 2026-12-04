@@ -57,9 +57,9 @@ SPECS = (
     BindingSpec("screenshot-region", "SUPER + SHIFT + Print", "Select screenshot region", "Screenshots", 'hl.dsp.exec_cmd("hyprshot -m region")'),
     BindingSpec("close-window", "SUPER + Q", "Close active window", "Window management", "hl.dsp.window.close()"),
     BindingSpec("power-menu", "SUPER + SHIFT + X", "Open graphical session and power menu", "Session", 'hl.dsp.exec_cmd("python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/power_menu/app.py")'),
-    BindingSpec("volume-up", "XF86AudioRaiseVolume", "Volume up (Fn + F11)", "Audio", 'hl.dsp.exec_cmd("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+")', repeating=True, locked=True),
-    BindingSpec("volume-down", "XF86AudioLowerVolume", "Volume down (Fn + F10)", "Audio", 'hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")', repeating=True, locked=True),
-    BindingSpec("mute", "XF86AudioMute", "Mute / unmute (Fn + F9)", "Audio", 'hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")', locked=True),
+    BindingSpec("volume-up", "XF86AudioRaiseVolume", "Volume up (H510 final output; default sink otherwise)", "Audio", 'hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " up")', repeating=True, locked=True),
+    BindingSpec("volume-down", "XF86AudioLowerVolume", "Volume down (H510 final output; default sink otherwise)", "Audio", 'hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " down")', repeating=True, locked=True),
+    BindingSpec("mute", "XF86AudioMute", "Mute / unmute (H510 final output; default sink otherwise)", "Audio", 'hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mute")', locked=True),
     BindingSpec("play-pause", "XF86AudioPlay", "Pause / resume (Fn + F7)", "Media", 'hl.dsp.exec_cmd("playerctl play-pause")', locked=True),
     BindingSpec("previous-track", "XF86AudioPrev", "Previous track (Fn + F6)", "Media", 'hl.dsp.exec_cmd("playerctl previous")', locked=True),
     BindingSpec("next-track", "XF86AudioNext", "Next track (Fn + F8)", "Media", 'hl.dsp.exec_cmd("playerctl next")', locked=True),
@@ -211,6 +211,9 @@ def _defaults(source: str) -> dict[str, str]:
         if re.search(rf'^local {variable} = "[A-Za-z0-9_.+-]+"$', source, re.MULTILINE) is None:
             raise KeybindingError(f"The {variable} command declaration is not recognized.")
 
+    if 'local volumeController = (os.getenv("HOME") or "") .. "/.local/lib/arch-hyprland-desktop/settings/current/scripts/audio/volume.py"' not in source:
+        raise KeybindingError("The tracked Hyprland profile is missing the installed audio volume controller path.")
+
     required = (
         r'^hl\.bind\(mainMod \.\. " \+ Return", hl\.dsp\.exec_cmd\(terminal\)\)$',
         r'^hl\.bind\(mainMod \.\. " \+ E", hl\.dsp\.exec_cmd\(fileManager\)\)$',
@@ -220,9 +223,9 @@ def _defaults(source: str) -> dict[str, str]:
         r'^hl\.bind\(mainMod \.\. " \+ Print", hl\.dsp\.exec_cmd\("hyprshot -m window -m active"\)\)$',
         r'^hl\.bind\(mainMod \.\. " \+ SHIFT \+ Print", hl\.dsp\.exec_cmd\("hyprshot -m region"\)\)$',
         r'^hl\.bind\(mainMod \.\. " \+ Q", hl\.dsp\.window\.close\(\)\)$',
-        r'^hl\.bind\("XF86AudioRaiseVolume", hl\.dsp\.exec_cmd\("wpctl set-volume -l 1\.0 @DEFAULT_AUDIO_SINK@ 5%\+"\), \{ repeating = true, locked = true \}\)$',
-        r'^hl\.bind\("XF86AudioLowerVolume", hl\.dsp\.exec_cmd\("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"\), \{ repeating = true, locked = true \}\)$',
-        r'^hl\.bind\("XF86AudioMute", hl\.dsp\.exec_cmd\("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"\), \{ locked = true \}\)$',
+        r'^hl\.bind\("XF86AudioRaiseVolume", hl\.dsp\.exec_cmd\("/usr/bin/python3 " \.\. string\.format\("%q", volumeController\) \.\. " up"\), \{ repeating = true, locked = true \}\)$',
+        r'^hl\.bind\("XF86AudioLowerVolume", hl\.dsp\.exec_cmd\("/usr/bin/python3 " \.\. string\.format\("%q", volumeController\) \.\. " down"\), \{ repeating = true, locked = true \}\)$',
+        r'^hl\.bind\("XF86AudioMute", hl\.dsp\.exec_cmd\("/usr/bin/python3 " \.\. string\.format\("%q", volumeController\) \.\. " mute"\), \{ locked = true \}\)$',
         r'^hl\.bind\("XF86AudioPlay", hl\.dsp\.exec_cmd\("playerctl play-pause"\), \{ locked = true \}\)$',
         r'^hl\.bind\("XF86AudioPrev", hl\.dsp\.exec_cmd\("playerctl previous"\), \{ locked = true \}\)$',
         r'^hl\.bind\("XF86AudioNext", hl\.dsp\.exec_cmd\("playerctl next"\), \{ locked = true \}\)$',
@@ -263,9 +266,9 @@ def _defaults(source: str) -> dict[str, str]:
         'hl.bind(mainMod .. " + SHIFT + Print", hl.dsp.exec_cmd("hyprshot -m region"))',
         'hl.bind(mainMod .. " + Q", hl.dsp.window.close())',
         'hl.bind(mainMod .. " + SHIFT + X", hl.dsp.exec_cmd("python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/power_menu/app.py"))',
-        'hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"), { repeating = true, locked = true })',
-        'hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { repeating = true, locked = true })',
-        'hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })',
+        'hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " up"), { repeating = true, locked = true })',
+        'hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " down"), { repeating = true, locked = true })',
+        'hl.bind("XF86AudioMute", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mute"), { locked = true })',
         'hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })',
         'hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })',
         'hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })',
