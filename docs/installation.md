@@ -1,4 +1,4 @@
-# Supported Installation — Ouroboros 1.1.6
+# Supported Installation — Ouroboros 1.1.7
 
 ## The complete clean-install command
 
