@@ -44,6 +44,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
   echo "  /usr/libexec/ouroboros-sddm-settings (root:root, 0755)"
   echo "  /usr/share/polkit-1/actions/org.ouroboros.sddm.policy (root:root, 0644)"
   echo "  $THEME_TARGET (root:root, 0755; QML files 0644)"
+  echo "The theme reads the boot-safe wallpaper snapshot from $SNAPSHOT_DIR."
   echo "The first install creates the Ouroboros Glass SDDM theme selection only when no Ouroboros drop-in exists."
   echo "Existing SDDM Settings preferences are preserved; the greeter service is not restarted."
   exit 0
