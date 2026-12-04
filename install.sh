@@ -103,7 +103,7 @@ for required in \
     scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh \
     scripts/install/deploy-control-center.py scripts/install/deploy-settings.py \
     scripts/install/install-sddm-helper.sh \
-    scripts/ci/compile_python_sources.py scripts/ci/validate_manifest.py \\
+    scripts/ci/compile_python_sources.py scripts/ci/validate_manifest.py \
     scripts/ci/host_m1_complete_acceptance.py \
     scripts/maintenance/config-deploy-transaction.py \
     scripts/maintenance/project-update-transaction.py \
