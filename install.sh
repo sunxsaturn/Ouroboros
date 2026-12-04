@@ -96,7 +96,7 @@ if [[ "${ID:-}" != "arch" ]]; then
 fi
 
 for required in \
-    manifests/base.txt manifests/applications.toml \
+    manifests/base.txt manifests/applications.toml config/desktop.toml \
     scripts/install/install-base.sh scripts/install/install_applications.py \
     scripts/install/disable_testing_repositories.py \
     scripts/install/discover-data-disks.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh \
@@ -316,7 +316,7 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
             exit 1
         fi
     done
-    shell_path="$(getent passwd "$USER" | cut -d: -f7)"
+    shell_path="$(getent passwd "$(id -un)" | cut -d: -f7)"
     if [[ -z "$shell_path" || "$(readlink -f -- "$shell_path")" != "$(readlink -f -- "$(command -v zsh)")" ]]; then
         echo "Installation incomplete: Zsh is not the configured login shell." >&2
         exit 1
