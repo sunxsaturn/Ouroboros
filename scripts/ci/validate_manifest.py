@@ -52,10 +52,12 @@ def validate() -> list[str]:
         raise ValueError("the fixed workstation set must include every declared application")
 
     storage = config.get("storage", {})
-    if storage.get("protected_paths") != []:
-        raise ValueError("storage must not retain a project-wide protected-path exclusion")
-    if storage.get("automatic_mounting") != "all-eligible-filesystems":
-        raise ValueError("storage must discover all eligible data filesystems automatically")
+    if storage.get("protected_paths") != ["/mnt/storage"]:
+        raise ValueError("storage must preserve the owner's protected /mnt/storage path")
+    if storage.get("protected_device_models") != ["SA400"]:
+        raise ValueError("storage must exclude the owner's Kingston SA400 SSD")
+    if storage.get("automatic_mounting") != "all-eligible-unprotected-filesystems":
+        raise ValueError("storage must discover all eligible unprotected data filesystems automatically")
     if storage.get("boot_persistence") != "etc-fstab-nofail":
         raise ValueError("automatic data mounts must use persistent nofail fstab entries")
     if not (ROOT / "scripts/install/discover-data-disks.py").is_file():
