@@ -1,6 +1,7 @@
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "settings"))
@@ -46,16 +47,16 @@ class MonitorAutoSelectionTests(unittest.TestCase):
             "scale": 1.0,
         }
         with (
-            __import__("unittest").mock.patch.object(
+            patch.object(
                 monitor_auto, "load_studio_monitor_profiles", return_value={}
             ),
-            __import__("unittest").mock.patch.object(
+            patch.object(
                 monitor_auto, "monitor_inventory", return_value=[monitor]
             ),
-            __import__("unittest").mock.patch.object(
+            patch.object(
                 monitor_auto, "_wait_for_mode", return_value=True
             ),
-            __import__("unittest").mock.patch.object(monitor_auto, "_hyprctl") as hyprctl,
+            patch.object(monitor_auto, "_hyprctl") as hyprctl,
         ):
             self.assertEqual(monitor_auto.select_modes(), 0)
         hyprctl.assert_called_once_with([
