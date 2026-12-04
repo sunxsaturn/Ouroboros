@@ -312,6 +312,10 @@ def build_plan(
         else:
             target = _target_for(volume, used, mount_root)
         if target in by_target and by_target[target] != f"UUID={volume.uuid}":
+            if owner_mount is not None:
+                raise MountPlanError(
+                    f"Owner-approved Kingston SA400 mountpoint is already assigned to another filesystem: {target}"
+                )
             target = _target_for(
                 Volume(volume.uuid, volume.fstype, f"{volume.label}-{volume.uuid[:8]}", (), volume.readonly, volume.model),
                 used,
