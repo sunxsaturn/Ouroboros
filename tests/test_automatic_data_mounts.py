@@ -244,7 +244,7 @@ class AutomaticDataMountTests(unittest.TestCase):
             self.assertEqual((after.st_uid, after.st_gid), (before.st_uid, before.st_gid))
             self.assertIn("UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", path.read_text(encoding="utf-8"))
 
-    def test_protected_storage_mountpoint_is_never_selected(self):
+    def test_storage_label_can_use_storage_mountpoint(self):
         inventory = {"blockdevices": [
             {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "storage",
              "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"}
@@ -258,9 +258,9 @@ class AutomaticDataMountTests(unittest.TestCase):
             finally:
                 os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
         self.assertEqual(len(plans), 1)
-        self.assertNotEqual(plans[0].target, str(root / "storage"))
+        self.assertEqual(plans[0].target, str(root / "storage"))
 
-    def test_filesystem_already_mounted_at_protected_storage_is_skipped(self):
+    def test_filesystem_already_mounted_at_storage_is_persisted(self):
         inventory = {"blockdevices": [
             {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Personal",
              "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": ["/mnt/storage"], "ro": "0"}
@@ -273,7 +273,9 @@ class AutomaticDataMountTests(unittest.TestCase):
                 plans = MODULE.build_plan(MODULE.discover_volumes(inventory), "", root)
             finally:
                 os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
-        self.assertEqual(plans, [])
+        self.assertEqual(len(plans), 1)
+        self.assertTrue(plans[0].already_in_fstab is False)
+        self.assertEqual(plans[0].target, str(root / 'storage'))
 
     def test_user_data_filesystems_never_receive_automatic_fsck(self):
         volume = MODULE.Volume("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "ext4", "Archive", (), False)
