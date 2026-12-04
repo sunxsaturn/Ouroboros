@@ -235,5 +235,30 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertNotIn("/mnt/storage", script)
 
 
+    def test_installer_postflight_verifies_packages_apps_configs_themes_and_keybindings(self):
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn('python "$ROOT/scripts/ci/host_m1_complete_acceptance.py"', installer)
+        for required in (
+            '"$CONFIG_HOME/hypr/hyprland.lua"',
+            '"$CONFIG_HOME/waybar/style-dark.css"',
+            '"$CONFIG_HOME/waybar/style-light.css"',
+            '"$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/keybindings.py"',
+            '"$HOME/.local/share/applications/org.archhyprland.ControlCenter.desktop"',
+            '"/usr/share/sddm/themes/ouroboros-glass/Main.qml"',
+            '"/usr/libexec/ouroboros-sddm-settings"',
+        ):
+            self.assertIn(required, installer)
+        for shortcut in (
+            'hl.bind(mainMod .. " + Return"',
+            'hl.bind(mainMod .. " + E"',
+            'hl.bind(mainMod .. " + D"',
+            'hl.bind(mainMod .. " + R"',
+            'hl.bind("Print"',
+            'hl.bind(mainMod .. " + Print"',
+            'hl.bind(mainMod .. " + SHIFT + Print"',
+        ):
+            self.assertIn(shortcut, installer)
+
+
 if __name__ == "__main__":
     unittest.main()
