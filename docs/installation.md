@@ -1,4 +1,4 @@
-# Supported Installation — Ouroboros 1.1.9
+# Supported Installation — Ouroboros 1.2.0
 
 ## The complete clean-install command
 
@@ -77,6 +77,8 @@ The backup tool covers only the project-managed Hyprland Lua configuration and v
 **The preflight stops.** No system-change stage has started. Keep the checkout and the error output; correct the reported missing package/source and rerun the preflight.
 
 **A transaction stops after package or service changes.** Keep the checkout and the private transaction journal. Earlier package, Flatpak, service or mount changes may remain. Do not assume automatic rollback or repeatedly rerun the installer without checking the recorded failed phase.
+
+**A previous 1.1.8 installation stopped after package setup but before Settings and Waybar deployment.** The current unified installer can be rerun on that Arch installation to complete the missing desktop deployment; another Arch OS reinstall is not required. Run the read-only preflight first, then start the normal installer from the desktop user's terminal.
 
 **The SDDM helper reports that setfacl is missing.** Confirm the base manifest installed the official Arch `acl` package, then rerun the normal installer flow.
 
