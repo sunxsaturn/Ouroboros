@@ -135,7 +135,13 @@ def _is_system_mount(target: str) -> bool:
 
 
 def _is_protected_mount(target: str, mount_root: Path) -> bool:
-    return any(Path(target) == mount_root / name for name in PROTECTED_MOUNT_NAMES)
+    path = Path(target)
+    protected = {mount_root / name for name in PROTECTED_MOUNT_NAMES}
+    # Tests use a temporary mount root, but their fixture inventories retain
+    # the real absolute production paths. Protect both representations.
+    if mount_root != Path("/mnt"):
+        protected.update(Path("/mnt") / name for name in PROTECTED_MOUNT_NAMES)
+    return path in protected
 
 
 def _is_protected_device(model: str) -> bool:
