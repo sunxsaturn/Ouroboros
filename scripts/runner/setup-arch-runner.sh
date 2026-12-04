@@ -64,8 +64,6 @@ stage "Check the live, unprivileged Arch desktop session"
 [[ -n "${WAYLAND_DISPLAY:-}" && -n "${XDG_RUNTIME_DIR:-}" && -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] || fail "Start an Ouroboros Hyprland session first."
 run_limited 15 "Checking graphical-session.target" systemctl --user is-active --quiet graphical-session.target || fail "The graphical-session.target is not active; log into Hyprland and retry."
 [[ -r /dev/tty ]] || fail "Run this setup from an interactive terminal."
-exec </dev/tty
-
 for protected in "$HOME/.local" "$HOME/.local/share" "$RUNNER_PARENT" "$HOME/.config" "$HOME/.config/systemd" "$SERVICE_DIR"; do
     [[ ! -L "$protected" ]] || fail "Refusing a symlinked runner path: $protected"
 done
@@ -77,7 +75,7 @@ done
 
 if ! command -v gh >/dev/null 2>&1; then
     command -v sudo >/dev/null 2>&1 || fail "Install github-cli from the official Arch repositories first."
-    run_limited 900 "Installing the official Arch github-cli package (sudo may ask for your password)" sudo pacman -S --needed github-cli
+    run_limited 900 "Installing the official Arch github-cli package (sudo may ask for your password)" sudo pacman -S --needed github-cli </dev/tty
 fi
 command -v gh >/dev/null 2>&1 || fail "GitHub CLI installation did not provide gh."
 
@@ -168,7 +166,7 @@ if ! run_limited 15 "Checking temporary GitHub CLI authentication" env GH_CONFIG
     echo "GitHub browser authentication is required."
     echo "The next step should display a one-time code and a GitHub verification URL."
     echo "Open the URL, enter the code, and approve access as sunxsaturn."
-    run_limited 240 "Waiting up to four minutes for browser authentication" env GH_CONFIG_DIR="$GH_CONFIG_DIR" gh auth login --hostname github.com --git-protocol https --web --scopes repo
+    run_limited 240 "Waiting up to four minutes for browser authentication" env GH_CONFIG_DIR="$GH_CONFIG_DIR" gh auth login --hostname github.com --git-protocol https --web --scopes repo </dev/tty
 fi
 gh_cli auth status --hostname github.com >/dev/null || fail "Temporary GitHub CLI authentication did not complete."
 LOGIN="$(gh_cli api user --jq .login)"
