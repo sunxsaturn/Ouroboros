@@ -21,7 +21,8 @@ automatic_screen_off = false
 inactivity_lock = false
 
 [storage]
-protected_paths = []
+protected_paths = ["/mnt/storage"]
+protected_device_models = ["SA400"]
 automatic_mounting = "all-eligible-filesystems"
 discovery = "lsblk-filesystem-uuid"
 mount_root = "/mnt"
