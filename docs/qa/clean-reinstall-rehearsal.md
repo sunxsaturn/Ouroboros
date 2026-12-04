@@ -69,7 +69,7 @@ curl --fail --location --show-error --connect-timeout 10 --max-time 60 https://r
 
 The installer repeats all preflight checks, displays the complete change plan and proceeds automatically without an additional confirmation prompt. Starting the apply command is the operator's explicit approval. Do not interrupt a running package transaction. Keep the machine connected to reliable power and the internet.
 
-Ouroboros 1.1.6 upgrades Arch and installs the fixed desktop baseline and all 16 declared application records (12 official native packages and 4 Flathub fallbacks), configures the declared services, and deploys the project-managed Hyprland configuration. It does not partition, format, repair or resize disks. It automatically mounts only eligible, unprotected supported data filesystems. It never uses `/mnt/storage` as an automatic mountpoint and skips Kingston SA400 devices entirely; the latter must be mounted separately through an owner-maintained fstab entry if its wallpaper library is needed after a fresh OS installation.
+Ouroboros 1.1.7 upgrades Arch and installs the fixed desktop baseline and all 16 declared application records (12 official native packages and 4 Flathub fallbacks), configures the declared services, and deploys the project-managed Hyprland configuration. It does not partition, format, repair or resize disks. It automatically mounts eligible supported data filesystems and the one exact owner-approved Kingston SA400 ext4 wallpaper volume at `/mnt/SSD SATA`. It never uses `/mnt/storage` as an automatic mountpoint.
 
 Do not run the apply command on the old installation to simulate a fresh install. Run it only after Stage A has completed successfully.
 
