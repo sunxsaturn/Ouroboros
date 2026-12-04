@@ -100,7 +100,10 @@ def verify_live_session() -> dict[str, object]:
     require(audio.returncode == 0, "PipeWire/WirePlumber status could not be read.")
 
 
-    h510_sink = audio_volume.find_verified_h510_sink()
+    try:
+        h510_sink = audio_volume.find_verified_h510_sink()
+    except audio_volume.VolumeControlError as exc:
+        raise AcceptanceError(f"H510-PRO audio integration check failed: {exc}") from exc
     if h510_sink is not None:
         config_home = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
         deployed_rule = (
