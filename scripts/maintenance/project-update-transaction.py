@@ -230,7 +230,7 @@ def command_plan(project_root: Path) -> list[tuple[str, list[str]]]:
         (
             "application_installation",
             [py, str(project_root / "scripts/install/install_applications.py"),
-             "--apply", "--yes", "--flatpak-will-be-installed"],
+             "--apply", "--flatpak-will-be-installed"],
         ),
         ("wake_on_lan_configuration", ["sudo", "bash", str(project_root / "scripts/install/enable-wol.sh"), "--apply"]),
         ("allowlisted_mount_configuration", ["sudo", "bash", str(project_root / "scripts/install/mount-data-disks.sh"), "--apply"]),
