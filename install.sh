@@ -64,9 +64,9 @@ MODE_SET=0
 
 while (( $# )); do
     case "$1" in
-        --dry-run|--apply)
+        --dry-run|--apply|--repair-greeter)
             if (( MODE_SET )); then
-                echo "Refusing: choose exactly one of --dry-run or --apply." >&2
+                echo "Refusing: choose exactly one installation mode." >&2
                 exit 2
             fi
             MODE="$1"
@@ -75,6 +75,7 @@ while (( $# )); do
             ;;
         *)
             echo "Usage: bash install.sh [--dry-run]" >&2
+            echo "Or: bash install.sh --repair-greeter" >&2
             exit 2
             ;;
     esac
@@ -179,6 +180,69 @@ run_phase() {
     printf '\n==> %s\n' "$INSTALL_PHASE"
     "$@"
 }
+
+# Repair only the login greeter on an already-installed Ouroboros desktop.
+# This deliberately bypasses the package/application/storage/desktop deployment stages.
+if [[ "$MODE" == "--repair-greeter" ]]; then
+    if [[ ! -r /dev/tty ]]; then
+        echo "Refusing: greeter repair requires an interactive terminal for sudo authorization." >&2
+        exit 3
+    fi
+    if ! command -v pacman >/dev/null 2>&1 || ! command -v systemctl >/dev/null 2>&1; then
+        echo "Refusing: pacman and systemctl are required for greeter repair." >&2
+        exit 3
+    fi
+    for required in \
+        scripts/install/install-sddm-helper.sh \
+        scripts/install/enable-core-services.sh \
+        scripts/maintenance/sddm-privileged.py \
+        polkit/org.ouroboros.sddm.policy \
+        config/sddm/90-ouroboros.conf \
+        config/sddm/ouroboros-glass/metadata.desktop \
+        config/sddm/ouroboros-glass/theme.conf \
+        config/sddm/ouroboros-glass/Main.qml \
+        config/sddm/ouroboros-glass/arrow-down.svg \
+        config/sddm/ouroboros-glass/.ouroboros-managed; do
+        if [[ ! -f "$ROOT/$required" || -L "$ROOT/$required" ]]; then
+            echo "Refusing: required greeter repair asset is missing or unsafe: $required" >&2
+            exit 4
+        fi
+    done
+
+    run_phase "Preflight the isolated SDDM greeter repair" bash "$ROOT/scripts/install/install-sddm-helper.sh" --dry-run
+    echo "Greeter-only repair: wallpapers, Waybar, opacity, Hyprland, applications, storage and user settings will not be redeployed."
+    echo "Sudo may request your account password to authorize the greeter repair."
+    if ! exec </dev/tty; then
+        echo "Refusing: could not attach greeter repair input to the controlling terminal." >&2
+        exit 3
+    fi
+    run_phase "Authorize the greeter-only repair" sudo -v
+    run_phase "Install or verify only SDDM, ACL and Polkit packages from configured Arch repositories" sudo -n pacman -S --needed --noconfirm sddm acl polkit
+    run_phase "Install Ouroboros Glass theme and restricted SDDM settings helper" sudo -n bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
+    run_phase "Enable SDDM for boot" sudo -n systemctl enable sddm.service
+    run_phase "Select graphical.target as the default boot target" sudo -n systemctl set-default graphical.target
+    run_phase "Verify SDDM is enabled" sudo -n systemctl is-enabled --quiet sddm.service
+    run_phase "Verify graphical.target is the default boot target" bash -c '[[ "$(systemctl get-default)" == "graphical.target" ]]'
+    for required in \
+        /usr/share/sddm/themes/ouroboros-glass/metadata.desktop \
+        /usr/share/sddm/themes/ouroboros-glass/theme.conf \
+        /usr/share/sddm/themes/ouroboros-glass/Main.qml \
+        /usr/libexec/ouroboros-sddm-settings \
+        /usr/share/polkit-1/actions/org.ouroboros.sddm.policy \
+        /etc/sddm.conf.d/90-ouroboros.conf; do
+        if [[ ! -s "$required" || -L "$required" ]]; then
+            echo "Greeter repair incomplete: required SDDM asset is missing or unsafe: $required" >&2
+            exit 5
+        fi
+    done
+    echo
+    echo "Ouroboros Glass greeter repair completed."
+    echo "SDDM is enabled and graphical.target is the default boot target."
+    echo "No wallpaper, Waybar, opacity, Hyprland, application or storage files were redeployed."
+    echo "No active display manager was restarted and no reboot was initiated."
+    echo "The greeter will be presented at the next graphical boot."
+    exit 0
+fi
 
 APP_ARGS=(--flatpak-will-be-installed)
 
