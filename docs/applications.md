@@ -54,7 +54,7 @@ Flatpak itself is installed from official `extra/flatpak` when needed. The insta
 - Native applications install first using repository-qualified targets such as `extra/firefox` and `multilib/steam`.
 - Flatpak comes from official Arch Extra. Flathub is added only as required and only at its canonical URL.
 - All declared fallback references are prepared and verified before the native application transaction.
-- Application installation requires the unified installer's explicit confirmation.
+- The unified installer installs the complete fixed application set automatically after all preflight checks pass; the normal user's sudo authentication is still required when needed.
 - No AUR, helper, PKGBUILD or third-party native repository is ever used.
 
 ## Commands
