@@ -1,4 +1,4 @@
-# Supported Installation — Ouroboros 1.2.0
+# Supported Installation — Ouroboros 1.2.1
 
 ## The complete clean-install command
 
@@ -15,7 +15,7 @@ Run this as your normal desktop user, never as root. The streamed entry point do
 - Arch Linux is installed, network access works, and the user has a writable home directory.
 - The user has working `sudo` access.
 - Git and Python are installed by the bootstrap command above.
-- The command runs from a real interactive terminal so sudo can request the user's password when needed; package-manager prompts are automatically approved.
+- The command runs from a real interactive terminal so sudo can request the user's password when needed. There are no yes/no installation confirmations; Pacman and Flatpak package-manager prompts are automatically approved.
 
 The project does not install Arch from an ISO or choose partitions. The Arch operating system must already be installed.
 
