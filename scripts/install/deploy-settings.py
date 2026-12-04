@@ -96,8 +96,9 @@ def _configure_zsh(payload: bytes, home: Path) -> Path | None:
     """Install the managed interactive config and make Zsh the user's login shell."""
     zsh = shutil.which("zsh", path="/usr/bin:/bin")
     chsh = shutil.which("chsh", path="/usr/bin:/bin")
-    if not zsh or not chsh:
-        raise DeploymentError("Zsh and chsh must be installed before Settings deployment.")
+    sudo = shutil.which("sudo", path="/usr/bin:/bin")
+    if not zsh or not chsh or not sudo:
+        raise DeploymentError("Zsh, chsh and sudo must be installed before Settings deployment.")
     try:
         allowed = {
             str(Path(line.strip()).resolve())
@@ -129,22 +130,37 @@ def _configure_zsh(payload: bytes, home: Path) -> Path | None:
         current_shell = account.pw_shell
     if current_shell != actual_shell:
         try:
-            result = subprocess.run(
-                [chsh, "--shell", zsh, account.pw_name],
+            # sudo already authorized the package/system transaction. Refresh its
+            # credential timestamp interactively so chsh can run with root rights
+            # without spawning a second PAM password prompt inside a captured pipe.
+            authorization = subprocess.run(
+                [sudo, "-v"],
                 stdin=None,
+                check=False,
+                shell=False,
+                timeout=120,
+            )
+            if authorization.returncode != 0:
+                raise DeploymentError("Sudo authorization was not renewed; the login shell was left unchanged.")
+            result = subprocess.run(
+                [sudo, "-n", chsh, "--shell", zsh, account.pw_name],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
-                timeout=60,
+                timeout=30,
                 check=False,
                 shell=False,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
-            raise DeploymentError("Could not change the login shell. Run chsh --shell /usr/bin/zsh from your terminal.") from exc
+            raise DeploymentError(
+                "Could not change the login shell through sudo. "
+                "The settings and Zsh configuration are preserved; rerun the installer from an interactive terminal."
+            ) from exc
         if result.returncode != 0:
             detail = " ".join((result.stderr or result.stdout).split())[:240]
             raise DeploymentError(
                 "Zsh configuration was installed, but the login shell was not changed. "
-                + (detail or "Run chsh --shell /usr/bin/zsh from your terminal.")
+                + (detail or f"sudo chsh exited with status {result.returncode}.")
             )
         try:
             updated_shell = str(Path(pwd.getpwuid(os.getuid()).pw_shell).resolve())
