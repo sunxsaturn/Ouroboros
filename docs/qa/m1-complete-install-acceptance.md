@@ -1,5 +1,9 @@
 # M1/M1.1 Application Acceptance — Ouroboros 1.0.0
 
+## Current manifest update — 2026-12-04
+
+RPCS3 has been removed from Ouroboros' fixed workstation manifest, installer, and required acceptance checks. The historical RPCS3 launch result below is retained as evidence for the earlier release and is not part of current installation or acceptance.
+
 ## Purpose
 
 The M1 acceptance suite includes a strict, read-only post-install acceptance check for the one fixed workstation application set. It closes an evidence gap in the earlier source preflight: finding packages in official repositories is not the same as proving that all declared applications were installed.
@@ -8,13 +12,13 @@ Run the check only after the complete installer has finished on a freshly instal
 
     python scripts/ci/host_m1_complete_acceptance.py
 
-The check requires a normal, non-root Arch desktop user and verifies the current fixed application set:
+The check requires a normal, non-root Arch desktop user and verifies the current fixed application set (updated 2026-12-04: 15 applications, 12 official native packages and 3 Flathub fallbacks):
 
 1. Every package in the declared base manifest is installed and is not classified as foreign.
 2. Only official Pacman repositories (core, extra and multilib) are enabled.
-3. The current application manifest contains exactly 16 entries: 12 official native packages and 4 Flathub fallbacks.
+3. The current application manifest contains exactly 15 entries: 12 official native packages and 3 Flathub fallbacks.
 4. All 12 native application packages are installed, available from their declared official repositories, and not classified as foreign.
-5. All 4 fallback applications are installed system-wide from the canonical Flathub remote, with Flathub reported as each application's origin.
+5. All 3 fallback applications are installed system-wide from the canonical Flathub remote, with Flathub reported as each application's origin.
 6. The base, application and unified-installer dry-runs still succeed without applying changes.
 
 The check does not install or remove packages, upgrade Arch, add a Flatpak remote, change services, modify configuration, write files, launch applications, or inspect storage. It does not traverse or access /mnt/storage.
@@ -38,7 +42,7 @@ Complete these checks in the graphical session after the read-only package accep
 | Guitarix | **PASS — operator confirmed it opens and works using `guitarix-pwjack` on 2026-11-30** |
 | Calf plugins | **PASS — operator confirmed Calf plugins appear in REAPER's FX browser on 2026-11-30** |
 | Steam | **PASS — Steam opens and detects the SSD library (2026-11-30); AMD Vulkan passed on 2026-12-02 with the RX 6750 XT using RADV/Mesa 26.3.1 (Vulkan 1.4.363), and the owner confirmed an already-installed game launches and works (2026-12-02)** |
-| RPCS3 | **PASS — operator confirmed the application opens correctly from the desktop launcher on 2026-11-30** |
+| RPCS3 | **Historical PASS — confirmed 2026-11-30 under the previous manifest; no longer installed or managed by Ouroboros as of 2026-12-04** |
 | Prism Launcher | **PASS — operator confirmed the main window opens normally on 2026-11-30** |
 | Heroic Games Launcher | **PASS — operator confirmed it opens and works normally on 2026-11-30** |
 | Discord | **PASS — operator confirmed it opens normally on 2026-11-30**; voice testing is separate |
