@@ -97,6 +97,29 @@ class SelfHostedRunnerSecurityTests(unittest.TestCase):
         self.assertIn("trap - ERR", script)
         self.assertIn("Runner setup stopped during: %s", script)
 
+    def test_runner_setup_host_name_does_not_require_hostname_command(self):
+        script = RUNNER_SETUP.read_text(encoding="utf-8")
+        self.assertNotIn('$(hostname', script)
+        self.assertNotIn('hostname |', script)
+        start = script.index("runner_host_name() {")
+        end = script.index("\n}\n", start) + 2
+        helper = script[start:end]
+        result = subprocess.run(
+            ["bash", "-c", helper + "\\nrunner_host_name 'sun / desk*'"],
+            env={"PATH": "/nonexistent"},
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "sun----desk-")
+        self.assertLessEqual(len(result.stdout), 32)
+        self.assertRegex(result.stdout, r"^[A-Za-z0-9_.-]+$")
+
+    def test_runner_error_trap_suppresses_duplicate_subshell_reports(self):
+        script = RUNNER_SETUP.read_text(encoding="utf-8")
+        self.assertIn("if (( BASH_SUBSHELL > 0 )); then", script)
+
     def test_runner_setup_has_visible_stages_and_bounded_waits(self):
         script = RUNNER_SETUP.read_text(encoding="utf-8")
         self.assertIn("trap on_error ERR", script)
