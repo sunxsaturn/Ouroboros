@@ -118,7 +118,10 @@ class ProjectManifestTests(unittest.TestCase):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn('bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run', installer)
         self.assertNotIn("storage-mounts.local.tsv", installer)
-        self.assertNotIn("protected_paths", config_storage := tomllib.loads((ROOT / "config" / "desktop.toml").read_text(encoding="utf-8"))["storage"])
+        storage = tomllib.loads((ROOT / "config" / "desktop.toml").read_text(encoding="utf-8"))["storage"]
+        self.assertNotIn("protected_paths", storage)
+        self.assertNotIn("protected_device_models", storage)
+        self.assertNotIn("owner_managed_mounts", storage)
 
     def test_hyprland_enables_numlock_by_default(self):
         config = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
