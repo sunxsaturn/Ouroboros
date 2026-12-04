@@ -404,5 +404,35 @@ class SettingsDeploymentTests(unittest.TestCase):
                 b"# <<< Ouroboros managed Zsh configuration <<<\n",
             )
 
+    def test_full_deployment_honors_custom_xdg_data_home_for_all_launchers(self):
+        import importlib.util
+        from unittest.mock import patch
+
+        spec = importlib.util.spec_from_file_location("deploy_settings_xdg_data", DEPLOY)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            data_home = home / "custom-data"
+            home.mkdir()
+            environment = {
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "XDG_DATA_HOME": str(data_home),
+                "XDG_DATA_DIRS": "/usr/local/share:/usr/share",
+            }
+            with patch.dict(os.environ, environment), \
+                 patch.object(module.os, "geteuid", return_value=1000), \
+                 patch.object(module, "reload_waybar"), \
+                 patch.object(module, "activate_accent_backend", return_value=True), \
+                 patch.object(module, "reload_desktop_portal", return_value=False), \
+                 patch.object(module, "_configure_zsh", return_value=None), \
+                 patch.object(module.shutil, "which", return_value=None):
+                module.deploy(ROOT, home)
+
+            for app in ("Settings", "PowerMenu", "Wallpaper"):
+                entry = data_home / "applications" / f"org.archhyprland.{app}.desktop"
+                self.assertTrue(entry.is_file(), str(entry))
+            self.assertFalse((home / ".local/share/applications").exists())
+
 if __name__ == "__main__":
     unittest.main()
