@@ -21,6 +21,18 @@ class ProjectManifestTests(unittest.TestCase):
         packages = validate_manifest.read_packages(ROOT / "manifests" / "base.txt")
         self.assertIn("acl", packages)
 
+    def test_sddm_helper_installer_creates_missing_libexec_without_accepting_symlinks(self):
+        script = (ROOT / "scripts" / "install" / "install-sddm-helper.sh").read_text(encoding="utf-8")
+        self.assertIn("if [[ -e /usr/libexec || -L /usr/libexec ]]; then", script)
+        self.assertIn("[[ -d /usr && ! -L /usr && -O /usr ]]", script)
+        self.assertIn("install -d -o root -g root -m 0755 /usr/libexec", script)
+        self.assertIn("[[ -d /usr/libexec && ! -L /usr/libexec && -O /usr/libexec ]]", script)
+        self.assertIn("Refusing an unsafe system installation directory: /usr/libexec", script)
+        self.assertLess(
+            script.index("install -d -o root -g root -m 0755 /usr/libexec"),
+            script.index('install -D -o root -g root -m 0755 "$HELPER_SOURCE" "$HELPER_TARGET"'),
+        )
+
     def test_streamed_install_entry_bootstraps_full_repository(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         readme = (ROOT / "README.md").read_text(encoding="utf-8")

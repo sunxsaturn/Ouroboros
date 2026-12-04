@@ -75,12 +75,27 @@ if [[ -e "$SNAPSHOT_DIR" || -L "$SNAPSHOT_DIR" ]]; then
     exit 6
   }
 fi
-for directory in /usr/libexec /usr/share/polkit-1/actions /usr/share/sddm/themes; do
+for directory in /usr/share/polkit-1/actions /usr/share/sddm/themes; do
   [[ -d "$directory" && ! -L "$directory" && -O "$directory" ]] || {
     echo "Refusing an unsafe system installation directory: $directory" >&2
     exit 6
   }
 done
+
+# /usr/libexec is optional on Arch Linux. Accept an existing directory only
+# when it is a real root-owned directory; when absent, validate /usr now and
+# create the optional directory only after every other safety check succeeds.
+if [[ -e /usr/libexec || -L /usr/libexec ]]; then
+  [[ -d /usr/libexec && ! -L /usr/libexec && -O /usr/libexec ]] || {
+    echo "Refusing an unsafe system installation directory: /usr/libexec" >&2
+    exit 6
+  }
+else
+  [[ -d /usr && ! -L /usr && -O /usr ]] || {
+    echo "Refusing an unsafe parent directory for /usr/libexec: /usr" >&2
+    exit 6
+  }
+fi
 for target in "$HELPER_TARGET" "$POLICY_TARGET"; do
   if [[ -e "$target" || -L "$target" ]]; then
     [[ ! -L "$target" && -f "$target" && -O "$target" ]] || {
@@ -112,6 +127,15 @@ if [[ -e "$THEME_TARGET" || -L "$THEME_TARGET" ]]; then
   cp -a -- "$THEME_TARGET" "$backup"
   echo "Preserved existing managed theme: $backup"
 fi
+# Create Arch's optional libexec directory only after all path, owner,
+# source and replacement checks have passed. Never follow a symlink here.
+if [[ ! -e /usr/libexec && ! -L /usr/libexec ]]; then
+  install -d -o root -g root -m 0755 /usr/libexec
+fi
+[[ -d /usr/libexec && ! -L /usr/libexec && -O /usr/libexec ]] || {
+  echo "Refusing an unsafe system installation directory: /usr/libexec" >&2
+  exit 6
+}
 install -d -o root -g root -m 0755 "$THEME_TARGET"
 for name in metadata.desktop theme.conf Main.qml arrow-down.svg .ouroboros-managed; do
   install -o root -g root -m 0644 "$THEME_SOURCE/$name" "$THEME_TARGET/$name"
