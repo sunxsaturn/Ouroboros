@@ -52,16 +52,30 @@ def validate() -> list[str]:
         raise ValueError("the fixed workstation set must include every declared application")
 
     storage = config.get("storage", {})
-    if storage.get("protected_paths") != ["/mnt/storage"]:
-        raise ValueError("storage must preserve the owner's protected /mnt/storage path")
+    if storage.get("protected_paths") != ["/mnt/storage", "/mnt/SSD SATA"]:
+        raise ValueError("storage must preserve both protected personal-data mount paths")
     if storage.get("protected_device_models") != ["SA400"]:
         raise ValueError("storage must exclude the owner's Kingston SA400 SSD")
     if storage.get("automatic_mounting") != "all-eligible-unprotected-filesystems":
         raise ValueError("storage must discover all eligible unprotected data filesystems automatically")
     if storage.get("boot_persistence") != "etc-fstab-nofail":
         raise ValueError("automatic data mounts must use persistent nofail fstab entries")
-    if not (ROOT / "scripts/install/discover-data-disks.py").is_file():
+    storage_script_path = ROOT / "scripts/install/discover-data-disks.py"
+    if not storage_script_path.is_file():
         raise ValueError("automatic data-volume discovery helper is required")
+    storage_script = storage_script_path.read_text(encoding="utf-8")
+    if 'PROTECTED_MOUNT_NAMES = ("storage", "SSD SATA")' not in storage_script:
+        raise ValueError("storage helper must exclude both protected personal-data mount paths")
+    if 'PROTECTED_DEVICE_MODEL_TOKENS = ("SA400",)' not in storage_script:
+        raise ValueError("storage helper must exclude Kingston SA400 SSD devices")
+    destructive_commands = re.compile(
+        r"(?m)^\\s*(?:sudo\\s+)?(?:mkfs(?:\\.\\w+)?|wipefs|parted|fdisk|sgdisk|sfdisk|"
+        r"fsck(?:\\.\\w+)?|e2fsck|ntfsfix)\\b"
+    )
+    for relative in ("install.sh", "scripts/install/discover-data-disks.py", "scripts/install/mount-data-disks.sh"):
+        source = (ROOT / relative).read_text(encoding="utf-8")
+        if destructive_commands.search(source):
+            raise ValueError(f"destructive disk command is forbidden in {relative}")
     display = config.get("display", {})
     if display.get("mode_policy") != "highest-resolution-then-highest-refresh-at-that-resolution":
         raise ValueError("display mode policy must select the highest resolution, then refresh at that resolution")
