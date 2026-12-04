@@ -163,7 +163,7 @@ class AutomaticDataMountTests(unittest.TestCase):
         self.assertTrue(plans[0].already_in_fstab)
         self.assertEqual(plans[0].target, str(root / "Archive"))
 
-    def test_kingston_sa400_device_is_never_added_to_mount_plan(self):
+    def test_owner_approved_kingston_sa400_is_mounted_at_stable_wallpaper_path(self):
         inventory = {"blockdevices": [
             {"name": "/dev/sda", "type": "disk", "model": "KINGSTON SA400S37960G",
              "children": [
@@ -181,7 +181,37 @@ class AutomaticDataMountTests(unittest.TestCase):
                 plans = MODULE.build_plan(volumes, "", root)
             finally:
                 os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
-        self.assertEqual(plans, [])
+        self.assertEqual(len(plans), 1)
+        self.assertEqual(plans[0].target, str(root / "SSD SATA"))
+        self.assertEqual(plans[0].volume.fstype, "ext4")
+        self.assertFalse(plans[0].already_in_fstab)
+        self.assertEqual(plans[0].fsck_pass, 0)
+        self.assertIn("nofail", plans[0].options.split(","))
+
+    def test_other_sa400_model_label_or_filesystem_combinations_remain_excluded(self):
+        for model, label, fstype in (
+            ("KINGSTON SA400S37960G", "Other", "ext4"),
+            ("KINGSTON SA400S37960G", "SSD SATA", "ntfs3"),
+            ("KINGSTON SA400S3960G", "SSD SATA", "ext4"),
+        ):
+            with self.subTest(model=model, label=label, fstype=fstype):
+                inventory = {"blockdevices": [
+                    {"name": "/dev/sda", "type": "disk", "model": model,
+                     "children": [
+                         {"name": "/dev/sda1", "type": "part", "fstype": fstype, "label": label,
+                          "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"}
+                     ]}
+                ]}
+                volumes = MODULE.discover_volumes(inventory)
+                with tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary) / "mnt"
+                    root.mkdir()
+                    os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+                    try:
+                        plans = MODULE.build_plan(volumes, "", root)
+                    finally:
+                        os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+                self.assertEqual(plans, [])
 
     def test_protected_storage_mountpoint_is_never_selected(self):
         inventory = {"blockdevices": [
