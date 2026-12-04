@@ -84,6 +84,8 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
         self.assertIn(f'Ouroboros {version}', runbook)
         self.assertNotIn('allowlisted for UUID-based mounting only', runbook)
         self.assertIn('proceeds automatically without an additional confirmation prompt', runbook)
+        self.assertIn('There is no yes/no installation approval step', runbook)
+        self.assertIn('Sudo may still request the account password', runbook)
         self.assertNotIn('Ouroboros 1.0.8', runbook)
         self.assertNotIn('including a volume assigned to `/mnt/storage`', runbook)
 
