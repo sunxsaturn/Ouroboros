@@ -28,7 +28,7 @@ After the preflight passes, the unattended installer:
 1. Captures a private pre-change Pacman package inventory and creates a private phase journal.
 2. Disables enabled Arch testing repositories (with a one-time `.ouroboros-backup` beside each modified Pacman config), upgrades Arch, and installs the official-repository base manifest, including ACL utilities required by the SDDM wallpaper snapshot helper.
 3. Installs the entire fixed application manifest: 16 applications, with official Arch packages preferred and Flathub used only for the four declared fallbacks. AUR is not used. Ouroboros selects base and native application packages only through explicitly qualified official Arch repository targets; Pacman's full-system upgrade still honors the repositories configured on the host.
-4. Configures Wake-on-LAN and discovers every eligible attached data filesystem, adding UUID-based persistent mounts to `/etc/fstab`.
+4. Configures Wake-on-LAN and discovers eligible, unprotected attached data filesystems, adding UUID-based persistent mounts to `/etc/fstab`.
 5. Enables NetworkManager, Bluetooth and SDDM for boot.
 6. Deploys the managed Hyprland Lua desktop configuration, including automatic display selection. When Hyprland starts, after the compositor enumerates each connected display's advertised modes, Ouroboros selects the highest resolution and then the highest refresh rate available at that resolution. The initial `preferred` mode is a safe fallback. A saved Hyprland Studio display profile always takes precedence; if a requested mode cannot be verified, the helper restores that display's previous mode. The same deployment includes default keyboard shortcuts, media keys, window management, workspace rules, startup applications and Power Menu binding.
 7. Installs the read-only GTK4 Control Center with its offline Quick Start guide.
@@ -59,7 +59,7 @@ The fixed list is in `manifests/applications.toml`; every entry is installed on 
 ## Storage and safety boundaries
 
 - The installer does not partition, format, repair or resize disks, even in automatic mode. It never enrolls `/mnt/storage`, `/mnt/SSD SATA`, or a Kingston SA400 device in automatic mounting.
-- All eligible supported data filesystems visible during installation are discovered and mounted below `/mnt`; UUID-based `/etc/fstab` entries make them persistent at boot.
+- All eligible, unprotected supported data filesystems visible during installation are discovered and mounted below `/mnt`; UUID-based `/etc/fstab` entries make them persistent at boot.
 - Root, boot, EFI and swap volumes remain managed by Arch. Locked encrypted containers, unformatted partitions and unsupported filesystems are skipped.
 - `/mnt/storage` is an ordinary permitted mountpoint. A populated directory is never covered by a new mount.
 - Hyprland configuration deployment is performed through a dedicated snapshot-and-rollback transaction.
