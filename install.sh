@@ -103,7 +103,7 @@ for required in \
     scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh \
     scripts/install/deploy-control-center.py scripts/install/deploy-settings.py \
     scripts/install/install-sddm-helper.sh \
-    scripts/ci/compile_python_sources.py scripts/ci/validate_manifest.py \
+    scripts/ci/compile_python_sources.py scripts/ci/validate_manifest.py scripts/ci/host_m1_complete_acceptance.py \
     scripts/maintenance/config-deploy-transaction.py \
     scripts/maintenance/project-update-transaction.py \
     scripts/maintenance/backup-recovery.py scripts/maintenance/package-inventory.py \
@@ -154,19 +154,23 @@ if ! command -v python >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1 |
     exit 3
 fi
 
-# Keep a private diagnostic trail in the home filesystem, never on an external
-# data disk. The package/service/mount transaction journal remains authoritative.
-STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
-LOG_DIR="$STATE_HOME/ouroboros"
-if [[ "$LOG_DIR" == "$HOME/"* && ! -L "$HOME/.local" && ! -L "$STATE_HOME" && ! -L "$LOG_DIR" ]]; then
-    install -d -m 0700 -- "$LOG_DIR"
-    INSTALL_LOG="$LOG_DIR/install-$(date -u +%Y%m%dT%H%M%SZ)-$.log"
-    (umask 077; : > "$INSTALL_LOG")
-    chmod 0600 "$INSTALL_LOG"
-    exec > >(tee -a "$INSTALL_LOG") 2>&1
-    echo "Private installer log: $INSTALL_LOG"
+# Keep a private diagnostic trail for apply runs only. A dry-run must not
+# create even a log or state directory in the user's home.
+if [[ "$MODE" == "--apply" ]]; then
+    STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+    LOG_DIR="$STATE_HOME/ouroboros"
+    if [[ "$LOG_DIR" == "$HOME/"* && ! -L "$HOME/.local" && ! -L "$STATE_HOME" && ! -L "$LOG_DIR" ]]; then
+        install -d -m 0700 -- "$LOG_DIR"
+        INSTALL_LOG="$LOG_DIR/install-$(date -u +%Y%m%dT%H%M%SZ)-$.log"
+        (umask 077; : > "$INSTALL_LOG")
+        chmod 0600 "$INSTALL_LOG"
+        exec > >(tee -a "$INSTALL_LOG") 2>&1
+        echo "Private installer log: $INSTALL_LOG"
+    else
+        echo "WARNING: a safe private log directory is unavailable; continuing without an installer log."
+    fi
 else
-    echo "WARNING: a safe private log directory is unavailable; continuing without an installer log."
+    echo "Dry-run logging disabled; no user-state files will be created."
 fi
 
 run_phase() {
@@ -276,6 +280,7 @@ for binary in waybar awww-daemon zsh fastfetch firefox steam spotify-launcher fl
     fi
 done
 run_phase "Verify all 16 applications and approved package origins" python "$ROOT/scripts/install/install_applications.py" --verify
+run_phase "Verify base packages and all applications against the complete acceptance contract" python "$ROOT/scripts/ci/host_m1_complete_acceptance.py"
 run_phase "Verify complete desktop configuration, themes, launchers and user services" bash -c '
     set -euo pipefail
     home="$1"
