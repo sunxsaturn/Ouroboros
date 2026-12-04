@@ -131,6 +131,7 @@ for required in \
     config/sddm/ouroboros-glass/Main.qml \
     config/sddm/ouroboros-glass/arrow-down.svg \
     config/sddm/ouroboros-glass/.ouroboros-managed \
+    config/sddm/90-ouroboros.conf \
     polkit/org.ouroboros.sddm.policy \
     systemd/arch-hyprland-desktop-wol.service \
     systemd/user/arch-hyprland-awww.service \
@@ -332,6 +333,7 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         "/usr/share/sddm/themes/ouroboros-glass/theme.conf"
         "/usr/share/sddm/themes/ouroboros-glass/Main.qml"
         "/usr/share/sddm/themes/ouroboros-glass/arrow-down.svg"
+        "/etc/sddm.conf.d/90-ouroboros.conf"
         "/usr/libexec/ouroboros-sddm-settings"
         "/usr/share/polkit-1/actions/org.ouroboros.sddm.policy"
         "$data_home/applications/org.archhyprland.Settings.desktop"
@@ -362,6 +364,10 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
             exit 1
         }
     done
+    if [[ "$(systemctl get-default)" != "graphical.target" ]]; then
+        echo "Installation incomplete: graphical.target is not the default boot target; SDDM greeter may not start." >&2
+        exit 1
+    fi
 ' _ "$HOME"
 for binding in 'hl.bind(mainMod .. " + Return"' 'hl.bind(mainMod .. " + E"' 'hl.bind(mainMod .. " + D"' 'hl.bind(mainMod .. " + R"' 'hl.bind("Print"' 'hl.bind(mainMod .. " + Print"' 'hl.bind(mainMod .. " + SHIFT + Print"'; do
     if ! grep -Fq -- "$binding" "$CONFIG_HOME/hypr/hyprland.lua"; then
