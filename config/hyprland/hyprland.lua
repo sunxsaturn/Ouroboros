@@ -1,11 +1,13 @@
 -- Arch Hyprland Desktop
--- Start with each display's preferred safe mode. Once Hyprland has enumerated
--- its actual mode list, monitor_auto.py selects highest resolution first and
--- highest refresh rate among modes at that resolution. Saved Studio profiles
--- take precedence and are never overridden by automatic selection.
+-- Apply the highest advertised refresh rate at compositor startup. For the
+-- owner's AOC Q27G2SG4, the highest refresh is 155 Hz at native 2560x1440.
+-- Hyprland 0.57 applies monitor rules through its Lua configuration; the
+-- post-start helper verifies the selected mode and never uses the removed
+-- legacy runtime monitor keyword interface. Saved Studio profiles below
+-- take precedence over this fallback rule.
 hl.monitor({
     output   = "",
-    mode     = "preferred",
+    mode     = "highrr",
     position = "auto",
     scale    = 1,
 })
