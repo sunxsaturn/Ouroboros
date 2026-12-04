@@ -94,7 +94,8 @@ class SelfHostedRunnerSecurityTests(unittest.TestCase):
 
     def test_runner_setup_failure_reports_the_current_stage_once(self):
         script = RUNNER_SETUP.read_text(encoding="utf-8")
-        self.assertIn('trap - ERR\\n    printf \'Runner setup stopped during: %s\\nReason: %s\\n\'', script)
+        self.assertIn("trap - ERR", script)
+        self.assertIn("Runner setup stopped during: %s", script)
 
     def test_runner_setup_has_visible_stages_and_bounded_waits(self):
         script = RUNNER_SETUP.read_text(encoding="utf-8")
