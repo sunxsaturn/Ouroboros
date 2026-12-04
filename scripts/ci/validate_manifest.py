@@ -124,6 +124,13 @@ def validate() -> list[str]:
     if missing_assets:
         raise ValueError("required workstation configuration or theme assets are missing: " + ", ".join(missing_assets))
 
+    sddm_defaults = (ROOT / "config/sddm/90-ouroboros.conf").read_text(encoding="utf-8")
+    if "[Theme]" not in sddm_defaults or "Current=ouroboros-glass" not in sddm_defaults:
+        raise ValueError("the first-install SDDM configuration must select Ouroboros Glass")
+    core_services = (ROOT / "scripts/install/enable-core-services.sh").read_text(encoding="utf-8")
+    if 'DEFAULT_TARGET="graphical.target"' not in core_services or 'systemctl set-default "$DEFAULT_TARGET"' not in core_services:
+        raise ValueError("the installer must select graphical.target so SDDM can start at boot")
+
     hyprland = (ROOT / "config/hyprland/hyprland.lua").read_text(encoding="utf-8")
     required_hyprland_settings = (
         'kb_layout  = "us"',
