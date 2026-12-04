@@ -6,7 +6,7 @@
 packages = [
   "firefox", "easyeffects", "qpwgraph", "guitarix", "calf-plugins",
   "steam-32bit-mesa", "steam-32bit-vulkan-radeon", "steam",
-  "rpcs3", "prismlauncher", "heroic-games-launcher",
+  "prismlauncher", "heroic-games-launcher",
   "discord", "spotify", "whatsie", "reaper", "hyprshot",
 ]
 
@@ -49,10 +49,6 @@ repository = "multilib"
 source = "official"
 package = "steam"
 repository = "multilib"
-
-[packages.rpcs3]
-source = "flatpak"
-app_id = "net.rpcs3.RPCS3"
 
 [packages.prismlauncher]
 source = "official"
