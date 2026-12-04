@@ -83,8 +83,6 @@ class ProjectManifestTests(unittest.TestCase):
         config = tomllib.loads((ROOT / "config" / "desktop.toml").read_text(encoding="utf-8"))
         self.assertEqual(config["desktop"]["name"], "Ouroboros")
         self.assertEqual(config["desktop"]["release_channel"], "stable")
-        self.assertEqual(config["storage"]["protected_paths"], ["/mnt/storage"])
-        self.assertIn("SA400", config["storage"]["protected_device_models"])
         self.assertFalse(config["session"]["automatic_screen_off"])
         self.assertFalse(config["session"]["inactivity_lock"])
         self.assertEqual(config["keyboard"]["variant"], "intl")
@@ -102,14 +100,10 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertIn("ethtool", packages)
         self.assertEqual(
             config["storage"]["automatic_mounting"],
-            "all-eligible-unprotected-filesystems-and-one-explicit-owner-mount",
+            "all-eligible-supported-data-filesystems",
         )
-        self.assertEqual(config["storage"]["owner_managed_mounts"], [{
-            "model": "KINGSTON SA400S37960G",
-            "label": "SSD SATA",
-            "filesystem": "ext4",
-            "mountpoint": "/mnt/SSD SATA",
-        }])
+        self.assertNotIn("protected_device_models", config["storage"])
+        self.assertNotIn("owner_managed_mounts", config["storage"])
         self.assertEqual(config["storage"]["boot_persistence"], "etc-fstab-nofail")
 
     def test_storage_installer_uses_automatic_data_volume_discovery(self):
@@ -124,7 +118,7 @@ class ProjectManifestTests(unittest.TestCase):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn('bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run', installer)
         self.assertNotIn("storage-mounts.local.tsv", installer)
-        self.assertIn("/mnt/storage", (ROOT / "config" / "desktop.toml").read_text(encoding="utf-8"))
+        self.assertNotIn("protected_paths", config_storage := tomllib.loads((ROOT / "config" / "desktop.toml").read_text(encoding="utf-8"))["storage"])
 
     def test_hyprland_enables_numlock_by_default(self):
         config = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
