@@ -28,6 +28,8 @@ Run this from a terminal **inside the Ouroboros Hyprland session** as the normal
 curl --fail --location --show-error --connect-timeout 10 --max-time 60 https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/scripts/runner/setup-arch-runner.sh | bash
 ```
 
+The setup keeps Bash's standard input attached to the streamed installer source. It redirects `/dev/tty` only for the individual interactive `sudo pacman` and GitHub browser-authentication commands; it must never use a global `exec </dev/tty`, which would stop a `curl | bash` script from reading its remaining instructions.
+
 The setup:
 
 1. Checks Arch Linux, x86_64 and the live Hyprland session.
