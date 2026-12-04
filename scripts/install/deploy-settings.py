@@ -619,7 +619,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     if not data_home.is_absolute():
         raise DeploymentError("XDG_DATA_HOME must be an absolute path.")
     data_home = _safe_path(data_home, home)
-    desktop_path = _safe_path(data_data_home / DESKTOP_RELATIVE, home)
+    desktop_path = _safe_path(data_home / DESKTOP_RELATIVE, home)
     portal_dirs = (
         data_home / "xdg-desktop-portal" / "portals",
         data_home / "dbus-1" / "services",
