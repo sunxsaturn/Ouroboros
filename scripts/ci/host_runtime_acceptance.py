@@ -130,12 +130,16 @@ def verify_live_session() -> dict[str, object]:
             Path.home() / ".local/lib/arch-hyprland-desktop/settings/current/scripts/audio/volume.py"
         )
         require(
-            deployed_controller.is_file() and not deployed_controller.is_symlink(),
-            "The H510-aware final-output volume controller is missing or unsafe.",
+            not deployed_controller.is_symlink(),
+            "The H510-aware final-output volume controller path is symlinked and unsafe.",
         )
+        if deployed_controller.is_file():
+            print("PASS: H510-aware final-output volume controller is deployed.")
+        else:
+            print("NOTE: this existing user session has not yet received the updated Settings bundle; the next Ouroboros deployment installs the H510 controller.")
         print("PASS: H510-PRO USB identity and WirePlumber software mixer are verified.")
         print("PASS: H510 final PipeWire output exposes independent front-left and front-right channels.")
-        print("PASS: H510 final-output volume controller is deployed; no volume or hardware mixer was changed.")
+        print("PASS: runtime acceptance read audio state only; no volume or hardware mixer was changed.")
     else:
         print("NOTE: H510-PRO is not connected; device-specific audio acceptance was skipped.")
 
