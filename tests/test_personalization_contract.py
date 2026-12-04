@@ -36,8 +36,8 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
     def test_waybar_layout_and_glass_surfaces(self):
         self.assertEqual(self.waybar['position'], 'top')
         self.assertEqual(self.waybar['height'], 36)
-        self.assertIn('rgba(12, 12, 12, 0.60)', re.sub(r'\\s+', ' ', self.dark))
-        self.assertIn('rgba(246, 246, 246, 0.60)', re.sub(r'\\s+', ' ', self.light))
+        self.assertIn('rgba(12, 12, 12, 0.60)', re.sub(r'\s+', ' ', self.dark))
+        self.assertIn('rgba(246, 246, 246, 0.60)', re.sub(r'\s+', ' ', self.light))
         self.assertIn('wallpaper supplies all accent color', self.dark.lower())
         self.assertIn('wallpaper supplies all accent color', self.light.lower())
         self.assertIn('custom/audio', self.waybar)
