@@ -6,8 +6,6 @@ Ouroboros discovers every eligible supported local data filesystem visible when 
 
 Each eligible data filesystem receives a stable mountpoint below `/mnt`, using its filesystem label when it can be converted safely to a path and a UUID-derived name otherwise. Spaces in labels are preserved (for example, `SSD SATA` becomes `/mnt/SSD SATA`). The installer writes UUID-based entries to `/etc/fstab` with `nofail` and a bounded device timeout, then mounts the volumes immediately. These entries are processed by systemd at subsequent boots.
 
-The reserved `/mnt/storage` path is not selected or covered by automatic mountpoint allocation.
-
 ## Eligible volumes
 
 The discovery helper reads the block-device and filesystem inventory from `lsblk`. Supported filesystems are ext2, ext3, ext4, Btrfs, XFS, VFAT/FAT, exFAT, NTFS3, F2FS and JFS.
@@ -18,7 +16,6 @@ The installer skips only:
 - Devices without a recognized filesystem UUID, unformatted partitions, and unsupported filesystem types.
 - Locked encrypted containers; an unlocked mapper volume with a supported filesystem can be discovered.
 - System-owned filesystems mounted outside `/mnt`. Filesystems auto-mounted by the desktop under `/run/media` or `/media` are still discovered and added to fstab; they are not double-mounted during the current session, and the stable `/mnt` mount takes effect on the next boot.
-- Any filesystem already mounted at the reserved `/mnt/storage` path.
 
 Removable devices connected during installation are included when they expose a supported filesystem, including devices already auto-mounted by the desktop under `/run/media` or `/media`. A volume already mounted elsewhere by the desktop is left in place for the current session while its persistent `/mnt` entry is prepared for the next boot. Disks connected only after installation are not retroactively added; rerun the installer after connecting them.
 
