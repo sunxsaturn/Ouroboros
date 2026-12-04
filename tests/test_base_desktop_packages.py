@@ -49,15 +49,17 @@ class BaseDesktopPackageTests(unittest.TestCase):
         installer = (ROOT / "scripts" / "install" / "install-base.sh").read_text(encoding="utf-8")
         self.assertIn('pacman -Si "$repository/$package"', installer)
         self.assertIn('PACMAN_TARGETS+=("$official_target")', installer)
-        self.assertIn('pacman -Syu --needed "${PACMAN_TARGETS[@]}"', installer)
+        self.assertIn('pacman -Syu --needed --noconfirm "${PACMAN_TARGETS[@]}"', installer)
         self.assertNotIn('pacman -Si "$package"', installer)
 
 
-    def test_streamed_installer_routes_bootstrap_and_apply_input_to_tty(self):
+    def test_streamed_installer_routes_bootstrap_and_apply_input_to_tty_without_prompt(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("sudo pacman -S --needed git python </dev/tty", installer)
         self.assertIn("if ! exec </dev/tty; then", installer)
-        self.assertLess(installer.index('case "$answer" in'), installer.index("if ! exec </dev/tty; then"))
+        self.assertIn('Automatic installation mode:', installer)
+        self.assertNotIn('Continue? [y/N]', installer)
+        self.assertNotIn('case "$answer" in', installer)
         self.assertLess(installer.index("if ! exec </dev/tty; then"), installer.index('project-update-transaction.py" --apply'))
 
     def test_base_dry_run_includes_added_packages_without_changes(self):
