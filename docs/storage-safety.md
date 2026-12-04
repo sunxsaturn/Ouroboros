@@ -8,7 +8,8 @@ Every eligible unprotected supported data filesystem is assigned a stable mountp
 
 **Never-managed storage boundaries:**
 - `/mnt/storage` is reserved and is never created, selected, covered or used as an automatic mountpoint.
-- Kingston SA400 SSD devices are excluded from automatic discovery, fstab changes and mounting. This protects the owner's 960 GB personal-data SSD.
+- Kingston SA400 SSD devices remain protected from partitioning, formatting, repair, resizing, initialization and filesystem-content changes. One exact owner-approved tuple—model `KINGSTON SA400S37960G`, label `SSD SATA`, filesystem `ext4`—is authorized for UUID-based mounting at `/mnt/SSD SATA` only. Other SA400 variants remain excluded.
+- The approved exception changes only the new OS's `/etc/fstab` and mount table. It never writes to the filesystem contents.
 - Automatic fstab entries use filesystem-check pass `0`; Ouroboros never schedules boot-time filesystem checks or repairs for discovered data volumes.
 
 ## Eligible volumes
@@ -21,9 +22,9 @@ The installer skips:
 - Devices without a recognized filesystem UUID, unformatted partitions, and unsupported filesystem types.
 - Locked encrypted containers; an unlocked mapper volume with a supported filesystem can be discovered.
 - System-owned filesystems mounted outside `/mnt`. Filesystems auto-mounted by the desktop under `/run/media` or `/media` are still discovered and added to fstab; they are not double-mounted during the current session, and the stable `/mnt` mount takes effect on the next boot.
-- The Kingston SA400 model family and any filesystem already mounted at the protected `/mnt/storage` path.
+- Kingston SA400 variants outside the exact owner-approved model/label/ext4 mount tuple, and any filesystem already mounted at the protected `/mnt/storage` path.
 
-Removable devices connected during installation are included when they expose a supported filesystem, including devices already auto-mounted by the desktop under `/run/media` or `/media`. A volume already mounted elsewhere by the desktop is left in place for the current session while its persistent `/mnt` entry is prepared for the next boot. Disks connected only after installation are not retroactively added; rerun the installer after connecting them.
+Removable devices connected during installation are included when they expose a supported filesystem, including devices already auto-mounted by the desktop under `/run/media` or `/media`. A volume already mounted elsewhere by the desktop is left in place for the current session while its persistent `/mnt` entry is prepared for the next boot. For the exact approved Kingston wallpaper volume, the installer also provides the stable `/mnt/SSD SATA` location when the filesystem is not already mounted at that path. Disks connected only after installation are not retroactively added; rerun the installer after connecting them.
 
 ## Boot and failure behavior
 
@@ -39,7 +40,7 @@ Removable devices connected during installation are included when they expose a 
 
 ## Non-destructive boundary
 
-Automatic mounting is not partitioning, formatting, filesystem repair, or data deletion. Ouroboros does not create or resize partitions, run mkfs, run fsck, repair filesystems, erase files, or overwrite populated mountpoint directories. It only creates empty mount directories, adds validated fstab entries for unprotected devices, and asks the kernel to mount recognized filesystems.
+Automatic mounting is not partitioning, formatting, filesystem repair, or data deletion. Ouroboros does not create or resize partitions, run mkfs, run fsck, repair filesystems, erase files, or overwrite populated mountpoint directories. It only creates empty mount directories, adds validated fstab entries for eligible devices and the exact approved owner mount, and asks the kernel to mount recognized filesystems.
 
 The installer never assumes an unformatted disk should be formatted. Such a disk remains untouched and is reported as ineligible.
 
