@@ -3,7 +3,7 @@
 An independent, reliability-first Arch Linux + Hyprland desktop environment. **GitHub is the source of truth.**
 
 **Status: Stable — Ouroboros 1.0.0 is complete.**
-**Current version: `1.1.6`.** The owner has accepted the planned 1.0 scope.
+**Current version: `1.1.7`.** The owner has accepted the planned 1.0 scope.
 
 Ouroboros provides one fixed Arch workstation installation, Hyprland desktop configuration, Settings, Wallpapers and a read-only Control Center. The wallpaper system derives desktop accent colors from the active image and synchronizes them across supported desktop surfaces while preserving the selected Light/Dark mode. The installer prioritizes official Arch packages and uses Flathub only for declared fallbacks; AUR is not used.
 
@@ -75,7 +75,7 @@ Hyprshot is included in every complete workstation installation. **Print Screen*
 
 ## System and storage safety
 
-The installer does not partition, format, repair or resize disks. It discovers eligible, unprotected attached data filesystems and creates UUID-based persistent `/etc/fstab` entries with `nofail`. Root, boot, EFI, swap, unformatted, locked-encrypted, unsupported and Kingston SA400 SSD volumes are skipped. `/mnt/storage` is reserved and never used as an automatic mountpoint; new entries use fsck pass `0`. See [storage discovery and automatic mounting](docs/storage-safety.md).
+The installer does not partition, format, repair or resize disks. It discovers eligible, unprotected attached data filesystems and creates UUID-based persistent `/etc/fstab` entries with `nofail`. Root, boot, EFI, swap, unformatted, locked-encrypted and unsupported volumes are skipped. Kingston SA400 variants outside the one exact mount-only allowlist are skipped. `/mnt/storage` is reserved and never used as an automatic mountpoint; new entries use fsck pass `0`. See [storage discovery and automatic mounting](docs/storage-safety.md).
 
 The Hyprland deployment target is the single Lua configuration, `config/hyprland/hyprland.lua`. The deployer uses a dry-run by default, backs up an existing regular file before replacement, and rejects symlinks.
 
