@@ -312,9 +312,15 @@ def select_modes(dry_run: bool = False, check: bool = False) -> int:
             scale = monitor.get("scale", 1.0)
             if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not math.isfinite(float(scale)):
                 scale = 1.0
+            x, y = monitor.get("x", 0), monitor.get("y", 0)
+            if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
+                x, y = 0, 0
+            # hyprctl's runtime monitor keyword accepts explicit layout coordinates.
+            # Preserve the compositor's current position instead of using the config-only
+            # "auto" position token during a live mode transaction.
             _hyprctl([
                 "keyword", "monitor",
-                f"{output},{expected},auto,{float(scale):.2f}",
+                f"{output},{expected},{int(x)}x{int(y)},{float(scale):.2f}",
             ])
             if not _wait_for_mode(output, expected):
                 raise MonitorAutoError(f"{output} did not settle at the requested mode {expected}.")

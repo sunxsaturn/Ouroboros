@@ -100,7 +100,16 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertEqual(config["display"]["fallback_mode"], "preferred")
         self.assertIn("hyprland", packages)
         self.assertIn("ethtool", packages)
-        self.assertEqual(config["storage"]["automatic_mounting"], "all-eligible-unprotected-filesystems")
+        self.assertEqual(
+            config["storage"]["automatic_mounting"],
+            "all-eligible-unprotected-filesystems-and-one-explicit-owner-mount",
+        )
+        self.assertEqual(config["storage"]["owner_managed_mounts"], [{
+            "model": "KINGSTON SA400S37960G",
+            "label": "SSD SATA",
+            "filesystem": "ext4",
+            "mountpoint": "/mnt/SSD SATA",
+        }])
         self.assertEqual(config["storage"]["boot_persistence"], "etc-fstab-nofail")
 
     def test_storage_installer_uses_automatic_data_volume_discovery(self):

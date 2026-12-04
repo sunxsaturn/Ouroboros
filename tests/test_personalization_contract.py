@@ -79,7 +79,8 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
         self.assertIn(f'Ouroboros {version}', runbook)
         self.assertIn('`/mnt/storage` is a protected path', runbook)
         self.assertIn('Kingston SA400', runbook)
-        self.assertIn('intentionally excluded from that automatic mounting and storage management', runbook)
+        self.assertIn('allowlisted for UUID-based mounting only', runbook)
+        self.assertIn('mounts it at `/mnt/SSD SATA`', runbook)
         self.assertIn('proceeds automatically without an additional confirmation prompt', runbook)
         self.assertNotIn('Ouroboros 1.0.8', runbook)
         self.assertNotIn('including a volume assigned to `/mnt/storage`', runbook)
@@ -87,5 +88,11 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
     def test_storage_protections(self):
         self.assertIn('/mnt/storage', self.desktop['storage']['protected_paths'])
         self.assertIn('SA400', self.desktop['storage']['protected_device_models'])
+        self.assertEqual(self.desktop['storage']['owner_managed_mounts'], [{
+            'model': 'KINGSTON SA400S37960G',
+            'label': 'SSD SATA',
+            'filesystem': 'ext4',
+            'mountpoint': '/mnt/SSD SATA',
+        }])
 
 if __name__ == '__main__': unittest.main()

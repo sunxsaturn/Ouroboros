@@ -56,8 +56,16 @@ def validate() -> list[str]:
         raise ValueError("storage must preserve the owner's protected /mnt/storage path")
     if storage.get("protected_device_models") != ["SA400"]:
         raise ValueError("storage must exclude the owner's Kingston SA400 SSD")
-    if storage.get("automatic_mounting") != "all-eligible-unprotected-filesystems":
-        raise ValueError("storage must discover all eligible unprotected data filesystems automatically")
+    if storage.get("automatic_mounting") != "all-eligible-unprotected-filesystems-and-one-explicit-owner-mount":
+        raise ValueError("storage must discover eligible data filesystems and the one explicitly approved owner mount")
+    expected_owner_mounts = [{
+        "model": "KINGSTON SA400S37960G",
+        "label": "SSD SATA",
+        "filesystem": "ext4",
+        "mountpoint": "/mnt/SSD SATA",
+    }]
+    if storage.get("owner_managed_mounts") != expected_owner_mounts:
+        raise ValueError("storage must define only the exact Kingston SA400 ext4 wallpaper mount")
     if storage.get("boot_persistence") != "etc-fstab-nofail":
         raise ValueError("automatic data mounts must use persistent nofail fstab entries")
     if not (ROOT / "scripts/install/discover-data-disks.py").is_file():
@@ -127,6 +135,8 @@ def validate() -> list[str]:
     storage_helper = (ROOT / "scripts/install/discover-data-disks.py").read_text(encoding="utf-8")
     if 'PROTECTED_DEVICE_MODEL_TOKENS = ("SA400",)' not in storage_helper or 'PROTECTED_MOUNT_NAME = "storage"' not in storage_helper:
         raise ValueError("automatic storage discovery does not enforce the protected Kingston SSD and /mnt/storage boundaries")
+    if '("KINGSTON SA400S37960G", "SSD SATA", "ext4"): "SSD SATA"' not in storage_helper:
+        raise ValueError("automatic storage discovery is missing the exact owner-approved mount-only exception")
     if "return \",\".join(common), 0" not in storage_helper:
         raise ValueError("automatic data mounts must not schedule filesystem checks or repairs")
     return packages
