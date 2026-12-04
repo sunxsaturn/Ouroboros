@@ -247,6 +247,9 @@ button.wallpaper-primary {{
             self.status.set_text(text)
 
     def activate(self, _app):
+        if self.window is not None and self.window.get_visible():
+            self.window.present()
+            return
         Gtk = self.Gtk
         self.window = Gtk.ApplicationWindow(application=self.app)
         self.window.set_title("Wallpapers")
