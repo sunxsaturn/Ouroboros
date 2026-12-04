@@ -275,6 +275,65 @@ for binary in waybar awww-daemon zsh fastfetch firefox steam spotify-launcher fl
         exit 6
     fi
 done
+run_phase "Verify all 16 applications and approved package origins" python "$ROOT/scripts/install/install_applications.py" --verify
+run_phase "Verify complete desktop configuration, themes, launchers and user services" bash -c '
+    set -euo pipefail
+    home="$1"
+    config_home="${XDG_CONFIG_HOME:-$home/.config}"
+    data_home="${XDG_DATA_HOME:-$home/.local/share}"
+    current="$home/.local/lib/arch-hyprland-desktop/settings/current"
+    required=(
+        "$config_home/hypr/hyprland.lua"
+        "$config_home/waybar/config.jsonc"
+        "$config_home/waybar/style.css"
+        "$config_home/waybar/style-dark.css"
+        "$config_home/waybar/style-light.css"
+        "$home/.zshrc"
+        "$current/scripts/settings/keybindings.py"
+        "$current/scripts/settings/monitor_auto.py"
+        "$current/scripts/power_menu/app.py"
+        "$current/scripts/wallpaper/app.py"
+        "$current/scripts/wallpaper/engine.py"
+        "$current/scripts/session/startup.py"
+        "$current/config/waybar/themes/dark.css"
+        "$current/config/waybar/themes/light.css"
+        "$current/config/fuzzel/themes/dark.ini"
+        "$current/config/fuzzel/themes/light.ini"
+        "$current/config/qt-colors/dark.conf"
+        "$current/config/qt-colors/light.conf"
+        "$config_home/systemd/user/arch-hyprland-waybar.service"
+        "$config_home/systemd/user/arch-hyprland-wallpaper.timer"
+        "$config_home/systemd/user/arch-hyprland-wallpaper-restore.service"
+        "$config_home/systemd/user/arch-hyprland-accent-portal.service"
+        "$data_home/applications/org.archhyprland.Settings.desktop"
+        "$data_home/applications/org.archhyprland.PowerMenu.desktop"
+        "$data_home/applications/org.archhyprland.Wallpaper.desktop"
+        "$data_home/applications/org.archhyprland.ControlCenter.desktop"
+    )
+    for path in "${required[@]}"; do
+        if [[ ! -s "$path" ]]; then
+            echo "Installation incomplete: required desktop asset is missing: $path" >&2
+            exit 1
+        fi
+    done
+    shell_path="$(getent passwd "$USER" | cut -d: -f7)"
+    if [[ -z "$shell_path" || "$(readlink -f -- "$shell_path")" != "$(readlink -f -- "$(command -v zsh)")" ]]; then
+        echo "Installation incomplete: Zsh is not the configured login shell." >&2
+        exit 1
+    fi
+    for unit in arch-hyprland-waybar.service arch-hyprland-wallpaper-restore.service arch-hyprland-accent-portal.service; do
+        systemctl --user is-enabled --quiet "$unit" || {
+            echo "Installation incomplete: required user service is not enabled: $unit" >&2
+            exit 1
+        }
+    done
+    for unit in NetworkManager.service bluetooth.service sddm.service; do
+        systemctl is-enabled --quiet "$unit" || {
+            echo "Installation incomplete: required system service is not enabled: $unit" >&2
+            exit 1
+        }
+    done
+' _ "$HOME"
 run_phase "Verify installed startup Python sources compile" python -m py_compile \
     "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py" \
     "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/engine.py"
