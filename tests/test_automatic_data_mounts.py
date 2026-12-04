@@ -163,7 +163,7 @@ class AutomaticDataMountTests(unittest.TestCase):
         self.assertTrue(plans[0].already_in_fstab)
         self.assertEqual(plans[0].target, str(root / "Archive"))
 
-    def test_owner_approved_kingston_sa400_is_mounted_at_stable_wallpaper_path(self):
+    def test_kingston_ssd_is_mounted_by_filesystem_label_without_model_allowlisting(self):
         inventory = {"blockdevices": [
             {"name": "/dev/sda", "type": "disk", "model": "KINGSTON SA400S37960G",
              "children": [
@@ -188,7 +188,7 @@ class AutomaticDataMountTests(unittest.TestCase):
         self.assertEqual(plans[0].fsck_pass, 0)
         self.assertIn("nofail", plans[0].options.split(","))
 
-    def test_other_sa400_model_label_or_filesystem_combinations_remain_excluded(self):
+    def test_all_supported_sa400_model_label_and_filesystem_combinations_are_mounted(self):
         for model, label, fstype in (
             ("KINGSTON SA400S37960G", "Other", "ext4"),
             ("KINGSTON SA400S37960G", "SSD SATA", "ntfs3"),
@@ -211,7 +211,38 @@ class AutomaticDataMountTests(unittest.TestCase):
                         plans = MODULE.build_plan(volumes, "", root)
                     finally:
                         os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
-                self.assertEqual(plans, [])
+                self.assertEqual(len(plans), 1)
+                self.assertEqual(plans[0].target, str(root / label))
+                self.assertEqual(plans[0].volume.fstype, fstype)
+                self.assertEqual(plans[0].fsck_pass, 0)
+
+    def test_fstab_replacement_preserves_original_mode_and_owner(self):
+        import stat
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "fstab"
+            original = "# existing table\n"
+            path.write_text(original, encoding="utf-8")
+            path.chmod(0o644)
+            before = path.stat()
+            volume = MODULE.Volume(
+                "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "ext4", "Archive", (), False
+            )
+            plan = MODULE.MountPlan(
+                volume, str(Path(temporary) / "Archive"),
+                "defaults,nofail,noatime", 0, False,
+            )
+            success = subprocess.CompletedProcess(
+                args=["findmnt"], returncode=0, stdout="", stderr=""
+            )
+            with mock.patch.object(MODULE.subprocess, "run", return_value=success):
+                MODULE._write_fstab(path, original, [plan])
+
+            after = path.stat()
+            self.assertEqual(stat.S_IMODE(after.st_mode), 0o644)
+            self.assertEqual((after.st_uid, after.st_gid), (before.st_uid, before.st_gid))
+            self.assertIn("UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", path.read_text(encoding="utf-8"))
 
     def test_protected_storage_mountpoint_is_never_selected(self):
         inventory = {"blockdevices": [
