@@ -106,6 +106,16 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertNotIn("owner_managed_mounts", config["storage"])
         self.assertEqual(config["storage"]["boot_persistence"], "etc-fstab-nofail")
 
+    def test_installer_storage_plan_and_completion_messages_match_universal_policy(self):
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("All eligible supported data filesystems are configured for UUID-based persistent mounting below /mnt", installer)
+        self.assertIn("regardless of drive model or data mountpoint", installer)
+        self.assertIn("Discover all eligible supported data filesystems", installer)
+        self.assertIn("All eligible supported data filesystems detected during installation", installer)
+        self.assertNotIn("Kingston SA400 SSD devices are excluded", installer)
+        self.assertNotIn("preserve /mnt/storage and Kingston SA400 SSD devices", installer)
+        self.assertNotIn("unprotected data filesystems", installer)
+
     def test_storage_installer_uses_automatic_data_volume_discovery(self):
         wrapper = (ROOT / "scripts" / "install" / "mount-data-disks.sh").read_text(encoding="utf-8")
         helper = ROOT / "scripts" / "install" / "discover-data-disks.py"
