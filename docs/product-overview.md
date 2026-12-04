@@ -45,7 +45,7 @@ Every normal installation selects all 15 records in `manifests/applications.toml
 | Whatsie | Flathub |
 | REAPER | Official Arch |
 
-The Steam 32-bit runtime records are separate dependencies; the manifest still contains 16 application records in total. See [Complete Workstation Applications](applications.md) for exact package/app IDs and provenance checks.
+The Steam 32-bit runtime records are separate dependencies; the manifest contains 15 application records in total. See [Complete Workstation Applications](applications.md) for exact package/app IDs and provenance checks.
 
 ## Desktop and session
 
