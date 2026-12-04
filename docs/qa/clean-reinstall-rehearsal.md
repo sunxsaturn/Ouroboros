@@ -46,7 +46,13 @@ This stage installs the operating system only. The repository installer does not
 
 ## Stage B — install the fixed workstation system
 
-Use only the supported `main` branch. Do not use an old Alpha/M5/M6 development branch. Run the installer as the normal desktop user, never as root.
+Use only the supported `main` branch. Do not use an old Alpha/M5/M6 development branch. Run the installer as the normal desktop user, never as root. A minimal Arch installation may not include `curl`; install this one prerequisite from the official repositories first:
+
+```bash
+sudo pacman -S --needed curl
+```
+
+The bootstrap installer obtains Git and Python itself when they are missing. Reconnect the intact SATA drive before the preflight so it can be detected.
 
 First run the complete, non-destructive preflight:
 
