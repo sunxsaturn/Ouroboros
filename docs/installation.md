@@ -80,6 +80,8 @@ The backup tool covers only the project-managed Hyprland Lua configuration and v
 
 **The SDDM helper reports that setfacl is missing.** Confirm the base manifest installed the official Arch `acl` package, then rerun the normal installer flow.
 
+**The storage preflight reports Permission denied for `/etc/fstab`.** A previous 1.1.8 storage run may have replaced `/etc/fstab` with a temporary file's restrictive permissions. Restore the normal root-owned readable mode without changing its contents using `sudo chmod 0644 /etc/fstab`, then rerun the read-only preflight.
+
 **The wallpaper does not appear.** Check `~/.local/state/ouroboros/session-startup.log` first. The startup routine waits up to 60 seconds for known SSD folders and checks the current user's `/run/media` mount; it preserves preferences if the drive remains unavailable. **Waybar does not appear.** Check `systemctl --user status arch-hyprland-waybar.service` and `journalctl --user -u arch-hyprland-waybar.service -b`.
 
 **A custom configuration is preserved.** Waybar merges managed modules while preserving user module order and supported custom configuration. Hyprland configuration has a dated backup before the managed file is replaced. Review the printed backup paths before restoring.
