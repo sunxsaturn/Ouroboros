@@ -69,8 +69,8 @@ def validate() -> list[str]:
     if 'PROTECTED_DEVICE_MODEL_TOKENS = ("SA400",)' not in storage_script:
         raise ValueError("storage helper must exclude Kingston SA400 SSD devices")
     destructive_commands = re.compile(
-        r"(?m)^\\s*(?:sudo\\s+)?(?:mkfs(?:\\.\\w+)?|wipefs|parted|fdisk|sgdisk|sfdisk|"
-        r"fsck(?:\\.\\w+)?|e2fsck|ntfsfix)\\b"
+        r"(?m)^\s*(?:sudo\s+)?(?:mkfs(?:\.\w+)?|wipefs|parted|fdisk|sgdisk|sfdisk|"
+        r"fsck(?:\.\w+)?|e2fsck|ntfsfix)\b"
     )
     for relative in ("install.sh", "scripts/install/discover-data-disks.py", "scripts/install/mount-data-disks.sh"):
         source = (ROOT / relative).read_text(encoding="utf-8")
