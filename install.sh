@@ -45,7 +45,7 @@ if [[ -z "$ROOT" || ! -f "$ROOT/manifests/base.txt" || ! -f "$ROOT/scripts/insta
             echo "Refusing: install git and python, and make sudo available, before bootstrapping." >&2
             exit 3
         fi
-        sudo pacman -S --needed git python </dev/tty
+        sudo pacman -S --needed --noconfirm git python </dev/tty
     fi
     if ! command -v git >/dev/null 2>&1 || ! command -v python >/dev/null 2>&1; then
         echo "Refusing: git and python are required to download and run the complete installer." >&2
@@ -211,7 +211,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
     echo "Applications use official native Arch packages first; Flathub is used only for declared fallbacks. AUR is never used."
     echo "A private pre-change package inventory and phase journal are retained. Package, Flatpak, service and mount changes are not automatically rolled back."
     echo "The installer never partitions, formats or repairs disks. Every eligible supported data filesystem is discovered and configured for persistent mounting below /mnt."
-    echo "To install, run bash install.sh without --dry-run; it will repeat preflight and ask for confirmation."
+    echo "To install, run bash install.sh without --dry-run; it will repeat preflight and proceed automatically without a confirmation prompt."
     exit 0
 fi
 
