@@ -423,10 +423,10 @@ class HyprlandStudioTests(unittest.TestCase):
             ):
                 hyprland.wait_for_monitor_profiles(profile, timeout_seconds=0.0)
 
-    def test_base_monitor_profile_uses_safe_fallback_and_runtime_selection(self):
+    def test_base_monitor_profile_uses_highest_refresh_startup_and_verifier(self):
         config = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
         self.assertIn('output   = ""', config)
-        self.assertIn('mode     = "preferred"', config)
+        self.assertIn('mode     = "highrr"', config)
         self.assertIn("monitor_auto.py", config)
         self.assertNotIn("desc:AOC Q27G2SG4", config)
         self.assertNotIn("2560x1440@155", config)
