@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-enrol the restricted Arch desktop runner for sunxsaturn/arch-hyprland-desktop.
+# Re-enrol the isolated Arch headless runner for sunxsaturn/Ouroboros.
 # Run from the normal interactive user as: sudo bash reconfigure-physical-runner.sh
 set -Eeuo pipefail
 umask 077
@@ -97,7 +97,7 @@ fi
 [[ -n "$HOSTNAME_VALUE" ]] || HOSTNAME_VALUE="${HOSTNAME:-workstation}"
 HOST_LABEL="$(printf '%s' "$HOSTNAME_VALUE" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9-' | cut -c1-30)"
 [[ -n "$HOST_LABEL" ]] || HOST_LABEL="workstation"
-RUNNER_NAME="arch-desktop-${HOST_LABEL}"
+RUNNER_NAME="arch-headless-${HOST_LABEL}"
 
 if [[ -e "$RUNNER_DIR" || -L "$RUNNER_DIR" ]]; then
   fail "$RUNNER_DIR already exists. Refusing to overwrite an existing runner installation; inspect it before retrying."
@@ -116,12 +116,12 @@ install -d -o "$RUNNER_USER" -g "$RUNNER_USER" -m 0750 "$RUNNER_DIR"
 tar -xzf "$ARCHIVE" -C "$RUNNER_DIR"
 chown -R "$RUNNER_USER:$RUNNER_USER" "$RUNNER_DIR"
 
-info "Registering '${RUNNER_NAME}' with the required arch-desktop label."
+info "Registering '${RUNNER_NAME}' with the required arch-headless label."
 (
   cd "$RUNNER_DIR"
   runuser -u "$RUNNER_USER" -- env HOME="$RUNNER_HOME" \
     ./config.sh --unattended --url "$REPO_URL" --token "$REG_TOKEN" \
-    --name "$RUNNER_NAME" --labels arch-desktop --work _work
+    --name "$RUNNER_NAME" --labels arch-headless --work _work
 ) || fail "runner registration failed. The short-lived registration token has been discarded."
 unset REG_TOKEN
 
@@ -202,7 +202,7 @@ done
 printf '\nRunner service: %s\n' "$UNIT_NAME"
 printf 'Runner name:    %s\n' "$RUNNER_NAME"
 printf 'Runner version: %s\n' "$RUNNER_VERSION"
-printf 'Runner labels:  self-hosted, linux, x64, arch-desktop\n'
+printf 'Runner labels:  self-hosted, linux, x64, arch-headless\n'
 printf 'Service account: %s (non-login, no supplementary groups)\n' "$RUNNER_USER"
 printf 'GitHub status:  %s\n' "${RUNNER_STATUS:-not yet reported online}"
 printf '\nSystemd security properties verified: private devices/tmp, protected home/system, no-new-privileges.\n'

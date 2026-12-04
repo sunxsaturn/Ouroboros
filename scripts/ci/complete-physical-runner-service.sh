@@ -53,7 +53,8 @@ fi
 [[ -n "$HOSTNAME_VALUE" ]] || fail "could not determine the local host name."
 HOST_LABEL="$(printf '%s' "$HOSTNAME_VALUE" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9-' | cut -c1-30)"
 [[ -n "$HOST_LABEL" ]] || fail "local host name does not produce a valid runner label."
-RUNNER_NAME="arch-desktop-$HOST_LABEL"
+HEADLESS_RUNNER_NAME="arch-headless-$HOST_LABEL"
+LEGACY_RUNNER_NAME="arch-desktop-$HOST_LABEL"
 
 CONFIG_INFO="$(python3 - "$RUNNER_DIR/.runner" <<'PY'
 import json
@@ -66,7 +67,15 @@ PY
 )" || fail "could not read the registered runner metadata."
 IFS=$'\t' read -r CONFIG_GITHUB_URL CONFIG_AGENT_NAME <<< "$CONFIG_INFO"
 [[ "$CONFIG_GITHUB_URL" == "$REPO_URL" || "$CONFIG_GITHUB_URL" == "$LEGACY_REPO_URL" ]] || fail "registered runner belongs to a different repository."
-[[ "$CONFIG_AGENT_NAME" == "$RUNNER_NAME" ]] || fail "registered runner name does not match this host."
+if [[ "$CONFIG_AGENT_NAME" == "$HEADLESS_RUNNER_NAME" ]]; then
+  RUNNER_NAME="$HEADLESS_RUNNER_NAME"
+  EXPECTED_LABEL="arch-headless"
+elif [[ "$CONFIG_AGENT_NAME" == "$LEGACY_RUNNER_NAME" ]]; then
+  RUNNER_NAME="$LEGACY_RUNNER_NAME"
+  EXPECTED_LABEL="arch-desktop"
+else
+  fail "registered runner name does not match this host."
+fi
 
 info "Verifying the existing GitHub registration without creating a new token."
 AUTH_LOGIN="$(runuser -u "$OWNER_USER" -- env HOME="$OWNER_HOME" gh api /user --jq .login)"
@@ -76,7 +85,7 @@ REMOTE_RUNNER="$(runuser -u "$OWNER_USER" -- env HOME="$OWNER_HOME" gh api \
   --jq "[.runners[] | select(.name == \"$RUNNER_NAME\")] | if length == 1 then .[0] | [.status, ([.labels[].name] | join(\",\"))] | @tsv else \"invalid-count\" end")"
 [[ "$REMOTE_RUNNER" != invalid-count && -n "$REMOTE_RUNNER" ]] || fail "GitHub does not show exactly one runner with the expected host name."
 IFS=$'\t' read -r REMOTE_STATUS REMOTE_LABELS <<< "$REMOTE_RUNNER"
-[[ ",$REMOTE_LABELS," == *",arch-desktop,"* ]] || fail "GitHub runner is missing the required arch-desktop label."
+[[ ",$REMOTE_LABELS," == *",$EXPECTED_LABEL,"* ]] || fail "GitHub runner is missing its expected $EXPECTED_LABEL label."
 
 UNIT_MARKER="$RUNNER_DIR/.service"
 if [[ ! -f "$UNIT_MARKER" ]]; then
