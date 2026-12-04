@@ -233,6 +233,11 @@ class AutomaticDataMountTests(unittest.TestCase):
                     os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
             self.assertEqual(plans, [])
 
+    def test_mountpoint_creation_refuses_both_protected_paths(self):
+        for protected_path in ("/mnt/storage", "/mnt/SSD SATA"):
+            with self.assertRaises(MODULE.MountPlanError):
+                MODULE._prepare_target(protected_path)
+
     def test_user_data_filesystems_never_receive_automatic_fsck(self):
         volume = MODULE.Volume("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "ext4", "Archive", (), False)
         options, fsck_pass = MODULE._options(volume, 1000, 1000)
