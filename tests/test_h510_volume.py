@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -15,20 +16,37 @@ H510_NODE = (
     "alsa_output.usb-XiiSound_Technology_Corporation_"
     "H510-PRO_Wireless_headset-00.analog-stereo"
 )
-SINK_LIST = (
-    "ID\tNAME\tTYPE\tDEFAULT\n"
-    "90\tH510-PRO Wireless headset Analog Stereo\tAudio/Sink\t\n"
-)
-SINK_INSPECT = (
-    "id 90, type PipeWire:Interface:Node\n"
-    '    device.id = "92"\n'
-    f'    node.name = "{H510_NODE}"\n'
-)
-DEVICE_INSPECT = (
-    "id 92, type PipeWire:Interface:Device\n"
-    '    alsa.components = "USB040b:0897"\n'
-    '    api.alsa.soft-mixer = "true"\n'
-)
+
+
+def graph(*, soft_mixer=True, include_sink=True):
+    device = {
+        "id": 92,
+        "type": "PipeWire:Interface:Device",
+        "info": {
+            "props": {
+                "device.name": "alsa_card.usb-XiiSound_Technology_Corporation_H510-PRO_Wireless_headset-00",
+                "alsa.components": "USB040b:0897",
+                "api.alsa.soft-mixer": soft_mixer,
+            }
+        },
+    }
+    objects = [device]
+    if include_sink:
+        objects.append({
+            "id": 90,
+            "type": "PipeWire:Interface:Node",
+            "info": {
+                "props": {
+                    "media.class": "Audio/Sink",
+                    "node.name": H510_NODE,
+                    "node.description": "H510-PRO Wireless headset Analog Stereo",
+                    "device.id": "92",
+                }
+            },
+        })
+    return json.dumps(objects)
+
+
 VOLUME_25 = (
     "Volume: front-left: 16384 /  25% / -36.12 dB, "
     "front-right: 16384 /  25% / -36.12 dB\n"
@@ -36,21 +54,13 @@ VOLUME_25 = (
 
 
 class H510VolumeTests(unittest.TestCase):
-    def fake_runner(self, *, volume_text=VOLUME_25, soft_mixer=True):
+    def fake_runner(self, *, volume_text=VOLUME_25, soft_mixer=True, include_sink=True):
         calls = []
 
         def runner(argv, **kwargs):
             calls.append(list(argv))
-            if argv == ["wpctl", "list", "audio", "sinks"]:
-                output = SINK_LIST
-            elif argv == ["wpctl", "inspect", "90"]:
-                output = SINK_INSPECT
-            elif argv == ["wpctl", "inspect", "92"]:
-                state = "true" if soft_mixer else "false"
-                output = DEVICE_INSPECT.replace(
-                    'api.alsa.soft-mixer = "true"',
-                    f'api.alsa.soft-mixer = "{state}"',
-                )
+            if argv == ["pw-dump"]:
+                output = graph(soft_mixer=soft_mixer, include_sink=include_sink)
             elif argv == ["pactl", "get-sink-volume", H510_NODE]:
                 output = volume_text
             else:
@@ -64,6 +74,7 @@ class H510VolumeTests(unittest.TestCase):
         target = volume.run_action("up", runner=runner)
         self.assertEqual(target, "h510")
         self.assertIn(["pactl", "set-sink-volume", H510_NODE, "30%"], calls)
+        self.assertEqual(calls.count(["pw-dump"]), 1)
         self.assertFalse(any(call[:2] == ["wpctl", "set-volume"] for call in calls))
 
     def test_h510_volume_down_clamps_at_zero(self):
@@ -98,16 +109,18 @@ class H510VolumeTests(unittest.TestCase):
         self.assertFalse(any(call[:2] == ["pactl", "set-sink-volume"] for call in calls))
         self.assertFalse(any(call[:2] == ["wpctl", "set-volume"] for call in calls))
 
+    def test_connected_h510_without_playback_sink_does_not_fall_back(self):
+        calls, runner = self.fake_runner(include_sink=False)
+        with self.assertRaisesRegex(volume.VolumeControlError, "no active analog-stereo"):
+            volume.run_action("up", runner=runner)
+        self.assertFalse(any(call[:2] == ["wpctl", "set-volume"] for call in calls))
+
     def test_other_audio_devices_keep_default_sink_behavior(self):
         calls = []
 
         def runner(argv, **kwargs):
             calls.append(list(argv))
-            output = (
-                "ID\tNAME\tTYPE\tDEFAULT\n"
-                "55\tUSB Audio Analog Stereo\tAudio/Sink\t*\n"
-                if argv == ["wpctl", "list", "audio", "sinks"] else ""
-            )
+            output = "[]" if argv == ["pw-dump"] else ""
             return subprocess.CompletedProcess(argv, 0, stdout=output, stderr="")
 
         target = volume.run_action("up", runner=runner)
