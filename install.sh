@@ -240,7 +240,7 @@ if [[ ! -r /dev/tty ]]; then
     echo "Refusing: interactive installation requires a terminal. Run the installer from a terminal session." >&2
     exit 3
 fi
-echo "Unattended installation mode: no yes/no confirmation prompts will be presented."
+echo "Automatic installation mode: unattended; no yes/no confirmation prompts will be presented."
 echo "Sudo may request your account password as needed to authorize privileged system operations."
 echo "Disk formatting, partitioning and filesystem repair are not part of this installer and remain unavailable."
 
