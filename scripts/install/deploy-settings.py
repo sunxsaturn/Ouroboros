@@ -57,7 +57,7 @@ SOURCE_FILES = (
 )
 APP_ID = "org.archhyprland.Settings"
 INSTALL_RELATIVE = Path(".local/lib/arch-hyprland-desktop/settings")
-DESKTOP_RELATIVE = Path(".local/share/applications") / f"{APP_ID}.desktop"
+DESKTOP_RELATIVE = Path("applications") / f"{APP_ID}.desktop"
 
 
 class DeploymentError(RuntimeError):
@@ -613,13 +613,13 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     config_home = _safe_path(config_home, home)
 
     install_root = _safe_path(home / INSTALL_RELATIVE, home)
-    desktop_path = _safe_path(home / DESKTOP_RELATIVE, home)
     waybar_root = _safe_path(config_home / "waybar", home)
     data_home_value = os.environ.get("XDG_DATA_HOME")
     data_home = Path(data_home_value) if data_home_value else home / ".local" / "share"
     if not data_home.is_absolute():
         raise DeploymentError("XDG_DATA_HOME must be an absolute path.")
     data_home = _safe_path(data_home, home)
+    desktop_path = _safe_path(data_data_home / DESKTOP_RELATIVE, home)
     portal_dirs = (
         data_home / "xdg-desktop-portal" / "portals",
         data_home / "dbus-1" / "services",
@@ -744,7 +744,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     )
 
     power_menu_app = current / "scripts/power_menu/app.py"
-    power_menu_entry = _safe_path(home / Path(".local/share/applications/org.archhyprland.PowerMenu.desktop"), home)
+    power_menu_entry = _safe_path(data_home / Path("applications/org.archhyprland.PowerMenu.desktop"), home)
     power_menu_desktop = (
         "[Desktop Entry]\n"
         "Version=1.0\n"
@@ -774,7 +774,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         return {"release": release, "desktop": desktop_path, "portal": portal_paths["descriptor"]}
 
     wallpaper_app = current / "scripts/wallpaper/app.py"
-    wallpaper_entry = _safe_path(home / Path(".local/share/applications/org.archhyprland.Wallpaper.desktop"), home)
+    wallpaper_entry = _safe_path(data_home / Path("applications/org.archhyprland.Wallpaper.desktop"), home)
     wallpaper_desktop = (
         "[Desktop Entry]\n"
         "Version=1.0\n"
