@@ -51,6 +51,26 @@ class ProjectUpdateTransactionTests(unittest.TestCase):
         self.assertFalse((self.home / MODULE.TRANSACTION_RELATIVE).exists())
         self.assertFalse((self.home / ".local/share/arch-hyprland-desktop/inventories").exists())
 
+    def test_dry_run_labels_mount_phase_as_data_volume_discovery(self):
+        plan = [
+            ("application_preflight", []),
+            ("pre_change_package_inventory", []),
+            ("sudo_authorization", []),
+            ("base_system_upgrade", []),
+            ("application_installation", []),
+            ("wake_on_lan_configuration", []),
+            ("allowlisted_mount_configuration", []),
+            ("core_services_configuration", []),
+            ("hyprland_config_deployment", []),
+        ]
+        output = StringIO()
+        with mock.patch.object(MODULE, "command_plan", return_value=plan):
+            with contextlib.redirect_stdout(output):
+                MODULE.print_plan()
+        self.assertIn("data_volume_mount_configuration", output.getvalue())
+        self.assertNotIn("allowlisted_mount_configuration", output.getvalue())
+        self.assertIn("data-volume mount changes", output.getvalue())
+
     def test_success_records_all_phases_privately_and_keeps_inventory_reference(self):
         def runner(*args, **kwargs):
             return SimpleNamespace(returncode=0)
