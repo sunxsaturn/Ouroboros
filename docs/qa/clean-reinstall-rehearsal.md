@@ -99,16 +99,32 @@ A passing unit suite or package-source checker does not prove that graphical app
 Run these checks after the first reboot, from the normal user's terminal inside the Hyprland session:
 
 ```bash
-systemctl --user is-active graphical-session.target arch-hyprland-waybar.service arch-hyprland-awww.service arch-hyprland-wallpaper.timer pipewire.service wireplumber.service
+for unit in graphical-session.target arch-hyprland-waybar.service arch-hyprland-awww.service arch-hyprland-wallpaper.timer pipewire.service wireplumber.service; do
+    if systemctl --user is-active --quiet "$unit"; then
+        printf 'PASS: %s is active\\n' "$unit"
+    else
+        printf 'FAIL: %s is not active\\n' "$unit"
+        exit 1
+    fi
+done
 ```
 
-All listed units must report `active`. The wallpaper restore unit is a one-shot unit and may correctly show `inactive` after it has completed; verify that it is enabled rather than expecting it to remain active:
+Every listed unit must pass. The wallpaper restore unit is a one-shot unit and may correctly show `inactive` after completion; verify that it is enabled rather than expecting it to remain active:
 
 ```bash
-systemctl --user is-enabled arch-hyprland-waybar.service arch-hyprland-wallpaper-restore.service
+for unit in arch-hyprland-waybar.service arch-hyprland-wallpaper-restore.service; do
+    if systemctl --user is-enabled --quiet "$unit"; then
+        printf 'PASS: %s is enabled\\n' "$unit"
+    else
+        printf 'FAIL: %s is not enabled\\n' "$unit"
+        exit 1
+    fi
+done
 ```
 
-Both must report `enabled`. Inspect `~/.local/state/ouroboros/session-startup.log` if the panel or wallpaper does not appear. The log records whether the SSD library was found and whether Waybar started under systemd or needed its fallback. Do not repeatedly launch duplicate Waybar or wallpaper processes.
+Then confirm the actual desktop behavior: Waybar is visible; the current image from `/mnt/SSD SATA/Wallpapers Sun` is displayed; the Wallpapers app shows the correct folder and an active 15-minute random rotation; and the configured autostart applications launch. Allow one full 15-minute interval and confirm the wallpaper and accent palette change together. A service state alone does not prove visible rendering.
+
+If Waybar or the wallpaper is missing, inspect `~/.local/state/ouroboros/session-startup.log` first. The log records whether the SSD library was found and whether Waybar started under systemd or needed its fallback. Do not repeatedly launch duplicate Waybar or wallpaper processes.
 
 Run the read-only physical runtime check after the restricted GitHub runner is installed and online:
 
