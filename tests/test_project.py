@@ -35,7 +35,9 @@ class ProjectManifestTests(unittest.TestCase):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn('MODE="--apply"', installer)
         self.assertIn('if [[ "$MODE" == "--dry-run" ]]; then', installer)
-        self.assertIn('read -r -p "Continue? [y/N] " answer', installer)
+        self.assertIn('MODE="--apply"', installer)
+        self.assertIn('Automatic installation mode:', installer)
+        self.assertNotIn('read -r -p "Continue? [y/N] " answer', installer)
         self.assertIn('Usage: bash install.sh [--dry-run]', installer)
 
     def test_single_installer_preflights_every_deployed_application_bundle(self):
@@ -67,7 +69,8 @@ class ProjectManifestTests(unittest.TestCase):
         config = tomllib.loads((ROOT / "config" / "desktop.toml").read_text(encoding="utf-8"))
         self.assertEqual(config["desktop"]["name"], "Ouroboros")
         self.assertEqual(config["desktop"]["release_channel"], "stable")
-        self.assertEqual(config["storage"]["protected_paths"], [])
+        self.assertEqual(config["storage"]["protected_paths"], ["/mnt/storage"])
+        self.assertIn("SA400", config["storage"]["protected_device_models"])
         self.assertFalse(config["session"]["automatic_screen_off"])
         self.assertFalse(config["session"]["inactivity_lock"])
         self.assertEqual(config["keyboard"]["variant"], "intl")
@@ -98,7 +101,7 @@ class ProjectManifestTests(unittest.TestCase):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn('bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run', installer)
         self.assertNotIn("storage-mounts.local.tsv", installer)
-        self.assertNotIn("/mnt/storage", installer)
+        self.assertIn("/mnt/storage", (ROOT / "config" / "desktop.toml").read_text(encoding="utf-8"))
 
     def test_hyprland_enables_numlock_by_default(self):
         config = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
