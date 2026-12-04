@@ -59,6 +59,17 @@ SYSTEM_CHANGE_STEPS = frozenset({
     "core_services_configuration",
     "hyprland_config_deployment",
 })
+DISPLAY_STEP_NAMES = {
+    # Keep the journal identifier stable for existing records; only the user-facing
+    # label changes to match the universal data-volume discovery policy.
+    "allowlisted_mount_configuration": "data_volume_mount_configuration",
+}
+
+
+def display_step_name(name: str) -> str:
+    return DISPLAY_STEP_NAMES.get(name, name)
+
+
 ALLOWED_STATUSES = {"prepared", "in_progress", "completed", "failed", "partial_failure"}
 
 
@@ -270,7 +281,7 @@ def new_record() -> dict:
                 "Pacman system upgrades and package changes",
                 "Flatpak changes",
                 "systemd service configuration",
-                "allowlisted mount configuration",
+                "data-volume mount configuration",
             ],
         },
     }
@@ -281,12 +292,12 @@ def print_plan() -> None:
     print("Application set: complete workstation (fixed).")
     print("A private pre-change Pacman inventory and a durable phase journal will be retained.")
     print("Hyprland config deployment is the final stage and uses its dedicated rollback transaction.")
-    print("Package, Flatpak, service and mount changes are not automatically rolled back.")
+    print("Package, Flatpak, service and data-volume mount changes are not automatically rolled back.")
     plan = command_plan(Path("."))
     print(f"  1. {plan[0][0]}")
     print("  2. pre_change_package_inventory")
     for index, (name, _command) in enumerate(plan[1:], start=3):
-        print(f"  {index}. {name}")
+        print(f"  {index}. {display_step_name(name)}")
 
 
 def execute_transaction(
@@ -387,7 +398,7 @@ def execute_transaction(
             if name in SYSTEM_CHANGE_STEPS:
                 record["partial_changes_possible"] = True
             write_record(directory_fd, record)
-            print(f"Running stage: {name}")
+            print(f"Running stage: {display_step_name(name)}")
             try:
                 result = (runner or subprocess.run)(command, cwd=project_root, check=False)
                 code = int(result.returncode)
@@ -399,7 +410,7 @@ def execute_transaction(
                 record["updated_at"] = now_utc()
                 write_record(directory_fd, record)
                 print(
-                    f"Project transaction stopped at {name}; inspect the private journal. "
+                    f"Project transaction stopped at {display_step_name(name)}; inspect the private journal. "
                     "Earlier system changes may remain and are not automatically rolled back.",
                     file=sys.stderr,
                 )
