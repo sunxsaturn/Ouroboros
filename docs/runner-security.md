@@ -1,19 +1,13 @@
 # Runner Security Architecture
 
-## Current state — Ouroboros 1.0.0 (2026-12-03)
+## Current state — Ouroboros 1.1.2 (2026-12-03)
 
-Ouroboros 1.0.0 is published and the restricted, unprivileged Arch Physical CI runner is online. The post-maintenance Main Physical CI run [#789](https://github.com/sunxsaturn/Ouroboros/actions/runs/47167417200) passed on commit `de05dc9957ba28328db947c1d0bbcba9e08658ff`. Trusted main pushes and eligible pull requests continue to run the validation workflow; consult [Physical CI history](https://github.com/sunxsaturn/Ouroboros/actions/workflows/physical-ci.yml) for the current result. The runner has also executed the subsequent documentation checks. Its service account remains isolated from the interactive desktop account and graphical Wayland session; therefore, a green CI result does not prove interactive desktop behavior or visual acceptance.
+Runner modes are deliberately separated:
 
-The Physical CI workflow is deliberately restricted:
+- **Graphical physical runner:** the normal desktop user, started only inside Hyprland by scripts/runner/setup-arch-runner.sh. It carries the arch-desktop and wayland labels and is the only runner eligible for Physical Arch Desktop CI.
+- **Isolated headless runner:** the dedicated non-login arch-hyprland-ci account, with private devices, protected home/system paths, no capabilities and /mnt/storage hidden by its systemd sandbox. The re-enrollment helper creates this profile with the arch-headless label. The resume helper also recognizes an already-registered legacy arch-desktop service runner without relabelling or replacing it; neither service profile carries the wayland label required for graphical acceptance jobs.
 
-- Push events are limited to `main` and `m4/control-center-alpha.62`.
-- Pull-request events are limited to `main`, `m1/native-first-acceptance-alpha.60-stack`, `m3/recovery-drills-alpha.17`, `m4/control-center-alpha.62` and `qa/clean-install-package-acceptance-alpha.72`.
-- A pull-request job runs only when the head repository is this repository and the author is the project owner (`sunxsaturn`).
-- Forks, untrusted authors, `pull_request_target`, issue-comment commands and manual dispatch are not accepted.
-- The workflow checks out source with credential persistence disabled.
-- CI runs validation, tests, preflight and plan-only commands. It does not execute the unified installer's apply path or privileged system changes.
-
-Runner labels are `self-hosted`, `linux`, `x64`, `arch-desktop`.
+Physical CI runs only on trusted main pushes or manual dispatch and requires both arch-desktop and wayland. Pull requests use disposable GitHub-hosted Portable Arch CI. The headless service runner is not a substitute for the graphical runner. Runner online status is intentionally not asserted here; verify it in Repository Settings → Actions → Runners and inspect the relevant workflow run before relying on a result.
 
 ## Re-enrollment procedure — only if the runner is retired
 
@@ -29,7 +23,7 @@ The script:
 2. Refreshes the repository scope and requests a fresh repository runner registration token. The token is held only in memory and discarded immediately after registration.
 3. Downloads the latest official x86_64 GitHub Actions runner release and verifies the SHA-256 digest published by GitHub before extraction.
 4. Creates a dedicated system account (`arch-hyprland-ci`) with a non-login shell and no supplementary groups.
-5. Registers a host-specific runner with the required `arch-desktop` label.
+5. Registers a host-specific runner with the required `arch-headless` label.
 6. Installs a systemd service and hardening drop-in: `NoNewPrivileges`, `PrivateDevices`, `PrivateTmp`, `ProtectSystem=strict`, `ProtectHome`, empty capability sets and an inaccessible `/mnt/storage`.
 7. Enables the service and verifies the important systemd properties before reporting its GitHub status.
 
@@ -47,7 +41,7 @@ This helper validates the existing local account, runner metadata, repository UR
 
 The runner's writable paths are limited to its own installation/work directory and service home. It is not granted `sudo`, the interactive user's home, block devices, `/dev/kvm`, or `/mnt/storage`. The runner remains a restricted physical-host service, not a disposable VM; workflow checks must continue to be owner-only, read-only and plan-only.
 
-After the service reports online, GitHub should dispatch the queued Physical CI job to it. A local `systemctl is-active` result alone is not proof that GitHub sees the runner online.
+The headless runner is not targeted by the graphical Physical CI workflow; that workflow requires the separate Wayland-labelled desktop runner. A local `systemctl is-active` result alone is not proof that GitHub sees this headless runner online.
 
 ## Host isolation
 

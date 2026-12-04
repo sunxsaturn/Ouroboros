@@ -3,7 +3,7 @@
 Ouroboros uses two distinct validation environments:
 
 - **Portable Arch CI:** GitHub-hosted disposable Arch container; runs for every pull request and push to `main`.
-- **Physical Arch CI:** the owner's Arch desktop, using a repository self-hosted runner labelled `arch-desktop`.
+- **Physical Arch CI:** the owner's Arch desktop, using a repository self-hosted runner labelled `arch-desktop` and `wayland`.
 
 ## Security boundary
 
@@ -58,7 +58,7 @@ Follow runner logs:
 journalctl --user -u ouroboros-github-runner.service -f
 ```
 
-The runner is expected to appear under **Repository Settings → Actions → Runners** with the `arch-desktop` label. Physical CI will consume queued main-branch jobs when the runner is online. A manual run is available from **Actions → Physical Arch Desktop CI → Run workflow**, with `main` selected.
+The runner is expected to appear under **Repository Settings → Actions → Runners** with both `arch-desktop` and `wayland` labels. Physical CI will consume queued main-branch jobs when the runner is online. A manual run is available from **Actions → Physical Arch Desktop CI → Run workflow**, with `main` selected.
 
 The runtime acceptance is read-only. It checks that the job is an unprivileged Arch x86_64 process inside Hyprland, that graphical-session.target and supervised Waybar are active, that Hyprland sees a monitor, that PipeWire and WirePlumber respond, that Waybar files are valid, and that the managed Zsh setup exists. It checks an active wallpaper rotation without changing its selection. Monitor mode verification uses `monitor_auto.py --check`, which does not change display settings.
 

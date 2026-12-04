@@ -24,6 +24,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Audit every tracked repository file and deployment manifest
+        run: python scripts/ci/repository_audit.py
+
       - name: Run complete validation inside a clean Arch Linux container
         run: |
           docker run --rm \

@@ -65,7 +65,7 @@ class PhysicalRunnerReconfigurationTests(unittest.TestCase):
             "CapabilityBoundingSet=",
             "AmbientCapabilities=",
             "InaccessiblePaths=-/mnt/storage",
-            "--labels arch-desktop",
+            "--labels arch-headless",
             "actual_inaccessible_paths",
             "actual_capabilities",
             "actual_runner_groups",

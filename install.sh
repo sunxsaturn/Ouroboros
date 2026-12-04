@@ -96,7 +96,7 @@ if [[ "${ID:-}" != "arch" ]]; then
 fi
 
 for required in \
-    manifests/base.txt manifests/applications.toml config/desktop.toml \
+    VERSION manifests/base.txt manifests/applications.toml config/desktop.toml \
     scripts/install/install-base.sh scripts/install/install_applications.py \
     scripts/install/disable_testing_repositories.py \
     scripts/install/discover-data-disks.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh \
@@ -104,6 +104,7 @@ for required in \
     scripts/install/deploy-control-center.py scripts/install/deploy-settings.py \
     scripts/install/install-sddm-helper.sh \
     scripts/ci/compile_python_sources.py scripts/ci/validate_manifest.py \
+    scripts/ci/host_m1_complete_acceptance.py \
     scripts/maintenance/config-deploy-transaction.py \
     scripts/maintenance/project-update-transaction.py \
     scripts/maintenance/backup-recovery.py scripts/maintenance/package-inventory.py \
@@ -111,6 +112,7 @@ for required in \
     scripts/control_center/__init__.py scripts/control_center/app.py \
     scripts/control_center/system_manager.py \
     scripts/settings/__init__.py scripts/settings/app.py \
+    scripts/settings/navigation.py \
     scripts/settings/appearance.py scripts/settings/network.py \
     scripts/settings/waybar.py scripts/settings/hyprland.py \
     scripts/settings/monitor_auto.py scripts/settings/keybindings.py scripts/settings/audio.py \
@@ -248,6 +250,7 @@ if ! exec </dev/tty; then
 fi
 
 run_phase "Apply journaled package, application, Wake-on-LAN, storage and core-service stages" python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
+run_phase "Verify every declared base package and all 16 workstation applications" python "$ROOT/scripts/ci/host_m1_complete_acceptance.py"
 run_phase "Install restricted SDDM helper, policy and greeter theme" sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
 run_phase "Deploy read-only Control Center" python "$ROOT/scripts/install/deploy-control-center.py"
 run_phase "Deploy Settings, Waybar, Wallpapers and Zsh" python "$ROOT/scripts/install/deploy-settings.py"
@@ -289,11 +292,27 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         "$config_home/waybar/style-dark.css"
         "$config_home/waybar/style-light.css"
         "$home/.zshrc"
+        "$current/scripts/settings/__init__.py"
+        "$current/scripts/settings/app.py"
+        "$current/scripts/settings/appearance.py"
+        "$current/scripts/settings/navigation.py"
+        "$current/scripts/settings/waybar.py"
+        "$current/scripts/settings/accent_portal.py"
         "$current/scripts/settings/keybindings.py"
         "$current/scripts/settings/monitor_auto.py"
+        "$current/scripts/settings/hyprland.py"
+        "$current/scripts/settings/audio.py"
+        "$current/scripts/settings/network.py"
+        "$current/scripts/settings/notifications.py"
+        "$current/scripts/settings/sddm.py"
+        "$current/scripts/settings/updates.py"
         "$current/scripts/power_menu/app.py"
         "$current/scripts/wallpaper/app.py"
         "$current/scripts/wallpaper/engine.py"
+        "$current/scripts/wallpaper/session.py"
+        "$current/scripts/wallpaper/__init__.py"
+        "$current/scripts/power_menu/__init__.py"
+        "$current/config/hyprland/hyprland.lua"
         "$current/scripts/session/startup.py"
         "$current/config/waybar/themes/dark.css"
         "$current/config/waybar/themes/light.css"
@@ -343,9 +362,44 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         }
     done
 ' _ "$HOME"
-run_phase "Verify installed startup Python sources compile" python -m py_compile \
-    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py" \
-    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/engine.py"
+for binding in 'hl.bind(mainMod .. " + Return"' 'hl.bind(mainMod .. " + E"' 'hl.bind(mainMod .. " + D"' 'hl.bind(mainMod .. " + R"' 'hl.bind("Print"' 'hl.bind(mainMod .. " + Print"' 'hl.bind(mainMod .. " + SHIFT + Print"'; do
+    if ! grep -Fq -- "$binding" "$CONFIG_HOME/hypr/hyprland.lua"; then
+        echo "Installation incomplete: required Hyprland keybinding is missing: $binding" >&2
+        exit 7
+    fi
+done
+if ! cmp -s -- "$ROOT/config/hyprland/hyprland.lua" "$CONFIG_HOME/hypr/hyprland.lua"; then
+    echo "Installation incomplete: deployed Hyprland configuration differs from the complete tested project config." >&2
+    exit 7
+fi
+run_phase "Verify every deployed desktop Python module without writing bytecode" bash -c '
+    set -euo pipefail
+    home="$1"
+    roots=(
+        "$home/.local/lib/arch-hyprland-desktop/settings/current/scripts"
+        "$home/.local/lib/arch-hyprland-desktop/control-center/current/scripts"
+    )
+    count=0
+    for root in "${roots[@]}"; do
+        if [[ ! -d "$root" ]]; then
+            echo "Installation incomplete: deployed Python source directory is missing: $root" >&2
+            exit 1
+        fi
+        if find "$root" -type l -print -quit | grep -q .; then
+            echo "Installation incomplete: deployed Python source tree contains a symlink: $root" >&2
+            exit 1
+        fi
+        while IFS= read -r -d "" source; do
+            python -c "import sys; from pathlib import Path; p=Path(sys.argv[1]); compile(p.read_text(encoding=\"utf-8\"), str(p), \"exec\")" "$source"
+            count=$((count + 1))
+        done < <(find "$root" -type f -name "*.py" -print0)
+    done
+    if (( count == 0 )); then
+        echo "Installation incomplete: no deployed Python modules were found." >&2
+        exit 1
+    fi
+    printf "PASS: compiled %s deployed Python modules without writing bytecode.\n" "$count"
+' _ "$HOME"
 run_phase "Verify deployed Waybar JSON configuration" python -c \
     'import json,sys; json.load(open(sys.argv[1], encoding="utf-8"))' \
     "$CONFIG_HOME/waybar/config.jsonc"

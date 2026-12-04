@@ -23,6 +23,7 @@ jobs:
       - linux
       - x64
       - arch-desktop
+      - wayland
     timeout-minutes: 25
     steps:
       - name: Check out trusted main without persisting credentials
@@ -43,6 +44,9 @@ jobs:
           printf 'Host: %s\n' "$(hostname)"
           printf 'Kernel: %s\n' "$(uname -r)"
           printf 'Wayland: %s\n' "$WAYLAND_DISPLAY"
+
+      - name: Audit every tracked repository file and deployment manifest
+        run: python scripts/ci/repository_audit.py
 
       - name: Validate manifests and safety defaults
         run: python scripts/ci/validate_manifest.py
