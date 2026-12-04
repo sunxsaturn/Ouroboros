@@ -64,10 +64,13 @@ def _gtk():
 class PowerMenu:
     def __init__(self):
         self.Gtk,self.Gdk,self.Gio=_gtk()
-        self.app=self.Gtk.Application(application_id=APP_ID,flags=self.Gio.ApplicationFlags.NON_UNIQUE)
+        self.app=self.Gtk.Application(application_id=APP_ID,flags=self.Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.window=None
         self.app.connect("activate",self.activate)
     def activate(self,app):
+        if self.window is not None and self.window.get_visible():
+            self.window.present()
+            return
         Gtk=self.Gtk
         provider=Gtk.CssProvider()
         provider.load_from_data(build_css(palette_tokens()).encode())
