@@ -3,7 +3,7 @@
 An independent, reliability-first Arch Linux + Hyprland desktop environment. **GitHub is the source of truth.**
 
 **Status: Stable — Ouroboros 1.0.0 is complete.**
-**Current version: `1.2.0`.** The owner has accepted the planned 1.0 scope.
+**Current version: `1.2.1`.** The owner has accepted the planned 1.0 scope.
 
 Ouroboros provides one fixed Arch workstation installation, Hyprland desktop configuration, Settings, Wallpapers and a read-only Control Center. The wallpaper system derives desktop accent colors from the active image and synchronizes them across supported desktop surfaces while preserving the selected Light/Dark mode. The installer prioritizes official Arch packages and uses Flathub only for declared fallbacks; AUR is not used.
 
@@ -18,7 +18,7 @@ On a clean Arch installation, run this one command from an interactive terminal 
 curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash
 ```
 
-`install.sh` is the complete installation entry point. It preflights every package and deployment bundle before any system change, then installs the base system packages and all 16 declared applications, configures services and Wake-on-LAN, deploys the Hyprland Lua desktop profile and default keybindings, installs Settings (including editable keybindings, Waybar/Hyprland Studio, audio, network, notifications, Login Screen and Updates), Power Menu, Wallpapers and wallpaper services, the read-only Control Center, SDDM helper/theme, wallpaper accent portal and Zsh. No separate feature installer or post-install deployment command is required. The installer bootstraps Git/Python if needed, downloads the complete repository into a temporary directory, runs the full preflight, and automatically applies the installation without a confirmation prompt. The temporary checkout is removed when the installer exits. To preview only, run `curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash -s -- --dry-run`.
+`install.sh` is the complete installation entry point. It preflights every package and deployment bundle before any system change, then installs the base system packages and all 16 declared applications, configures services and Wake-on-LAN, deploys the Hyprland Lua desktop profile and default keybindings, installs Settings (including editable keybindings, Waybar/Hyprland Studio, audio, network, notifications, Login Screen and Updates), Power Menu, Wallpapers and wallpaper services, the read-only Control Center, SDDM helper/theme, wallpaper accent portal and Zsh. No separate feature installer or post-install deployment command is required. The installer bootstraps Git/Python if needed, downloads the complete repository into a temporary directory, runs the full preflight, and automatically applies the installation without a yes/no confirmation. Sudo may still request the account password for privileged operations. The temporary checkout is removed when the installer exits. To preview only, run `curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash -s -- --dry-run`.
 
 See the [complete installation guide](docs/installation.md) for the full stage list, first-session setup and safety boundaries.
 
