@@ -343,7 +343,6 @@ def main() -> int:
     mode.add_argument("--apply", action="store_true", help="install the complete workstation application set")
     mode.add_argument("--verify", action="store_true", help="fail unless every fixed workstation application is installed from its approved source")
     parser.add_argument("--flatpak-will-be-installed", action="store_true", help="allow clean-install preflight before base setup installs Flatpak")
-    parser.add_argument("--yes", action="store_true", help="skip helper confirmation after unified installer confirmation")
     args = parser.parse_args()
 
     if os.geteuid() == 0:
@@ -399,11 +398,8 @@ def main() -> int:
             print("Flathub will be configured and fallback refs verified during the approved apply run, before native app installation.")
         print("Preflight passed; official native packages will be installed before Flatpak fallbacks.")
         return 0
-    if not args.yes:
-        answer = input("Install the listed applications using the approved sources? [y/N] ").strip().lower()
-        if answer not in {"y", "yes"}:
-            print("Application installation cancelled.")
-            return 0
+    # Apply mode is intentionally unattended after its complete source preflight.
+    # Do not add a yes/no prompt here; sudo authentication remains system-managed.
     # Resolve and validate all Flatpak fallbacks before installing native applications.
     result = prepare_flatpak_apps(flatpak_selected)
     if result:
