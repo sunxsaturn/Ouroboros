@@ -104,4 +104,4 @@ done
 
 printf 'This will run an interactive system upgrade and install %d explicitly qualified official-repository packages.\n' "${#PACMAN_TARGETS[@]}"
 echo 'This base-package phase does not partition or format disks. The unified installer handles eligible data-volume mounts in its separate storage stage.'
-pacman -Syu --needed "${PACMAN_TARGETS[@]}"
+pacman -Syu --needed --noconfirm "${PACMAN_TARGETS[@]}"
