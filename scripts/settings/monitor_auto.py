@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Select each active display's highest resolution, then highest refresh mode.
+"""Verify the mode selected by Hyprland's persistent Lua monitor configuration.
 
-Hyprland must have started before this helper runs so its monitor inventory
-contains the actual mode list exposed by DRM/KMS. Saved Hyprland Studio display
-profiles always take precedence and are never overridden.
+Hyprland 0.57 removed the legacy runtime keyword interface. Dynamic monitor
+rules issued through eval are temporary and are not a reliable startup mode
+transaction. Mode selection therefore belongs in hyprland.lua; this helper
+only verifies the compositor's actual mode and preserves saved Studio profiles.
 """
 from __future__ import annotations
 
@@ -16,15 +17,12 @@ import re
 import shutil
 import subprocess
 import sys
-import time
 
 OUTPUT_PATTERN = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 MODE_PATTERN = re.compile(
     r"([0-9]{3,5})x([0-9]{3,5})@([0-9]{1,3}(?:\.[0-9]{1,3})?)(?:Hz)?"
 )
 VALID_SCHEMAS = {1, 2, 3}
-VERIFY_TIMEOUT = 8.0
-POLL_INTERVAL = 0.15
 
 
 class MonitorAutoError(RuntimeError):
@@ -210,46 +208,6 @@ def _is_current_mode(monitor: dict[str, object], requested: str) -> bool:
     )
 
 
-def _find_monitor(output: str) -> dict[str, object] | None:
-    return next(
-        (item for item in monitor_inventory() if item.get("name") == output),
-        None,
-    )
-
-
-def _wait_for_mode(output: str, requested: str) -> bool:
-    deadline = time.monotonic() + VERIFY_TIMEOUT
-    while True:
-        try:
-            current = _find_monitor(output)
-        except MonitorAutoError:
-            current = None
-        if current is not None and not current.get("disabled", False) and _is_current_mode(current, requested):
-            return True
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            return False
-        time.sleep(min(POLL_INTERVAL, remaining))
-
-
-def _rollback_monitor(output: str, previous: dict[str, object]) -> None:
-    previous_mode = _current_mode(previous)
-    if previous_mode is None:
-        raise MonitorAutoError(f"Cannot restore {output}: its previous mode was not readable.")
-    x, y = previous.get("x", 0), previous.get("y", 0)
-    scale = previous.get("scale", 1.0)
-    if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
-        x, y = 0, 0
-    if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not math.isfinite(float(scale)):
-        scale = 1.0
-    _hyprctl([
-        "keyword", "monitor",
-        f"{output},{previous_mode},{int(x)}x{int(y)},{float(scale):.2f}",
-    ])
-    if not _wait_for_mode(output, previous_mode):
-        raise MonitorAutoError(f"Could not verify restoration of {output} to {previous_mode}.")
-
-
 def _valid_active_monitor(monitor: dict[str, object]) -> str | None:
     output = monitor.get("name")
     if (
@@ -308,36 +266,16 @@ def select_modes(dry_run: bool = False, check: bool = False) -> int:
         if dry_run:
             print(f"PLAN {output}: {current or 'unknown'} -> {expected} (highest resolution, then refresh).")
             continue
-        try:
-            scale = monitor.get("scale", 1.0)
-            if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not math.isfinite(float(scale)):
-                scale = 1.0
-            x, y = monitor.get("x", 0), monitor.get("y", 0)
-            if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
-                x, y = 0, 0
-            # hyprctl's runtime monitor keyword accepts explicit layout coordinates.
-            # Preserve the compositor's current position instead of using the config-only
-            # "auto" position token during a live mode transaction.
-            _hyprctl([
-                "keyword", "monitor",
-                f"{output},{expected},{int(x)}x{int(y)},{float(scale):.2f}",
-            ])
-            if not _wait_for_mode(output, expected):
-                raise MonitorAutoError(f"{output} did not settle at the requested mode {expected}.")
-            print(f"PASS {output}: selected and verified {expected}.")
-        except MonitorAutoError as exc:
-            failed = True
-            try:
-                _rollback_monitor(output, monitor)
-                print(
-                    f"ROLLBACK {output}: {exc} Previous mode {current or 'unknown'} restored.",
-                    file=sys.stderr,
-                )
-            except MonitorAutoError as rollback_exc:
-                print(
-                    f"ERROR {output}: {exc} Restoration also failed: {rollback_exc}",
-                    file=sys.stderr,
-                )
+        # Monitor rules must be persisted in hyprland.lua and applied by a
+        # config load/reload. Do not issue the removed legacy keyword command,
+        # and do not rely on temporary eval rules for a hardware modeset.
+        print(
+            f"WARNING {output}: active mode {current or 'unknown'}; "
+            f"configured target {expected} is not active. No runtime mode mutation "
+            "was attempted; apply the persistent Hyprland Lua monitor rule and reload.",
+            file=sys.stderr,
+        )
+        failed = True
     if processed == 0:
         print("PASS: no active display needed automatic mode selection.")
     return 1 if failed else 0
