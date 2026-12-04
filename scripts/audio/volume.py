@@ -10,6 +10,7 @@ but the safety property is missing, the command fails closed.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -59,60 +60,88 @@ def run_command(
 
 
 def find_verified_h510_sink(*, runner: Runner = subprocess.run) -> str | None:
-    """Return the H510 sink name only when USB identity and soft mixer match."""
-    listing = run_command(["wpctl", "list", "audio", "sinks"], runner=runner)
-    candidates: list[str] = []
+    """Find the H510 sink with one PipeWire graph query and verify its parent device."""
+    output = run_command(["pw-dump"], runner=runner, timeout=8.0)
+    try:
+        objects = json.loads(output)
+    except json.JSONDecodeError as exc:
+        raise VolumeControlError("PipeWire returned invalid graph data.") from exc
+    if not isinstance(objects, list):
+        raise VolumeControlError("PipeWire returned an unexpected graph structure.")
 
-    for line in listing.splitlines():
-        fields = [field.strip() for field in line.split("\t")]
-        if len(fields) < 3 or not fields[2].lower().endswith("/sink"):
+    devices: dict[int, dict[str, object]] = {}
+    h510_device_ids: set[int] = set()
+    sink_nodes: list[tuple[str, int]] = []
+
+    for item in objects:
+        if not isinstance(item, dict):
             continue
-        raw_id = fields[0].lstrip("*").strip()
-        if not raw_id.isdigit():
+        info = item.get("info")
+        props = info.get("props") if isinstance(info, dict) else None
+        if not isinstance(props, dict):
+            continue
+        object_id = item.get("id")
+
+        if item.get("type") == "PipeWire:Interface:Device":
+            if not isinstance(object_id, int) or isinstance(object_id, bool):
+                continue
+            devices[object_id] = props
+            components = props.get("alsa.components")
+            if components == H510_COMPONENTS:
+                h510_device_ids.add(object_id)
             continue
 
-        sink_info = run_command(["wpctl", "inspect", raw_id], runner=runner)
-        node_match = NODE_PATTERN.search(sink_info)
-        if node_match is None:
-            if "h510-pro wireless headset" in fields[1].casefold():
-                raise VolumeControlError("The H510-labelled sink has no verifiable PipeWire node name.")
+        if item.get("type") != "PipeWire:Interface:Node":
             continue
-        node_name = node_match.group(1)
-        label_matches_h510 = "h510-pro wireless headset" in fields[1].casefold()
-        node_matches_h510 = node_name.startswith(H510_SINK_PREFIX)
-        if not label_matches_h510 and not node_matches_h510:
+        if props.get("media.class") != "Audio/Sink":
             continue
-        if not node_matches_h510 or not node_name.endswith(".analog-stereo"):
+
+        node_name = str(props.get("node.name") or "")
+        description = str(props.get("node.description") or props.get("node.nick") or "")
+        matches_h510 = (
+            node_name.startswith(H510_SINK_PREFIX)
+            or "h510-pro wireless headset" in description.casefold()
+        )
+        if not matches_h510:
+            continue
+        if not node_name.startswith(H510_SINK_PREFIX) or not node_name.endswith(".analog-stereo"):
             raise VolumeControlError(
-                "An H510-labelled sink has an unexpected node name; refusing to modify an unverified mixer."
+                "An H510-labelled sink has an unexpected PipeWire node name; "
+                "refusing to modify an unverified mixer."
             )
 
-        device_match = DEVICE_ID_PATTERN.search(sink_info)
-        if device_match is None:
-            raise VolumeControlError("The H510 sink did not expose its parent hardware device.")
-        device_info = run_command(
-            ["wpctl", "inspect", device_match.group(1)],
-            runner=runner,
-        )
-        components = COMPONENTS_PATTERN.search(device_info)
-        if components is None or components.group(1) != H510_COMPONENTS:
+        device_id_raw = props.get("device.id")
+        try:
+            device_id = int(device_id_raw)
+        except (TypeError, ValueError) as exc:
+            raise VolumeControlError(
+                "The H510 sink did not expose a valid parent hardware device."
+            ) from exc
+        parent = devices.get(device_id)
+        if parent is None or parent.get("alsa.components") != H510_COMPONENTS:
             raise VolumeControlError(
                 "The H510 sink name matched, but its USB identity could not be verified."
             )
-        soft_mixer = SOFT_MIXER_PATTERN.search(device_info)
-        if soft_mixer is None or soft_mixer.group(1) != "true":
+        soft_mixer = parent.get("api.alsa.soft-mixer")
+        if soft_mixer not in (True, "true"):
             raise VolumeControlError(
                 "H510-PRO detected, but WirePlumber's software mixer is not active; "
                 "refusing to alter its unreliable hardware volume control."
             )
-        candidates.append(node_name)
+        sink_nodes.append((node_name, device_id))
 
-    if len(candidates) > 1:
+    if len(sink_nodes) > 1:
         raise VolumeControlError(
             "More than one matching H510-PRO playback sink is present; refusing an ambiguous volume change."
         )
-    return candidates[0] if candidates else None
-
+    if sink_nodes:
+        return sink_nodes[0][0]
+    if h510_device_ids:
+        raise VolumeControlError(
+            "H510-PRO is connected but has no active analog-stereo playback sink; "
+            "refusing to adjust another device's volume."
+        )
+    return None
 
 def _get_sink_percent(sink_name: str, *, runner: Runner = subprocess.run) -> int:
     output = run_command(["pactl", "get-sink-volume", sink_name], runner=runner)
