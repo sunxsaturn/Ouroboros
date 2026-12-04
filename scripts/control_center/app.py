@@ -297,6 +297,9 @@ class ControlCenterApplication:
         return activate
 
     def _activate(self, application):
+        if self.window is not None and self.window.get_visible():
+            self.window.present()
+            return
         Gtk = self.Gtk
         self.window = Gtk.ApplicationWindow(application=application)
         self.window.set_title("Control Center")
