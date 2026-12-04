@@ -43,7 +43,10 @@ class WorkstationProfileTests(unittest.TestCase):
             with self.subTest(declaration=declaration):
                 self.assertIn(declaration, self.lua)
         self.assertIn("playerctl", self.base)
-        self.assertIn("wpctl set-volume -l 1.0", self.lua)
+        self.assertIn('local volumeController = (os.getenv("HOME") or "")', self.lua)
+        self.assertIn('string.format("%q", volumeController) .. " up"', self.lua)
+        self.assertIn('string.format("%q", volumeController) .. " down"', self.lua)
+        self.assertIn('string.format("%q", volumeController) .. " mute"', self.lua)
 
     def test_requested_apps_start_with_expected_workspace_and_focus_policy(self):
         self.assertIn('initial_class = "(?i)^(firefox|navigator)$"', self.lua)
