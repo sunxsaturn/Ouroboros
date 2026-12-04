@@ -153,7 +153,7 @@ class AutomaticDataMountTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "mnt"
             root.mkdir()
-            fstab = f"UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee {root / 'storage'} ext4 defaults,nofail 0 2\\n"
+            fstab = f"UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee {root / 'Archive'} ext4 defaults,nofail 0 2\\n"
             os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
             try:
                 plans = MODULE.build_plan(MODULE.discover_volumes(inventory), fstab, root)
@@ -161,7 +161,7 @@ class AutomaticDataMountTests(unittest.TestCase):
                 os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
         self.assertEqual(len(plans), 1)
         self.assertTrue(plans[0].already_in_fstab)
-        self.assertEqual(plans[0].target, str(root / "storage"))
+        self.assertEqual(plans[0].target, str(root / "Archive"))
 
     def test_kingston_sa400_device_is_never_added_to_mount_plan(self):
         inventory = {"blockdevices": [
