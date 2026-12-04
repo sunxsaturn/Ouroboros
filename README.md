@@ -3,7 +3,7 @@
 An independent, reliability-first Arch Linux + Hyprland desktop environment. **GitHub is the source of truth.**
 
 **Status: Stable — Ouroboros 1.0.0 is complete.**
-**Current version: `1.1.9`.** The owner has accepted the planned 1.0 scope.
+**Current version: `1.2.0`.** The owner has accepted the planned 1.0 scope.
 
 Ouroboros provides one fixed Arch workstation installation, Hyprland desktop configuration, Settings, Wallpapers and a read-only Control Center. The wallpaper system derives desktop accent colors from the active image and synchronizes them across supported desktop surfaces while preserving the selected Light/Dark mode. The installer prioritizes official Arch packages and uses Flathub only for declared fallbacks; AUR is not used.
 
