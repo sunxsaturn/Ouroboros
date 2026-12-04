@@ -13,7 +13,7 @@ The physical runner is persistent and executes workflow code as the normal deskt
 - Pull requests never run on this machine. Pull requests are covered by Portable Arch CI.
 - The runner is never configured as root and no workflow step uses `sudo`.
 - The runner starts only inside the graphical Hyprland session and stops with that session.
-- The runner setup downloads the official GitHub Actions runner release and verifies its published SHA-256 checksum before extraction.
+- The runner setup downloads the official GitHub Actions runner release, reads the SHA-256 digest from the release asset metadata (with a strict release-note fallback for older records), and verifies it before extraction.
 - The registration token is short-lived and held only in the setup process; it is not written to disk or printed.
 - Network requests and authentication have explicit time limits. Setup prints each stage, shows archive download progress, and reports the stage that timed out.
 - The service runs under the desktop user's systemd user manager with a private umask, no-new-privileges, no capabilities, no SUID/SGID execution, restricted namespaces, and native-only syscall architecture. Setup verifies the user session target and confirms the runner service is enabled and active before reporting success.

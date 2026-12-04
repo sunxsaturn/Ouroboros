@@ -15,7 +15,8 @@ REGISTRATION_TOKEN=""
 CURRENT_STAGE="startup"
 
 fail() {
-    printf 'Runner setup stopped: %s\n' "$*" >&2
+    trap - ERR
+    printf 'Runner setup stopped during: %s\nReason: %s\n' "$CURRENT_STAGE" "$*" >&2
     exit 1
 }
 on_error() {
@@ -187,14 +188,32 @@ if release.get("draft") or release.get("prerelease") or not re.fullmatch(r"v[0-9
     raise SystemExit("GitHub did not return a stable Actions runner release.")
 version = tag[1:]
 asset = f"actions-runner-linux-x64-{version}.tar.gz"
+matching_assets = [
+    item for item in release.get("assets", [])
+    if item.get("name") == asset
+]
+if len(matching_assets) != 1:
+    raise SystemExit("The official release does not contain exactly one Linux x64 runner archive.")
+asset_record = matching_assets[0]
+expected_url = f"https://github.com/actions/runner/releases/download/{tag}/{asset}"
+if asset_record.get("browser_download_url") != expected_url:
+    raise SystemExit("The Linux x64 runner asset URL does not match the official release.")
 checksum = None
-for line in (release.get("body") or "").splitlines():
-    match = re.fullmatch(r"\s*\*\s+" + re.escape(asset) + r"\s+([0-9a-fA-F]{64})\s*", line)
-    if match:
-        checksum = match.group(1).lower()
-        break
+# GitHub publishes the SHA-256 digest on the release asset API object.
+digest = asset_record.get("digest") or ""
+match = re.fullmatch(r"sha256:([0-9a-fA-F]{64})", digest)
+if match:
+    checksum = match.group(1).lower()
+# Keep compatibility with older release records that include a checksum line
+# in the release notes but do not expose the asset digest field.
 if checksum is None:
-    raise SystemExit("The official release does not publish a SHA-256 checksum for the Linux x64 archive.")
+    for line in (release.get("body") or "").splitlines():
+        match = re.fullmatch(r"\s*\*\s+" + re.escape(asset) + r"\s+([0-9a-fA-F]{64})\s*", line)
+        if match:
+            checksum = match.group(1).lower()
+            break
+if checksum is None:
+    raise SystemExit("GitHub did not provide a valid SHA-256 digest for the official Linux x64 runner asset.")
 print(version, asset, checksum)
 PY
 )" || fail "Could not verify the official Actions runner release metadata."

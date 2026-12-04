@@ -1,4 +1,8 @@
 from pathlib import Path
+import json
+import subprocess
+import sys
+import tempfile
 import unittest
 
 
@@ -50,6 +54,48 @@ class SelfHostedRunnerSecurityTests(unittest.TestCase):
         self.assertIn("stat -c '%a'", script)
         self.assertNotIn("sudo systemctl", script)
         self.assertNotIn("sudo ./run.sh", script)
+
+    def test_runner_setup_reads_sha256_from_official_release_asset_metadata(self):
+        script = RUNNER_SETUP.read_text(encoding="utf-8")
+        prefix = 'RELEASE_INFO="$(python - "$META" <<\'PY\'\n'
+        self.assertIn(prefix, script)
+        parser_start = script.index(prefix) + len(prefix)
+        parser_end = script.index("\nPY\n)", parser_start)
+        parser_source = script[parser_start:parser_end]
+
+        version = "2.338.2"
+        archive = f"actions-runner-linux-x64-{version}.tar.gz"
+        digest = "a" * 64
+        metadata = {
+            "tag_name": f"v{version}",
+            "draft": False,
+            "prerelease": False,
+            "body": "",
+            "assets": [{
+                "name": archive,
+                "browser_download_url": (
+                    f"https://github.com/actions/runner/releases/download/v{version}/{archive}"
+                ),
+                "digest": f"sha256:{digest}",
+            }],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            metadata_path = Path(directory) / "release.json"
+            metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-", str(metadata_path)],
+                input=parser_source,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), f"{version} {archive} {digest}")
+
+    def test_runner_setup_failure_reports_the_current_stage_once(self):
+        script = RUNNER_SETUP.read_text(encoding="utf-8")
+        self.assertIn("trap - ERR", script)
+        self.assertIn("Runner setup stopped during: %s", script)
 
     def test_runner_setup_has_visible_stages_and_bounded_waits(self):
         script = RUNNER_SETUP.read_text(encoding="utf-8")
