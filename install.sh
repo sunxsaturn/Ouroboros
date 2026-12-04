@@ -237,17 +237,11 @@ if [[ ! -r /dev/tty ]]; then
     echo "Refusing: interactive installation requires a terminal. Run the installer from a terminal session." >&2
     exit 3
 fi
-if ! IFS= read -r -p "Continue? [y/N] " answer </dev/tty; then
-    echo "Refusing: could not read installation confirmation from the terminal." >&2
-    exit 3
-fi
-case "$answer" in
-    y|Y|yes|YES) ;;
-    *) echo "Installation cancelled."; exit 0 ;;
-esac
+echo "Automatic installation mode: routine package, application, service and desktop-configuration prompts are approved."
+echo "Disk formatting, partitioning and filesystem repair are not part of this installer and remain unavailable."
 
 # curl | bash leaves stdin attached to the exhausted download pipe. From this
-# point onward, interactive children must inherit the controlling terminal.
+# point onward, sudo may request the desktop user's password on the controlling terminal.
 if ! exec </dev/tty; then
     echo "Refusing: could not attach installer input to the controlling terminal." >&2
     exit 3

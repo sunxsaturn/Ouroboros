@@ -1,4 +1,4 @@
-# Supported Installation — Ouroboros 1.0.4
+# Supported Installation — Ouroboros 1.0.9
 
 ## The complete clean-install command
 
@@ -8,22 +8,22 @@ On a clean Arch Linux installation, run the following from an interactive termin
 curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash
 ```
 
-Run this as your normal desktop user, never as root. The streamed entry point downloads the full repository into a temporary directory, ensures Git/Python are installed if needed, runs the complete preflight, and asks once before applying changes. The temporary checkout is removed when the installer exits. To preview only, use `curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash -s -- --dry-run`.
+Run this as your normal desktop user, never as root. The streamed entry point downloads the full repository into a temporary directory, ensures Git/Python are installed if needed, runs the complete preflight, then automatically applies the installation without a confirmation prompt. Pacman and Flatpak routine prompts are non-interactive. The temporary checkout is removed when the installer exits. To preview only, use `curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash -s -- --dry-run`.
 
 ## Required starting state
 
 - Arch Linux is installed, network access works, and the user has a writable home directory.
 - The user has working `sudo` access.
 - Git and Python are installed by the bootstrap command above.
-- The command runs from a real interactive terminal so Pacman, sudo and the installer's confirmation prompt can interact normally.
+- The command runs from a real interactive terminal so sudo can request the user's password when needed; package-manager prompts are automatically approved.
 
 The project does not install Arch from an ISO or choose partitions. The Arch operating system must already be installed.
 
 ## What install.sh delivers
 
-The root `install.sh` is the single complete-workstation entry point. Running it without arguments starts the guided installation: it executes the complete non-mutating preflight, displays the installation plan and asks for confirmation before the first system change. `--dry-run` runs the same preflight and exits without applying anything. This checks the manifests and required source files, validates package availability, and runs every deployment bundle in plan-only mode.
+The root `install.sh` is the single complete-workstation entry point. Running it without arguments starts automatic installation: it executes the complete non-mutating preflight, displays the installation plan and applies changes without a confirmation prompt. `--dry-run` runs the same preflight and exits without applying anything. This checks the manifests and required source files, validates package availability, and runs every deployment bundle in plan-only mode.
 
-After confirmation, the installer:
+After the preflight passes, the unattended installer:
 
 1. Captures a private pre-change Pacman package inventory and creates a private phase journal.
 2. Disables enabled Arch testing repositories (with a one-time `.ouroboros-backup` beside each modified Pacman config), upgrades Arch, and installs the official-repository base manifest, including ACL utilities required by the SDDM wallpaper snapshot helper.
@@ -58,7 +58,7 @@ The fixed list is in `manifests/applications.toml`; every entry is installed on 
 
 ## Storage and safety boundaries
 
-- The installer does not partition, format, repair or resize disks.
+- The installer does not partition, format, repair or resize disks, even in automatic mode.
 - All eligible supported data filesystems visible during installation are discovered and mounted below `/mnt`; UUID-based `/etc/fstab` entries make them persistent at boot.
 - Root, boot, EFI and swap volumes remain managed by Arch. Locked encrypted containers, unformatted partitions and unsupported filesystems are skipped.
 - `/mnt/storage` is an ordinary permitted mountpoint. A populated directory is never covered by a new mount.
