@@ -19,7 +19,7 @@ HELPER_TARGET="/usr/libexec/ouroboros-sddm-settings"
 POLICY_TARGET="/usr/share/polkit-1/actions/org.ouroboros.sddm.policy"
 SDDM_CONFIG_SOURCE="$ROOT/config/sddm/90-ouroboros.conf"
 SDDM_CONFIG_DIR="/etc/sddm.conf.d"
-SDDM_CONFIG_TARGET="$SDDM_CONFIG_DIR/90-ouroboros.conf"
+SDDM_CONFIG_TARGET="/etc/sddm.conf.d/90-ouroboros.conf"
 for source in "$HELPER_SOURCE" "$POLICY_SOURCE" \
   "$THEME_SOURCE" "$THEME_SOURCE/metadata.desktop" \
   "$THEME_SOURCE/theme.conf" "$THEME_SOURCE/Main.qml" \
