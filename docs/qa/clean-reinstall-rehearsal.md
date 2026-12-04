@@ -1,8 +1,8 @@
-# Clean Reinstall Rehearsal — Alpha.71
+# Clean Reinstall Rehearsal — Ouroboros 1.0.7
 
 ## Purpose and authorization boundary
 
-The reference workstation has now been reinstalled and the clean-install package/source acceptance passed on 2026-11-30. This runbook is retained as the reproducible procedure for future clean-install rehearsals.
+This runbook is the current procedure for reinstalling Arch Linux and then deploying Ouroboros from the supported `main` branch. It distinguishes automated clean-Arch validation from checks that only the owner's physical desktop can prove.
 
 The rehearsal is an **operator-performed OS reinstall**, not an installer feature. The project does not partition, format, select, repair or erase disks. No destructive operation is run automatically by project scripts. Planning this runbook does not itself authorize a disk erase; the owner must perform the operating-system installation deliberately.
 
@@ -46,29 +46,42 @@ This stage installs the operating system only. The repository installer does not
 
 ## Stage B — install the fixed workstation system
 
-Use the current M5/M6 integration branch for the complete workstation rehearsal. The project installer is run as the normal desktop user, not as root:
+Use only the supported `main` branch. Do not use an old Alpha/M5/M6 development branch. Run the installer as the normal desktop user, never as root.
+
+First run the complete, non-destructive preflight:
 
 ```bash
-sudo pacman -S --needed extra/git core/python && git clone --depth=1 --branch m5/unified-appearance-audio-alpha.74 https://github.com/sunxsaturn/ouroboros.git "$HOME/Ouroboros" && cd "$HOME/Ouroboros" && python scripts/ci/validate_manifest.py && bash install.sh --dry-run
+curl --fail --location --show-error --connect-timeout 10 --max-time 60 https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash -s -- --dry-run
 ```
 
-Review the plan. Then, as a separate deliberate action:
+Read the summary. It must state that it will not partition, format or repair disks, and the preflight must finish successfully. Then start the actual installation as a separate, deliberate action:
 
 ```bash
-bash install.sh --apply
+curl --fail --location --show-error --connect-timeout 10 --max-time 60 https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash
 ```
 
-The apply operation upgrades Arch and installs the fixed desktop baseline and all 16 declared application records (12 official native packages and 4 Flathub fallbacks), configures the declared services, and deploys the project-managed Hyprland configuration. It requires explicit confirmation. It does not partition, format or repair disks. It automatically mounts eligible supported data filesystems detected during installation, including a volume assigned to `/mnt/storage`.
+The installer repeats all preflight checks, displays the complete change plan and asks for confirmation before applying it. Do not interrupt a running package transaction. Keep the machine connected to reliable power and the internet.
+
+Ouroboros 1.0.7 upgrades Arch and installs the fixed desktop baseline and all 16 declared application records (12 official native packages and 4 Flathub fallbacks), configures the declared services, and deploys the project-managed Hyprland configuration. It requires explicit confirmation. It does not partition, format or repair disks. It automatically mounts eligible supported data filesystems detected during installation, including a volume assigned to `/mnt/storage`.
 
 Do not run the apply command on the old installation to simulate a fresh install. Run it only after Stage A has completed successfully.
 
 ## Stage C — package and automated acceptance
 
-After the new system boots into the desktop, run this from the cloned repository as the normal non-root desktop user:
+After the new system boots into Hyprland, clone the current `main` branch if you do not already have a local project checkout:
+
+```bash
+git clone --depth 1 --branch main https://github.com/sunxsaturn/ouroboros.git "$HOME/Ouroboros"
+cd "$HOME/Ouroboros"
+```
+
+Then run the read-only package/source acceptance:
 
 ```bash
 python scripts/ci/validate_manifest.py && python -m unittest discover -s tests -v && bash -n install.sh scripts/install/*.sh && python scripts/ci/host_m1_complete_acceptance.py
 ```
+
+The full test suite is also run automatically by Portable Arch CI on every pull request and push to `main`. A passing CI run validates the code and dry-run paths; it does not replace the live checks below.
 
 The final checker is read-only. It must confirm:
 
@@ -81,7 +94,29 @@ The final checker is read-only. It must confirm:
 
 A passing unit suite or package-source checker does not prove that graphical applications launch or that all hardware works.
 
-## Stage D — physical runtime acceptance
+## Stage D — physical runtime and startup acceptance
+
+Run these checks after the first reboot, from the normal user's terminal inside the Hyprland session:
+
+```bash
+systemctl --user is-active graphical-session.target arch-hyprland-waybar.service arch-hyprland-awww.service arch-hyprland-wallpaper.timer pipewire.service wireplumber.service
+```
+
+All listed units must report `active`. The wallpaper restore unit is a one-shot unit and may correctly show `inactive` after it has completed; verify that it is enabled rather than expecting it to remain active:
+
+```bash
+systemctl --user is-enabled arch-hyprland-waybar.service arch-hyprland-wallpaper-restore.service
+```
+
+Both must report `enabled`. Inspect `~/.local/state/ouroboros/session-startup.log` if the panel or wallpaper does not appear. The log records whether the SSD library was found and whether Waybar started under systemd or needed its fallback. Do not repeatedly launch duplicate Waybar or wallpaper processes.
+
+Run the read-only physical runtime check after the restricted GitHub runner is installed and online:
+
+```bash
+python scripts/ci/host_runtime_acceptance.py
+```
+
+It verifies the live Hyprland session, supervised Waybar, monitor visibility, PipeWire/WirePlumber, managed Zsh and saved wallpaper state. The **Wallpapers → Live-session acceptance → Run live checks** report is the desktop-side check for the active image, matching palette and supported consumers.
 
 Complete the application-by-application checklist in [M1/M1.1 Complete-Install Acceptance](m1-complete-install-acceptance.md). Open each application in the graphical session and record the result and date. Do not place passwords, QR codes, tokens, account identifiers or private library paths in the evidence.
 
@@ -91,19 +126,25 @@ The external-device Wake-on-LAN test and dedicated OpenGL renderer report are st
 
 ## Self-hosted runner recovery
 
-The existing restricted self-hosted runner is installed on the OS being replaced. It will stop existing when that installation is erased. This is expected; GitHub Actions may show queued jobs until the runner is restored.
+The restricted self-hosted runner belongs to the OS being replaced. It will stop existing when that installation is erased. This is expected; GitHub Actions may show queued jobs until the runner is registered again on the new installation.
 
 After the new desktop has passed the installation and acceptance checks:
 
 1. Register a new self-hosted runner using a fresh, short-lived token from GitHub's repository settings.
-2. Recreate the restricted system account and hardened systemd service according to [Runner Security](../runner-security.md).
-3. Keep the runner unprivileged, without sudo, interactive-user access, access to physical block devices or access to `/mnt/storage`.
+2. From the new Hyprland session, run the current runner bootstrap below as the normal desktop user (never with `sudo`):
+
+   ```bash
+   curl --fail --location --show-error --connect-timeout 10 --max-time 60 https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/scripts/runner/setup-arch-runner.sh | bash
+   ```
+
+   Complete the GitHub browser-device authentication as `sunxsaturn`. The script downloads the current official runner, verifies its published SHA-256 asset digest, registers the machine and installs its restricted user service. It requires the session's graphical-session target and the repository runner-registration permission. Do not store or paste a registration token.
+3. Verify `systemctl --user status ouroboros-github-runner.service --no-pager -l` and confirm the runner appears online in Repository Settings → Actions → Runners with the `arch-desktop` label.
 4. Verify the expected labels and execute a fresh Physical CI run before relying on the runner again.
 
 Never save a registration token in the repository, acceptance report, shell history or chat. Do not restore old runner credentials from the previous installation.
 
 ## Exit criteria
 
-Stage C passed on 2026-11-30: the new physical installation passed the read-only 40-package/15-application checker. Stage D application runtime acceptance remains open. The old live-host CI results remain evidence about the former installation, not the newly installed OS.
+The current code-level Portable Arch CI and clean-install dry-run results are tracked in GitHub Actions. Do not treat them as evidence about a future reinstalled OS; Stage C and Stage D must be completed again on that installation. Record the date and actual output before marking them passed.
 
 M2 hardware checks must be reviewed after reinstall; the existing physical hardware evidence does not automatically prove that the newly installed system has the same services and settings. Eligible data filesystems are mounted persistently below `/mnt`; historical path-specific exclusions have been retired.
