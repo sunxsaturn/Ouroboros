@@ -116,7 +116,8 @@ KillSignal=SIGINT
 TimeoutStopSec=30
 UMask=0077
 NoNewPrivileges=yes
-CapabilityBoundingSet=
+# User services cannot safely change the capability bounding set; the runner
+# inherits only the normal desktop user's already-unprivileged capabilities.
 RestrictSUIDSGID=yes
 LockPersonality=yes
 RestrictRealtime=yes
@@ -131,7 +132,9 @@ EOF
     SERVICE_TMP=""
     run_limited 20 "Verifying the systemd service unit" systemd-analyze --user verify "$SERVICE_FILE"
     user_systemctl daemon-reload
-    user_systemctl enable --now ouroboros-github-runner.service
+    user_systemctl enable ouroboros-github-runner.service
+    # Restart explicitly so a repaired unit replaces a previously failed instance.
+    user_systemctl restart ouroboros-github-runner.service
     sleep 2
     run_limited 15 "Verifying the runner service is enabled" systemctl --user is-enabled --quiet ouroboros-github-runner.service
     run_limited 15 "Verifying the runner service is active" systemctl --user is-active --quiet ouroboros-github-runner.service
