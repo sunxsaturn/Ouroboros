@@ -77,6 +77,58 @@ def validate() -> list[str]:
         raise ValueError("automatic screen-off must remain disabled")
     if config.get("session", {}).get("inactivity_lock") is not False:
         raise ValueError("inactivity lock must remain disabled")
+
+    required_assets = (
+        "config/hyprland/hyprland.lua",
+        "config/waybar/config.jsonc",
+        "config/waybar/themes/dark.css",
+        "config/waybar/themes/light.css",
+        "config/fuzzel/themes/dark.ini",
+        "config/fuzzel/themes/light.ini",
+        "config/qt-colors/dark.conf",
+        "config/qt-colors/light.conf",
+        "config/zsh/.zshrc",
+        "config/sddm/ouroboros-glass/metadata.desktop",
+        "config/sddm/ouroboros-glass/theme.conf",
+        "config/sddm/ouroboros-glass/Main.qml",
+        "config/sddm/ouroboros-glass/arrow-down.svg",
+        "scripts/settings/keybindings.py",
+        "scripts/settings/monitor_auto.py",
+        "scripts/power_menu/app.py",
+        "scripts/wallpaper/app.py",
+        "scripts/wallpaper/engine.py",
+        "scripts/session/startup.py",
+        "scripts/control_center/app.py",
+        "systemd/user/arch-hyprland-awww.service",
+        "systemd/user/arch-hyprland-waybar.service",
+        "systemd/user/arch-hyprland-wallpaper.service",
+        "systemd/user/arch-hyprland-wallpaper.timer",
+        "systemd/user/arch-hyprland-wallpaper-restore.service",
+    )
+    missing_assets = [name for name in required_assets if not (ROOT / name).is_file()]
+    if missing_assets:
+        raise ValueError("required workstation configuration or theme assets are missing: " + ", ".join(missing_assets))
+
+    hyprland = (ROOT / "config/hyprland/hyprland.lua").read_text(encoding="utf-8")
+    required_hyprland_settings = (
+        'kb_layout  = "us"',
+        'kb_variant = "intl"',
+        "numlock_by_default = true",
+        'hl.bind("Print"',
+        "XF86AudioRaiseVolume",
+        "monitor_auto.py",
+        'hl.on("hyprland.start"',
+        "scripts/session/startup.py",
+    )
+    missing_settings = [item for item in required_hyprland_settings if item not in hyprland]
+    if missing_settings:
+        raise ValueError("Hyprland defaults, keybindings or session startup hooks are incomplete: " + ", ".join(missing_settings))
+
+    storage_helper = (ROOT / "scripts/install/discover-data-disks.py").read_text(encoding="utf-8")
+    if 'PROTECTED_DEVICE_MODEL_TOKENS = ("SA400",)' not in storage_helper or 'PROTECTED_MOUNT_NAME = "storage"' not in storage_helper:
+        raise ValueError("automatic storage discovery does not enforce the protected Kingston SSD and /mnt/storage boundaries")
+    if "return \",\".join(common), 0" not in storage_helper:
+        raise ValueError("automatic data mounts must not schedule filesystem checks or repairs")
     return packages
 
 
