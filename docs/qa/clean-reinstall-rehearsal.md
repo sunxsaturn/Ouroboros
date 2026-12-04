@@ -126,7 +126,7 @@ Then confirm the actual desktop behavior: Waybar is visible; the current image f
 
 If Waybar or the wallpaper is missing, inspect `~/.local/state/ouroboros/session-startup.log` first. The log records whether the SSD library was found and whether Waybar started under systemd or needed its fallback. Do not repeatedly launch duplicate Waybar or wallpaper processes.
 
-Run the read-only physical runtime check after the restricted GitHub runner is installed and online:
+Run the same read-only physical runtime acceptance locally from the checkout, as the normal desktop user inside Hyprland. A self-hosted runner is not required for this local check:
 
 ```bash
 python scripts/ci/host_runtime_acceptance.py
@@ -144,7 +144,7 @@ The external-device Wake-on-LAN test and dedicated OpenGL renderer report are st
 
 The restricted self-hosted runner belongs to the OS being replaced. It will stop existing when that installation is erased. This is expected; GitHub Actions may show queued jobs until the runner is registered again on the new installation.
 
-After the new desktop has passed the installation and acceptance checks:
+After Stage C and the first Stage D live-session checks pass, register a new runner. It is an optional CI service, separate from the desktop installer:
 
 1. Register a new self-hosted runner using a fresh, short-lived token from GitHub's repository settings.
 2. From the new Hyprland session, run the current runner bootstrap below as the normal desktop user (never with `sudo`):
@@ -155,7 +155,7 @@ After the new desktop has passed the installation and acceptance checks:
 
    Complete the GitHub browser-device authentication as `sunxsaturn`. The script downloads the current official runner, verifies its published SHA-256 asset digest, registers the machine and installs its restricted user service. It requires the session's graphical-session target and the repository runner-registration permission. Do not store or paste a registration token.
 3. Verify `systemctl --user status ouroboros-github-runner.service --no-pager -l` and confirm the runner appears online in Repository Settings → Actions → Runners with the `arch-desktop` label.
-4. Verify the expected labels and execute a fresh Physical CI run before relying on the runner again.
+4. Verify the expected labels and execute a fresh Physical CI run. It should consume the queued main-branch job and report the live runtime result; do not treat a runner that merely appears online as proof of a passing desktop check.
 
 Never save a registration token in the repository, acceptance report, shell history or chat. Do not restore old runner credentials from the previous installation.
 
