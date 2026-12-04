@@ -325,6 +325,21 @@ class SystemManagerBoundaryTests(unittest.TestCase):
             self.assertIn("Terminal=false", entry)
             self.assertNotIn("sudo", entry.lower())
 
+    def test_user_deployment_honors_custom_xdg_data_home(self):
+        deploy_path = ROOT / "scripts" / "install" / "deploy-control-center.py"
+        spec = importlib.util.spec_from_file_location("control_center_xdg_data_test", deploy_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with __import__("tempfile").TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            data_home = home / "custom-data"
+            home.mkdir()
+            with mock.patch.dict(os.environ, {"XDG_DATA_HOME": str(data_home)}):
+                menu = module.deploy(ROOT, home)
+            self.assertEqual(menu, data_home / "applications/org.archhyprland.ControlCenter.desktop")
+            self.assertTrue(menu.is_file())
+            self.assertFalse((home / ".local/share/applications/org.archhyprland.ControlCenter.desktop").exists())
+
     def test_user_deployment_refuses_symlinked_install_path(self):
         deploy_path = ROOT / "scripts" / "install" / "deploy-control-center.py"
         spec = importlib.util.spec_from_file_location("control_center_deploy_symlink_test", deploy_path)
