@@ -1,4 +1,4 @@
-# Supported Installation — Ouroboros 1.1.0
+# Supported Installation — Ouroboros 1.1.1
 
 ## The complete clean-install command
 
@@ -44,7 +44,7 @@ The full installer does not require separate manual commands to install or deplo
 
 After installation, reboot when convenient to start the configured graphical session. The installer does not reboot automatically. On Hyprland startup, display modes are detected from the active compositor inventory rather than from a hardcoded monitor model or DisplayPort connector.
 
-After installation, all eligible data filesystems detected during setup are mounted below `/mnt` and persist across boots. On the first Hyprland login, a single ordered session initializer configures or restores wallpapers, synchronizes the saved appearance and wallpaper accents, applies the monitor profile, and only then starts Waybar with explicit `config.jsonc` and `style.css` paths under a supervised systemd user service. If the SSD is still mounted at `/run/media/<user>/<volume>`, that local `Wallpapers Sun` directory is also checked. A missing disk never causes saved wallpaper preferences to be rewritten or paused. Startup diagnostics are written to `~/.local/state/ouroboros/session-startup.log`. It waits briefly for the SSD mount before looking for `Wallpapers Sun` at `/mnt/SSD SATA/Wallpapers Sun` or `/mnt/SSD-SATA/Wallpapers Sun`; when found, it selects the folder, applies the first image and starts random 15-minute rotation. Existing wallpaper preferences are never replaced. Waybar/Fuzzel surfaces use 60% glass opacity; Hyprland windows default to 95% active and 90% inactive opacity. The account uses Zsh with the built-in two-line Git-aware prompt theme and Fastfetch. When no known folder is available, open **Wallpapers** and choose a local image folder. Ouroboros does not silently download or import images from the internet.
+After installation, all eligible, unprotected data filesystems detected during setup are mounted below `/mnt` and persist across boots. On the first Hyprland login, a single ordered session initializer configures or restores wallpapers, synchronizes the saved appearance and wallpaper accents, applies the monitor profile, and only then starts Waybar with explicit `config.jsonc` and `style.css` paths under a supervised systemd user service. If the SSD is still mounted at `/run/media/<user>/<volume>`, that local `Wallpapers Sun` directory is also checked. A missing disk never causes saved wallpaper preferences to be rewritten or paused. Startup diagnostics are written to `~/.local/state/ouroboros/session-startup.log`. It waits briefly for the SSD mount before looking for `Wallpapers Sun` at `/mnt/SSD SATA/Wallpapers Sun` or `/mnt/SSD-SATA/Wallpapers Sun`; when found, it selects the folder, applies the first image and starts random 15-minute rotation. Existing wallpaper preferences are never replaced. Waybar/Fuzzel surfaces use 60% glass opacity; Hyprland windows default to 95% active and 90% inactive opacity. The account uses Zsh with the built-in two-line Git-aware prompt theme and Fastfetch. When no known folder is available, open **Wallpapers** and choose a local image folder. Ouroboros does not silently download or import images from the internet.
 
 Open **Settings** to customize the desktop. Supported changes apply immediately. The Keybindings page can edit and validate shortcut combinations, and Hyprland Studio/Waybar Studio retain the preferences you choose. The Control Center is read-only and provides status and an offline Quick Start guide.
 
@@ -58,7 +58,7 @@ The fixed list is in `manifests/applications.toml`; every entry is installed on 
 
 ## Storage and safety boundaries
 
-- The installer does not partition, format, repair or resize disks, even in automatic mode.
+- The installer does not partition, format, repair or resize disks, even in automatic mode. It never enrolls `/mnt/storage`, `/mnt/SSD SATA`, or a Kingston SA400 device in automatic mounting.
 - All eligible supported data filesystems visible during installation are discovered and mounted below `/mnt`; UUID-based `/etc/fstab` entries make them persistent at boot.
 - Root, boot, EFI and swap volumes remain managed by Arch. Locked encrypted containers, unformatted partitions and unsupported filesystems are skipped.
 - `/mnt/storage` is an ordinary permitted mountpoint. A populated directory is never covered by a new mount.
