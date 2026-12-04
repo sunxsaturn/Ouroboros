@@ -21,8 +21,8 @@ automatic_screen_off = false
 inactivity_lock = false
 
 [storage]
-protected_paths = []
-automatic_mounting = "all-eligible-filesystems"
+protected_paths = ["/mnt/storage", "/mnt/SSD SATA"]
+automatic_mounting = "all-eligible-filesystems-except-protected"
 discovery = "lsblk-filesystem-uuid"
 mount_root = "/mnt"
 boot_persistence = "etc-fstab-nofail"
