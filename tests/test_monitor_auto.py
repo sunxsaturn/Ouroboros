@@ -33,6 +33,35 @@ class MonitorAutoSelectionTests(unittest.TestCase):
         self.assertIsNone(monitor_auto.select_best_mode([]))
         self.assertIsNone(monitor_auto.select_best_mode("2560x1440@155"))
 
+    def test_runtime_mode_change_uses_existing_numeric_layout_position(self):
+        monitor = {
+            "name": "DP-1",
+            "disabled": False,
+            "width": 2560,
+            "height": 1440,
+            "refreshRate": 59.951,
+            "availableModes": ["2560x1440@59.951Hz", "2560x1440@155.00Hz"],
+            "x": 0,
+            "y": 0,
+            "scale": 1.0,
+        }
+        with (
+            __import__("unittest").mock.patch.object(
+                monitor_auto, "load_studio_monitor_profiles", return_value={}
+            ),
+            __import__("unittest").mock.patch.object(
+                monitor_auto, "monitor_inventory", return_value=[monitor]
+            ),
+            __import__("unittest").mock.patch.object(
+                monitor_auto, "_wait_for_mode", return_value=True
+            ),
+            __import__("unittest").mock.patch.object(monitor_auto, "_hyprctl") as hyprctl,
+        ):
+            self.assertEqual(monitor_auto.select_modes(), 0)
+        hyprctl.assert_called_once_with([
+            "keyword", "monitor", "DP-1,2560x1440@155,0x0,1.00"
+        ])
+
     def test_saved_studio_profiles_are_preserved(self):
         state = {
             "schema": 3,
