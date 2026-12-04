@@ -2,6 +2,13 @@
 
 This file is a concise index, not a replacement for the version-specific release records.
 
+## Unreleased maintenance fixes
+
+- Add a verified H510-PRO (`040b:0897`) WirePlumber software-mixer rule and safe final-output volume controller. It confirms the USB identity and active soft-mixer property before adjusting the H510 sink; other devices retain default-sink controls.
+- Route Hyprland media keys and the Settings keybinding editor through the same bounded 0–100% controller.
+- Make Power Menu, Settings, Wallpapers and Control Center single-instance GTK applications; repeated activations present the existing window.
+- Add regression tests for the H510 safety gate, volume bounds, drop-in deployment and repeated application activation.
+
 ## Current stable release
 
 ### [1.2.2 — complete fresh-install release](docs/releases/1.2.2.md)
