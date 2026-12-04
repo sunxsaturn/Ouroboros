@@ -261,22 +261,94 @@ def build_plan(
     return plans
 
 
+def _normalize_mountpoint_fields(nodes: list[dict]) -> None:
+    """Normalize old and new util-linux mountpoint JSON schemas in place."""
+    for node in nodes:
+        if not isinstance(node, dict):
+            continue
+        if "mountpoints" not in node:
+            single = node.get("mountpoint")
+            node["mountpoints"] = [single] if isinstance(single, str) and single else []
+        children = node.get("children")
+        if isinstance(children, list):
+            _normalize_mountpoint_fields(children)
+
+
 def _load_lsblk(apply: bool) -> dict:
     if not apply and os.environ.get("OUROBOROS_TEST_LSBLK_JSON"):
-        return json.loads(os.environ["OUROBOROS_TEST_LSBLK_JSON"])
-    result = subprocess.run(
-        ["lsblk", "--json", "--paths", "--output", "NAME,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINTS,RO"],
-        capture_output=True,
-        text=True,
-        timeout=15,
-        check=False,
+        try:
+            document = json.loads(os.environ["OUROBOROS_TEST_LSBLK_JSON"])
+        except json.JSONDecodeError as exc:
+            raise MountPlanError("The supplied block-device inventory is invalid JSON.") from exc
+        if not isinstance(document, dict) or not isinstance(document.get("blockdevices"), list):
+            raise MountPlanError("The supplied block-device inventory has no blockdevices list.")
+        return document
+
+    executable = shutil.which("lsblk")
+    if not executable:
+        raise MountPlanError(
+            "The lsblk utility is unavailable. Install the official Arch package "
+            "'util-linux' before running storage preflight; no disk changes were made."
+        )
+
+    base = [executable, "--json", "--paths", "--output"]
+    attempts = [
+        (base + ["NAME,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINTS,RO"], "MOUNTPOINTS"),
+        (base + ["NAME,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINT,RO"], "MOUNTPOINT"),
+    ]
+    last_error = ""
+    for index, (command, mount_column) in enumerate(attempts):
+        try:
+            result = subprocess.run(
+                command, capture_output=True, text=True, timeout=15, check=False,
+            )
+        except FileNotFoundError as exc:
+            raise MountPlanError(
+                "The lsblk executable disappeared during storage preflight; no disk changes were made."
+            ) from exc
+        except PermissionError as exc:
+            raise MountPlanError(
+                "Permission was denied while reading the block-device inventory; no disk changes were made."
+            ) from exc
+        except subprocess.TimeoutExpired as exc:
+            raise MountPlanError(
+                "lsblk did not finish its read-only block-device inventory within 15 seconds; "
+                "storage setup stopped without changing disks."
+            ) from exc
+
+        if result.returncode:
+            last_error = (result.stderr or result.stdout or "").strip()
+            unknown_mountpoints = (
+                index == 0
+                and "MOUNTPOINTS" in last_error.upper()
+                and any(word in last_error.casefold() for word in ("unknown", "invalid", "unrecognized", "column"))
+            )
+            if unknown_mountpoints:
+                continue
+            detail = f" Details from lsblk: {last_error}" if last_error else ""
+            raise MountPlanError(
+                f"Read-only block-device inventory failed (exit {result.returncode}).{detail} "
+                "No disk changes were made."
+            )
+
+        try:
+            document = json.loads(result.stdout)
+        except json.JSONDecodeError as exc:
+            raise MountPlanError(
+                "lsblk completed but returned invalid JSON; storage setup stopped without changing disks."
+            ) from exc
+        if not isinstance(document, dict) or not isinstance(document.get("blockdevices"), list):
+            raise MountPlanError(
+                "lsblk returned JSON without a valid blockdevices list; no disk changes were made."
+            )
+        _normalize_mountpoint_fields(document["blockdevices"])
+        return document
+
+    detail = f" Details from lsblk: {last_error}" if last_error else ""
+    raise MountPlanError(
+        "This util-linux version does not expose either supported mountpoint column."
+        f"{detail} Storage setup stopped without changing disks."
     )
-    if result.returncode:
-        raise MountPlanError("Could not inventory block devices with lsblk.")
-    try:
-        return json.loads(result.stdout)
-    except json.JSONDecodeError as exc:
-        raise MountPlanError("lsblk returned invalid JSON.") from exc
 
 
 def _read_fstab(apply: bool) -> tuple[Path, str]:

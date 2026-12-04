@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -191,6 +192,41 @@ class AutomaticDataMountTests(unittest.TestCase):
                     MODULE.build_plan(MODULE.discover_volumes(inventory), fstab, root)
             finally:
                 os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+
+
+    def test_lsblk_falls_back_when_mountpoints_column_is_unavailable(self):
+        legacy = (
+            '{"blockdevices":[{"name":"/dev/sda1","type":"part",'
+            '"fstype":"ext4","label":"Archive",'
+            '"uuid":"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",'
+            '"mountpoint":null,"ro":false}]}'
+        )
+        failed = __import__("subprocess").CompletedProcess(
+            args=["lsblk"], returncode=1, stdout="", stderr="lsblk: unknown column: MOUNTPOINTS"
+        )
+        succeeded = __import__("subprocess").CompletedProcess(
+            args=["lsblk"], returncode=0, stdout=legacy, stderr=""
+        )
+        with mock.patch.object(MODULE.shutil, "which", return_value="/usr/bin/lsblk"), \
+             mock.patch.object(MODULE.subprocess, "run", side_effect=[failed, succeeded]) as run:
+            document = MODULE._load_lsblk(apply=False)
+        self.assertEqual(document["blockdevices"][0]["mountpoints"], [])
+        self.assertEqual(run.call_count, 2)
+        self.assertIn("MOUNTPOINT", run.call_args.args[0][-1])
+
+    def test_lsblk_failure_preserves_the_actual_read_only_error(self):
+        failed = __import__("subprocess").CompletedProcess(
+            args=["lsblk"], returncode=1, stdout="", stderr="permission denied reading /sys"
+        )
+        with mock.patch.object(MODULE.shutil, "which", return_value="/usr/bin/lsblk"), \
+             mock.patch.object(MODULE.subprocess, "run", return_value=failed):
+            with self.assertRaisesRegex(MODULE.MountPlanError, "permission denied reading /sys"):
+                MODULE._load_lsblk(apply=False)
+
+    def test_missing_lsblk_reports_the_required_official_package(self):
+        with mock.patch.object(MODULE.shutil, "which", return_value=None):
+            with self.assertRaisesRegex(MODULE.MountPlanError, "util-linux"):
+                MODULE._load_lsblk(apply=False)
 
 
 if __name__ == "__main__":

@@ -40,6 +40,8 @@ def validate() -> list[str]:
     manifest = ROOT / "manifests/base.txt"
     config_path = ROOT / "config/desktop.toml"
     packages = read_packages(manifest)
+    if "util-linux" not in packages:
+        raise ValueError("the base manifest must explicitly install util-linux for lsblk/findmnt storage safety checks")
     config = tomllib.loads(config_path.read_text(encoding="utf-8"))
     application_data = install_applications.load_manifest(ROOT / "manifests/applications.toml")
     if set(application_data) != {"workstation", "packages"}:
