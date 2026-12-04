@@ -31,11 +31,10 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertIn('bash "$WORK_DIR/source/install.sh" "$@"', installer)
         self.assertIn('curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash', readme)
 
-    def test_installer_defaults_to_guided_install_with_optional_preview(self):
+    def test_installer_defaults_to_unattended_apply_with_optional_preview(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn('MODE="--apply"', installer)
         self.assertIn('if [[ "$MODE" == "--dry-run" ]]; then', installer)
-        self.assertIn('MODE="--apply"', installer)
         self.assertIn('Automatic installation mode:', installer)
         self.assertNotIn('read -r -p "Continue? [y/N] " answer', installer)
         self.assertIn('Usage: bash install.sh [--dry-run]', installer)
@@ -60,6 +59,14 @@ class ProjectManifestTests(unittest.TestCase):
             self.assertIn(required, installer)
         self.assertIn('python "$ROOT/scripts/install/install_applications.py" --verify', installer)
         self.assertIn("Verify complete desktop configuration, themes, launchers and user services", installer)
+
+    def test_project_version_is_consistent(self):
+        version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        guide = (ROOT / "docs" / "installation.md").read_text(encoding="utf-8")
+        self.assertEqual(version, "1.1.1")
+        self.assertIn("Current version: " + chr(96) + version + chr(96), readme)
+        self.assertIn("Ouroboros " + version, guide)
 
     def test_control_center_uses_official_fixed_base_dependencies(self):
         packages = validate_manifest.read_packages(ROOT / "manifests" / "base.txt")
