@@ -220,7 +220,7 @@ class AutomaticDataMountTests(unittest.TestCase):
             {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Storage",
              "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"}
         ]}
-        fstab = "UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee /mnt/storage xfs defaults 0 0\n"
+        fstab = f"UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee {root / 'archive'} xfs defaults 0 0\\n"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "mnt"
             root.mkdir()
