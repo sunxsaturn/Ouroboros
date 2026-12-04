@@ -103,7 +103,8 @@ for required in \
     scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh \
     scripts/install/deploy-control-center.py scripts/install/deploy-settings.py \
     scripts/install/install-sddm-helper.sh \
-    scripts/ci/compile_python_sources.py scripts/ci/validate_manifest.py \
+    scripts/ci/compile_python_sources.py scripts/ci/validate_manifest.py \\
+    scripts/ci/host_m1_complete_acceptance.py \
     scripts/maintenance/config-deploy-transaction.py \
     scripts/maintenance/project-update-transaction.py \
     scripts/maintenance/backup-recovery.py scripts/maintenance/package-inventory.py \
@@ -248,6 +249,7 @@ if ! exec </dev/tty; then
 fi
 
 run_phase "Apply journaled package, application, Wake-on-LAN, storage and core-service stages" python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
+run_phase "Verify every declared base package and all 16 applications" python "$ROOT/scripts/ci/host_m1_complete_acceptance.py"
 run_phase "Install restricted SDDM helper, policy and greeter theme" sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
 run_phase "Deploy read-only Control Center" python "$ROOT/scripts/install/deploy-control-center.py"
 run_phase "Deploy Settings, Waybar, Wallpapers and Zsh" python "$ROOT/scripts/install/deploy-settings.py"
@@ -255,10 +257,37 @@ run_phase "Deploy Settings, Waybar, Wallpapers and Zsh" python "$ROOT/scripts/in
 # Verify that the exact startup assets the Hyprland hook consumes are present.
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 for required in \
+    "$CONFIG_HOME/hypr/hyprland.lua" \
     "$CONFIG_HOME/waybar/config.jsonc" \
     "$CONFIG_HOME/waybar/style.css" \
+    "$CONFIG_HOME/waybar/style-dark.css" \
+    "$CONFIG_HOME/waybar/style-light.css" \
+    "$CONFIG_HOME/systemd/user/arch-hyprland-awww.service" \
     "$CONFIG_HOME/systemd/user/arch-hyprland-waybar.service" \
-    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py"; do
+    "$CONFIG_HOME/systemd/user/arch-hyprland-wallpaper.service" \
+    "$CONFIG_HOME/systemd/user/arch-hyprland-wallpaper.timer" \
+    "$CONFIG_HOME/systemd/user/arch-hyprland-wallpaper-restore.service" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/app.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/keybindings.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/hyprland.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/audio.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/network.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/notifications.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/sddm.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/updates.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/app.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/engine.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/power_menu/app.py" \
+    "$HOME/.local/share/applications/org.archhyprland.ControlCenter.desktop" \
+    "$HOME/.local/share/applications/org.archhyprland.Settings.desktop" \
+    "$HOME/.local/share/applications/org.archhyprland.PowerMenu.desktop" \
+    "$HOME/.local/share/applications/org.archhyprland.Wallpaper.desktop" \
+    "$HOME/.zshrc" \
+    "/usr/libexec/ouroboros-sddm-settings" \
+    "/usr/share/polkit-1/actions/org.ouroboros.sddm.policy" \
+    "/usr/share/sddm/themes/ouroboros-glass/Main.qml" \
+    "/usr/share/sddm/themes/ouroboros-glass/theme.conf"; do
     if [[ ! -s "$required" ]]; then
         echo "Installation incomplete: required session asset is missing: $required" >&2
         exit 5
@@ -281,7 +310,22 @@ run_phase "Verify installed startup Python sources compile" python -m py_compile
 run_phase "Verify deployed Waybar JSON configuration" python -c \
     'import json,sys; json.load(open(sys.argv[1], encoding="utf-8"))' \
     "$CONFIG_HOME/waybar/config.jsonc"
-run_phase "Verify deployed Waybar stylesheet is non-empty" test -s "$CONFIG_HOME/waybar/style.css"
+run_phase "Verify deployed Waybar dark stylesheet is non-empty" test -s "$CONFIG_HOME/waybar/style-dark.css"
+run_phase "Verify deployed Waybar light stylesheet is non-empty" test -s "$CONFIG_HOME/waybar/style-light.css"
+for binding in 'hl.bind(mainMod .. " + Return"' 'hl.bind(mainMod .. " + E"' 'hl.bind(mainMod .. " + D"' 'hl.bind(mainMod .. " + R"' 'hl.bind("Print"' 'hl.bind(mainMod .. " + Print"' 'hl.bind(mainMod .. " + SHIFT + Print"'; do
+    if ! grep -Fq -- "$binding" "$CONFIG_HOME/hypr/hyprland.lua"; then
+        echo "Installation incomplete: required Hyprland keybinding is missing: $binding" >&2
+        exit 7
+    fi
+done
+run_phase "Verify deployed Hyprland keybindings" true
+run_phase "Verify deployed application and Settings Python sources compile" python -m py_compile \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/app.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/keybindings.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/app.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/engine.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/power_menu/app.py"
 
 INSTALL_PHASE="installation complete"
 echo
