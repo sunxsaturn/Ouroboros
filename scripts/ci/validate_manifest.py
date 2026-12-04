@@ -58,8 +58,23 @@ def validate() -> list[str]:
         raise ValueError("storage must discover eligible data filesystems while excluding protected paths and devices")
     if storage.get("boot_persistence") != "etc-fstab-nofail":
         raise ValueError("automatic data mounts must use persistent nofail fstab entries")
-    if not (ROOT / "scripts/install/discover-data-disks.py").is_file():
+    storage_script_path = ROOT / "scripts/install/discover-data-disks.py"
+    if not storage_script_path.is_file():
         raise ValueError("automatic data-volume discovery helper is required")
+    storage_script = storage_script_path.read_text(encoding="utf-8")
+    for protected_path in storage["protected_paths"]:
+        if f'"{protected_path}"' not in storage_script:
+            raise ValueError(f"storage helper does not enforce protected path: {protected_path}")
+    if "PROTECTED_DEVICE_MODEL = re.compile" not in storage_script or "KINGSTON.*SA400" not in storage_script:
+        raise ValueError("storage helper must exclude the protected Kingston SA400 device model")
+    destructive_commands = re.compile(
+        r"(?m)^\\s*(?:sudo\\s+)?(?:mkfs(?:\\.\\w+)?|wipefs|parted|fdisk|sgdisk|sfdisk|"
+        r"fsck(?:\\.\\w+)?|e2fsck|ntfsfix)\\b"
+    )
+    for relative in ("install.sh", "scripts/install/discover-data-disks.py", "scripts/install/mount-data-disks.sh"):
+        source = (ROOT / relative).read_text(encoding="utf-8")
+        if destructive_commands.search(source):
+            raise ValueError(f"destructive disk command is forbidden in {relative}")
     display = config.get("display", {})
     if display.get("mode_policy") != "highest-resolution-then-highest-refresh-at-that-resolution":
         raise ValueError("display mode policy must select the highest resolution, then refresh at that resolution")
