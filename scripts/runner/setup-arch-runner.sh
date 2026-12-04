@@ -22,6 +22,11 @@ fail() {
 on_error() {
     local status=$?
     trap - ERR
+    # An ERR trap can fire in a command-substitution subshell and again in
+    # the parent assignment. Let only the top-level script print the failure.
+    if (( BASH_SUBSHELL > 0 )); then
+        exit "$status"
+    fi
     printf '\nRunner setup failed during: %s (exit %s).\n' "$CURRENT_STAGE" "$status" >&2
     printf 'No existing runner directory or user configuration was intentionally removed.\n' >&2
     exit "$status"
@@ -243,8 +248,21 @@ stage "Remove temporary GitHub CLI credentials"
 rm -rf -- "$GH_CONFIG_DIR"
 GH_CONFIG_DIR=""
 
+runner_host_name() {
+    local candidate="${1:-${HOSTNAME:-}}"
+    if [[ -z "$candidate" && -r /etc/hostname ]]; then
+        IFS= read -r candidate < /etc/hostname || true
+    fi
+    candidate="${candidate:-arch-desktop}"
+    candidate="${candidate//[^A-Za-z0-9_.-]/-}"
+    candidate="${candidate:0:32}"
+    printf '%s' "${candidate:-arch-desktop}"
+}
+
 stage "Register this desktop with GitHub"
-HOST="$(hostname | tr -cd 'A-Za-z0-9_.-' | cut -c1-32)"
+# Use Bash/environment and the standard hostname file; do not depend on the
+# optional inetutils hostname executable being installed on minimal Arch.
+HOST="$(runner_host_name)"
 RUNNER_NAME="$HOST-arch-desktop-$(date -u +%Y%m%d%H%M%S)"
 run_limited 180 "Registering runner '$RUNNER_NAME' (no token will be displayed)" \
     "$STAGING/config.sh" --url "https://github.com/$REPOSITORY" --token "$REGISTRATION_TOKEN" \
