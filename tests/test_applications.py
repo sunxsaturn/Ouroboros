@@ -195,6 +195,38 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertEqual(result, 0)
         output.assert_any_call("All selected applications are already installed.")
 
+    def test_verify_mode_passes_only_when_every_fixed_application_is_installed(self):
+        data = {
+            "workstation": {"packages": ["firefox", "discord"]},
+            "packages": {
+                "firefox": {"source": "official", "package": "firefox", "repository": "extra"},
+                "discord": {"source": "flatpak", "app_id": "com.discordapp.Discord"},
+            },
+        }
+        with patch.object(sys, "argv", ["install_applications.py", "--verify"]), \
+             patch.object(install_applications.os, "geteuid", return_value=1000), \
+             patch.object(install_applications, "load_manifest", return_value=data), \
+             patch.object(install_applications, "preflight", return_value=([], [], [])), \
+             patch("builtins.print") as output:
+            result = install_applications.main()
+        self.assertEqual(result, 0)
+        output.assert_any_call("Verified all 2 workstation applications and their approved package origins.")
+
+    def test_verify_mode_fails_when_any_fixed_application_is_missing(self):
+        data = {
+            "workstation": {"packages": ["firefox", "discord"]},
+            "packages": {
+                "firefox": {"source": "official", "package": "firefox", "repository": "extra"},
+                "discord": {"source": "flatpak", "app_id": "com.discordapp.Discord"},
+            },
+        }
+        with patch.object(sys, "argv", ["install_applications.py", "--verify"]), \
+             patch.object(install_applications.os, "geteuid", return_value=1000), \
+             patch.object(install_applications, "load_manifest", return_value=data), \
+             patch.object(install_applications, "preflight", return_value=([data["packages"]["firefox"] | {"name": "firefox"}], [], [])):
+            result = install_applications.main()
+        self.assertEqual(result, 5)
+
     def test_flatpak_origin_rejects_embedded_newline(self):
         result = subprocess.CompletedProcess(
             args=["flatpak", "info"], returncode=0, stdout="flathub\nother\n", stderr=""
