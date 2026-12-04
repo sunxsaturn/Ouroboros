@@ -127,6 +127,12 @@ class SDDMPrivilegedHelperTests(unittest.TestCase):
         self.assertTrue(arrow.is_file())
         self.assertIn("<svg", arrow.read_text(encoding="utf-8"))
 
+    def test_first_install_selects_ouroboros_glass_without_changing_authentication(self):
+        config = (ROOT / "config" / "sddm" / "90-ouroboros.conf").read_text(encoding="utf-8")
+        self.assertEqual(config, "[Theme]\nCurrent=ouroboros-glass\nCursorSize=24\n")
+        self.assertNotIn("Autologin", config)
+        self.assertNotIn("Session=", config)
+
     def test_polkit_actions_are_unique_and_bound_to_the_fixed_helper(self):
         policy = ROOT / "polkit" / "org.ouroboros.sddm.policy"
         root = ET.parse(policy).getroot()
