@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -37,11 +38,7 @@ FILESYSTEMS = {
 UUID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{1,63}$")
 DEVICE_TYPES = {"part", "disk", "crypt", "lvm", "raid0", "raid1", "raid5", "raid6", "raid10"}
 SYSTEM_MOUNTS = {"/", "/boot", "/efi", "/boot/efi", "/usr", "/var", "/home", "/swap"}
-PROTECTED_DEVICE_MODEL_TOKENS = ("SA400",)
 PROTECTED_MOUNT_NAME = "storage"
-OWNER_MOUNT_PREFERENCES = {
-    ("KINGSTON SA400S37960G", "SSD SATA", "ext4"): "SSD SATA",
-}
 
 
 class MountPlanError(RuntimeError):
@@ -123,9 +120,11 @@ def discover_volumes(document: dict) -> list[Volume]:
 
 
 def _slug(label: str) -> str:
-    value = re.sub(r"[^A-Za-z0-9._-]+", "-", label.strip()).strip(".-_")
+    # Preserve ordinary spaces in labels so "SSD SATA" maps to /mnt/SSD SATA.
+    value = re.sub(r"[^A-Za-z0-9 ._-]+", "-", label.strip())
+    value = re.sub(r"\s+", " ", value)
     value = re.sub(r"-{2,}", "-", value)
-    return value[:48].strip(".-_") or ""
+    return value[:48].strip(" .-_") or ""
 
 
 def _under_mnt(target: str, mount_root: Path = Path("/mnt")) -> bool:
@@ -139,16 +138,6 @@ def _is_system_mount(target: str) -> bool:
 
 def _is_protected_mount(target: str, mount_root: Path) -> bool:
     return Path(target) == mount_root / PROTECTED_MOUNT_NAME
-
-
-def _is_protected_device(model: str) -> bool:
-    normalized = re.sub(r"[^A-Z0-9]", "", model.upper())
-    return any(token in normalized for token in PROTECTED_DEVICE_MODEL_TOKENS)
-
-
-def _owner_mount_preference(volume: Volume) -> str | None:
-    """Return the one explicitly authorized mount-only policy for the owner's SSD."""
-    return OWNER_MOUNT_PREFERENCES.get((volume.model.strip(), volume.label.strip(), volume.fstype))
 
 
 def _is_removable_session_mount(target: str) -> bool:
@@ -203,24 +192,6 @@ def _options(volume: Volume, uid: int, gid: int) -> tuple[str, int]:
 
 
 def _target_for(volume: Volume, used: set[str], mount_root: Path) -> str:
-    preferred_name = _owner_mount_preference(volume)
-    if preferred_name is not None:
-        target = str(mount_root / preferred_name)
-        path = Path(target)
-        if target in used:
-            raise MountPlanError(f"Owner-approved mountpoint is already assigned in fstab: {target}")
-        if path.is_symlink():
-            raise MountPlanError(f"Refusing a symlink at the owner-approved mountpoint: {target}")
-        if path.exists():
-            if not path.is_dir():
-                raise MountPlanError(f"Owner-approved mountpoint is not a directory: {target}")
-            try:
-                if any(path.iterdir()):
-                    raise MountPlanError(f"Owner-approved mountpoint is not empty: {target}")
-            except OSError as exc:
-                raise MountPlanError(f"Could not inspect owner-approved mountpoint: {target}") from exc
-        return target
-
     stem = _slug(volume.label) or f"volume-{volume.uuid[:8]}"
     candidates = [stem, f"{stem}-{volume.uuid[:8]}"]
     for index in range(2, 100):
@@ -259,11 +230,6 @@ def build_plan(
     used = set(by_target)
     plans: list[MountPlan] = []
     for volume in volumes:
-        # Kingston SA400 devices remain protected from disk management. One exact
-        # model/label/filesystem tuple is authorized for UUID-based mounting only.
-        owner_mount = _owner_mount_preference(volume)
-        if _is_protected_device(volume.model) and owner_mount is None:
-            continue
         uuid_key = volume.uuid.casefold()
         mounted = volume.mounted_at
         if any(_is_protected_mount(item, mount_root) for item in mounted):
@@ -279,10 +245,6 @@ def build_plan(
         existing = by_uuid.get(uuid_key)
         if existing:
             target, existing_fs = existing
-            if owner_mount is not None and target != str(mount_root / owner_mount):
-                raise MountPlanError(
-                    f"Owner-approved Kingston SA400 filesystem must use its stable mountpoint /mnt/{owner_mount}."
-                )
             expected_fstypes = {volume.fstype}
             if volume.fstype == "ntfs3":
                 expected_fstypes.add("ntfs")
@@ -297,25 +259,13 @@ def build_plan(
             used.add(target)
             continue
 
-        if owner_mount is not None:
-            target = str(mount_root / owner_mount)
-            if data_mounts and data_mounts[0] != target:
-                raise MountPlanError(
-                    f"Owner-approved Kingston SA400 filesystem is mounted at unexpected path {data_mounts[0]}."
-                )
-            if not data_mounts:
-                target = _target_for(volume, used, mount_root)
-        elif data_mounts:
+        if data_mounts:
             target = data_mounts[0]
             if not _under_mnt(target, mount_root) or _is_protected_mount(target, mount_root):
                 continue
         else:
             target = _target_for(volume, used, mount_root)
         if target in by_target and by_target[target] != f"UUID={volume.uuid}":
-            if owner_mount is not None:
-                raise MountPlanError(
-                    f"Owner-approved Kingston SA400 mountpoint is already assigned to another filesystem: {target}"
-                )
             target = _target_for(
                 Volume(volume.uuid, volume.fstype, f"{volume.label}-{volume.uuid[:8]}", (), volume.readonly, volume.model),
                 used,
@@ -422,7 +372,14 @@ def _read_fstab(apply: bool) -> tuple[Path, str]:
         path = Path(os.environ["OUROBOROS_TEST_FSTAB"])
         return path, path.read_text(encoding="utf-8") if path.exists() else ""
     path = Path("/etc/fstab")
-    return path, path.read_text(encoding="utf-8") if path.exists() else ""
+    try:
+        return path, path.read_text(encoding="utf-8") if path.exists() else ""
+    except PermissionError as exc:
+        raise MountPlanError(
+            "The current user cannot read /etc/fstab. A previous Ouroboros release may have replaced it "
+            "with restrictive temporary-file permissions; restore the standard root-owned 0644 mode "
+            "with sudo chmod 0644 /etc/fstab, then rerun the read-only preflight."
+        ) from exc
 
 
 def _prepare_target(target: str, require_empty: bool = True) -> None:
@@ -447,6 +404,12 @@ def _write_fstab(path: Path, original: str, plans: list[MountPlan]) -> None:
     ]
     if not additions:
         return
+    try:
+        original_metadata = path.stat(follow_symlinks=False)
+    except OSError as exc:
+        raise MountPlanError("Could not inspect the existing fstab metadata; it was left unchanged.") from exc
+    if not stat.S_ISREG(original_metadata.st_mode):
+        raise MountPlanError("Refusing to replace /etc/fstab because it is not a regular file.")
     stamp = __import__("datetime").datetime.now().strftime("%Y%m%d-%H%M%S")
     backup = path.with_name(f"{path.name}.backup.{stamp}")
     suffix = 0
@@ -465,6 +428,11 @@ def _write_fstab(path: Path, original: str, plans: list[MountPlan]) -> None:
             stream.write("# Ouroboros: automatically discovered data filesystems\n")
             stream.write("\n".join(additions) + "\n")
             stream.flush()
+            # mkstemp defaults to 0600. Preserve the original fstab owner, group,
+            # and mode before atomic replacement so user-level read-only preflight
+            # remains possible and systemd can read the table as expected.
+            os.fchown(stream.fileno(), original_metadata.st_uid, original_metadata.st_gid)
+            os.fchmod(stream.fileno(), stat.S_IMODE(original_metadata.st_mode))
             os.fsync(stream.fileno())
         result = subprocess.run(
             ["findmnt", "--verify", "--verbose", "--tab-file", str(temporary)],
