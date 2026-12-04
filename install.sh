@@ -104,6 +104,7 @@ for required in \
     scripts/install/deploy-control-center.py scripts/install/deploy-settings.py \
     scripts/install/install-sddm-helper.sh \
     scripts/ci/compile_python_sources.py scripts/ci/validate_manifest.py \
+    scripts/ci/host_m1_complete_acceptance.py \
     scripts/maintenance/config-deploy-transaction.py \
     scripts/maintenance/project-update-transaction.py \
     scripts/maintenance/backup-recovery.py scripts/maintenance/package-inventory.py \
@@ -248,6 +249,7 @@ if ! exec </dev/tty; then
 fi
 
 run_phase "Apply journaled package, application, Wake-on-LAN, storage and core-service stages" python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
+run_phase "Verify every declared base package and all 16 workstation applications" python "$ROOT/scripts/ci/host_m1_complete_acceptance.py"
 run_phase "Install restricted SDDM helper, policy and greeter theme" sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
 run_phase "Deploy read-only Control Center" python "$ROOT/scripts/install/deploy-control-center.py"
 run_phase "Deploy Settings, Waybar, Wallpapers and Zsh" python "$ROOT/scripts/install/deploy-settings.py"
@@ -289,8 +291,15 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         "$config_home/waybar/style-dark.css"
         "$config_home/waybar/style-light.css"
         "$home/.zshrc"
+        "$current/scripts/settings/app.py"
         "$current/scripts/settings/keybindings.py"
         "$current/scripts/settings/monitor_auto.py"
+        "$current/scripts/settings/hyprland.py"
+        "$current/scripts/settings/audio.py"
+        "$current/scripts/settings/network.py"
+        "$current/scripts/settings/notifications.py"
+        "$current/scripts/settings/sddm.py"
+        "$current/scripts/settings/updates.py"
         "$current/scripts/power_menu/app.py"
         "$current/scripts/wallpaper/app.py"
         "$current/scripts/wallpaper/engine.py"
@@ -343,9 +352,28 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         }
     done
 ' _ "$HOME"
-run_phase "Verify installed startup Python sources compile" python -m py_compile \
+for binding in 'hl.bind(mainMod .. " + Return"' 'hl.bind(mainMod .. " + E"' 'hl.bind(mainMod .. " + D"' 'hl.bind(mainMod .. " + R"' 'hl.bind("Print"' 'hl.bind(mainMod .. " + Print"' 'hl.bind(mainMod .. " + SHIFT + Print"'; do
+    if ! grep -Fq -- "$binding" "$CONFIG_HOME/hypr/hyprland.lua"; then
+        echo "Installation incomplete: required Hyprland keybinding is missing: $binding" >&2
+        exit 7
+    fi
+done
+run_phase "Verify all deployed desktop Python modules compile" python -m py_compile \
     "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/session/startup.py" \
-    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/engine.py"
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/app.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/keybindings.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/monitor_auto.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/hyprland.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/audio.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/network.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/notifications.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/sddm.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/settings/updates.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/app.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/engine.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/settings/current/scripts/power_menu/app.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/control-center/current/scripts/control_center/app.py" \
+    "$HOME/.local/lib/arch-hyprland-desktop/control-center/current/scripts/control_center/system_manager.py"
 run_phase "Verify deployed Waybar JSON configuration" python -c \
     'import json,sys; json.load(open(sys.argv[1], encoding="utf-8"))' \
     "$CONFIG_HOME/waybar/config.jsonc"

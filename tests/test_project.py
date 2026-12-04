@@ -238,5 +238,20 @@ class ProjectManifestTests(unittest.TestCase):
         self.assertNotIn("/mnt/storage", script)
 
 
+    def test_postflight_checks_all_base_apps_and_required_keybindings(self):
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn('python "$ROOT/scripts/ci/host_m1_complete_acceptance.py"', installer)
+        self.assertIn('grep -Fq -- "$binding" "$CONFIG_HOME/hypr/hyprland.lua"', installer)
+        for asset in (
+            '"$current/scripts/settings/keybindings.py"',
+            '"$current/scripts/settings/audio.py"',
+            '"$current/scripts/settings/network.py"',
+            '"$current/config/fuzzel/themes/dark.ini"',
+            '"$current/config/qt-colors/light.conf"',
+            '"/usr/share/sddm/themes/ouroboros-glass/Main.qml"',
+        ):
+            self.assertIn(asset, installer)
+
+
 if __name__ == "__main__":
     unittest.main()
