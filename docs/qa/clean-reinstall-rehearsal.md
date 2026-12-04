@@ -67,7 +67,7 @@ curl --fail --location --show-error --connect-timeout 10 --max-time 60 https://r
 
 The installer repeats all preflight checks, displays the complete change plan and proceeds automatically without an additional confirmation prompt. There is no yes/no installation approval step; executing the apply command starts the unattended transaction. Sudo may still request the account password for privileged operations. Do not interrupt a running package transaction. Keep the machine connected to reliable power and the internet.
 
-Ouroboros 1.2.2 upgrades Arch and installs the fixed desktop baseline and all 16 declared application records (12 official native packages and 4 Flathub fallbacks), configures the declared services and `graphical.target`, selects Ouroboros Glass on first install (while preserving existing Login Screen settings on reinstalls), and deploys the project-managed Hyprland configuration. It does not partition, format, repair or resize disks. It automatically mounts every eligible supported data filesystem, including all Kingston SA400 variants, to a stable label- or UUID-based path below `/mnt`.
+Ouroboros 1.2.2 upgrades Arch and installs the fixed desktop baseline and all 15 declared application records (12 official native packages and 3 Flathub fallbacks), configures the declared services and `graphical.target`, selects Ouroboros Glass on first install (while preserving existing Login Screen settings on reinstalls), and deploys the project-managed Hyprland configuration. It does not partition, format, repair or resize disks. It automatically mounts every eligible supported data filesystem, including all Kingston SA400 variants, to a stable label- or UUID-based path below `/mnt`.
 
 Do not run the apply command on the old installation to simulate a fresh install. Run it only after Stage A has completed successfully.
 
@@ -96,7 +96,7 @@ The final checker is read-only. It must confirm:
 - only official Pacman repositories `core`, `extra` and `multilib` are enabled;
 - all 12 native application packages are installed from their declared official repositories;
 - all 4 Flatpak applications are installed system-wide from the canonical Flathub remote;
-- all 16 application records are represented by the fixed manifest;
+- all 15 application records are represented by the fixed manifest;
 - base, application and unified-installer dry-runs remain plan-only.
 
 A passing unit suite or package-source checker does not prove that graphical applications launch or that all hardware works.
