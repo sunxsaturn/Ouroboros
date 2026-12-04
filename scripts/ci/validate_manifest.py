@@ -106,6 +106,7 @@ def validate() -> list[str]:
         "config/sddm/ouroboros-glass/theme.conf",
         "config/sddm/ouroboros-glass/Main.qml",
         "config/sddm/ouroboros-glass/arrow-down.svg",
+        "config/sddm/90-ouroboros.conf",
         "scripts/settings/keybindings.py",
         "scripts/settings/monitor_auto.py",
         "scripts/power_menu/app.py",
