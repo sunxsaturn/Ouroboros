@@ -75,7 +75,7 @@ Hyprshot is included in every complete workstation installation. **Print Screen*
 
 ## System and storage safety
 
-The installer does not partition, format, repair or resize disks. It discovers eligible attached data filesystems and creates UUID-based persistent `/etc/fstab` entries with `nofail`. Root, boot, EFI, swap, unformatted, locked-encrypted and unsupported volumes are skipped. `/mnt/storage` is an ordinary permitted mountpoint. See [storage discovery and automatic mounting](docs/storage-safety.md).
+The installer does not partition, format, repair or resize disks. It discovers eligible, unprotected attached data filesystems and creates UUID-based persistent `/etc/fstab` entries with `nofail`. Root, boot, EFI, swap, unformatted, locked-encrypted, unsupported and Kingston SA400 SSD volumes are skipped. `/mnt/storage` is reserved and never used as an automatic mountpoint; new entries use fsck pass `0`. See [storage discovery and automatic mounting](docs/storage-safety.md).
 
 The Hyprland deployment target is the single Lua configuration, `config/hyprland/hyprland.lua`. The deployer uses a dry-run by default, backs up an existing regular file before replacement, and rejects symlinks.
 
