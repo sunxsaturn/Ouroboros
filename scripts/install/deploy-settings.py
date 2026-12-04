@@ -33,6 +33,9 @@ SOURCE_FILES = (
     "scripts/settings/monitor_auto.py",
     "scripts/settings/keybindings.py",
     "scripts/settings/accent_portal.py",
+    "scripts/audio/__init__.py",
+    "scripts/audio/volume.py",
+    "config/wireplumber/51-h510-soft-mixer.conf",
     "scripts/power_menu/__init__.py",
     "scripts/power_menu/app.py",
     "scripts/wallpaper/__init__.py",
@@ -352,6 +355,78 @@ def _atomic_write(path: Path, data: bytes, home: Path, mode: int = 0o644) -> Pat
         except FileNotFoundError:
             pass
     return backup
+
+
+def _install_h510_wireplumber_rule(
+    config_home: Path,
+    home: Path,
+    data: bytes,
+) -> tuple[bool, Path | None]:
+    """Install only the H510-PRO WirePlumber rule; preserve a dated backup on change."""
+    path = _safe_path(
+        config_home / "wireplumber" / "wireplumber.conf.d" / "51-h510-soft-mixer.conf",
+        home,
+    )
+    if path.exists() or path.is_symlink():
+        existing = _read_user_regular(path, home)
+        if existing == data:
+            return False, None
+    return True, _atomic_write(path, data, home)
+
+
+def _restart_wireplumber_if_active() -> bool | None:
+    """Reload a changed user drop-in without treating an inactive service as failure.
+
+    True means a running service was restarted, False means restart failed, and
+    None means no active user WirePlumber service was available to restart.
+    """
+    systemctl = shutil.which("systemctl", path="/usr/bin:/bin")
+    if not systemctl or not os.environ.get("XDG_RUNTIME_DIR"):
+        return None
+    try:
+        active = subprocess.run(
+            [systemctl, "--user", "is-active", "--quiet", "wireplumber"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+            shell=False,
+        )
+        if active.returncode != 0:
+            return None
+        restarted = subprocess.run(
+            [systemctl, "--user", "restart", "wireplumber"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=12,
+            check=False,
+            shell=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return restarted.returncode == 0
+
+
+def _reload_hyprland_if_active() -> bool:
+    """Activate the newly deployed media-key commands in an already-running session."""
+    hyprctl = shutil.which("hyprctl", path="/usr/bin:/bin")
+    if not hyprctl or not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return False
+    try:
+        result = subprocess.run(
+            [hyprctl, "reload"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+            shell=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
 
 
 def _desktop_quote(value: str) -> str:
@@ -691,6 +766,21 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
             pass
 
     backups: dict[str, Path] = {}
+    wireplumber_changed, wireplumber_backup = _install_h510_wireplumber_rule(
+        config_home,
+        home,
+        payload["config/wireplumber/51-h510-soft-mixer.conf"],
+    )
+    if wireplumber_backup:
+        backups["wireplumber-h510-soft-mixer"] = wireplumber_backup
+    if wireplumber_changed:
+        wireplumber_restart = _restart_wireplumber_if_active()
+        if wireplumber_restart is True:
+            print("Installed the H510-PRO-specific WirePlumber software-mixer rule and restarted WirePlumber.")
+        elif wireplumber_restart is False:
+            print("WARNING: the H510-PRO WirePlumber rule was installed, but the active user service could not be restarted; restart WirePlumber or log in again before using the H510 final-volume controls.")
+        else:
+            print("Installed the H510-PRO-specific WirePlumber software-mixer rule; it will load when the user service starts.")
     python = shlex.quote(sys.executable)
     install_path = shlex.quote(str(current))
     waybar_config = payload["config/waybar/config.jsonc"].decode("utf-8")
@@ -849,6 +939,10 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     print("Waybar was asked to reload its own configuration; PipeWire streams were not restarted.")
     print("Appearance changes are per-user; Waybar follows the XDG portal appearance preference.")
     print("Qt applications may need to be restarted after theme changes.")
+    if _reload_hyprland_if_active():
+        print("Hyprland reloaded with the H510-aware final-output volume bindings.")
+    else:
+        print("Hyprland was not reloaded because no active instance was available; the new media-key bindings will load at the next session start.")
     return {"release": release, "desktop": desktop_path, "waybar": waybar_root}
 
 
