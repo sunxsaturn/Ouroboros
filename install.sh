@@ -210,7 +210,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
     echo "The single installer delivers the complete workstation: base packages, all declared apps, Hyprland defaults/keybindings, Settings, Power Menu, Wallpapers and rotation services, Control Center, SDDM theme/helper, audio/network/notification integrations and recovery tools."
     echo "Applications use official native Arch packages first; Flathub is used only for declared fallbacks. AUR is never used."
     echo "A private pre-change package inventory and phase journal are retained. Package, Flatpak, service and mount changes are not automatically rolled back."
-    echo "The installer never partitions, formats or repairs disks. Every eligible supported data filesystem is discovered and configured for persistent mounting below /mnt."
+    echo "The installer never partitions, formats or repairs disks. Eligible unprotected data filesystems are configured for persistent mounting; /mnt/storage and Kingston SA400 SSD devices are excluded, and no boot-time fsck is scheduled."
     echo "To install, run bash install.sh without --dry-run; it will repeat preflight and proceed automatically without a confirmation prompt."
     exit 0
 fi
@@ -224,7 +224,7 @@ printf '%s\n' \
     "  2. Upgrade Arch and install the native base package manifest." \
     "  3. Install the complete workstation application set (official native packages first; Flathub fallback only)." \
     "  4. Enable persistent magic-packet Wake-on-LAN." \
-    "  5. Discover all eligible attached data filesystems and configure UUID-based persistent mounts below /mnt." \
+    "  5. Discover eligible unprotected data filesystems and configure UUID-based persistent mounts below /mnt; preserve /mnt/storage and Kingston SA400 SSD devices." \
     "  6. Enable NetworkManager, Bluetooth and SDDM at boot." \
     "  7. Deploy ~/.config/hypr/hyprland.lua through its dedicated transaction." \
     "  8. Install the read-only Control Center and Quick Start guide." \
@@ -232,7 +232,7 @@ printf '%s\n' \
     " 10. Deploy Settings, editable keybindings, Waybar/Hyprland Studio, Power Menu and Wallpapers." \
     " 11. Install wallpaper restoration/rotation services, wallpaper accent synchronization and Zsh." \
     "" \
-    "It will NOT partition, format or repair disks. System/boot/swap, unformatted, locked-encrypted and unsupported volumes are left untouched."
+    "It will NOT partition, format or repair disks. System/boot/swap, unformatted, locked-encrypted, unsupported, protected-path and Kingston SA400 SSD volumes are left untouched."
 if [[ ! -r /dev/tty ]]; then
     echo "Refusing: interactive installation requires a terminal. Run the installer from a terminal session." >&2
     exit 3
@@ -347,6 +347,6 @@ echo
 echo "Ouroboros installation completed and the required session assets were verified."
 echo "Settings, keybindings, all applications, Wallpapers, Power Menu, Control Center, audio/network integrations and SDDM customization are included in this install."
 echo "On first Hyprland login, an existing Wallpapers Sun folder on the SSD is selected automatically when found; otherwise choose a local folder in Wallpapers."
-echo "All eligible data filesystems detected during installation have been configured for persistent mounting; unavailable or unsupported volumes are skipped."
+echo "All eligible unprotected data filesystems detected during installation have been configured for persistent mounting; unavailable, unsupported and protected volumes are skipped."
 echo "Reboot when convenient to start the configured graphical session."
 echo "No reboot was initiated."
