@@ -240,7 +240,7 @@ if [[ ! -r /dev/tty ]]; then
     exit 3
 fi
 echo "Unattended installation mode: no yes/no confirmation prompts will be presented."
-echo "Sudo may request your account password once to authorize privileged system operations."
+echo "Sudo may request your account password as needed to authorize privileged system operations."
 echo "Disk formatting, partitioning and filesystem repair are not part of this installer and remain unavailable."
 
 # curl | bash leaves stdin attached to the exhausted download pipe. From this
