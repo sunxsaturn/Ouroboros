@@ -31,7 +31,7 @@ On first Hyprland login, one ordered session initializer applies the saved Obsid
 
 **Official Arch packages first; Flathub only as a declared fallback; AUR is forbidden.**
 
-All 16 applications in `manifests/applications.toml` are selected on every normal installation. Native packages are pinned to the official `core`, `extra` and `multilib` repositories. Twelve applications use official native packages, including Hyprshot; the four applications without a suitable declared native package use fixed Flathub references. The installer validates repository provenance, Flatpak origin and remotes before package changes. It does not widen sandbox permissions automatically.
+All 15 applications in `manifests/applications.toml` are selected on every normal installation. Native packages are pinned to the official `core`, `extra` and `multilib` repositories. Twelve applications use official native packages, including Hyprshot; the three applications without a suitable declared native package use fixed Flathub references. The installer validates repository provenance, Flatpak origin and remotes before package changes. It does not widen sandbox permissions automatically.
 
 See [the complete workstation application set](docs/applications.md).
 
