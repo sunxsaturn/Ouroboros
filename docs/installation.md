@@ -23,7 +23,7 @@ The project does not install Arch from an ISO or choose partitions. The Arch ope
 
 The root `install.sh` is the single complete-workstation entry point. Running it without arguments starts automatic installation: it executes the complete non-mutating preflight, displays the installation plan and applies changes without a confirmation prompt. `--dry-run` runs the same preflight and exits without applying anything. This checks the manifests and required source files, validates package availability, and runs every deployment bundle in plan-only mode.
 
-After confirmation, the installer:
+After the preflight passes, the unattended installer:
 
 1. Captures a private pre-change Pacman package inventory and creates a private phase journal.
 2. Disables enabled Arch testing repositories (with a one-time `.ouroboros-backup` beside each modified Pacman config), upgrades Arch, and installs the official-repository base manifest, including ACL utilities required by the SDDM wallpaper snapshot helper.
