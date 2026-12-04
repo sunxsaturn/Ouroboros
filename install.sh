@@ -2,6 +2,7 @@
 # Ouroboros one-command Arch Linux + Hyprland workstation installer.
 # Run as normal user, never as root.
 set -Eeuo pipefail
+export PYTHONDONTWRITEBYTECODE=1
 
 INSTALL_PHASE="bootstrap"
 INSTALL_LOG=""
