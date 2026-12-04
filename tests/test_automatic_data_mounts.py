@@ -217,19 +217,12 @@ class AutomaticDataMountTests(unittest.TestCase):
 
     def test_conflicting_existing_fstab_type_is_rejected(self):
         inventory = {"blockdevices": [
-            {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Storage",
+            {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Archive",
              "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"}
         ]}
-        fstab = f"UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee {root / 'archive'} xfs defaults 0 0\\n"
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "mnt"
-            root.mkdir()
-            os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
-            try:
-                with self.assertRaises(MODULE.MountPlanError):
-                    MODULE.build_plan(MODULE.discover_volumes(inventory), fstab, root)
-            finally:
-                os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+        fstab = "UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee /mnt/archive xfs defaults 0 0\\n"
+        with self.assertRaises(MODULE.MountPlanError):
+            MODULE.build_plan(MODULE.discover_volumes(inventory), fstab)
 
 
     def test_lsblk_falls_back_when_mountpoints_column_is_unavailable(self):
