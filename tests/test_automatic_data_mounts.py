@@ -162,6 +162,48 @@ class AutomaticDataMountTests(unittest.TestCase):
         self.assertTrue(plans[0].already_in_fstab)
         self.assertEqual(plans[0].target, str(root / "storage"))
 
+    def test_kingston_sa400_device_is_never_added_to_mount_plan(self):
+        inventory = {"blockdevices": [
+            {"name": "/dev/sda", "type": "disk", "model": "KINGSTON SA400S37960G",
+             "children": [
+                 {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "SSD SATA",
+                  "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"}
+             ]}
+        ]}
+        volumes = MODULE.discover_volumes(inventory)
+        self.assertEqual(volumes[0].model, "KINGSTON SA400S37960G")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "mnt"
+            root.mkdir()
+            os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+            try:
+                plans = MODULE.build_plan(volumes, "", root)
+            finally:
+                os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+        self.assertEqual(plans, [])
+
+    def test_protected_storage_mountpoint_is_never_selected(self):
+        inventory = {"blockdevices": [
+            {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "storage",
+             "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"}
+        ]}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "mnt"
+            root.mkdir()
+            os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+            try:
+                plans = MODULE.build_plan(MODULE.discover_volumes(inventory), "", root)
+            finally:
+                os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+        self.assertEqual(len(plans), 1)
+        self.assertNotEqual(plans[0].target, str(root / "storage"))
+
+    def test_user_data_filesystems_never_receive_automatic_fsck(self):
+        volume = MODULE.Volume("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "ext4", "Archive", (), False)
+        options, fsck_pass = MODULE._options(volume, 1000, 1000)
+        self.assertEqual(fsck_pass, 0)
+        self.assertIn("noatime", options.split(","))
+
     def test_read_only_data_volume_is_mounted_read_only(self):
         inventory = {"blockdevices": [
             {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Archive",
