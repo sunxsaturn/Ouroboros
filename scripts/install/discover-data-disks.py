@@ -39,6 +39,9 @@ DEVICE_TYPES = {"part", "disk", "crypt", "lvm", "raid0", "raid1", "raid5", "raid
 SYSTEM_MOUNTS = {"/", "/boot", "/efi", "/boot/efi", "/usr", "/var", "/home", "/swap"}
 PROTECTED_DEVICE_MODEL_TOKENS = ("SA400",)
 PROTECTED_MOUNT_NAME = "storage"
+OWNER_MOUNT_PREFERENCES = {
+    ("KINGSTON SA400S37960G", "SSD SATA", "ext4"): "SSD SATA",
+}
 
 
 class MountPlanError(RuntimeError):
@@ -143,6 +146,11 @@ def _is_protected_device(model: str) -> bool:
     return any(token in normalized for token in PROTECTED_DEVICE_MODEL_TOKENS)
 
 
+def _owner_mount_preference(volume: Volume) -> str | None:
+    """Return the one explicitly authorized mount-only policy for the owner's SSD."""
+    return OWNER_MOUNT_PREFERENCES.get((volume.model.strip(), volume.label.strip(), volume.fstype))
+
+
 def _is_removable_session_mount(target: str) -> bool:
     return target.startswith(("/run/media/", "/media/"))
 
@@ -195,6 +203,24 @@ def _options(volume: Volume, uid: int, gid: int) -> tuple[str, int]:
 
 
 def _target_for(volume: Volume, used: set[str], mount_root: Path) -> str:
+    preferred_name = _owner_mount_preference(volume)
+    if preferred_name is not None:
+        target = str(mount_root / preferred_name)
+        path = Path(target)
+        if target in used:
+            raise MountPlanError(f"Owner-approved mountpoint is already assigned in fstab: {target}")
+        if path.is_symlink():
+            raise MountPlanError(f"Refusing a symlink at the owner-approved mountpoint: {target}")
+        if path.exists():
+            if not path.is_dir():
+                raise MountPlanError(f"Owner-approved mountpoint is not a directory: {target}")
+            try:
+                if any(path.iterdir()):
+                    raise MountPlanError(f"Owner-approved mountpoint is not empty: {target}")
+            except OSError as exc:
+                raise MountPlanError(f"Could not inspect owner-approved mountpoint: {target}") from exc
+        return target
+
     stem = _slug(volume.label) or f"volume-{volume.uuid[:8]}"
     candidates = [stem, f"{stem}-{volume.uuid[:8]}"]
     for index in range(2, 100):
@@ -233,8 +259,10 @@ def build_plan(
     used = set(by_target)
     plans: list[MountPlan] = []
     for volume in volumes:
-        # The owner's Kingston SA400 SSD is deliberately outside automatic storage management.
-        if _is_protected_device(volume.model):
+        # Kingston SA400 devices remain protected from disk management. One exact
+        # model/label/filesystem tuple is authorized for UUID-based mounting only.
+        owner_mount = _owner_mount_preference(volume)
+        if _is_protected_device(volume.model) and owner_mount is None:
             continue
         uuid_key = volume.uuid.casefold()
         mounted = volume.mounted_at
@@ -251,6 +279,10 @@ def build_plan(
         existing = by_uuid.get(uuid_key)
         if existing:
             target, existing_fs = existing
+            if owner_mount is not None and target != str(mount_root / owner_mount):
+                raise MountPlanError(
+                    f"Owner-approved Kingston SA400 filesystem must use its stable mountpoint /mnt/{owner_mount}."
+                )
             expected_fstypes = {volume.fstype}
             if volume.fstype == "ntfs3":
                 expected_fstypes.add("ntfs")
@@ -265,7 +297,13 @@ def build_plan(
             used.add(target)
             continue
 
-        if data_mounts:
+        if owner_mount is not None:
+            target = _target_for(volume, used, mount_root)
+            if data_mounts and data_mounts[0] != target:
+                raise MountPlanError(
+                    f"Owner-approved Kingston SA400 filesystem is mounted at unexpected path {data_mounts[0]}."
+                )
+        elif data_mounts:
             target = data_mounts[0]
             if not _under_mnt(target, mount_root) or _is_protected_mount(target, mount_root):
                 continue
