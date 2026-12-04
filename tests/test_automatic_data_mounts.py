@@ -76,7 +76,7 @@ class AutomaticDataMountTests(unittest.TestCase):
         self.assertTrue(all(not plan.already_in_fstab for plan in plans))
         self.assertTrue(all("nofail" in plan.options for plan in plans))
 
-    def test_mounts_storage_label_without_a_special_protection(self):
+    def test_protected_storage_mountpoint_is_reserved(self):
         inventory = {"blockdevices": [
             {"name": "/dev/sda1", "type": "part", "fstype": "ext4",
              "label": "storage", "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
@@ -90,7 +90,8 @@ class AutomaticDataMountTests(unittest.TestCase):
                 plan = MODULE.build_plan(MODULE.discover_volumes(inventory), "", root)[0]
             finally:
                 os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
-        self.assertEqual(plan.target, str(root / "storage"))
+        self.assertNotEqual(plan.target, str(root / "storage"))
+        self.assertIn("storage-", Path(plan.target).name)
 
     def test_system_boot_and_swap_are_skipped_but_desktop_removable_mounts_are_persisted(self):
         inventory = {"blockdevices": [
@@ -144,7 +145,7 @@ class AutomaticDataMountTests(unittest.TestCase):
                 os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
         self.assertEqual(len({plan.target for plan in plans}), 2)
 
-    def test_existing_fstab_entry_is_reused_and_remounted(self):
+    def test_existing_fstab_entry_for_protected_storage_is_never_reused(self):
         inventory = {"blockdevices": [
             {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Storage",
              "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"}
@@ -158,9 +159,46 @@ class AutomaticDataMountTests(unittest.TestCase):
                 plans = MODULE.build_plan(MODULE.discover_volumes(inventory), fstab, root)
             finally:
                 os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
-        self.assertEqual(len(plans), 1)
-        self.assertTrue(plans[0].already_in_fstab)
-        self.assertEqual(plans[0].target, str(root / "storage"))
+        self.assertEqual(plans, [])
+
+    def test_already_mounted_protected_paths_are_never_enrolled(self):
+        for protected_path in ("/mnt/storage", "/mnt/SSD SATA"):
+            inventory = {"blockdevices": [
+                {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Personal",
+                 "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+                 "mountpoints": [protected_path], "ro": "0"}
+            ]}
+            with tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary) / "mnt"
+                root.mkdir()
+                os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+                try:
+                    plans = MODULE.build_plan(MODULE.discover_volumes(inventory), "", root)
+                finally:
+                    os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+            self.assertEqual(plans, [])
+
+    def test_kingston_sa400_device_is_skipped_even_when_unmounted(self):
+        inventory = {"blockdevices": [
+            {"name": "/dev/sda", "type": "disk", "model": "KINGSTON SA400S37960G",
+             "children": [
+                 {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Personal",
+                  "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+                  "mountpoints": [None], "ro": "0"}
+             ]}
+        ]}
+        volumes = MODULE.discover_volumes(inventory)
+        self.assertEqual(len(volumes), 1)
+        self.assertIn("KINGSTON SA400", volumes[0].model)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "mnt"
+            root.mkdir()
+            os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+            try:
+                plans = MODULE.build_plan(volumes, "", root)
+            finally:
+                os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+        self.assertEqual(plans, [])
 
     def test_read_only_data_volume_is_mounted_read_only(self):
         inventory = {"blockdevices": [
