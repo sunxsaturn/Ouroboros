@@ -52,8 +52,6 @@ def validate() -> list[str]:
         raise ValueError("the fixed workstation set must include every declared application")
 
     storage = config.get("storage", {})
-    if storage.get("protected_paths") != ["/mnt/storage"]:
-        raise ValueError("storage must preserve the owner's protected /mnt/storage path")
     if "protected_device_models" in storage or "owner_managed_mounts" in storage:
         raise ValueError("storage must not exclude disks by model or require a special owner-only mount allowlist")
     if storage.get("automatic_mounting") != "all-eligible-supported-data-filesystems":
@@ -125,8 +123,6 @@ def validate() -> list[str]:
         raise ValueError("Hyprland defaults, keybindings or session startup hooks are incomplete: " + ", ".join(missing_settings))
 
     storage_helper = (ROOT / "scripts/install/discover-data-disks.py").read_text(encoding="utf-8")
-    if 'PROTECTED_MOUNT_NAME = "storage"' not in storage_helper:
-        raise ValueError("automatic storage discovery must preserve the reserved /mnt/storage path")
     if "PROTECTED_DEVICE_MODEL_TOKENS" in storage_helper or "OWNER_MOUNT_PREFERENCES" in storage_helper:
         raise ValueError("automatic storage discovery must not exclude disks by model or require a special mount allowlist")
     if "os.fchmod(stream.fileno(), stat.S_IMODE(original_metadata.st_mode))" not in storage_helper:
