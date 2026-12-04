@@ -249,7 +249,7 @@ rm -rf -- "$GH_CONFIG_DIR"
 GH_CONFIG_DIR=""
 
 runner_host_name() {
-    local candidate="${HOSTNAME:-}"
+    local candidate="${1:-${HOSTNAME:-}}"
     if [[ -z "$candidate" && -r /etc/hostname ]]; then
         IFS= read -r candidate < /etc/hostname || true
     fi
