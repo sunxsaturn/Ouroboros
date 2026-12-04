@@ -13,7 +13,7 @@ class SettingsDeploymentTests(unittest.TestCase):
     def test_zsh_login_shell_change_uses_interactive_sudo_then_noninteractive_chsh(self):
         source = DEPLOY.read_text(encoding="utf-8")
         start = source.index("def _configure_zsh(")
-        end = source.index("\\ndef _safe_path(", start)
+        end = source.index("\ndef _safe_path(", start)
         block = source[start:end]
         self.assertIn('sudo = shutil.which("sudo", path="/usr/bin:/bin")', block)
         self.assertIn('[sudo, "-v"]', block)
