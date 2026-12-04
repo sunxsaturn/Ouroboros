@@ -37,6 +37,11 @@ FILESYSTEMS = {
 UUID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{1,63}$")
 DEVICE_TYPES = {"part", "disk", "crypt", "lvm", "raid0", "raid1", "raid5", "raid6", "raid10"}
 SYSTEM_MOUNTS = {"/", "/boot", "/efi", "/boot/efi", "/usr", "/var", "/home", "/swap"}
+# These user-owned volumes are never enrolled in automatic mount changes.
+# The Kingston SA400 is also excluded by its hardware model, even if its
+# mountpoint or filesystem label changes.
+PROTECTED_PATHS = ("/mnt/storage", "/mnt/SSD SATA")
+PROTECTED_DEVICE_MODEL = re.compile(r"(?:KINGSTON.*SA400|SA400S37)", re.IGNORECASE)
 
 
 class MountPlanError(RuntimeError):
@@ -50,6 +55,7 @@ class Volume:
     label: str
     mounted_at: tuple[str, ...]
     readonly: bool
+    model: str = ""
 
 
 @dataclass(frozen=True)
@@ -77,13 +83,48 @@ def _walk(nodes: list[dict]):
             yield from _walk(children)
 
 
+def _walk_with_model(nodes: list[dict], parent_model: str = ""):
+    """Yield each block node with its nearest inherited physical-disk model."""
+    for node in nodes:
+        raw_model = node.get("model")
+        model = raw_model.strip() if isinstance(raw_model, str) and raw_model.strip() else parent_model
+        yield node, model
+        children = node.get("children")
+        if isinstance(children, list):
+            yield from _walk_with_model(children, model)
+
+
+def _effective_protected_paths(
+    mount_root: Path, protected_paths: tuple[str, ...] | None,
+) -> tuple[Path, ...]:
+    configured = PROTECTED_PATHS if protected_paths is None else protected_paths
+    result: list[Path] = []
+    for raw in configured:
+        path = Path(raw)
+        if not path.is_absolute() or ".." in path.parts:
+            raise MountPlanError("Protected storage paths must be absolute, normalized paths.")
+        if mount_root != Path("/mnt") and path.is_relative_to(Path("/mnt")):
+            path = mount_root / path.relative_to(Path("/mnt"))
+        result.append(path)
+    return tuple(result)
+
+
+def _is_protected_path(target: str | Path, protected_paths: tuple[Path, ...]) -> bool:
+    path = Path(target)
+    return any(path == protected or protected in path.parents for protected in protected_paths)
+
+
+def _is_protected_volume(volume: Volume) -> bool:
+    return bool(PROTECTED_DEVICE_MODEL.search(volume.model))
+
+
 def discover_volumes(document: dict) -> list[Volume]:
     blockdevices = document.get("blockdevices")
     if not isinstance(blockdevices, list):
         raise MountPlanError("lsblk returned no block-device inventory.")
     volumes: list[Volume] = []
     seen: set[str] = set()
-    for node in _walk(blockdevices):
+    for node, inherited_model in _walk_with_model(blockdevices):
         if not isinstance(node, dict) or node.get("type") not in DEVICE_TYPES:
             continue
         raw_fs = node.get("fstype")
@@ -100,6 +141,8 @@ def discover_volumes(document: dict) -> list[Volume]:
         seen.add(key)
         label = node.get("label") if isinstance(node.get("label"), str) else ""
         readonly = str(node.get("ro", "0")).casefold() in {"1", "true", "yes"}
+        raw_model = node.get("model")
+        model = raw_model.strip() if isinstance(raw_model, str) and raw_model.strip() else inherited_model
         volumes.append(
             Volume(
                 uuid=uuid,
@@ -107,6 +150,7 @@ def discover_volumes(document: dict) -> list[Volume]:
                 label=label,
                 mounted_at=_as_mountpoints(node.get("mountpoints")),
                 readonly=readonly,
+                model=model,
             )
         )
     return volumes
@@ -207,17 +251,24 @@ def build_plan(
     mount_root: Path = Path("/mnt"),
     uid: int = 1000,
     gid: int = 1000,
+    protected_paths: tuple[str, ...] | None = None,
 ) -> list[MountPlan]:
     if mount_root != Path("/mnt"):
         # A private alternate mount root is supported only by the test harness.
         if not os.environ.get("OUROBOROS_TEST_MOUNT_ROOT"):
             raise MountPlanError("The production mount root is fixed at /mnt.")
     by_uuid, by_target = _parse_fstab(fstab_contents)
-    used = set(by_target)
+    protected = _effective_protected_paths(mount_root, protected_paths)
+    protected_strings = {str(path) for path in protected}
+    used = set(by_target) | protected_strings
     plans: list[MountPlan] = []
     for volume in volumes:
         uuid_key = volume.uuid.casefold()
         mounted = volume.mounted_at
+        # Never alter, enroll, or mount a protected path/device, including an
+        # already-mounted protected volume or a stale protected fstab target.
+        if _is_protected_volume(volume) or any(_is_protected_path(item, protected) for item in mounted):
+            continue
         data_mounts = [item for item in mounted if _under_mnt(item, mount_root)]
         if any(_is_system_mount(item) for item in mounted):
             continue
@@ -229,6 +280,8 @@ def build_plan(
         existing = by_uuid.get(uuid_key)
         if existing:
             target, existing_fs = existing
+            if _is_protected_path(target, protected):
+                continue
             expected_fstypes = {volume.fstype}
             if volume.fstype == "ntfs3":
                 expected_fstypes.add("ntfs")
@@ -293,8 +346,8 @@ def _load_lsblk(apply: bool) -> dict:
 
     base = [executable, "--json", "--paths", "--output"]
     attempts = [
-        (base + ["NAME,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINTS,RO"], "MOUNTPOINTS"),
-        (base + ["NAME,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINT,RO"], "MOUNTPOINT"),
+        (base + ["NAME,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINTS,RO,MODEL"], "MOUNTPOINTS"),
+        (base + ["NAME,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINT,RO,MODEL"], "MOUNTPOINT"),
     ]
     last_error = ""
     for index, (command, mount_column) in enumerate(attempts):
@@ -359,8 +412,14 @@ def _read_fstab(apply: bool) -> tuple[Path, str]:
     return path, path.read_text(encoding="utf-8") if path.exists() else ""
 
 
-def _prepare_target(target: str, require_empty: bool = True) -> None:
+def _prepare_target(
+    target: str, require_empty: bool = True,
+    protected_paths: tuple[str, ...] | None = None,
+) -> None:
     path = Path(target)
+    protected = _effective_protected_paths(Path("/mnt"), protected_paths)
+    if _is_protected_path(path, protected):
+        raise MountPlanError(f"Refusing to create or mount a protected user-data path: {target}")
     if not _under_mnt(target):
         raise MountPlanError("Generated mountpoint is not a direct child of /mnt.")
     if path.is_symlink():
@@ -432,9 +491,10 @@ def run(apply: bool) -> int:
     volumes = discover_volumes(document)
     plans = build_plan(volumes, fstab_contents, mount_root, uid, gid)
     if not plans:
-        print("No eligible unconfigured data filesystems were found. System, boot and swap volumes were left to Arch.")
+        print("No eligible unprotected data filesystems were found. Protected user data, system, boot and swap volumes were left untouched.")
         return 0
-    print(f"Eligible data filesystems: {len(plans)}")
+    print(f"Eligible unprotected data filesystems: {len(plans)}")
+    print("Protected and excluded: /mnt/storage, /mnt/SSD SATA, and Kingston SA400 devices.")
     for plan in plans:
         state = "already persistent" if plan.already_in_fstab else "will be added to /etc/fstab"
         print(f"  {plan.volume.fstype}: {plan.target} ({state})")
