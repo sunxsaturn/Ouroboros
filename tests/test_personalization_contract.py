@@ -73,6 +73,17 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
         self.assertIn('15 minutes', self.m6)
         self.assertIn('random order', self.m6.lower())
 
+    def test_clean_reinstall_runbook_matches_current_storage_and_installer_policy(self):
+        runbook = read('docs/qa/clean-reinstall-rehearsal.md')
+        version = read('VERSION').strip()
+        self.assertIn(f'Ouroboros {version}', runbook)
+        self.assertIn('`/mnt/storage` is a protected path', runbook)
+        self.assertIn('Kingston SA400', runbook)
+        self.assertIn('intentionally excluded from that automatic mounting and storage management', runbook)
+        self.assertIn('proceeds automatically without an additional confirmation prompt', runbook)
+        self.assertNotIn('Ouroboros 1.0.8', runbook)
+        self.assertNotIn('including a volume assigned to `/mnt/storage`', runbook)
+
     def test_storage_protections(self):
         self.assertIn('/mnt/storage', self.desktop['storage']['protected_paths'])
         self.assertIn('SA400', self.desktop['storage']['protected_device_models'])

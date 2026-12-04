@@ -1,4 +1,4 @@
-# Clean Reinstall Rehearsal — Ouroboros 1.0.8
+# Clean Reinstall Rehearsal — Ouroboros 1.1.6
 
 ## Purpose and authorization boundary
 
@@ -13,23 +13,24 @@ The same physical workstation is an acceptable acceptance target after its OS ha
 The currently reported layout is a useful reference, not an instruction to trust device names blindly:
 
 - OS/root was reported on the NVMe drive, with root partition `/dev/nvme0n1p2`.
-- The separate Kingston SATA SSD is approximately 960 GB and is used at `/mnt/SSD SATA`, including the wallpaper library.
-- `/mnt/storage` is no longer a special protected path. It may be used as a normal filesystem mountpoint when discovered by the installer.
+- The separate Kingston SA400 SATA SSD is approximately 960 GB and holds the wallpaper library. Its device model is explicitly excluded from Ouroboros automatic disk management.
+- `/mnt/storage` is a protected path. Ouroboros must never create, select, cover or use it as an automatic mountpoint.
+- The Kingston SA400 must not be partitioned, formatted, repaired, resized, initialized, or automatically managed by Ouroboros. Its existing filesystem and data remain outside the installer's storage transaction.
 
 Before installing, identify the NVMe and SATA drives by their **model and capacity** in the live installation environment. Linux device names can change between boots. Do not infer that a device is the OS disk merely because it is named `/dev/nvme0n1` or `/dev/sda`.
 
 **Required protections:**
 
 1. Back up any personal data on the OS disk that must survive. Verify that the backup can actually be read. A clean OS installation can erase the selected OS partitions and the home directory on them.
-2. Keep the Kingston SATA data disk intact. Do not repartition, format, repair or initialize it. Disconnecting it during OS installation is an extra safety measure when practical; otherwise, positively identify it by model and capacity and leave every partition unchanged.
-3. Preserve the contents of every data disk. Do not format or repair data volumes as part of the OS reinstall. The Ouroboros installer discovers eligible supported filesystems and mounts them below `/mnt`.
+2. Keep the Kingston SA400 SATA data disk intact. Do not repartition, format, repair, resize, initialize or allow any installer to modify it. Disconnect it during OS installation when practical; otherwise, positively identify it by model and capacity and leave every partition unchanged.
+3. Preserve the contents of every data disk. Do not format or repair data volumes as part of the OS reinstall. Ouroboros automatically mounts only eligible, unprotected filesystems below `/mnt`; the Kingston SA400 is intentionally excluded from that automatic mounting and storage management.
 4. Record the data disk's model, capacity, filesystem, label and UUID before reinstalling. This read-only inventory identifies the SATA disk without relying on device names:
 
    ```bash
    lsblk -o NAME,MODEL,SIZE,FSTYPE,LABEL,UUID,MOUNTPOINTS
    ```
 
-   Preserve its existing filesystem and label. No manual allowlist is required: after Arch itself is installed, reconnect the intact SATA disk **before running the Ouroboros installer**. The installer discovers attached eligible filesystems and creates persistent UUID-based fstab entries. A filesystem labelled `SSD SATA` is mounted at the normalized `/mnt/SSD-SATA` path, which is one of the wallpaper library locations the first-login initializer checks. If the dry-run does not list the SATA filesystem at the expected mountpoint, stop and resolve that before applying the installer.
+   Preserve its existing filesystem and label. The installer deliberately skips the Kingston SA400 by model, so reconnecting it does **not** cause Ouroboros to create or modify an fstab entry for that disk. When the wallpaper library must be available after a fresh OS install, restore a separately maintained, UUID-based mount entry for this disk in the new Arch system's `/etc/fstab`, using its existing filesystem type and a mountpoint such as `/mnt/SSD-SATA`. Use filesystem-appropriate options, include `nofail`, and set the filesystem-check pass field to `0`; do not format, repair or otherwise alter the filesystem. Verify the entry and mount read-only before relying on the library. If you do not restore a mount entry, the disk remains untouched and the Wallpapers app can use another local folder.
 5. Ensure the official Arch installation media, network access, required login credentials and a recovery path are available before retiring the current installation.
 6. Ensure all intended project work is committed to GitHub. GitHub is the project source of truth; uncommitted files and personal application data are not protected by that statement.
 
@@ -66,9 +67,9 @@ Read the summary. It must state that it will not partition, format or repair dis
 curl --fail --location --show-error --connect-timeout 10 --max-time 60 https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash
 ```
 
-The installer repeats all preflight checks, displays the complete change plan and asks for confirmation before applying it. Do not interrupt a running package transaction. Keep the machine connected to reliable power and the internet.
+The installer repeats all preflight checks, displays the complete change plan and proceeds automatically without an additional confirmation prompt. Starting the apply command is the operator's explicit approval. Do not interrupt a running package transaction. Keep the machine connected to reliable power and the internet.
 
-Ouroboros 1.0.8 upgrades Arch and installs the fixed desktop baseline and all 16 declared application records (12 official native packages and 4 Flathub fallbacks), configures the declared services, and deploys the project-managed Hyprland configuration. It requires explicit confirmation. It does not partition, format or repair disks. It automatically mounts eligible supported data filesystems detected during installation, including a volume assigned to `/mnt/storage`.
+Ouroboros 1.1.6 upgrades Arch and installs the fixed desktop baseline and all 16 declared application records (12 official native packages and 4 Flathub fallbacks), configures the declared services, and deploys the project-managed Hyprland configuration. It does not partition, format, repair or resize disks. It automatically mounts only eligible, unprotected supported data filesystems. It never uses `/mnt/storage` as an automatic mountpoint and skips Kingston SA400 devices entirely; the latter must be mounted separately through an owner-maintained fstab entry if its wallpaper library is needed after a fresh OS installation.
 
 Do not run the apply command on the old installation to simulate a fresh install. Run it only after Stage A has completed successfully.
 
