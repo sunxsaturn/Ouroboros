@@ -17,10 +17,14 @@ THEME_TARGET="/usr/share/sddm/themes/ouroboros-glass"
 SNAPSHOT_DIR="/var/lib/sddm/ouroboros"
 HELPER_TARGET="/usr/libexec/ouroboros-sddm-settings"
 POLICY_TARGET="/usr/share/polkit-1/actions/org.ouroboros.sddm.policy"
+SDDM_CONFIG_SOURCE="$ROOT/config/sddm/90-ouroboros.conf"
+SDDM_CONFIG_DIR="/etc/sddm.conf.d"
+SDDM_CONFIG_TARGET="$SDDM_CONFIG_DIR/90-ouroboros.conf"
 for source in "$HELPER_SOURCE" "$POLICY_SOURCE" \
   "$THEME_SOURCE" "$THEME_SOURCE/metadata.desktop" \
   "$THEME_SOURCE/theme.conf" "$THEME_SOURCE/Main.qml" \
-  "$THEME_SOURCE/arrow-down.svg" "$THEME_SOURCE/.ouroboros-managed"; do
+  "$THEME_SOURCE/arrow-down.svg" "$THEME_SOURCE/.ouroboros-managed" \
+  "$SDDM_CONFIG_SOURCE"; do
   [[ ! -L "$source" ]] || {
     echo "Refusing a symlinked SDDM installation source: $source" >&2
     exit 3
@@ -30,7 +34,8 @@ done
    -d "$THEME_SOURCE" && -f "$THEME_SOURCE/metadata.desktop" &&
    -f "$THEME_SOURCE/theme.conf" && -f "$THEME_SOURCE/Main.qml" &&
    -f "$THEME_SOURCE/arrow-down.svg" &&
-   -f "$THEME_SOURCE/.ouroboros-managed" ]] || {
+   -f "$THEME_SOURCE/.ouroboros-managed" &&
+   -f "$SDDM_CONFIG_SOURCE" ]] || {
   echo "Refusing: the SDDM helper, policy or Ouroboros Glass theme source is incomplete." >&2
   exit 3
 }
@@ -39,8 +44,8 @@ if [[ "$MODE" == "--dry-run" ]]; then
   echo "  /usr/libexec/ouroboros-sddm-settings (root:root, 0755)"
   echo "  /usr/share/polkit-1/actions/org.ouroboros.sddm.policy (root:root, 0644)"
   echo "  $THEME_TARGET (root:root, 0755; QML files 0644)"
-  echo "The theme reads the boot-safe wallpaper snapshot from /var/lib/sddm/ouroboros."
-  echo "No SDDM configuration or running service will be changed."
+  echo "The first install creates the Ouroboros Glass SDDM theme selection only when no Ouroboros drop-in exists."
+  echo "Existing SDDM Settings preferences are preserved; the greeter service is not restarted."
   exit 0
 fi
 [[ $EUID -eq 0 ]] || {
@@ -104,6 +109,23 @@ for target in "$HELPER_TARGET" "$POLICY_TARGET"; do
     }
   fi
 done
+if [[ -e "$SDDM_CONFIG_DIR" || -L "$SDDM_CONFIG_DIR" ]]; then
+  [[ -d "$SDDM_CONFIG_DIR" && ! -L "$SDDM_CONFIG_DIR" && -O "$SDDM_CONFIG_DIR" ]] || {
+    echo "Refusing an unsafe SDDM configuration directory: $SDDM_CONFIG_DIR" >&2
+    exit 6
+  }
+else
+  [[ -d /etc && ! -L /etc && -O /etc ]] || {
+    echo "Refusing an unsafe parent directory for $SDDM_CONFIG_DIR: /etc" >&2
+    exit 6
+  }
+fi
+if [[ -e "$SDDM_CONFIG_TARGET" || -L "$SDDM_CONFIG_TARGET" ]]; then
+  [[ ! -L "$SDDM_CONFIG_TARGET" && -f "$SDDM_CONFIG_TARGET" && -O "$SDDM_CONFIG_TARGET" ]] || {
+    echo "Refusing an unowned, symlinked or non-regular SDDM configuration: $SDDM_CONFIG_TARGET" >&2
+    exit 6
+  }
+fi
 if [[ -e "$THEME_TARGET" || -L "$THEME_TARGET" ]]; then
   [[ ! -L "$THEME_TARGET" && -d "$THEME_TARGET" &&
      -f "$THEME_TARGET/.ouroboros-managed" && ! -L "$THEME_TARGET/.ouroboros-managed" ]] || {
@@ -144,6 +166,15 @@ chown root:root "$THEME_TARGET"
 chmod 0755 "$THEME_TARGET"
 install -D -o root -g root -m 0755 "$HELPER_SOURCE" "$HELPER_TARGET"
 install -D -o root -g root -m 0644 "$POLICY_SOURCE" "$POLICY_TARGET"
+# Configure the branded greeter on first install. A pre-existing Ouroboros
+# drop-in belongs to Login Screen Settings and is preserved on every reinstall.
+if [[ -e "$SDDM_CONFIG_TARGET" ]]; then
+  echo "Preserved existing SDDM Login Screen settings: $SDDM_CONFIG_TARGET"
+else
+  install -d -o root -g root -m 0755 "$SDDM_CONFIG_DIR"
+  install -o root -g root -m 0644 "$SDDM_CONFIG_SOURCE" "$SDDM_CONFIG_TARGET"
+  echo "Selected Ouroboros Glass as the initial SDDM greeter theme."
+fi
 # Give only the invoking desktop user write access to the root-owned snapshot
 # directory. SDDM can read snapshots via the directory's 0755 permissions.
 setfacl -m "u:${desktop_uid}:--x" /var/lib/sddm
