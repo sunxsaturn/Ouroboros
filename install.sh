@@ -253,7 +253,7 @@ if ! exec </dev/tty; then
 fi
 
 run_phase "Apply journaled package, application, Wake-on-LAN, storage and core-service stages" python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
-run_phase "Verify every declared base package and all 16 workstation applications" python "$ROOT/scripts/ci/host_m1_complete_acceptance.py"
+run_phase "Verify every declared base package and all 15 workstation applications" python "$ROOT/scripts/ci/host_m1_complete_acceptance.py"
 run_phase "Install restricted SDDM helper, policy and greeter theme" sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
 run_phase "Deploy read-only Control Center" python "$ROOT/scripts/install/deploy-control-center.py"
 run_phase "Deploy Settings, Waybar, Wallpapers and Zsh" python "$ROOT/scripts/install/deploy-settings.py"
@@ -281,7 +281,7 @@ for binary in waybar awww-daemon zsh fastfetch firefox steam spotify-launcher fl
         exit 6
     fi
 done
-run_phase "Verify all 16 applications and approved package origins" python "$ROOT/scripts/install/install_applications.py" --verify
+run_phase "Verify all 15 applications and approved package origins" python "$ROOT/scripts/install/install_applications.py" --verify
 run_phase "Verify complete desktop configuration, themes, launchers and user services" bash -c '
     set -euo pipefail
     home="$1"

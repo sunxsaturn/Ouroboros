@@ -23,7 +23,12 @@ class ApplicationManifestTests(unittest.TestCase):
             "firefox", "easyeffects", "qpwgraph", "guitarix", "calf-plugins",
             "steam", "steam-32bit-mesa", "steam-32bit-vulkan-radeon", "prismlauncher", "reaper", "spotify", "hyprshot",
         })
-        self.assertEqual(fallback, {"heroic-games-launcher", "discord", "whatsie", "rpcs3"})
+        self.assertEqual(fallback, {"heroic-games-launcher", "discord", "whatsie"})
+
+    def test_rpcs3_is_not_in_the_managed_application_set(self):
+        self.assertNotIn("rpcs3", self.manifest["packages"])
+        app_ids = {item.get("app_id") for item in self.manifest["packages"].values()}
+        self.assertNotIn("net.rpcs3.RPCS3", app_ids)
 
     def test_single_fixed_workstation_set_contains_every_application(self):
         self.assertEqual(set(self.manifest), {"workstation", "packages"})
@@ -31,7 +36,7 @@ class ApplicationManifestTests(unittest.TestCase):
         names = {item["name"] for item in selected}
         self.assertEqual(names, set(self.manifest["packages"]))
         self.assertEqual(len(selected), len(self.manifest["packages"]))
-        self.assertEqual(len(names), 16)
+        self.assertEqual(len(names), 15)
 
     def test_complete_set_includes_native_amd_gaming_support_and_all_fallbacks(self):
         selected = install_applications.resolve_applications(self.manifest)
@@ -41,7 +46,7 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertTrue(all(by_name[name]["repository"] == "multilib"
                             for name in ("steam-32bit-mesa", "steam-32bit-vulkan-radeon", "steam")))
         fallbacks = {name for name, item in by_name.items() if item["source"] == "flatpak"}
-        self.assertEqual(fallbacks, {"rpcs3", "heroic-games-launcher", "discord", "whatsie"})
+        self.assertEqual(fallbacks, {"heroic-games-launcher", "discord", "whatsie"})
 
     def test_hyprshot_is_a_required_official_extra_application(self):
         self.assertIn("hyprshot", self.manifest["workstation"]["packages"])

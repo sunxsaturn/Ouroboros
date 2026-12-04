@@ -27,7 +27,6 @@ Any other source, including `aur`, is rejected. All native package targets are p
 | Steam 32-bit OpenGL | `lib32-mesa` | Official `multilib` |
 | Steam 32-bit Vulkan (RADV) | `lib32-vulkan-radeon` | Official `multilib` |
 | Steam | `steam` | Official `multilib` |
-| RPCS3 | `net.rpcs3.RPCS3` | Flathub |
 | Prism Launcher | `prismlauncher` | Official `extra` |
 | Heroic Games Launcher | `com.heroicgameslauncher.hgl` | Flathub |
 | Discord | `com.discordapp.Discord` | Flathub |
@@ -41,11 +40,11 @@ Spotify is delivered through the official `extra/spotify-launcher` package, whic
 
 ## Source and safety validation
 
-`manifests/applications.toml` contains one fixed `workstation` set referencing all 16 application records. The installer rejects missing or unknown application references, invalid package names, invalid app IDs, unsupported sources and unapproved repositories.
+`manifests/applications.toml` contains one fixed `workstation` set referencing all 15 application records. The installer rejects missing or unknown application references, invalid package names, invalid app IDs, unsupported sources and unapproved repositories.
 
 Before installation, native packages are checked against their exact enabled official repositories, including when already installed. Installed native targets classified by Pacman as foreign are rejected. The installer rejects any configured Pacman repository outside `core`, `extra` and `multilib`. This checks the active repository configuration and current sync-database classification; it is not cryptographic proof of a package's original installation history.
 
-Flatpak itself is installed from official `extra/flatpak` when needed. The installer rejects a foreign Flatpak package, rejects system remotes other than the canonical Flathub URL, and checks that already-installed fallback apps report `flathub` as their origin. All four declared fallback app references are validated before native applications are installed. No sandbox permission is widened automatically.
+Flatpak itself is installed from official `extra/flatpak` when needed. The installer rejects a foreign Flatpak package, rejects system remotes other than the canonical Flathub URL, and checks that already-installed fallback apps report `flathub` as their origin. All three declared fallback app references are validated before native applications are installed. No sandbox permission is widened automatically.
 
 ## Installation behavior
 
@@ -78,7 +77,6 @@ The only installer mode choice is whether to preview or apply the complete works
 - [Arch Linux REAPER package](https://archlinux.org/packages/extra/x86_64/reaper/)
 - [Arch Linux Prism Launcher package](https://archlinux.org/packages/extra/x86_64/prismlauncher/)
 - [Flathub setup](https://flathub.org/en/setup)
-- [RPCS3 on Flathub](https://flathub.org/en/apps/net.rpcs3.RPCS3)
 - [Heroic on Flathub](https://flathub.org/en/apps/com.heroicgameslauncher.hgl)
 - [Discord on Flathub](https://flathub.org/en/apps/com.discordapp.Discord)
 - [Whatsie on Flathub](https://flathub.org/en/apps/com.ktechpit.whatsie)

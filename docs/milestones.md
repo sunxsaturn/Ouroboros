@@ -2,6 +2,9 @@
 
 ## Current release status
 
+**Maintenance update — 2026-12-04:** RPCS3 has been removed from the active fixed workstation manifest, installation path and current acceptance requirements. The current set contains 15 applications: 12 official Arch packages and 3 Flathub fallbacks. Historical release notes and dated acceptance reports retain the counts and results that were accurate when they were produced; they are not current installer requirements.
+
+
 **Phase:** Stable release candidate  
 **Version:** `1.0.0`  
 **Owner acceptance:** M0–M6 accepted within the documented scope. The stable source is on default branch `main`, and the GitHub [v1.0.0 release/tag](https://github.com/sunxsaturn/Ouroboros/releases/tag/v1.0.0) is published.

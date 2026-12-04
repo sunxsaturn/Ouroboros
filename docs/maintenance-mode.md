@@ -42,7 +42,7 @@ The product deliberately retains these boundaries:
 
 - The installer does not partition, format, repair, resize or erase disks.
 - Data volumes are discovered and mounted only when eligible and supported; disk selection remains a human responsibility.
-- The fixed 16-record application set uses official Arch sources or explicitly declared Flathub fallbacks; AUR is forbidden.
+- The fixed 15-record application set uses official Arch sources or explicitly declared Flathub fallbacks; AUR is forbidden.
 - Settings Updates and Control Center are read-only.
 - Wallpaper rotation scans a user-selected local folder; it does not acquire images online.
 - Wallpaper-derived accents depend on each application honoring supported system-theme interfaces.

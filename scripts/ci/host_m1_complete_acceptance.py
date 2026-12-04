@@ -10,9 +10,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 import host_m1_acceptance as baseline  # noqa: E402
 
-EXPECTED_APPLICATIONS = 16
+EXPECTED_APPLICATIONS = 15
 EXPECTED_NATIVE = 12
-EXPECTED_FLATPAK = 4
+EXPECTED_FLATPAK = 3
 
 
 def require(condition: bool, message: str) -> None:
@@ -32,7 +32,7 @@ def verify_complete_application_set(installed: set[str], foreign: set[str]) -> d
     )
     require(
         (len(native), len(flatpak)) == (EXPECTED_NATIVE, EXPECTED_FLATPAK),
-        "The fixed workstation manifest must contain 12 official native and 4 Flathub applications.",
+        "The fixed workstation manifest must contain 12 official native and 3 Flathub applications.",
     )
 
     native_total, native_installed = baseline.verify_native_applications(installed, foreign)
@@ -70,8 +70,8 @@ def perform_acceptance() -> dict[str, int]:
     print("PASS: Pacman repositories are restricted to official core, extra and multilib.")
     print(f"PASS: all {base_count} declared base packages are installed and none is foreign.")
     print(
-        "PASS: all 16 workstation applications are installed from approved sources "
-        "(12 official native packages and 4 official Flathub applications)."
+        "PASS: all 15 workstation applications are installed from approved sources "
+        "(12 official native packages and 3 official Flathub applications)."
     )
     print("PASS: base, application and unified-installer dry-runs remain plan-only.")
     print("This check does not launch applications or claim runtime compatibility.")
