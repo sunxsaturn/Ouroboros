@@ -389,6 +389,8 @@ def _read_fstab(apply: bool) -> tuple[Path, str]:
 
 def _prepare_target(target: str, require_empty: bool = True) -> None:
     path = Path(target)
+    if _is_protected_mount(target, Path("/mnt")):
+        raise MountPlanError(f"Refusing to create or mount a protected user-data path: {target}")
     if not _under_mnt(target):
         raise MountPlanError("Generated mountpoint is not a direct child of /mnt.")
     if path.is_symlink():
