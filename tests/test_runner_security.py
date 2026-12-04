@@ -105,7 +105,7 @@ class SelfHostedRunnerSecurityTests(unittest.TestCase):
         end = script.index("\n}\n", start) + 2
         helper = script[start:end]
         result = subprocess.run(
-            ["bash", "-c", helper + "\\nrunner_host_name 'sun / desk*'"],
+            ["/usr/bin/bash", "-c", helper + "\nrunner_host_name 'sun / desk*'"],
             env={"PATH": "/nonexistent"},
             text=True,
             capture_output=True,
