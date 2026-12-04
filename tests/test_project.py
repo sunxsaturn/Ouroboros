@@ -58,6 +58,8 @@ class ProjectManifestTests(unittest.TestCase):
             "scripts/control_center/app.py", "config/hyprland/hyprland.lua",
         ):
             self.assertIn(required, installer)
+        self.assertIn('python "$ROOT/scripts/install/install_applications.py" --verify', installer)
+        self.assertIn("Verify complete desktop configuration, themes, launchers and user services", installer)
 
     def test_control_center_uses_official_fixed_base_dependencies(self):
         packages = validate_manifest.read_packages(ROOT / "manifests" / "base.txt")
