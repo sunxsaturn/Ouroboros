@@ -199,20 +199,44 @@ class AutomaticDataMountTests(unittest.TestCase):
         self.assertEqual(len(plans), 1)
         self.assertNotEqual(plans[0].target, str(root / "storage"))
 
-    def test_filesystem_already_mounted_at_protected_storage_is_skipped(self):
-        inventory = {"blockdevices": [
-            {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Personal",
-             "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": ["/mnt/storage"], "ro": "0"}
-        ]}
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "mnt"
-            root.mkdir()
-            os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
-            try:
-                plans = MODULE.build_plan(MODULE.discover_volumes(inventory), "", root)
-            finally:
-                os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
-        self.assertEqual(plans, [])
+    def test_filesystems_already_mounted_at_protected_paths_are_skipped(self):
+        for protected_path in ("/mnt/storage", "/mnt/SSD SATA"):
+            inventory = {"blockdevices": [
+                {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Personal",
+                 "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [protected_path], "ro": "0"}
+            ]}
+            with tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary) / "mnt"
+                root.mkdir()
+                os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+                try:
+                    plans = MODULE.build_plan(MODULE.discover_volumes(inventory), "", root)
+                finally:
+                    os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+            self.assertEqual(plans, [])
+
+    def test_fstab_entries_for_both_protected_paths_are_never_reused(self):
+        for protected_path in ("/mnt/storage", "/mnt/SSD SATA"):
+            inventory = {"blockdevices": [
+                {"name": "/dev/sda1", "type": "part", "fstype": "ext4", "label": "Personal",
+                 "uuid": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "mountpoints": [None], "ro": "0"}
+            ]}
+            fstab_target = protected_path.replace(" ", "\\040")
+            fstab = f"UUID=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee {fstab_target} ext4 defaults,nofail 0 0\n"
+            with tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary) / "mnt"
+                root.mkdir()
+                os.environ["OUROBOROS_TEST_MOUNT_ROOT"] = str(root)
+                try:
+                    plans = MODULE.build_plan(MODULE.discover_volumes(inventory), fstab, root)
+                finally:
+                    os.environ.pop("OUROBOROS_TEST_MOUNT_ROOT", None)
+            self.assertEqual(plans, [])
+
+    def test_mountpoint_creation_refuses_both_protected_paths(self):
+        for protected_path in ("/mnt/storage", "/mnt/SSD SATA"):
+            with self.assertRaises(MODULE.MountPlanError):
+                MODULE._prepare_target(protected_path)
 
     def test_user_data_filesystems_never_receive_automatic_fsck(self):
         volume = MODULE.Volume("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "ext4", "Archive", (), False)

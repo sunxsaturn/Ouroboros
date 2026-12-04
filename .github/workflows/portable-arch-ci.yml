@@ -44,6 +44,7 @@ jobs:
               mapfile -d "" scripts < <(find scripts -type f -name "*.sh" -print0)
               bash -n "${scripts[@]}"
               runuser -u nobody -- env HOME="$test_home" bash install.sh --dry-run
+              test ! -e "$test_home/.local/state/ouroboros"
               runuser -u nobody -- env HOME="$test_home" bash scripts/install/install-base.sh --dry-run
               runuser -u nobody -- env HOME="$test_home" python scripts/install/install_applications.py --dry-run --flatpak-will-be-installed
             '
