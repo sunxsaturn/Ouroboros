@@ -80,7 +80,7 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
         self.assertIn('`/mnt/storage` is a protected path', runbook)
         self.assertIn('Kingston SA400', runbook)
         self.assertIn('approved for UUID-based mounting only', runbook)
-        self.assertIn('automatically mounted at /mnt/SSD SATA', runbook)
+        self.assertIn('mounts it at `/mnt/SSD SATA`', runbook)
         self.assertIn('proceeds automatically without an additional confirmation prompt', runbook)
         self.assertNotIn('Ouroboros 1.0.8', runbook)
         self.assertNotIn('including a volume assigned to `/mnt/storage`', runbook)
