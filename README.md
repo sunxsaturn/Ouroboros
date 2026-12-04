@@ -2,14 +2,16 @@
 
 An independent, reliability-first Arch Linux + Hyprland desktop environment. **GitHub is the source of truth.**
 
-**Status: Stable — Ouroboros 1.0.0 is complete.**
-**Current version: `1.2.2`.** The owner has accepted the planned 1.0 scope.
+**Status: Maintenance mode — current validated product version: `1.2.2`.**
+**Release policy:** feature work is frozen; maintenance is limited to bug fixes, security fixes, compatibility corrections, validation and documentation. See [Maintenance Mode](docs/maintenance-mode.md).
 
 Ouroboros provides one fixed Arch workstation installation, Hyprland desktop configuration, Settings, Wallpapers and a read-only Control Center. The wallpaper system derives desktop accent colors from the active image and synchronizes them across supported desktop surfaces while preserving the selected Light/Dark mode. The installer prioritizes official Arch packages and uses Flathub only for declared fallbacks; AUR is not used.
 
 **1.0 acceptance:** M1–M6 owner-operated acceptance is recorded in the milestone and QA documentation. Recovery is accepted only within its documented configuration backup/restore scope; whole-system, package, service, mount or boot rollback is not claimed. See the [Ouroboros 1.0.0 release record](docs/releases/1.0.0.md) and [milestones](docs/milestones.md).
 
 **Ouroboros naming:** the product and GitHub repository are both named Ouroboros. Some installed app IDs, systemd unit names and user-data paths retain historical `arch-hyprland-desktop` identifiers for compatibility; changing those requires a tested migration rather than a global text replacement.
+
+Start with the [documentation index](docs/README.md) for the complete product guide, installation, feature inventory, hardware/storage boundaries, QA evidence, maintenance policy and release history.
 ## Installation
 
 On a clean Arch installation, run this one command from an interactive terminal as your normal desktop user:
@@ -87,24 +89,12 @@ See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md
 
 ## Project status and validation
 
-**Ouroboros 1.0.0 owner acceptance is complete.** The owner confirmed the full application suite, physical graphics/video hardware, hardware revalidation and reboot, Settings/customization features, bounded configuration backup/restore, and the wallpaper rotation/accent behavior. The acceptance scope and limitations are recorded in the [1.0.0 release record](docs/releases/1.0.0.md) and [milestones](docs/milestones.md).
+Ouroboros **1.2.2** is the current release candidate for the complete, frozen feature set. The owner confirmed a fresh Arch installation on **2026-12-04** delivered the complete desktop feature set out of the box. The same source revision passed both automated gates: [Portable Arch CI](https://github.com/sunxsaturn/Ouroboros/actions/runs/47358881106) and [Physical Arch Desktop CI](https://github.com/sunxsaturn/Ouroboros/actions/runs/47358881166). The physical workflow ran on the owner's Arch/Hyprland workstation and passed its session, monitor, Waybar, audio, application-source, wallpaper and full test-suite checks.
 
-The post-maintenance Main Physical CI run [#789](https://github.com/sunxsaturn/Ouroboros/actions/runs/47167417200) passed on commit `de05dc9957ba28328db947c1d0bbcba9e08658ff`. Trusted main pushes and eligible pull requests continue to run the validation workflow; see [Physical CI history](https://github.com/sunxsaturn/Ouroboros/actions/workflows/physical-ci.yml) for the current result. This automated result is separate from the owner-operated live desktop and hardware confirmations.
+Release publication is automated: a `v1.2.2` release is created only after **both** CI workflows pass for the same `main` commit. The release workflow verifies the matching Portable CI result before publishing. The historical [1.0.0 release record](docs/releases/1.0.0.md) remains unchanged.
 
-- [Supported Installation](docs/installation.md)
-- [First-session guide](docs/first-session-guide.md)
-- [Ouroboros 1.0.0 release record](docs/releases/1.0.0.md)
-- [Project milestones and acceptance](docs/milestones.md)
-- [Quality-assurance strategy](docs/quality-assurance.md)
-- [Repository governance and main-branch protection](docs/repository-governance.md)
-- [Runner security boundary](docs/runner-security.md)
-- [Physical hardware baseline](docs/hardware-baseline.md)
-- [Clean reinstall rehearsal](docs/qa/clean-reinstall-rehearsal.md)
-- [M1/M1.1 application acceptance](docs/qa/m1-complete-install-acceptance.md)
-- [M2 hardware acceptance](docs/qa/m2-hardware-acceptance.md)
-- [M5/M6 desktop acceptance](docs/qa/m5-m6-desktop-acceptance.md)
-- [M3 backup and recovery scope](docs/maintenance/m3-backup-recovery.md)
+See the [documentation index](docs/README.md), [complete feature inventory](docs/product-overview.md), [maintenance policy](docs/maintenance-mode.md) and [release history](CHANGELOG.md).
 
 ## Contributing
 
-Keep changes small, tested, documented and non-destructive by default. Do not bypass the fixed manifest, repository provenance checks, read-only UI boundary or storage discovery policy. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+Keep changes small, tested, documented and non-destructive by default. Ouroboros is in maintenance mode: no new feature work is accepted. Follow [CONTRIBUTING.md](CONTRIBUTING.md), [maintenance policy](docs/maintenance-mode.md) and [SECURITY.md](SECURITY.md).

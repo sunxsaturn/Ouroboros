@@ -1,0 +1,82 @@
+name: Publish validated release
+
+# A release is published only after the physical workflow succeeds and the
+# matching portable run has also passed for the exact same main-branch commit.
+on:
+  workflow_run:
+    workflows:
+      - Physical Arch Desktop CI
+    types:
+      - completed
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: ouroboros-release-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the exact validated commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Verify matching portable validation and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -Eeuo pipefail
+
+          VERSION="$(tr -d '\r\n' < VERSION)"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "VERSION must contain exactly three numeric components." >&2
+            exit 1
+          fi
+
+          NOTES="docs/releases/$VERSION.md"
+          [[ -s "$NOTES" ]] || {
+            echo "Missing release notes: $NOTES" >&2
+            exit 1
+          }
+
+          TAG="v$VERSION"
+          echo "Checking Portable Arch CI for $TARGET_SHA"
+          PORTABLE_PASSES=0
+          for attempt in $(seq 1 30); do
+            PORTABLE_PASSES="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${TARGET_SHA}&per_page=100" \
+              --jq '[.workflow_runs[] | select(.name == "Portable Arch CI" and .event == "push" and .head_branch == "main" and .head_sha == env.TARGET_SHA and .status == "completed" and .conclusion == "success")] | length')"
+            if [[ "$PORTABLE_PASSES" =~ ^[0-9]+$ ]] && (( PORTABLE_PASSES > 0 )); then
+              break
+            fi
+            sleep 10
+          done
+
+          if ! [[ "$PORTABLE_PASSES" =~ ^[0-9]+$ ]] || (( PORTABLE_PASSES == 0 )); then
+            echo "No successful Portable Arch CI run found for the same commit; refusing publication." >&2
+            exit 1
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG already exists; leaving the existing release and tag untouched."
+            exit 0
+          fi
+
+          echo "Publishing $TAG from exact validated commit $TARGET_SHA"
+          gh release create "$TAG" \
+            --target "$TARGET_SHA" \
+            --title "Ouroboros $VERSION" \
+            --notes-file "$NOTES" \
+            --latest

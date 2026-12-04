@@ -1,0 +1,32 @@
+# Ouroboros changelog
+
+This file is a concise index, not a replacement for the version-specific release records.
+
+## Current stable release
+
+### [1.2.2 — complete fresh-install release](docs/releases/1.2.2.md)
+
+Completes the unified fresh-install experience, including automatic Ouroboros Glass SDDM selection, graphical boot-target configuration, preserved existing greeter preferences, and final portable/physical validation. The owner confirmed the full feature set on a fresh installation on 2026-12-04.
+
+## Previous releases
+
+- [1.2.1](docs/releases/1.2.1.md)
+- [1.2.0](docs/releases/1.2.0.md)
+- [1.1.9](docs/releases/1.1.9.md)
+- [1.1.8](docs/releases/1.1.8.md)
+- [1.1.7](docs/releases/1.1.7.md)
+- [1.1.6](docs/releases/1.1.6.md)
+- [1.1.5](docs/releases/1.1.5.md)
+- [1.1.4](docs/releases/1.1.4.md)
+- [1.1.3](docs/releases/1.1.3.md)
+- [1.1.2](docs/releases/1.1.2.md)
+- [1.1.1](docs/releases/1.1.1.md)
+- [1.0.7](docs/releases/1.0.7.md)
+- [1.0.6](docs/releases/1.0.6.md)
+- [1.0.5](docs/releases/1.0.5.md)
+- [1.0.4](docs/releases/1.0.4.md)
+- [1.0.0 — original stable-scope acceptance](docs/releases/1.0.0.md)
+
+## Version source
+
+The root `VERSION` file is authoritative. Public release tags use the `v` prefix and must point to the exact commit that passed both release-gating CI workflows.
