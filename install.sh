@@ -239,7 +239,8 @@ if [[ ! -r /dev/tty ]]; then
     echo "Refusing: interactive installation requires a terminal. Run the installer from a terminal session." >&2
     exit 3
 fi
-echo "Automatic installation mode: routine package, application, service and desktop-configuration prompts are approved."
+echo "Unattended installation mode: no yes/no confirmation prompts will be presented."
+echo "Sudo may request your account password once to authorize privileged system operations."
 echo "Disk formatting, partitioning and filesystem repair are not part of this installer and remain unavailable."
 
 # curl | bash leaves stdin attached to the exhausted download pipe. From this
