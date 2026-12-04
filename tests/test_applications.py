@@ -25,7 +25,12 @@ class ApplicationManifestTests(unittest.TestCase):
         })
         self.assertEqual(fallback, {"heroic-games-launcher", "discord", "whatsie"})
 
-    def test_rpcs3_is_not_in_the_managed_application_set(self):\n        self.assertNotIn("rpcs3", self.manifest["packages"])\n        app_ids = {item.get("app_id") for item in self.manifest["packages"].values()}\n        self.assertNotIn("net.rpcs3.RPCS3", app_ids)\n\n    def test_single_fixed_workstation_set_contains_every_application(self):
+    def test_rpcs3_is_not_in_the_managed_application_set(self):
+        self.assertNotIn("rpcs3", self.manifest["packages"])
+        app_ids = {item.get("app_id") for item in self.manifest["packages"].values()}
+        self.assertNotIn("net.rpcs3.RPCS3", app_ids)
+
+    def test_single_fixed_workstation_set_contains_every_application(self):
         self.assertEqual(set(self.manifest), {"workstation", "packages"})
         selected = install_applications.resolve_applications(self.manifest)
         names = {item["name"] for item in selected}
