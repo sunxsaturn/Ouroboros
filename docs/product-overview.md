@@ -15,7 +15,7 @@ It performs a complete preflight before changing the system, then deploys the ba
 The installation includes:
 
 - Base packages and required system utilities.
-- All 16 manifest-defined applications.
+- All 15 manifest-defined applications.
 - NetworkManager, Bluetooth, polkit, PipeWire/WirePlumber dependencies and SDDM integration.
 - The managed Hyprland Lua profile, default keybindings, shell configuration and user-session startup.
 - Waybar, Fuzzel, Kitty, Zsh, Power Menu and application autostart.
@@ -25,7 +25,7 @@ The installation includes:
 
 ## Shipped application set
 
-Every normal installation selects all 16 records in `manifests/applications.toml`. The source policy is official Arch repositories first, Flathub only for declared fallbacks, and no AUR.
+Every normal installation selects all 15 records in `manifests/applications.toml`. The source policy is official Arch repositories first, Flathub only for declared fallbacks, and no AUR.
 
 | Application | Delivery |
 |---|---|
@@ -38,7 +38,6 @@ Every normal installation selects all 16 records in `manifests/applications.toml
 | Steam | Official Arch |
 | Steam 32-bit Mesa (`lib32-mesa`) | Official Arch |
 | Steam 32-bit Vulkan/RADV (`lib32-vulkan-radeon`) | Official Arch |
-| RPCS3 | Flathub |
 | Prism Launcher | Official Arch |
 | Heroic Games Launcher | Flathub |
 | Discord | Flathub |
