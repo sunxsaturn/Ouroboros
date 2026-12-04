@@ -1,0 +1,79 @@
+from __future__ import annotations
+import configparser, json, re, tomllib, unittest
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+def read(path): return (ROOT / path).read_text(encoding='utf-8')
+
+class DesktopPersonalizationContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.desktop = tomllib.loads(read('config/desktop.toml'))
+        cls.hypr = read('config/hyprland/hyprland.lua')
+        cls.waybar = json.loads(read('config/waybar/config.jsonc'))
+        cls.dark = read('config/waybar/themes/dark.css')
+        cls.light = read('config/waybar/themes/light.css')
+        cls.wallpaper = read('scripts/wallpaper/engine.py')
+        cls.zsh = read('config/zsh/.zshrc')
+        cls.startup = read('scripts/session/startup.py')
+        cls.m5 = read('docs/m5-visual-customization.md').lower()
+        cls.m6 = read('docs/m6-wallpaper-system.md')
+
+    def test_keyboard_and_idle_behavior(self):
+        self.assertEqual(self.desktop['keyboard'], {'layout':'us','variant':'intl','dead_keys':True})
+        self.assertFalse(self.desktop['session']['automatic_screen_off'])
+        self.assertFalse(self.desktop['session']['inactivity_lock'])
+        self.assertIn('kb_layout  = "us"', self.hypr)
+        self.assertIn('kb_variant = "intl"', self.hypr)
+
+    def test_monitor_selection_and_saved_profile_precedence(self):
+        self.assertEqual(self.desktop['display']['mode_policy'], 'highest-resolution-then-highest-refresh-at-that-resolution')
+        monitor = read('scripts/settings/monitor_auto.py').lower()
+        for token in ('highest','refresh','saved','rollback'): self.assertIn(token, monitor)
+
+    def test_hyprland_keybindings_and_window_personalizations(self):
+        for token in ('hl.bind(mainMod .. " + Return"','hl.bind(mainMod .. " + E"','hl.bind(mainMod .. " + D"','hl.bind(mainMod .. " + R"','hl.bind("Print"','XF86AudioRaiseVolume','XF86AudioMute','hl.bind(mainMod .. " + SHIFT + X"','active_opacity = 0.95','inactive_opacity = 0.90','rounding = 10','gaps_in = 5','gaps_out = 20','no_initial_focus = true'): self.assertIn(token, self.hypr)
+
+    def test_waybar_layout_and_glass_surfaces(self):
+        self.assertEqual(self.waybar['position'], 'top')
+        self.assertEqual(self.waybar['height'], 36)
+        self.assertIn('rgba(12, 12, 12, 0.60)', re.sub(r'\\s+', ' ', self.dark))
+        self.assertIn('rgba(246, 246, 246, 0.60)', re.sub(r'\\s+', ' ', self.light))
+        self.assertIn('wallpaper supplies all accent color', self.dark.lower())
+        self.assertIn('wallpaper supplies all accent color', self.light.lower())
+        self.assertIn('custom/audio', self.waybar)
+        self.assertIn('custom/updates', self.waybar)
+
+    def test_fuzzel_and_sddm_theme(self):
+        dark, light = configparser.ConfigParser(), configparser.ConfigParser()
+        dark.read_string(read('config/fuzzel/themes/dark.ini'))
+        light.read_string(read('config/fuzzel/themes/light.ini'))
+        self.assertEqual(dark['colors']['background'], '0f0f0f99')
+        self.assertEqual(light['colors']['background'], 'f7f7f799')
+        self.assertTrue((ROOT/'config/sddm/ouroboros-glass/Main.qml').is_file())
+        self.assertTrue((ROOT/'config/sddm/ouroboros-glass/theme.conf').is_file())
+
+    def test_wallpaper_rotation_and_allowed_accent_families(self):
+        family = self.wallpaper.split('def _family(h):',1)[1].split('def palette_from_pixels',1)[0]
+        for color in ('red','green','blue','purple'): self.assertIn('return "'+color+'"', family)
+        self.assertIn('return None', family)
+        self.assertIn('Hues from 15° to 75° (orange/yellow/brown) are prohibited', self.wallpaper)
+        self.assertIn('"interval_seconds":900', self.wallpaper.replace(' ',''))
+        self.assertIn('prefs["interval_seconds"] = 900', self.wallpaper)
+        self.assertIn('fallback_used', self.wallpaper)
+
+    def test_zsh_and_session_startup(self):
+        for token in ('HISTSIZE=10000','SAVEHIST=10000','HIST_IGNORE_DUPS','vcs_info','PROMPT=','fastfetch --logo arch','alias ll=','alias update=','bindkey -e'): self.assertIn(token,self.zsh)
+        self.assertIn('restore_current', self.startup)
+        self.assertIn('arch-hyprland-waybar.service', self.startup)
+        self.assertIn('session-startup.log', self.startup)
+
+    def test_settings_customization_contract_is_documented(self):
+        for token in ('system/light/dark','wallpaper-derived','keybinding','waybar','hyprland studio','login screen','opacity'): self.assertIn(token,self.m5)
+        self.assertIn('Yellow, orange and brown remain prohibited', self.m6)
+        self.assertIn('15-minute random rotation', self.m6)
+
+    def test_storage_protections(self):
+        self.assertIn('/mnt/storage', self.desktop['storage']['protected_paths'])
+        self.assertIn('SA400', self.desktop['storage']['protected_device_models'])
+
+if __name__ == '__main__': unittest.main()
