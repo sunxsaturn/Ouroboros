@@ -1,6 +1,6 @@
 # Ouroboros documentation
 
-This index is the entry point for the supported Ouroboros 1.2.2 product. The README explains the project at a glance; the documents below describe its installation, features, safety boundaries and verification evidence.
+This index is the entry point for the supported Ouroboros 1.2.3 product. The README explains the project at a glance; the documents below describe its installation, features, safety boundaries and verification evidence.
 
 ## Start here
 
@@ -53,6 +53,7 @@ This index is the entry point for the supported Ouroboros 1.2.2 product. The REA
 
 ## Versioned release notes
 
+- [Ouroboros 1.2.3 — SDL Wayland display compatibility](releases/1.2.3.md)
 - [Ouroboros 1.2.2 — complete fresh-install release](releases/1.2.2.md)
 - [Ouroboros 1.2.1](releases/1.2.1.md)
 - [Ouroboros 1.2.0](releases/1.2.0.md)
