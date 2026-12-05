@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 import sys
-from typing import Sequence
+from typing import Callable, Sequence
 
 APP_ID = "org.ouroboros.ImageViewer"
 IMAGE_MIME_TYPES = (
@@ -119,6 +119,34 @@ def build_image_sequence(values: Sequence[str | Path]) -> tuple[list[Path], int]
     return sequence, current_index
 
 
+def move_image_to_trash(
+    path: str | Path,
+    *,
+    gio_file_factory: Callable[[str], object] | None = None,
+) -> None:
+    """Move one existing local image to the desktop Trash; never permanently delete it."""
+    candidate = Path(path).expanduser()
+    if not candidate.is_file():
+        raise FileNotFoundError(f"The image no longer exists: {candidate}")
+
+    if gio_file_factory is None:
+        try:
+            import gi
+            gi.require_version("Gio", "2.0")
+            from gi.repository import Gio
+        except (ImportError, ValueError) as exc:
+            raise RuntimeError(f"GIO is required for Trash support ({exc}).") from exc
+        gio_file_factory = Gio.File.new_for_path
+
+    trash_file = gio_file_factory(str(candidate))
+    try:
+        moved = trash_file.trash(None)
+    except Exception as exc:
+        raise OSError(f"Could not move {candidate.name} to Trash: {exc}") from exc
+    if not moved:
+        raise OSError(f"The desktop Trash refused {candidate.name}; the image was not deleted.")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     try:
         import gi
@@ -141,6 +169,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             self.message = None
             self.previous_button = None
             self.next_button = None
+            self.delete_button = None
+            self.delete_dialog = None
             self.chooser = None
             self.files: list[Path] = []
             self.index = -1
@@ -169,6 +199,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             self.next_button.set_sensitive(False)
             self.next_button.connect("clicked", lambda *_args: self.show_relative(1))
             header.pack_start(self.next_button)
+
+            self.delete_button = Gtk.Button(label="Move to Trash")
+            self.delete_button.add_css_class("destructive-action")
+            self.delete_button.set_tooltip_text(
+                "Move the current image to Trash; it can be restored later."
+            )
+            self.delete_button.set_sensitive(False)
+            self.delete_button.connect("clicked", lambda *_args: self.request_trash_current())
+            header.pack_end(self.delete_button)
 
             root.append(header)
             scrolled = Gtk.ScrolledWindow()
@@ -281,6 +320,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 self.message.set_text(f"Could not open this image: {exc}")
                 self.previous_button.set_sensitive(self.index > 0)
                 self.next_button.set_sensitive(self.index + 1 < len(self.files))
+                self.delete_button.set_sensitive(path.is_file())
                 return
 
             self.picture.set_paintable(texture)
@@ -292,6 +332,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             self.previous_button.set_sensitive(self.index > 0)
             self.next_button.set_sensitive(self.index + 1 < len(self.files))
+            self.delete_button.set_sensitive(path.is_file())
 
         def show_relative(self, offset: int) -> None:
             if not self.files:
@@ -300,6 +341,64 @@ def main(argv: Sequence[str] | None = None) -> int:
             if 0 <= target < len(self.files):
                 self.index = target
                 self.show_current()
+
+        def request_trash_current(self) -> None:
+            if not self.files or not 0 <= self.index < len(self.files):
+                return
+            path = self.files[self.index]
+            if not path.is_file():
+                self.message.set_text("This image is no longer available.")
+                self.delete_button.set_sensitive(False)
+                return
+
+            dialog = Gtk.AlertDialog.new("Move this image to Trash?")
+            dialog.set_detail(
+                f"{path.name} will be moved to the desktop Trash and can be restored later."
+            )
+            dialog.set_buttons(["Cancel", "Move to Trash"])
+            dialog.set_cancel_button(0)
+            dialog.set_default_button(0)
+            self.delete_dialog = dialog
+            dialog.choose(self.window, None, self.on_trash_response, str(path))
+
+        def on_trash_response(self, dialog, result, path_value: str) -> None:
+            self.delete_dialog = None
+            try:
+                response = dialog.choose_finish(result)
+            except Exception as exc:
+                self.message.set_text(f"Could not confirm the Trash action: {exc}")
+                return
+            if response != 1:
+                return
+
+            path = Path(path_value)
+            try:
+                move_image_to_trash(path)
+            except Exception as exc:
+                self.message.set_text(str(exc))
+                return
+
+            try:
+                removed_index = self.files.index(path)
+            except ValueError:
+                self.message.set_text(f"Moved {path.name} to Trash.")
+                return
+            del self.files[removed_index]
+
+            if not self.files:
+                self.index = -1
+                self.picture.set_paintable(None)
+                self.window.set_title("Image Viewer")
+                self.details.set_text("No images remain in this folder.")
+                self.message.set_text(f"Moved {path.name} to Trash.")
+                self.previous_button.set_sensitive(False)
+                self.next_button.set_sensitive(False)
+                self.delete_button.set_sensitive(False)
+                return
+
+            self.index = min(removed_index, len(self.files) - 1)
+            self.show_current()
+            self.message.set_text(f"Moved {path.name} to Trash.")
 
     application = ImageViewer()
     arguments = list(sys.argv if argv is None else [sys.argv[0], *argv])

@@ -11,6 +11,7 @@ from image_viewer.app import (  # noqa: E402
     build_image_sequence,
     collect_folder_images,
     format_resolution,
+    move_image_to_trash,
 )
 
 
@@ -74,6 +75,62 @@ class ImageViewerTests(unittest.TestCase):
 
             self.assertEqual(images, paths)
             self.assertEqual(index, 2)
+
+    def test_move_image_to_trash_uses_desktop_trash_api(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            path = folder / "photo.png"
+            path.write_bytes(b"image bytes")
+            trash_path = folder / "Trash" / "photo.png"
+            trash_path.parent.mkdir()
+            calls = []
+
+            class FakeGioFile:
+                def trash(self, cancellable):
+                    calls.append(cancellable)
+                    path.rename(trash_path)
+                    return True
+
+            def file_factory(value):
+                calls.append(value)
+                return FakeGioFile()
+
+            move_image_to_trash(path, gio_file_factory=file_factory)
+
+            self.assertEqual(calls, [str(path), None])
+            self.assertFalse(path.exists())
+            self.assertEqual(trash_path.read_bytes(), b"image bytes")
+
+    def test_trash_failure_is_reported_without_permanent_delete_fallback(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "photo.png"
+            path.write_bytes(b"image bytes")
+
+            class RefusingTrashFile:
+                def trash(self, _cancellable):
+                    return False
+
+            with self.assertRaisesRegex(OSError, "was not deleted"):
+                move_image_to_trash(path, gio_file_factory=lambda _value: RefusingTrashFile())
+
+            self.assertTrue(path.is_file())
+            self.assertEqual(path.read_bytes(), b"image bytes")
+
+    def test_missing_image_is_not_sent_to_trash(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "missing.png"
+            calls = []
+            with self.assertRaises(FileNotFoundError):
+                move_image_to_trash(path, gio_file_factory=lambda value: calls.append(value))
+            self.assertEqual(calls, [])
+
+    def test_trash_action_requires_confirmation_and_updates_folder_sequence(self):
+        source = (ROOT / "scripts/image_viewer/app.py").read_text(encoding="utf-8")
+        self.assertIn('Gtk.AlertDialog.new("Move this image to Trash?")', source)
+        self.assertIn('dialog.set_buttons(["Cancel", "Move to Trash"])', source)
+        self.assertIn("move_image_to_trash(path)", source)
+        self.assertIn("del self.files[removed_index]", source)
+        self.assertIn("self.index = min(removed_index, len(self.files) - 1)", source)
 
     def test_viewer_is_a_unique_gtk_file_open_application(self):
         source = (ROOT / "scripts/image_viewer/app.py").read_text(encoding="utf-8")

@@ -2,6 +2,12 @@
 
 This file is a concise index, not a replacement for the version-specific release records.
 
+## 1.3.2 — Recoverable Image Viewer deletion
+
+- Add a confirmed Move to Trash action for the currently displayed image, using the desktop Trash so images remain recoverable.
+- Update the displayed image and folder navigation after a successful move; report Trash errors without falling back to permanent deletion.
+- Add regression coverage for the Trash operation, confirmation requirement, failure behavior and image-sequence update.
+
 ## 1.3.1 — Folder-aware Image Viewer navigation
 
 - When an image is opened from Thunar or another file manager, discover supported image files in the same folder automatically; the opened image remains selected.
