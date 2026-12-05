@@ -40,7 +40,7 @@ Spotify is delivered through the official `extra/spotify-launcher` package, whic
 
 ## Bundled Ouroboros utility applications
 
-The GTK4 **Image Viewer** is shipped directly by the repository and installed by the Settings/application deployer. It is intentionally not a sixteenth manifest record: its GTK4/Gdk dependencies are already included in the base workstation. It opens local image files, navigates multi-file selections and displays original pixel resolution.
+The GTK4 **Image Viewer** is shipped directly by the repository and installed by the Settings/application deployer. It is intentionally not a sixteenth manifest record: its GTK4/Gdk dependencies are already included in the base workstation. Opening one image automatically discovers the supported image files in its containing folder and enables Previous/Next in natural filename order while keeping that image selected. It skips non-image files and subfolders, accepts folder paths directly and displays original pixel resolution.
 
 ## Source and safety validation
 

@@ -79,7 +79,7 @@ Hyprshot saves captures in Pictures and copies them to the clipboard. Hyprland 0
 
 ## Image Viewer
 
-Open **Image Viewer** from the application launcher, or open an image file from the file manager. It can load several images together and browse them with Previous/Next. The footer displays the image's original width and height in pixels, independent of the size at which it is shown on screen.
+Open **Image Viewer** from the application launcher, or simply open any image inside a folder in Thunar. The viewer automatically finds the supported image files in that same folder, keeps the image you opened selected, and enables **Previous**/**Next** to browse the folder in natural filename order (1, 2, 10). It skips non-image files and does not scan subfolders, so you do not need to select every image manually. The footer displays the image's original width and height in pixels, independent of its on-screen size.
 
 ## 7. Check the workstation
 

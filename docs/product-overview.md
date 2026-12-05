@@ -98,7 +98,7 @@ A normal fresh first session recognizes the supported local wallpaper folder loc
 
 ## Image Viewer
 
-Ouroboros includes a native GTK4 Image Viewer, deployed with the project applications rather than recorded as an extra manifest package. It opens local files from the application launcher or file manager, accepts multiple files, supports Previous/Next navigation, and reports each image's original width and height in pixels. Opening the same viewer repeatedly reuses its existing application window.
+Ouroboros includes a native GTK4 Image Viewer, deployed with the project applications rather than recorded as an extra manifest package. It opens local files from the application launcher or file manager. Opening a single image automatically discovers the supported image files in that same folder, keeps the opened image selected and enables Previous/Next navigation in natural filename order. Non-image files and subfolders are skipped; folder paths can also be opened directly. The viewer reports each image's original width and height in pixels, and repeated launches reuse its existing application window.
 
 ## Control Center
 

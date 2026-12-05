@@ -2,6 +2,12 @@
 
 This file is a concise index, not a replacement for the version-specific release records.
 
+## 1.3.1 — Folder-aware Image Viewer navigation
+
+- When an image is opened from Thunar or another file manager, discover supported image files in the same folder automatically; the opened image remains selected.
+- Navigate the folder's images with Previous/Next in natural filename order (for example, 1, 2, 10). Ignore non-image files and do not recurse into subfolders; accept a folder path directly as well.
+- Add regression tests for folder discovery, selection preservation, natural ordering, direct-folder loading and subfolder exclusion.
+
 ## 1.3.0 — Waybar audio controls and Image Viewer
 
 - Remove RPCS3 from the fixed workstation application set, installer and required acceptance checks; the current set is 15 applications (12 official Arch packages and 3 Flathub fallbacks).
