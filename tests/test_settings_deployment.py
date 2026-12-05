@@ -152,8 +152,9 @@ class SettingsDeploymentTests(unittest.TestCase):
                 "XDG_CONFIG_HOME": str(home / ".config"),
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_DATA_DIRS": "/opt/test/share:/usr/local/share:/usr/share",
-            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar") as reload, patch.object(module, "activate_accent_backend", return_value=True) as backend_start, patch.object(module, "reload_desktop_portal", return_value=False) as portal_reload, patch.object(module, "_configure_zsh", return_value=None):
+            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar") as reload, patch.object(module, "activate_accent_backend", return_value=True) as backend_start, patch.object(module, "reload_desktop_portal", return_value=False) as portal_reload, patch.object(module, "_configure_zsh", return_value=None), patch.object(module, "_restart_wireplumber_if_active", return_value=None) as wireplumber_restart:
                 result = module.deploy(ROOT, home, settings_only=True)
+                wireplumber_restart.assert_called_once()
 
             self.assertTrue((result["release"] / "scripts/settings/app.py").is_file())
             self.assertTrue((result["release"] / "scripts/settings/accent_portal.py").is_file())
@@ -215,8 +216,9 @@ class SettingsDeploymentTests(unittest.TestCase):
                 "XDG_CONFIG_HOME": str(home / ".config"),
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_DATA_DIRS": "/opt/test/share:/usr/local/share:/usr/share",
-            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar"), patch.object(module, "activate_accent_backend", return_value=True), patch.object(module, "reload_desktop_portal"), patch.object(module, "_configure_zsh", return_value=None):
+            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar"), patch.object(module, "activate_accent_backend", return_value=True), patch.object(module, "reload_desktop_portal"), patch.object(module, "_configure_zsh", return_value=None), patch.object(module, "_restart_wireplumber_if_active", return_value=None) as wireplumber_restart:
                 module.deploy(ROOT, home)
+                wireplumber_restart.assert_called_once()
 
             config_data = json.loads((waybar / "config.jsonc").read_text(encoding="utf-8"))
             self.assertIn("custom/audio", config_data["modules-right"])
