@@ -1,7 +1,7 @@
 # Ouroboros maintenance mode
 
 **Effective date:** 2026-12-04  
-**Current product version:** `1.2.2`  
+**Current product version:** `1.2.3`  
 **Status:** Maintenance mode — feature development is frozen.
 
 Ouroboros has reached its declared complete workstation scope. The owner has confirmed that a fresh Arch installation deploys the complete feature set out of the box, and the corresponding Portable Arch CI and Physical Arch Desktop CI runs passed for the validated source revision.
@@ -64,7 +64,7 @@ A failed required check blocks publication. Do not bypass a failed or pending ph
 ## Release policy
 
 - `VERSION` is the authoritative source version.
-- The public tag uses the `v` prefix, for example `v1.2.2`.
+- The public tag uses the `v` prefix, for example `v1.2.3`.
 - The matching `docs/releases/<version>.md` file is the release record.
 - The release publisher listens for successful Physical Arch Desktop CI completion, then independently verifies a successful Portable Arch CI run for the **same commit SHA** before creating a release.
 - Existing release tags are never moved or overwritten by the automation.

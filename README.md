@@ -2,8 +2,8 @@
 
 An independent, reliability-first Arch Linux + Hyprland desktop environment. **GitHub is the source of truth.**
 
-**Status: Maintenance mode — current product version: `1.2.2`.**
-**Current version: `1.2.2`.**
+**Status: Maintenance mode — current product version: `1.2.3`.**
+**Current version: `1.2.3`.**
 **Release policy:** feature work is frozen; maintenance is limited to bug fixes, security fixes, compatibility corrections, validation and documentation. See [Maintenance Mode](docs/maintenance-mode.md).
 
 Ouroboros provides one fixed Arch workstation installation, Hyprland desktop configuration, Settings, Wallpapers and a read-only Control Center. The wallpaper system derives desktop accent colors from the active image and synchronizes them across supported desktop surfaces while preserving the selected Light/Dark mode. The installer prioritizes official Arch packages and uses Flathub only for declared fallbacks; AUR is not used.
@@ -90,9 +90,7 @@ See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md
 
 ## Project status and validation
 
-Ouroboros **1.2.2** is the current version for the complete, frozen feature set. The owner confirmed a fresh Arch installation on **2026-12-04** delivered the complete desktop feature set out of the box. The same source revision passed both automated gates: [Portable Arch CI](https://github.com/sunxsaturn/Ouroboros/actions/runs/47358881106) and [Physical Arch Desktop CI](https://github.com/sunxsaturn/Ouroboros/actions/runs/47358881166). The physical workflow ran on the owner's Arch/Hyprland workstation and passed its session, monitor, Waybar, audio, application-source, wallpaper and full test-suite checks.
-
-Release publication is automated: a `v1.2.2` release is created only after **both** CI workflows pass for the same `main` commit. The release workflow verifies the matching Portable CI result before publishing. The historical [1.0.0 release record](docs/releases/1.0.0.md) remains unchanged.
+Ouroboros **1.2.3** is the current source version for the complete, frozen feature set. This maintenance update adds SDL Wayland display-mode compatibility to the managed Hyprland session. Its release is gated on successful Portable Arch CI and Physical Arch Desktop CI runs for the exact same `main` commit; the automated workflow publishes `v1.2.3` only after both checks succeed. The previous [1.2.2 release record](docs/releases/1.2.2.md) remains available as historical release evidence.
 
 See the [documentation index](docs/README.md), [complete feature inventory](docs/product-overview.md), [maintenance policy](docs/maintenance-mode.md) and [release history](CHANGELOG.md).
 

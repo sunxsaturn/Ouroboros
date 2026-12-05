@@ -13,6 +13,10 @@ This file is a concise index, not a replacement for the version-specific release
 
 ## Current stable release
 
+### [1.2.3 — session-wide Wayland application compatibility](docs/releases/1.2.3.md)
+
+Prefers GTK's native Wayland backend with X11 fallback, propagates the managed toolkit environment into user services and D-Bus activation, preserves Qt's compositor-driven scaling, and applies tested SDL Wayland display-mode hints without forcing Wine/Proton onto an opt-in backend. Includes regression coverage and troubleshooting documentation. Publication is gated on matching Portable Arch CI and Physical Arch Desktop CI results.
+
 ### [1.2.2 — complete fresh-install release](docs/releases/1.2.2.md)
 
 Completes the unified fresh-install experience, including automatic Ouroboros Glass SDDM selection, graphical boot-target configuration, preserved existing greeter preferences, and final portable/physical validation. The owner confirmed the full feature set on a fresh installation on 2026-12-04.

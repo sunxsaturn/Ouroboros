@@ -48,6 +48,23 @@ class WorkstationProfileTests(unittest.TestCase):
         self.assertIn('string.format("%q", volumeController) .. " down"', self.lua)
         self.assertIn('string.format("%q", volumeController) .. " mute"', self.lua)
 
+    def test_gtk_prefers_wayland_with_x11_fallback_without_forcing_scale(self):
+        self.assertIn('hl.env("GDK_BACKEND", "wayland,x11")', self.lua)
+        self.assertNotIn('hl.env("GDK_SCALE"', self.lua)
+        self.assertNotIn('hl.env("GDK_DPI_SCALE"', self.lua)
+        self.assertNotIn('hl.env("QT_SCALE_FACTOR"', self.lua)
+        self.assertNotIn('hl.env("QT_QPA_PLATFORM"', self.lua)
+
+    def test_sdl_games_inherit_wayland_mode_and_physical_scaling_hints(self):
+        expected = (
+            'hl.env("SDL_VIDEO_DRIVER", "wayland,x11")',
+            'hl.env("SDL_VIDEO_WAYLAND_MODE_EMULATION", "1")',
+            'hl.env("SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY", "1")',
+        )
+        for declaration in expected:
+            with self.subTest(declaration=declaration):
+                self.assertEqual(self.lua.count(declaration), 1)
+
     def test_requested_apps_start_with_expected_workspace_and_focus_policy(self):
         self.assertIn('initial_class = "(?i)^(firefox|navigator)$"', self.lua)
         self.assertIn('initial_class = "(?i)^spotify$"', self.lua)

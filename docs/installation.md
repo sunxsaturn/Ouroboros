@@ -1,4 +1,4 @@
-# Supported Installation — Ouroboros 1.2.2
+# Supported Installation — Ouroboros 1.2.3
 
 ## The complete clean-install command
 
@@ -85,6 +85,10 @@ The backup tool covers only the project-managed Hyprland Lua configuration and v
 **The wallpaper does not appear.** Check `~/.local/state/ouroboros/session-startup.log` first. The startup routine waits up to 60 seconds for known SSD folders and checks the current user's `/run/media` mount; it preserves preferences if the drive remains unavailable. **Waybar does not appear.** Check `systemctl --user status arch-hyprland-waybar.service` and `journalctl --user -u arch-hyprland-waybar.service -b`.
 
 **A custom configuration is preserved.** Waybar merges managed modules while preserving user module order and supported custom configuration. Hyprland configuration has a dated backup before the managed file is replaced. Review the printed backup paths before restoring.
+
+**Applications do not consistently use the monitor’s native resolution.** Ouroboros manages compatibility at the Hyprland session level instead of assigning a resolution to every application. GTK 3/4 prefers native Wayland through `GDK_BACKEND=wayland,x11`, with X11 retained as a fallback. The ordered session initializer imports the allowlisted Wayland/toolkit variables into both the systemd user manager and D-Bus activation environment, so applications started directly, by user services or through D-Bus can inherit them. Qt keeps its automatic platform selection for the Wayland session; Ouroboros deliberately does not set `QT_SCALE_FACTOR`, `GDK_SCALE` or force a Qt platform. Their own Wayland-aware scaling remains in control. Wine/Proton retains its default backend selection and XWayland compatibility; Ouroboros does not globally force its opt-in Wayland driver or unset `DISPLAY`.
+
+**SDL game resolution.** The managed Hyprland profile sets `SDL_VIDEO_DRIVER=wayland,x11`, `SDL_VIDEO_WAYLAND_MODE_EMULATION=1` and `SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY=1`. The first two SDL3 settings prefer Wayland and expose emulated display modes; SDL2 uses the legacy `SDL_VIDEODRIVER` spelling for backend selection and recognizes the mode-emulation hint, but not SDL3's scale-to-display hint. The three-hint setup is therefore strongest for SDL 3.2.0 or newer. The scale-to-display hint affects only SDL Wayland windows that are not DPI-aware and can cause imprecise positioning, cursor behavior or unexpectedly small windows in some layouts; verify each legacy title. A compatible native Linux SDL game launched through Steam, Heroic, Lutris or directly can inherit the same session settings, subject to launcher/sandbox filtering. Windows/Proton games and games using non-SDL frameworks are not guaranteed to honor these SDL hints. On the owner's workstation, Counter-Strike 2 exposed 2560×1440 while the monitor remained at 2560×1440 / 155 Hz and Hyprland scale 1.25. No Gamescope or per-game launch option was used.
 
 ## Optional acceptance evidence
 
