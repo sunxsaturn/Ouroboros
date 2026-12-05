@@ -122,6 +122,7 @@ for required in \
     scripts/power_menu/__init__.py scripts/power_menu/app.py \
     scripts/wallpaper/__init__.py scripts/wallpaper/app.py \
     scripts/wallpaper/engine.py scripts/wallpaper/session.py \
+    scripts/image_viewer/__init__.py scripts/image_viewer/app.py \
     scripts/session/startup.py config/hyprland/hyprland.lua config/waybar/config.jsonc \
     config/waybar/themes/dark.css config/waybar/themes/light.css \
     config/qt-colors/dark.conf config/qt-colors/light.conf \
@@ -317,6 +318,8 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         "$current/scripts/wallpaper/app.py"
         "$current/scripts/wallpaper/engine.py"
         "$current/scripts/wallpaper/session.py"
+        "$current/scripts/image_viewer/__init__.py"
+        "$current/scripts/image_viewer/app.py"
         "$current/scripts/wallpaper/__init__.py"
         "$current/scripts/power_menu/__init__.py"
         "$current/config/hyprland/hyprland.lua"

@@ -2,11 +2,11 @@
 
 An independent, reliability-first Arch Linux + Hyprland desktop environment. **GitHub is the source of truth.**
 
-**Status: Maintenance mode — current product version: `1.2.3`.**
-**Current version: `1.2.3`.**
-**Release policy:** feature work is frozen; maintenance is limited to bug fixes, security fixes, compatibility corrections, validation and documentation. See [Maintenance Mode](docs/maintenance-mode.md).
+**Status: Scoped owner-authorized update — current product version: `1.3.0`.**
+**Current version: `1.3.0`.**
+**Release policy:** the owner authorized a narrowly scoped 1.3.0 update for unified Waybar audio controls and a built-in Image Viewer; unrelated feature work remains frozen. See [Maintenance Mode](docs/maintenance-mode.md).
 
-Ouroboros provides one fixed Arch workstation installation, Hyprland desktop configuration, Settings, Wallpapers and a read-only Control Center. The wallpaper system derives desktop accent colors from the active image and synchronizes them across supported desktop surfaces while preserving the selected Light/Dark mode. The installer prioritizes official Arch packages and uses Flathub only for declared fallbacks; AUR is not used.
+Ouroboros provides one fixed Arch workstation installation, Hyprland desktop configuration, Settings, Wallpapers, Image Viewer and a read-only Control Center. The wallpaper system derives desktop accent colors from the active image and synchronizes them across supported desktop surfaces while preserving the selected Light/Dark mode. The installer prioritizes official Arch packages and uses Flathub only for declared fallbacks; AUR is not used.
 
 **1.0 acceptance:** M1–M6 owner-operated acceptance is recorded in the milestone and QA documentation. Recovery is accepted only within its documented configuration backup/restore scope; whole-system, package, service, mount or boot rollback is not claimed. See the [Ouroboros 1.0.0 release record](docs/releases/1.0.0.md) and [milestones](docs/milestones.md).
 
@@ -21,7 +21,7 @@ On a clean Arch installation, run this one command from an interactive terminal 
 curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash
 ```
 
-`install.sh` is the complete installation entry point. It preflights every package and deployment bundle before any system change, then installs the base system packages and all 16 declared applications, configures services and Wake-on-LAN, selects `graphical.target` as the default boot target, deploys the Hyprland Lua desktop profile and default keybindings, installs Settings (including editable keybindings, Waybar/Hyprland Studio, audio, network, notifications, Login Screen and Updates), Power Menu, Wallpapers and wallpaper services, the read-only Control Center, the SDDM helper and Ouroboros Glass greeter. On first install it selects Ouroboros Glass; a pre-existing `/etc/sddm.conf.d/90-ouroboros.conf` is preserved so saved Login Screen preferences survive reinstalls. SDDM is not restarted during installation, and authentication/autologin policy is not changed. No separate feature installer or post-install deployment command is required. The installer bootstraps Git/Python if needed, downloads the complete repository into a temporary directory, runs the full preflight, and automatically applies the installation without a yes/no confirmation. Sudo may still request the account password for privileged operations. The temporary checkout is removed when the installer exits. To preview only, run `curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash -s -- --dry-run`.
+`install.sh` is the complete installation entry point. It preflights every package and deployment bundle before any system change, then installs the base system packages and all 15 manifest-defined applications plus the bundled Image Viewer, configures services and Wake-on-LAN, selects `graphical.target` as the default boot target, deploys the Hyprland Lua desktop profile and default keybindings, installs Settings (including editable keybindings, Waybar/Hyprland Studio, audio, network, notifications, Login Screen and Updates), Power Menu, Wallpapers, the Image Viewer, wallpaper services and the read-only Control Center, the SDDM helper and Ouroboros Glass greeter. On first install it selects Ouroboros Glass; a pre-existing `/etc/sddm.conf.d/90-ouroboros.conf` is preserved so saved Login Screen preferences survive reinstalls. SDDM is not restarted during installation, and authentication/autologin policy is not changed. No separate feature installer or post-install deployment command is required. The installer bootstraps Git/Python if needed, downloads the complete repository into a temporary directory, runs the full preflight, and automatically applies the installation without a yes/no confirmation. Sudo may still request the account password for privileged operations. The temporary checkout is removed when the installer exits. To preview only, run `curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash -s -- --dry-run`.
 
 For live hardware validation, Ouroboros can use the owner's Arch desktop as a **trusted self-hosted runner**. Physical CI is restricted to trusted `main` pushes and manual runs; pull requests always use disposable GitHub-hosted CI. The runner operates as the normal desktop user only inside the Hyprland graphical session. See the [physical runner security and setup guide](docs/qa/physical-runner.md).
 
@@ -36,6 +36,10 @@ All 15 applications in `manifests/applications.toml` are selected on every norma
 See [the complete workstation application set](docs/applications.md).
 
 See [Wallpaper accent coverage and application compatibility](docs/appearance-accent-coverage.md) for the shared portal integration, directly managed applications and known limitations.
+
+## Image Viewer
+
+The bundled GTK4 Image Viewer opens local images from the application menu or file manager, supports multi-file previous/next navigation, and displays each image's original pixel dimensions (width × height) in the viewer footer. It is deployed with the same Settings bundle and does not add a package-manifest record.
 
 ## Control Center
 
@@ -59,7 +63,7 @@ The project has one **Settings** application with KDE-inspired, native Hyprland 
 - **Network** manages saved NetworkManager profiles, Wi-Fi state and access points. The page exposes profile/network name, IPv6 mode, Ethernet speed negotiation, speed and duplex. **All NetworkManager options** opens the native profile editor for advanced properties. Settings never reads or stores connection secrets.
 - **Keybindings** is now editable. Change a shortcut string, press Enter, and Ouroboros validates duplicates and key names, saves a backup, reloads Hyprland and rolls back if reload fails.
 - **Waybar** has seven previewable surface treatments: Capsule, Minimal, Flat, Translucent, Islands, Outline and Compact. The clock is the only text module and uses a large 24 px date/time display; every other shipped module stays icon-only, with details in tooltips. The Updates glyph opens Settings directly on the Updates page. The update check remains read-only.
-- **Audio** uses PipeWire/WirePlumber and QPWGraph-matched device names. Left-click the Waybar audio glyph for continuous 0–100% sliders and mute controls for each playback endpoint and microphone. Right-click opens the device selector; scrolling adjusts default playback in five-percent steps. Audio services are not restarted and active streams are not moved.
+- **Audio** uses PipeWire/WirePlumber and QPWGraph-matched device names. The Waybar audio popup contains separate default playback-output and microphone selectors, each paired with a continuous 0–100% slider and mute switch. Repeated clicks reuse the same popup; scrolling adjusts default playback in five-percent steps. Audio services are not restarted and active streams are not moved.
 - **Login Screen** includes Ouroboros Glass, a custom SDDM theme with translucent credential fields, selected automatically on a clean first install. Reinstalls preserve an existing managed Login Screen selection. Settings can copy the current wallpaper into a root-owned system snapshot so the greeter can load it at boot even when the original wallpaper volume is not mounted. Theme changes take effect at the next greeter start; authentication and session policy are not modified.
 
 Existing Waybar module placement, ordering, custom modules and non-presentation options are preserved during the icon-only migration. Wallpaper-derived accents remain the sole chromatic source; yellow, orange and brown remain excluded. Advanced Hyprland monitor/input editors remain in development. Zsh is deployed as the account default login shell together with a backed-up, offline `~/.zshrc` configuration.
@@ -90,10 +94,10 @@ See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md
 
 ## Project status and validation
 
-Ouroboros **1.2.3** is the current source version for the complete, frozen feature set. This maintenance update adds SDL Wayland display-mode compatibility to the managed Hyprland session. Its release is gated on successful Portable Arch CI and Physical Arch Desktop CI runs for the exact same `main` commit; the automated workflow publishes `v1.2.3` only after both checks succeed. The previous [1.2.2 release record](docs/releases/1.2.2.md) remains available as historical release evidence.
+Ouroboros **1.3.0** adds a unified single-instance Waybar audio popup with per-output and microphone device selection, live volume sliders and mute controls, plus a built-in Image Viewer that reports original pixel dimensions. Publication is gated on successful Portable Arch CI and Physical Arch Desktop CI runs for the exact same `main` commit; the release workflow publishes `v1.3.0` only after both checks succeed. [1.2.3](docs/releases/1.2.3.md) remains available as the previous release record.
 
 See the [documentation index](docs/README.md), [complete feature inventory](docs/product-overview.md), [maintenance policy](docs/maintenance-mode.md) and [release history](CHANGELOG.md).
 
 ## Contributing
 
-Keep changes small, tested, documented and non-destructive by default. Ouroboros is in maintenance mode: no new feature work is accepted. Follow [CONTRIBUTING.md](CONTRIBUTING.md), [maintenance policy](docs/maintenance-mode.md) and [SECURITY.md](SECURITY.md).
+Keep changes small, tested, documented and non-destructive by default. After the owner-authorized 1.3.0 scope is delivered, Ouroboros returns to maintenance mode; unrelated feature work remains frozen. Follow [CONTRIBUTING.md](CONTRIBUTING.md), [maintenance policy](docs/maintenance-mode.md) and [SECURITY.md](SECURITY.md).

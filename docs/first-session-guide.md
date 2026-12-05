@@ -77,6 +77,10 @@ Click the **power icon** at the right side of Waybar, or press **Super + Shift +
 
 Hyprshot saves captures in Pictures and copies them to the clipboard. Hyprland 0.55 documents the Lua keysym as `Print`; do not use `PRINT`.
 
+## Image Viewer
+
+Open **Image Viewer** from the application launcher, or open an image file from the file manager. It can load several images together and browse them with Previous/Next. The footer displays the image's original width and height in pixels, independent of the size at which it is shown on screen.
+
 ## 7. Check the workstation
 
 **Control Center** is intentionally read-only. Its Overview, Quick Start, Desktop, Hardware, System Manager and Recovery pages display status and help; `Ctrl + R` refreshes the report. It does not install packages, modify services, mount disks or run privileged actions.

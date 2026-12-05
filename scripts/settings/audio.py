@@ -764,7 +764,7 @@ def status_data(runner: Runner = subprocess.run) -> dict[str, str]:
             f"Playback: {output_label if default_output else 'No default output'}"
             + f"\nInput: {input_label if default_input else 'No default input'}"
             + f"\nVolume: {volume_text.strip() or 'unavailable'}{mute_text}"
-            + "\nClick to adjust volume · right-click to choose a device"
+            + "\nClick to choose output/input, adjust volume and mute · scroll for playback steps"
         )
         return {
             "text": "♫",
@@ -915,125 +915,256 @@ def run_menu(kind: str | None = None, runner: Runner = subprocess.run) -> str | 
 
 
 def run_volume_slider() -> None:
-    """Show a compact live slider for every output and microphone endpoint."""
+    """Show one live Waybar popup with output/input selectors, sliders and mute switches."""
     try:
         import gi
         gi.require_version("Gtk", "4.0")
         from gi.repository import Gio, Gtk
     except (ImportError, ValueError) as exc:
-        raise AudioControlError("GTK4 is required for the Waybar volume slider.") from exc
+        raise AudioControlError("GTK4 is required for the Waybar audio controls.") from exc
 
     application = Gtk.Application(
-        application_id="org.ouroboros.VolumeSlider",
-        flags=Gio.ApplicationFlags.NON_UNIQUE,
+        application_id="org.ouroboros.AudioControls",
+        flags=Gio.ApplicationFlags.DEFAULT_FLAGS,
     )
 
     def activate(app):
-        outputs = list_devices("output")
-        inputs = list_devices("input")
+        # Repeated Waybar activations present the existing window.
+        existing_windows = list(app.get_windows())
+        if existing_windows:
+            existing_windows[0].present()
+            return
+
         window = Gtk.ApplicationWindow(application=app)
-        window.set_title("Volume")
-        window.set_default_size(390, -1)
+        window.set_title("Audio controls")
+        window.set_default_size(440, 470)
         window.set_resizable(False)
         window.set_decorated(False)
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        root.set_margin_top(18)
-        root.set_margin_bottom(18)
-        root.set_margin_start(18)
-        root.set_margin_end(18)
-        root.add_css_class("settings-card")
-        heading = Gtk.Label(label="Audio levels", xalign=0)
-        heading.add_css_class("title-2")
-        root.append(heading)
-        status = Gtk.Label(label="", xalign=0, wrap=True)
-        status.add_css_class("dim-label")
-        root.append(status)
 
-        def add_endpoint(kind: str, device: AudioDevice):
-            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        outer.set_margin_top(16)
+        outer.set_margin_bottom(14)
+        outer.set_margin_start(16)
+        outer.set_margin_end(16)
+        outer.add_css_class("settings-card")
+
+        heading = Gtk.Label(label="Audio controls", xalign=0)
+        heading.add_css_class("title-2")
+        outer.append(heading)
+        status = Gtk.Label(
+            label="Choose the default device, adjust its level or mute it.",
+            xalign=0,
+            wrap=True,
+        )
+        status.add_css_class("dim-label")
+        outer.append(status)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_min_content_height(300)
+        scroll.set_vexpand(True)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        scroll.set_child(content)
+        outer.append(scroll)
+
+        refreshers = []
+
+        def add_endpoint_section(kind: str, title: str) -> None:
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             card.add_css_class("settings-card")
-            name = Gtk.Label(
-                label=("Playback · " if kind == "output" else "Microphone · ")
-                + display_device_name(device),
-                xalign=0,
-                wrap=True,
-            )
-            name.add_css_class("settings-field-label")
-            card.append(name)
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            label = Gtk.Label(label=title, xalign=0)
+            label.add_css_class("settings-field-label")
+            card.append(label)
+
+            selector = Gtk.DropDown.new(Gtk.StringList.new(["Discovering devices…"]), None)
+            selector.set_hexpand(True)
+            card.append(selector)
+
+            level_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
             scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
             scale.set_draw_value(False)
+            scale.set_digits(0)
             scale.set_hexpand(True)
-            amount = Gtk.Label(label="—")
-            row.append(scale)
-            row.append(amount)
-            card.append(row)
+            percent = Gtk.Label(label="—", xalign=1)
+            percent.set_width_chars(5)
+            level_row.append(scale)
+            level_row.append(percent)
+            card.append(level_row)
+
             mute_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-            mute_label = Gtk.Label(label="Muted", xalign=0)
+            mute_label = Gtk.Label(label="Mute", xalign=0)
             mute_label.set_hexpand(True)
             mute = Gtk.Switch()
             mute_row.append(mute_label)
             mute_row.append(mute)
             card.append(mute_row)
-            try:
-                initial_volume, initial_mute = get_device_volume(kind, device.object_id)
-                initial_percent = round(min(1.0, initial_volume) * 100)
-                scale.set_value(initial_percent)
-                amount.set_text(f"{initial_percent}%")
-                mute.set_active(initial_mute)
-            except (AudioControlError, ValueError) as exc:
-                scale.set_sensitive(False)
-                mute.set_sensitive(False)
-                status.set_text(f"{display_device_name(device)}: {exc}")
-            state = {"syncing": False, "last": scale.get_value()}
+            content.append(card)
 
-            def change_volume(widget):
+            state = {
+                "devices": [],
+                "device": None,
+                "syncing": False,
+                "last_percent": 0,
+                "last_muted": False,
+            }
+
+            def load_controls() -> None:
+                device = state["device"]
+                state["syncing"] = True
+                if device is None:
+                    scale.set_sensitive(False)
+                    mute.set_sensitive(False)
+                    scale.set_value(0)
+                    percent.set_text("—")
+                    mute.set_active(False)
+                    state["syncing"] = False
+                    return
+                try:
+                    volume, muted = get_device_volume(kind, device.object_id)
+                    value = round(min(1.0, max(0.0, volume)) * 100)
+                    state["last_percent"] = value
+                    state["last_muted"] = muted
+                    scale.set_value(value)
+                    percent.set_text(f"{value}%")
+                    mute.set_active(muted)
+                    scale.set_sensitive(True)
+                    mute.set_sensitive(True)
+                except (AudioControlError, ValueError) as exc:
+                    scale.set_sensitive(False)
+                    mute.set_sensitive(False)
+                    percent.set_text("—")
+                    status.set_text(f"{display_device_name(device)}: {exc}")
+                state["syncing"] = False
+
+            def set_selector(devices: list[AudioDevice], preferred_id: int | None = None) -> None:
+                state["syncing"] = True
+                state["devices"] = devices
+                if devices:
+                    labels = [
+                        display_device_name(device)
+                        + ("  · default" if device.is_default else "")
+                        for device in devices
+                    ]
+                    selector.set_model(Gtk.StringList.new(labels))
+                    selected_index = next(
+                        (
+                            index for index, device in enumerate(devices)
+                            if device.object_id == preferred_id
+                        ),
+                        next(
+                            (index for index, device in enumerate(devices) if device.is_default),
+                            0,
+                        ),
+                    )
+                    selector.set_selected(selected_index)
+                    selector.set_sensitive(True)
+                    state["device"] = devices[selected_index]
+                else:
+                    selector.set_model(Gtk.StringList.new([f"No {title.lower()} available"]))
+                    selector.set_selected(0)
+                    selector.set_sensitive(False)
+                    state["device"] = None
+                state["syncing"] = False
+                load_controls()
+
+            def refresh_devices() -> None:
+                preferred_id = None
+                try:
+                    devices = list_devices(kind)
+                except (AudioControlError, ValueError) as exc:
+                    set_selector([], None)
+                    status.set_text(f"{title}: {exc}")
+                    return
+                set_selector(devices, preferred_id)
+                if not devices:
+                    status.set_text(f"No {title.lower()} are currently available.")
+                elif status.get_text().startswith("No ") or "unavailable" in status.get_text().lower():
+                    status.set_text("Audio controls are ready. Active streams are not moved.")
+
+            def on_device_selected(widget, _property) -> None:
                 if state["syncing"]:
                     return
-                percent = int(round(widget.get_value()))
+                index = widget.get_selected()
+                devices = state["devices"]
+                if index < 0 or index >= len(devices):
+                    return
+                target = devices[index]
+                previous = state["device"]
+                if previous is not None and previous.object_id == target.object_id:
+                    return
                 try:
-                    actual = set_device_volume(kind, device.object_id, percent / 100.0)
-                    state["last"] = round(actual * 100)
-                    amount.set_text(f"{state['last']}%")
+                    set_default_device(kind, target.object_id)
+                    updated = [
+                        replace(device, is_default=(device.object_id == target.object_id))
+                        for device in devices
+                    ]
+                    set_selector(updated, target.object_id)
+                    status.set_text(
+                        f"Default {'playback output' if kind == 'output' else 'microphone'}: "
+                        f"{display_device_name(target)}."
+                    )
+                except (AudioControlError, ValueError) as exc:
+                    status.set_text(f"Device unchanged: {exc}")
+                    set_selector(devices, previous.object_id if previous is not None else None)
+
+            def on_volume_changed(widget) -> None:
+                if state["syncing"]:
+                    return
+                device = state["device"]
+                if device is None:
+                    return
+                value = int(round(widget.get_value()))
+                try:
+                    actual = set_device_volume(kind, device.object_id, value / 100.0)
+                    state["last_percent"] = round(actual * 100)
+                    percent.set_text(f"{state['last_percent']}%")
                     status.set_text("")
                 except (AudioControlError, ValueError) as exc:
                     status.set_text(f"Volume unchanged: {exc}")
                     state["syncing"] = True
-                    widget.set_value(state["last"])
+                    widget.set_value(state["last_percent"])
                     state["syncing"] = False
 
-            def change_mute(widget, *_args):
+            def on_mute_changed(widget, *_args) -> None:
                 if state["syncing"]:
                     return
+                device = state["device"]
+                if device is None:
+                    return
+                requested = widget.get_active()
                 try:
-                    set_device_muted(kind, device.object_id, widget.get_active())
+                    state["last_muted"] = set_device_muted(kind, device.object_id, requested)
                     status.set_text("")
                 except (AudioControlError, ValueError) as exc:
                     status.set_text(f"Mute state unchanged: {exc}")
                     state["syncing"] = True
-                    widget.set_active(not widget.get_active())
+                    widget.set_active(state["last_muted"])
                     state["syncing"] = False
 
-            scale.connect("value-changed", change_volume)
-            mute.connect("notify::active", change_mute)
-            root.append(card)
+            selector.connect("notify::selected", on_device_selected)
+            scale.connect("value-changed", on_volume_changed)
+            mute.connect("notify::active", on_mute_changed)
+            refreshers.append(refresh_devices)
+            refresh_devices()
 
-        for endpoint_kind, devices in (("output", outputs), ("input", inputs)):
-            for device in devices:
-                add_endpoint(endpoint_kind, device)
-        if not outputs and not inputs:
-            status.set_text("No playback or microphone endpoints are available.")
-        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        footer.set_halign(Gtk.Align.END)
+        add_endpoint_section("output", "Playback output")
+        add_endpoint_section("input", "Microphone input")
+
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        refresh = Gtk.Button(label="Refresh devices")
+        refresh.connect("clicked", lambda *_args: [callback() for callback in refreshers])
+        buttons.append(refresh)
+        buttons.set_halign(Gtk.Align.END)
         close = Gtk.Button(label="Close")
-        close.connect("clicked", lambda *_: window.close())
-        footer.append(close)
-        root.append(footer)
-        window.set_child(root)
+        close.connect("clicked", lambda *_args: window.close())
+        buttons.append(close)
+        outer.append(buttons)
+
+        window.set_child(outer)
         window.present()
 
     application.connect("activate", activate)
-    application.run(["ouroboros-volume-slider"])
+    application.run(["ouroboros-audio-controls"])
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)

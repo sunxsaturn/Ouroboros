@@ -42,6 +42,8 @@ SOURCE_FILES = (
     "scripts/wallpaper/engine.py",
     "scripts/wallpaper/session.py",
     "scripts/wallpaper/app.py",
+    "scripts/image_viewer/__init__.py",
+    "scripts/image_viewer/app.py",
     "scripts/session/startup.py",
     "systemd/user/arch-hyprland-awww.service",
     "systemd/user/arch-hyprland-waybar.service",
@@ -868,6 +870,30 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     if backup:
         backups["power-menu-desktop-entry"] = backup
 
+    image_viewer_app = current / "scripts/image_viewer/app.py"
+    image_viewer_entry = _safe_path(
+        data_home / Path("applications/org.ouroboros.ImageViewer.desktop"), home
+    )
+    image_viewer_desktop = (
+        "[Desktop Entry]\n"
+        "Version=1.0\n"
+        "Type=Application\n"
+        "Name=Image Viewer\n"
+        "Comment=View images and inspect their pixel dimensions\n"
+        f"Exec={_desktop_quote(sys.executable)} {_desktop_quote(str(image_viewer_app))} %F\n"
+        "Terminal=false\n"
+        "StartupNotify=true\n"
+        "Categories=Graphics;Viewer;\n"
+        "Icon=image-x-generic\n"
+        "MimeType=image/png;image/jpeg;image/webp;image/gif;image/bmp;image/tiff;image/avif;\n"
+        "StartupWMClass=org.ouroboros.ImageViewer\n"
+    )
+    backup = _atomic_write(
+        image_viewer_entry, image_viewer_desktop.encode("utf-8"), home
+    )
+    if backup:
+        backups["image-viewer-desktop-entry"] = backup
+
     if settings_only:
         reload_waybar()
         zsh_backup = _configure_zsh(payload["config/zsh/.zshrc"], home)
@@ -876,7 +902,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
             print(f"Preserved existing .zshrc: {zsh_backup}")
         print(f"Installed Settings application bundle: {release}")
         print(f"Installed Power Menu launcher: {power_menu_entry}")
-        print("Settings-only deployment updated only Waybar config.jsonc; existing styles, Wallpaper launcher and rotation services were left untouched.")
+        print("Settings-only deployment updated Waybar config.jsonc and the Image Viewer launcher; existing styles, Wallpaper launcher and rotation services were left untouched.")
         return {"release": release, "desktop": desktop_path, "portal": portal_paths["descriptor"]}
 
     wallpaper_app = current / "scripts/wallpaper/app.py"
