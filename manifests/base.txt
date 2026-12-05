@@ -30,6 +30,9 @@ sddm
 sudo
 swaync
 thunar
+thunar-archive-plugin
+unzip
+xarchiver
 vulkan-radeon
 vulkan-tools
 waybar

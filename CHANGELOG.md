@@ -4,6 +4,8 @@ This file is a concise index, not a replacement for the version-specific release
 
 ## Unreleased maintenance fixes
 
+- Include `thunar-archive-plugin`, `xarchiver`, and `unzip` in the required base package manifest so fresh installs provide Thunar's right-click **Extract Here** and **Extract To…** actions; add regression coverage and installation guidance.
+
 - Remove RPCS3 from the fixed workstation application set, installer and required acceptance checks; the current set is 15 applications (12 official Arch packages and 3 Flathub fallbacks).
 
 - Add a verified H510-PRO (`040b:0897`) WirePlumber software-mixer rule and safe final-output volume controller. It confirms the USB identity and active soft-mixer property before adjusting the H510 sink; other devices retain default-sink controls.

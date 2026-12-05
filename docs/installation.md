@@ -26,7 +26,7 @@ The root `install.sh` is the single complete-workstation entry point. Running it
 After the preflight passes, the unattended installer:
 
 1. Captures a private pre-change Pacman package inventory and creates a private phase journal.
-2. Disables enabled Arch testing repositories (with a one-time `.ouroboros-backup` beside each modified Pacman config), upgrades Arch, and installs the official-repository base manifest, including ACL utilities required by the SDDM wallpaper snapshot helper.
+2. Disables enabled Arch testing repositories (with a one-time `.ouroboros-backup` beside each modified Pacman config), upgrades Arch, and installs the official-repository base manifest, including ACL utilities required by the SDDM wallpaper snapshot helper and the Thunar archive integration (`thunar-archive-plugin`, `xarchiver`, and `unzip`) for right-click **Extract Here** and **Extract To…** actions on fresh installations.
 3. Installs the entire fixed application manifest: 15 applications, with official Arch packages preferred and Flathub used only for the three declared fallbacks. AUR is not used. Ouroboros selects base and native application packages only through explicitly qualified official Arch repository targets; Pacman's full-system upgrade still honors the repositories configured on the host.
 4. Configures Wake-on-LAN and discovers every eligible attached data filesystem, adding UUID-based persistent mounts to `/etc/fstab`.
 5. Enables NetworkManager, Bluetooth and SDDM for boot, and selects `graphical.target` as the default systemd boot target so the display manager is reached on boot.
