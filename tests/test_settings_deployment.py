@@ -226,7 +226,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertTrue(config_data["reload_style_on_change"])
             self.assertIn("--status", config_data["custom/audio"]["exec"])
             self.assertIn("--volume", config_data["custom/audio"]["on-click"])
-            self.assertIn("--menu", config_data["custom/audio"]["on-click-right"])
+            self.assertIn("--volume", config_data["custom/audio"]["on-click-right"])
             self.assertIn("--volume-up", config_data["custom/audio"]["on-scroll-up"])
             self.assertIn("--volume-down", config_data["custom/audio"]["on-scroll-down"])
             self.assertIn("custom/power-menu", config_data["modules-left"])

@@ -212,7 +212,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         config = json.loads((ROOT / "config" / "waybar" / "config.jsonc").read_text(encoding="utf-8"))
         audio = config["custom/audio"]
         self.assertIn("--volume", audio["on-click"])
-        self.assertIn("--menu", audio["on-click-right"])
+        self.assertIn("--volume", audio["on-click-right"])
         self.assertIn("def run_volume_menu(", audio_source)
         self.assertIn("_choose_fuzzel_option(", audio_source)
         self.assertIn("Set {value}%", audio_source)

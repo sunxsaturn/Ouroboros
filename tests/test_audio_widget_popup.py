@@ -26,7 +26,8 @@ class WaybarAudioPopupTests(unittest.TestCase):
         module = config.split('"custom/audio": {', 1)[1].split("\n  },", 1)[0]
         self.assertIn('"on-click":', module)
         self.assertIn('"on-click-right":', module)
-        self.assertEqual(module.count("/scripts/settings/audio.py --volume"), 2)
+        self.assertIn('"on-click": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --volume",', config)
+        self.assertIn('"on-click-right": "@PYTHON@ @SETTINGS_ROOT@/scripts/settings/audio.py --volume",', config)
 
 
 if __name__ == "__main__":
