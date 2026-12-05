@@ -10,6 +10,7 @@ from image_viewer.app import (  # noqa: E402
     APP_ID,
     build_image_sequence,
     collect_folder_images,
+    create_trash_confirmation_dialog,
     format_resolution,
     move_image_to_trash,
 )
@@ -124,10 +125,27 @@ class ImageViewerTests(unittest.TestCase):
                 move_image_to_trash(path, gio_file_factory=lambda value: calls.append(value))
             self.assertEqual(calls, [])
 
+    def test_trash_confirmation_dialog_uses_py_gobject_supported_constructor(self):
+        import gi
+        gi.require_version("Gtk", "4.0")
+        from gi.repository import Gtk
+
+        dialog = create_trash_confirmation_dialog(Gtk, Path("holiday photo.png"))
+
+        self.assertEqual(dialog.get_message(), "Move this image to Trash?")
+        self.assertEqual(
+            dialog.get_detail(),
+            "holiday photo.png will be moved to the desktop Trash and can be restored later.",
+        )
+        self.assertEqual(dialog.get_buttons(), ["Cancel", "Move to Trash"])
+        self.assertEqual(dialog.get_cancel_button(), 0)
+        self.assertEqual(dialog.get_default_button(), 0)
+
     def test_trash_action_requires_confirmation_and_updates_folder_sequence(self):
         source = (ROOT / "scripts/image_viewer/app.py").read_text(encoding="utf-8")
-        self.assertIn('Gtk.AlertDialog.new("Move this image to Trash?")', source)
-        self.assertIn('dialog.set_buttons(["Cancel", "Move to Trash"])', source)
+        self.assertIn("create_trash_confirmation_dialog(Gtk, path)", source)
+        self.assertIn("Gtk.AlertDialog()", source)
+        self.assertNotIn("Gtk.AlertDialog.new(", source)
         self.assertIn("move_image_to_trash(path)", source)
         self.assertIn("del self.files[removed_index]", source)
         self.assertIn("self.index = min(removed_index, len(self.files) - 1)", source)
