@@ -55,6 +55,11 @@ class ImageViewerDeploymentTests(unittest.TestCase):
         self.assertIn("Exec=imv-dir %f\n", content)
         self.assertIn("TryExec=imv-dir\n", content)
 
+        imv_config = (self.config_home / "imv" / "config").read_text(encoding="utf-8")
+        options = deploy_image_viewer.parse_imv_options(imv_config)
+        self.assertEqual(options["overlay"], "true")
+        self.assertEqual(options["overlay_text"], '"${imv_width} × ${imv_height} px"')
+
         mimeapps = (self.config_home / "mimeapps.list").read_text(encoding="utf-8")
         defaults = deploy_image_viewer.parse_default_applications(mimeapps)
         self.assertEqual(set(deploy_image_viewer.IMAGE_MIME_TYPES), set(defaults))
@@ -81,6 +86,26 @@ class ImageViewerDeploymentTests(unittest.TestCase):
         self.assertEqual(defaults["text/plain"], "org.example.TextEditor.desktop;")
         self.assertIn("[Added Associations]\nimage/png=org.example.CustomViewer.desktop;", updated)
         self.assertEqual(defaults["image/jpeg"], f"{deploy_image_viewer.DESKTOP_ID};")
+
+    def test_existing_imv_options_are_preserved_and_missing_resolution_overlay_is_added(self) -> None:
+        imv_config_dir = self.config_home / "imv"
+        imv_config_dir.mkdir(parents=True)
+        original = (
+            "[options]\\n"
+            "overlay = false\\n"
+            "background = 101010\\n"
+            "\\n[binds]\\n"
+            "q = quit\\n"
+        )
+        (imv_config_dir / "config").write_text(original, encoding="utf-8")
+        self.assertEqual(self.run_cli("--apply"), 0)
+
+        updated = (imv_config_dir / "config").read_text(encoding="utf-8")
+        options = deploy_image_viewer.parse_imv_options(updated)
+        self.assertEqual(options["overlay"], "false")
+        self.assertEqual(options["background"], "101010")
+        self.assertEqual(options["overlay_text"], '"${imv_width} × ${imv_height} px"')
+        self.assertIn("[binds]\\nq = quit\\n", updated)
 
     def test_apply_refuses_to_replace_a_symlinked_desktop_entry(self) -> None:
         app_dir = self.data_home / "applications"

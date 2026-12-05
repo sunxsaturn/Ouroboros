@@ -28,6 +28,10 @@ IMAGE_MIME_TYPES = (
     "image/x-icon",
 )
 MIME_LINE = "MimeType=" + ";".join(IMAGE_MIME_TYPES) + ";"
+IMV_DEFAULT_OPTIONS = {
+    "overlay": "true",
+    "overlay_text": '"${imv_width} × ${imv_height} px"',
+}
 DESKTOP_ENTRY = f"""[Desktop Entry]
 Type=Application
 Name=Image Viewer
@@ -131,6 +135,65 @@ def merge_default_applications(content: str) -> str:
     return "\n".join(lines) + ("\n" if content.endswith(("\n", "\r")) or additions or empty_lines else "")
 
 
+def parse_imv_options(content: str) -> dict[str, str]:
+    options: dict[str, str] = {}
+    active = False
+    for line in content.splitlines():
+        header = line.strip()
+        if header.startswith("[") and header.endswith("]"):
+            active = header.lower() == "[options]"
+            continue
+        if not active or not line.strip() or line.lstrip().startswith(("#", ";")) or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        options[key.strip().lower()] = value.strip()
+    return options
+
+
+def merge_imv_options(content: str) -> str:
+    """Add resolution overlay defaults without replacing explicit user options."""
+    lines = content.splitlines()
+    section_start = next(
+        (index for index, line in enumerate(lines) if line.strip().lower() == "[options]"),
+        None,
+    )
+    if section_start is None:
+        prefix = content
+        if prefix and not prefix.endswith("\\n"):
+            prefix += "\\n"
+        if prefix and not prefix.endswith("\\n\\n"):
+            prefix += "\\n"
+        entries = [f"{key} = {value}" for key, value in IMV_DEFAULT_OPTIONS.items()]
+        return prefix + "[options]\\n" + "\\n".join(entries) + "\\n"
+
+    section_end = len(lines)
+    for index in range(section_start + 1, len(lines)):
+        header = lines[index].strip()
+        if header.startswith("[") and header.endswith("]"):
+            section_end = index
+            break
+
+    existing = parse_imv_options("\\n".join(lines[section_start:section_end]))
+    empty_lines: dict[str, int] = {}
+    key_pattern = re.compile(r"^\\s*([^#;\\s][^=]*?)\\s*=(.*)$")
+    for index in range(section_start + 1, section_end):
+        match = key_pattern.match(lines[index])
+        if match and not match.group(2).strip():
+            empty_lines.setdefault(match.group(1).strip().lower(), index)
+
+    additions: list[str] = []
+    for key, value in IMV_DEFAULT_OPTIONS.items():
+        if existing.get(key):
+            continue
+        if key in empty_lines:
+            lines[empty_lines[key]] = f"{key} = {value}"
+        else:
+            additions.append(f"{key} = {value}")
+    if additions:
+        lines[section_end:section_end] = additions
+    return "\\n".join(lines) + ("\\n" if content.endswith(("\\n", "\\r")) or additions or empty_lines else "")
+
+
 def read_regular_file(path: Path) -> str:
     if path.is_symlink():
         raise ViewerError(f"Refusing to follow a symlink: {path}")
@@ -172,13 +235,18 @@ def deploy(config_home: Path, data_home: Path) -> None:
     desktop_path = data_home / "applications" / DESKTOP_ID
     mimeapps_path = config_home / "mimeapps.list"
     old_desktop = read_regular_file(desktop_path)
+    imv_config_path = config_home / "imv" / "config"
     old_mimeapps = read_regular_file(mimeapps_path)
+    old_imv_config = read_regular_file(imv_config_path)
     new_mimeapps = merge_default_applications(old_mimeapps)
+    new_imv_config = merge_imv_options(old_imv_config)
 
     if old_desktop != DESKTOP_ENTRY:
         atomic_write(desktop_path, DESKTOP_ENTRY)
     if new_mimeapps != old_mimeapps:
         atomic_write(mimeapps_path, new_mimeapps)
+    if new_imv_config != old_imv_config:
+        atomic_write(imv_config_path, new_imv_config)
 
 
 def verify(config_home: Path, data_home: Path) -> None:
@@ -191,6 +259,10 @@ def verify(config_home: Path, data_home: Path) -> None:
     missing = [mime for mime in IMAGE_MIME_TYPES if not defaults.get(mime)]
     if missing:
         raise ViewerError("User-level image MIME defaults are missing: " + ", ".join(missing))
+    imv_options = parse_imv_options(read_regular_file(config_home / "imv" / "config"))
+    missing_options = [key for key in IMV_DEFAULT_OPTIONS if not imv_options.get(key)]
+    if missing_options:
+        raise ViewerError("Image Viewer configuration is missing required options: " + ", ".join(missing_options))
 
 
 def main() -> int:
@@ -207,10 +279,10 @@ def main() -> int:
         if args.verify:
             require_binaries()
             verify(config_home, data_home)
-            print("PASS: imv, imv-dir, the Image Viewer launcher and user image MIME defaults are ready.")
+            print("PASS: imv, imv-dir, the Image Viewer launcher, resolution overlay and user image MIME defaults are ready.")
             return 0
         if not args.apply:
-            print("PLAN ONLY — install the Ouroboros Image Viewer launcher and add only missing image MIME defaults.")
+            print("PLAN ONLY — install the Ouroboros Image Viewer launcher, resolution overlay and missing image MIME defaults.")
             print("Existing non-empty user-selected image defaults and unrelated MIME associations will be preserved.")
             print(f"Managed image MIME types: {len(IMAGE_MIME_TYPES)}.")
             return 0

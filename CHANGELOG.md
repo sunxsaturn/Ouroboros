@@ -4,7 +4,7 @@ This file is a concise index, not a replacement for the version-specific release
 
 ## Unreleased maintenance fixes
 
-- Add the owner-approved Image Viewer (`imv`) integration to the fixed workstation set; configure common user-level image MIME defaults through `imv-dir` while preserving existing user choices.
+- Add the owner-approved Image Viewer (`imv`) integration to the fixed workstation set; configure common user-level image MIME defaults through `imv-dir`, and show original image dimensions in the imv overlay while preserving existing user choices and custom settings.
 
 - Remove RPCS3 from the fixed workstation application set, installer and required acceptance checks; the current set is 16 applications (13 official Arch packages and 3 Flathub fallbacks).
 

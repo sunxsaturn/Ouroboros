@@ -72,7 +72,7 @@ The existing Control Center remains read-only. See [M5 Settings and desktop cust
 
 ## Screenshots
 
-Ouroboros also includes **Image Viewer** (`imv`) for opening common image formats. Double-clicking an image in Thunar opens it with `imv-dir`, which keeps navigation within that image's folder. Existing explicit user-selected image applications remain the default.
+Ouroboros also includes **Image Viewer** (`imv`) for opening common image formats. Double-clicking an image in Thunar opens it with `imv-dir`, which keeps navigation within that image's folder. Its on-image overlay shows the original pixel resolution (for example, `3840 × 2160 px`). Existing explicit user-selected image applications and custom imv settings remain the default.
 
 Hyprshot is included in every complete workstation installation. **Print Screen** captures the active monitor; **Super + Print Screen** captures the active window; **Super + Shift + Print Screen** opens interactive region selection. Screenshots are saved in the Pictures directory and copied to the clipboard. Hyprshot uses Grim as an automatically installed runtime dependency, so Grim remains present underneath the Hyprshot workflow.
 
