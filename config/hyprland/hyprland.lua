@@ -15,6 +15,16 @@ hl.monitor({
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 
+-- GTK 3/4: prefer the native Wayland backend but keep X11 for compatibility.
+hl.env("GDK_BACKEND", "wayland,x11")
+
+-- SDL 3.2+: prefer native Wayland with X11 fallback and expose physical modes.
+-- SCALE_TO_DISPLAY is only for non-DPI-aware SDL Wayland windows; the compositor
+-- continues to own the desktop scale, and this hint may affect legacy window sizing.
+-- Qt selects its Wayland platform automatically in this session. Do not force a
+-- global QT_SCALE_FACTOR/GDK_SCALE: that can double-scale DPI-aware applications.
+-- Wine/Proton retains its upstream backend selection and the XWayland fallback.
+
 -- SDL games: prefer native Wayland, keep X11 as a safe fallback, and expose
 -- physical display modes to non-DPI-aware Wayland clients. These hints let
 -- fullscreen games use the monitor resolution without changing Hyprland scaling.
