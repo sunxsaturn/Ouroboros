@@ -2,6 +2,12 @@
 
 This file is a concise index, not a replacement for the version-specific release records.
 
+## 1.3.3 — Fix Image Viewer Trash confirmation
+
+- Fix the confirmation dialog by constructing `Gtk.AlertDialog` through the PyGObject-supported GObject constructor and setting its message explicitly; the C varargs `.new()` constructor is not exposed to Python bindings.
+- Add a GTK 4 runtime regression test for dialog construction, message, detail, buttons and safe defaults.
+
+
 ## 1.3.2 — Recoverable Image Viewer deletion
 
 - Add a confirmed Move to Trash action for the currently displayed image, using the desktop Trash so images remain recoverable.

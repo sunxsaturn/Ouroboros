@@ -2,9 +2,9 @@
 
 An independent, reliability-first Arch Linux + Hyprland desktop environment. **GitHub is the source of truth.**
 
-**Status: Scoped owner-authorized maintenance update — current product version: `1.3.2`.**
-**Current version: `1.3.2`.**
-**Release policy:** the owner authorized two narrowly scoped Image Viewer maintenance updates: folder-aware navigation in 1.3.1 and a recoverable Move to Trash action in 1.3.2; unrelated feature work remains frozen. See [Maintenance Mode](docs/maintenance-mode.md).
+**Status: Scoped owner-authorized maintenance fix — current product version: `1.3.3`.**
+**Current version: `1.3.3`.**
+**Release policy:** the owner authorized folder-aware Image Viewer navigation (1.3.1), recoverable Move to Trash (1.3.2), and the narrowly scoped PyGObject confirmation-dialog fix (1.3.3); unrelated feature work remains frozen. See [Maintenance Mode](docs/maintenance-mode.md).
 
 Ouroboros provides one fixed Arch workstation installation, Hyprland desktop configuration, Settings, Wallpapers, Image Viewer and a read-only Control Center. The wallpaper system derives desktop accent colors from the active image and synchronizes them across supported desktop surfaces while preserving the selected Light/Dark mode. The installer prioritizes official Arch packages and uses Flathub only for declared fallbacks; AUR is not used.
 
@@ -94,10 +94,10 @@ See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md
 
 ## Project status and validation
 
-Ouroboros **1.3.2** adds a confirmed, recoverable Move to Trash action to the built-in Image Viewer. [1.3.1](docs/releases/1.3.1.md) added folder-aware Previous/Next navigation, and [1.3.0](docs/releases/1.3.0.md) introduced the viewer and Waybar audio controls. Publication is gated on successful Portable Arch CI and Physical Arch Desktop CI runs for the exact same `main` commit.
+Ouroboros **1.3.3** fixes the Image Viewer Trash confirmation dialog so the recoverable action opens correctly through GTK's Python bindings. [1.3.2](docs/releases/1.3.2.md) introduced the action. [1.3.1](docs/releases/1.3.1.md) added folder-aware Previous/Next navigation, and [1.3.0](docs/releases/1.3.0.md) introduced the viewer and Waybar audio controls. Publication is gated on successful Portable Arch CI and Physical Arch Desktop CI runs for the exact same `main` commit.
 
 See the [documentation index](docs/README.md), [complete feature inventory](docs/product-overview.md), [maintenance policy](docs/maintenance-mode.md) and [release history](CHANGELOG.md).
 
 ## Contributing
 
-Keep changes small, tested, documented and non-destructive by default. After the owner-authorized 1.3.2 Image Viewer Trash action is delivered, Ouroboros returns to maintenance mode; unrelated feature work remains frozen. Follow [CONTRIBUTING.md](CONTRIBUTING.md), [maintenance policy](docs/maintenance-mode.md) and [SECURITY.md](SECURITY.md).
+Keep changes small, tested, documented and non-destructive by default. The owner-authorized 1.3.3 Image Viewer confirmation-dialog fix is a maintenance correction; unrelated feature work remains frozen. Follow [CONTRIBUTING.md](CONTRIBUTING.md), [maintenance policy](docs/maintenance-mode.md) and [SECURITY.md](SECURITY.md).

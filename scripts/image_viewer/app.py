@@ -147,6 +147,20 @@ def move_image_to_trash(
         raise OSError(f"The desktop Trash refused {candidate.name}; the image was not deleted.")
 
 
+
+def create_trash_confirmation_dialog(gtk_module, path: str | Path):
+    """Build a Trash confirmation dialog using PyGObject's supported constructor."""
+    dialog = gtk_module.AlertDialog()
+    dialog.set_message("Move this image to Trash?")
+    dialog.set_detail(
+        f"{Path(path).name} will be moved to the desktop Trash and can be restored later."
+    )
+    dialog.set_buttons(["Cancel", "Move to Trash"])
+    dialog.set_cancel_button(0)
+    dialog.set_default_button(0)
+    return dialog
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     try:
         import gi
@@ -351,13 +365,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 self.delete_button.set_sensitive(False)
                 return
 
-            dialog = Gtk.AlertDialog.new("Move this image to Trash?")
-            dialog.set_detail(
-                f"{path.name} will be moved to the desktop Trash and can be restored later."
-            )
-            dialog.set_buttons(["Cancel", "Move to Trash"])
-            dialog.set_cancel_button(0)
-            dialog.set_default_button(0)
+            dialog = create_trash_confirmation_dialog(Gtk, path)
             self.delete_dialog = dialog
             dialog.choose(self.window, None, self.on_trash_response, str(path))
 
