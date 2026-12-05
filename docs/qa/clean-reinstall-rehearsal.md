@@ -1,4 +1,4 @@
-# Clean Reinstall Rehearsal — Ouroboros 1.3.2
+# Clean Reinstall Rehearsal — Ouroboros 1.3.3
 
 ## Purpose and authorization boundary
 
