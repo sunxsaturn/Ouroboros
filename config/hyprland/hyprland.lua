@@ -14,6 +14,13 @@ hl.monitor({
 
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
+
+-- SDL games: prefer native Wayland, keep X11 as a safe fallback, and expose
+-- physical display modes to non-DPI-aware Wayland clients. These hints let
+-- fullscreen games use the monitor resolution without changing Hyprland scaling.
+hl.env("SDL_VIDEO_DRIVER", "wayland,x11")
+hl.env("SDL_VIDEO_WAYLAND_MODE_EMULATION", "1")
+hl.env("SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY", "1")
 -- Native Qt5/Qt6 platform themes for the shared desktop appearance.
 hl.env("QT_QPA_PLATFORMTHEME", "qt5ct:qt6ct")
 
