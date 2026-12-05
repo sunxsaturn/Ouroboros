@@ -7,6 +7,7 @@ This file is a concise index, not a replacement for the version-specific release
 - When an image is opened from Thunar or another file manager, discover supported image files in the same folder automatically; the opened image remains selected.
 - Navigate the folder's images with Previous/Next in natural filename order (for example, 1, 2, 10). Ignore non-image files and do not recurse into subfolders; accept a folder path directly as well.
 - Add regression tests for folder discovery, selection preservation, natural ordering, direct-folder loading and subfolder exclusion.
+- Fix H510-PRO verification when PipeWire lists an audio node before its parent device; retain exact USB-identity and software-mixer checks.
 
 ## 1.3.0 — Waybar audio controls and Image Viewer
 
