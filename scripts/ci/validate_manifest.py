@@ -145,6 +145,7 @@ def validate() -> list[str]:
         "monitor_auto.py",
         'hl.on("hyprland.start"',
         "scripts/session/startup.py",
+        'hl.env("GDK_BACKEND", "wayland,x11")',
         'hl.env("SDL_VIDEO_DRIVER", "wayland,x11")',
         'hl.env("SDL_VIDEO_WAYLAND_MODE_EMULATION", "1")',
         'hl.env("SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY", "1")',
