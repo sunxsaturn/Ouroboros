@@ -6,11 +6,11 @@
 
 Ouroboros has reached its declared complete workstation scope. The owner has confirmed that a fresh Arch installation deploys the complete feature set out of the box, and the corresponding Portable Arch CI and Physical Arch Desktop CI runs passed for the validated source revision.
 
-Maintenance mode preserves that result. It is not an abandonment notice: defects, security issues and compatibility regressions remain eligible for work. There is no promised date for resuming feature development.
+Maintenance mode preserves that result. The owner has explicitly approved one narrowly scoped exception on 2026-12-05: adding the Image Viewer integration described in this change. This does not reopen feature development or authorize further application additions. It is not an abandonment notice: defects, security issues and compatibility regressions remain eligible for work. There is no promised date for resuming feature development.
 
 ## What is frozen
 
-The following work is out of scope while maintenance mode remains active:
+The following work is out of scope while maintenance mode remains active, apart from the single Image Viewer exception stated above:
 
 - New desktop features, Settings pages, applications or optional install profiles.
 - New themes, visual redesigns or broad appearance changes.
@@ -42,7 +42,7 @@ The product deliberately retains these boundaries:
 
 - The installer does not partition, format, repair, resize or erase disks.
 - Data volumes are discovered and mounted only when eligible and supported; disk selection remains a human responsibility.
-- The fixed 15-record application set uses official Arch sources or explicitly declared Flathub fallbacks; AUR is forbidden.
+- The fixed 16-record application set uses official Arch sources or explicitly declared Flathub fallbacks; AUR is forbidden.
 - Settings Updates and Control Center are read-only.
 - Wallpaper rotation scans a user-selected local folder; it does not acquire images online.
 - Wallpaper-derived accents depend on each application honoring supported system-theme interfaces.
@@ -90,4 +90,4 @@ Include the Ouroboros version, the exact failing step, a minimal reproduction an
 
 ## Exit from maintenance mode
 
-Only the project owner can reopen feature development. That decision should be explicit in the project status, documentation and release planning. Until then, the default response to a new feature request is to preserve it for later rather than expanding the maintained product.
+Only the project owner can reopen feature development. The Image Viewer change is the sole explicit one-time exception and does not alter this rule. Any broader reopening must be stated in the project status, documentation and release planning. Until then, the default response to a new feature request is to preserve it for later rather than expanding the maintained product.

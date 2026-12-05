@@ -4,7 +4,7 @@ An independent, reliability-first Arch Linux + Hyprland desktop environment. **G
 
 **Status: Maintenance mode — current product version: `1.2.2`.**
 **Current version: `1.2.2`.**
-**Release policy:** feature work is frozen; maintenance is limited to bug fixes, security fixes, compatibility corrections, validation and documentation. See [Maintenance Mode](docs/maintenance-mode.md).
+**Release policy:** feature work is frozen; the narrowly scoped, owner-approved Image Viewer integration is a one-time exception, not a reopening of feature work. Maintenance otherwise remains limited to bug fixes, security fixes, compatibility corrections, validation and documentation. See [Maintenance Mode](docs/maintenance-mode.md).
 
 Ouroboros provides one fixed Arch workstation installation, Hyprland desktop configuration, Settings, Wallpapers and a read-only Control Center. The wallpaper system derives desktop accent colors from the active image and synchronizes them across supported desktop surfaces while preserving the selected Light/Dark mode. The installer prioritizes official Arch packages and uses Flathub only for declared fallbacks; AUR is not used.
 
@@ -31,7 +31,7 @@ On first Hyprland login, one ordered session initializer applies the saved Obsid
 
 **Official Arch packages first; Flathub only as a declared fallback; AUR is forbidden.**
 
-All 15 applications in `manifests/applications.toml` are selected on every normal installation. Native packages are pinned to the official `core`, `extra` and `multilib` repositories. Twelve applications use official native packages, including Hyprshot; the three applications without a suitable declared native package use fixed Flathub references. The installer validates repository provenance, Flatpak origin and remotes before package changes. It does not widen sandbox permissions automatically.
+All 16 applications in `manifests/applications.toml` are selected on every normal installation. Native packages are pinned to the official `core`, `extra` and `multilib` repositories. Thirteen applications use official native packages, including Hyprshot and Image Viewer; the three applications without a suitable declared native package use fixed Flathub references. The installer validates repository provenance, Flatpak origin and remotes before package changes. It does not widen sandbox permissions automatically.
 
 See [the complete workstation application set](docs/applications.md).
 
@@ -71,6 +71,8 @@ The managed Hyprland Lua configuration applies the highest advertised refresh mo
 The existing Control Center remains read-only. See [M5 Settings and desktop customization](docs/m5-visual-customization.md) and [M6 Wallpaper system](docs/m6-wallpaper-system.md).
 
 ## Screenshots
+
+Ouroboros also includes **Image Viewer** (`imv`) for opening common image formats. Double-clicking an image in Thunar opens it with `imv-dir`, which keeps navigation within that image's folder. Existing explicit user-selected image applications remain the default.
 
 Hyprshot is included in every complete workstation installation. **Print Screen** captures the active monitor; **Super + Print Screen** captures the active window; **Super + Shift + Print Screen** opens interactive region selection. Screenshots are saved in the Pictures directory and copied to the clipboard. Hyprshot uses Grim as an automatically installed runtime dependency, so Grim remains present underneath the Hyprshot workflow.
 

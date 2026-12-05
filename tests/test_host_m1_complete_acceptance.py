@@ -14,7 +14,7 @@ import host_m1_complete_acceptance as acceptance  # noqa: E402
 class CompleteInstallAcceptanceTests(unittest.TestCase):
     def run_with_host_mocks(
         self,
-        native: tuple[int, int] = (12, 12),
+        native: tuple[int, int] = (13, 13),
         flatpak: tuple[int, int] = (3, 3),
         manifest: dict | None = None,
     ) -> dict[str, int]:
@@ -38,16 +38,16 @@ class CompleteInstallAcceptanceTests(unittest.TestCase):
                     return acceptance.perform_acceptance()
             return acceptance.perform_acceptance()
 
-    def test_accepts_exact_complete_15_application_set(self) -> None:
+    def test_accepts_exact_complete_16_application_set(self) -> None:
         result = self.run_with_host_mocks()
         self.assertEqual(
             result,
-            {"base": 44, "applications": 15, "native": 12, "flatpak": 3},
+            {"base": 44, "applications": 16, "native": 13, "flatpak": 3},
         )
 
     def test_rejects_missing_native_application_package(self) -> None:
         with self.assertRaises(acceptance.baseline.AcceptanceError):
-            self.run_with_host_mocks(native=(12, 11))
+            self.run_with_host_mocks(native=(13, 12))
 
     def test_rejects_missing_flathub_application(self) -> None:
         with self.assertRaises(acceptance.baseline.AcceptanceError):

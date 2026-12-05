@@ -98,6 +98,7 @@ fi
 for required in \
     VERSION manifests/base.txt manifests/applications.toml config/desktop.toml \
     scripts/install/install-base.sh scripts/install/install_applications.py \
+    scripts/install/deploy-image-viewer.py \
     scripts/install/disable_testing_repositories.py \
     scripts/install/discover-data-disks.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh \
     scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh \
@@ -195,6 +196,7 @@ run_complete_preflight() {
     ' _ "$ROOT"
     run_phase "Preflight base packages" bash "$ROOT/scripts/install/install-base.sh" --dry-run
     run_phase "Preflight all declared applications" python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
+    run_phase "Preflight Image Viewer integration" python "$ROOT/scripts/install/deploy-image-viewer.py" --dry-run
     run_phase "Preflight package transaction and recovery tools" python "$ROOT/scripts/maintenance/project-update-transaction.py"
     run_phase "Preflight Hyprland deployment" bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --dry-run
     run_phase "Preflight Control Center deployment" python "$ROOT/scripts/install/deploy-control-center.py" --dry-run
@@ -253,7 +255,8 @@ if ! exec </dev/tty; then
 fi
 
 run_phase "Apply journaled package, application, Wake-on-LAN, storage and core-service stages" python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
-run_phase "Verify every declared base package and all 15 workstation applications" python "$ROOT/scripts/ci/host_m1_complete_acceptance.py"
+run_phase "Verify every declared base package and all 16 workstation applications" python "$ROOT/scripts/ci/host_m1_complete_acceptance.py"
+run_phase "Configure Image Viewer and image file associations" python "$ROOT/scripts/install/deploy-image-viewer.py" --apply
 run_phase "Install restricted SDDM helper, policy and greeter theme" sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
 run_phase "Deploy read-only Control Center" python "$ROOT/scripts/install/deploy-control-center.py"
 run_phase "Deploy Settings, Waybar, Wallpapers and Zsh" python "$ROOT/scripts/install/deploy-settings.py"
@@ -275,13 +278,14 @@ run_phase "Enable supervised Waybar service" systemctl --user enable arch-hyprla
 run_phase "Verify supervised Waybar service is enabled" systemctl --user is-enabled --quiet arch-hyprland-waybar.service
 run_phase "Enable graphical-session wallpaper restoration" systemctl --user enable arch-hyprland-wallpaper-restore.service
 run_phase "Verify graphical-session wallpaper restoration is enabled" systemctl --user is-enabled --quiet arch-hyprland-wallpaper-restore.service
-for binary in waybar awww-daemon zsh fastfetch firefox steam spotify-launcher flatpak easyeffects python3; do
+for binary in waybar awww-daemon zsh fastfetch firefox steam spotify-launcher flatpak easyeffects imv imv-dir python3; do
     if ! command -v "$binary" >/dev/null 2>&1; then
         echo "Installation incomplete: required desktop executable is missing: $binary" >&2
         exit 6
     fi
 done
-run_phase "Verify all 15 applications and approved package origins" python "$ROOT/scripts/install/install_applications.py" --verify
+run_phase "Verify all 16 applications and approved package origins" python "$ROOT/scripts/install/install_applications.py" --verify
+run_phase "Verify Image Viewer launcher and MIME defaults" python "$ROOT/scripts/install/deploy-image-viewer.py" --verify
 run_phase "Verify complete desktop configuration, themes, launchers and user services" bash -c '
     set -euo pipefail
     home="$1"
@@ -345,6 +349,7 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         "$data_home/applications/org.archhyprland.PowerMenu.desktop"
         "$data_home/applications/org.archhyprland.Wallpaper.desktop"
         "$data_home/applications/org.archhyprland.ControlCenter.desktop"
+        "$data_home/applications/ouroboros-image-viewer.desktop"
     )
     for path in "${required[@]}"; do
         if [[ ! -s "$path" || -L "$path" ]]; then

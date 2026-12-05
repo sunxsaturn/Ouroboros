@@ -15,7 +15,7 @@ It performs a complete preflight before changing the system, then deploys the ba
 The installation includes:
 
 - Base packages and required system utilities.
-- All 15 manifest-defined applications.
+- All 16 manifest-defined applications.
 - NetworkManager, Bluetooth, polkit, PipeWire/WirePlumber dependencies and SDDM integration.
 - The managed Hyprland Lua profile, default keybindings, shell configuration and user-session startup.
 - Waybar, Fuzzel, Kitty, Zsh, Power Menu and application autostart.
@@ -25,11 +25,12 @@ The installation includes:
 
 ## Shipped application set
 
-Every normal installation selects all 15 records in `manifests/applications.toml`. The source policy is official Arch repositories first, Flathub only for declared fallbacks, and no AUR.
+Every normal installation selects all 16 records in `manifests/applications.toml`. The source policy is official Arch repositories first, Flathub only for declared fallbacks, and no AUR.
 
 | Application | Delivery |
 |---|---|
 | Hyprshot | Official Arch |
+| Image Viewer (`imv`) | Official Arch |
 | Firefox | Official Arch |
 | EasyEffects | Official Arch |
 | qpwgraph | Official Arch |
@@ -45,7 +46,9 @@ Every normal installation selects all 15 records in `manifests/applications.toml
 | Whatsie | Flathub |
 | REAPER | Official Arch |
 
-The Steam 32-bit runtime records are separate dependencies; the manifest contains 15 application records in total. See [Complete Workstation Applications](applications.md) for exact package/app IDs and provenance checks.
+The Steam 32-bit runtime records are separate dependencies; the manifest contains 16 application records in total. See [Complete Workstation Applications](applications.md) for exact package/app IDs and provenance checks.
+
+The Image Viewer is installed as part of the fixed application set. Thunar and other XDG file managers use the `imv-dir` launcher for common image formats, enabling next/previous navigation through the image's containing folder. Existing explicit user MIME defaults are not overwritten.
 
 ## Desktop and session
 
