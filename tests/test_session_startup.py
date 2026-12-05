@@ -74,6 +74,59 @@ class SessionStartupTests(unittest.TestCase):
             apply.assert_called_once_with("dark", root=ROOT)
             self.assertEqual(result["status"], "started")
 
+    def test_toolkit_environment_reaches_user_services_and_dbus_activation(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home, _config = self._home(temporary)
+            commands = []
+
+            environment = {
+                "WAYLAND_DISPLAY": "wayland-test",
+                "XDG_RUNTIME_DIR": temporary,
+                "HYPRLAND_INSTANCE_SIGNATURE": "hyprland-test",
+                "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/dbus-test",
+                "XDG_CURRENT_DESKTOP": "Hyprland",
+                "GDK_BACKEND": "wayland,x11",
+                "SDL_VIDEO_DRIVER": "wayland,x11",
+                "SDL_VIDEO_WAYLAND_MODE_EMULATION": "1",
+                "SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY": "1",
+                "QT_QPA_PLATFORMTHEME": "qt5ct:qt6ct",
+            }
+
+            def fake_optional(command, runner, timeout=12):
+                commands.append(list(command))
+                return True
+
+            ensure_patch, appearance_patch = self._appearance_patches([])
+            with (
+                patch.dict(startup.os.environ, environment),
+                patch.object(startup, "_prepare_wallpaper", return_value="ready"),
+                ensure_patch,
+                appearance_patch,
+                patch.object(startup, "_run_optional", side_effect=fake_optional),
+                patch.object(startup, "_launch", return_value=True),
+                patch.object(startup, "_log"),
+            ):
+                startup.run_startup(
+                    home=home, project_root=ROOT,
+                    wallpaper_directories=[], wallpaper_wait_seconds=0,
+                )
+
+            service_import = next(
+                command for command in commands
+                if command[:3] == ["systemctl", "--user", "import-environment"]
+            )
+            dbus_import = next(
+                command for command in commands
+                if command[:2] == ["dbus-update-activation-environment", "--systemd"]
+            )
+            for name in (
+                "GDK_BACKEND", "SDL_VIDEO_DRIVER", "SDL_VIDEO_WAYLAND_MODE_EMULATION",
+                "SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY", "QT_QPA_PLATFORMTHEME",
+            ):
+                with self.subTest(variable=name):
+                    self.assertIn(name, service_import)
+                    self.assertIn(name, dbus_import)
+
     def test_waybar_has_direct_fallback_when_systemd_service_fails(self):
         with tempfile.TemporaryDirectory() as temporary:
             home, config = self._home(temporary)
