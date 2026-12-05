@@ -86,6 +86,8 @@ The backup tool covers only the project-managed Hyprland Lua configuration and v
 
 **A custom configuration is preserved.** Waybar merges managed modules while preserving user module order and supported custom configuration. Hyprland configuration has a dated backup before the managed file is replaced. Review the printed backup paths before restoring.
 
+**An SDL game does not offer the monitor’s native resolution.** The managed Hyprland profile sets `SDL_VIDEO_DRIVER=wayland,x11`, `SDL_VIDEO_WAYLAND_MODE_EMULATION=1` and `SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY=1` for applications launched from the desktop session. This prefers native Wayland while retaining X11 fallback and exposes physical display modes to SDL Wayland games. After deploying the updated profile, log out of Hyprland and back in, fully exit Steam, relaunch it, and reopen the game’s video settings. On the validated workstation, Counter-Strike 2 exposes 2560×1440 while the monitor remains at 2560×1440 / 155 Hz and Hyprland scale 1.25. No Gamescope or per-game launch option is required. The hints affect SDL clients; they do not change the monitor mode or desktop scaling.
+
 ## Optional acceptance evidence
 
 The read-only post-install package/source checker is:
