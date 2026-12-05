@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import sys
 from typing import Sequence
 
@@ -16,6 +17,10 @@ IMAGE_MIME_TYPES = (
     "image/tiff",
     "image/avif",
 )
+IMAGE_FILE_SUFFIXES = frozenset({
+    ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp",
+    ".tif", ".tiff", ".avif",
+})
 
 
 def format_resolution(width: int, height: int) -> str:
@@ -27,6 +32,91 @@ def format_resolution(width: int, height: int) -> str:
     ):
         raise ValueError("Image dimensions must be positive integers.")
     return f"{width} × {height} px"
+
+
+def natural_sort_key(path: Path):
+    """Sort numbered filenames naturally, so 2 comes before 10."""
+    parts = re.split(r"(\d+)", path.name.casefold())
+    key = tuple((1, int(part)) if part.isdigit() else (0, part) for part in parts)
+    return key, path.name.casefold()
+
+
+def collect_folder_images(folder: str | Path) -> list[Path]:
+    """Return supported image files directly inside a folder, in natural order."""
+    try:
+        root = Path(folder).expanduser().absolute()
+    except (OSError, RuntimeError, TypeError, ValueError):
+        return []
+    if not root.is_dir():
+        return []
+
+    images: list[Path] = []
+    seen_targets: set[Path] = set()
+    try:
+        for entry in root.iterdir():
+            try:
+                if not entry.is_file() or entry.suffix.casefold() not in IMAGE_FILE_SUFFIXES:
+                    continue
+                target = entry.resolve(strict=True)
+                candidate = entry.absolute()
+            except (OSError, RuntimeError):
+                continue
+            if target not in seen_targets:
+                seen_targets.add(target)
+                images.append(candidate)
+    except OSError:
+        return []
+    return sorted(images, key=natural_sort_key)
+
+
+def build_image_sequence(values: Sequence[str | Path]) -> tuple[list[Path], int]:
+    """Expand opened files/directories and keep the explicitly opened image selected."""
+    inputs: list[Path] = []
+    seen_inputs: set[Path] = set()
+    for value in values:
+        try:
+            path = Path(value).expanduser().absolute()
+        except (OSError, RuntimeError, TypeError, ValueError):
+            continue
+        if (path.is_file() or path.is_dir()) and path not in seen_inputs:
+            seen_inputs.add(path)
+            inputs.append(path)
+
+    if not inputs:
+        return [], -1
+
+    roots: list[Path] = []
+    explicitly_opened: list[Path] = []
+    for path in inputs:
+        root = path if path.is_dir() else path.parent
+        if root not in roots:
+            roots.append(root)
+        if path.is_file():
+            explicitly_opened.append(path)
+
+    sequence: list[Path] = []
+    seen_images: set[Path] = set()
+    for root in roots:
+        for image_path in collect_folder_images(root):
+            if image_path not in seen_images:
+                seen_images.add(image_path)
+                sequence.append(image_path)
+
+    # Keep an explicitly opened file even when it has an uncommon extension.
+    for path in explicitly_opened:
+        if path not in seen_images:
+            seen_images.add(path)
+            sequence.append(path)
+
+    # One folder is a single natural sequence; multiple folders keep input order.
+    if len(roots) == 1:
+        sequence.sort(key=natural_sort_key)
+
+    if explicitly_opened and explicitly_opened[0] in sequence:
+        current_index = sequence.index(explicitly_opened[0])
+    else:
+        current_index = 0 if sequence else -1
+    return sequence, current_index
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -168,21 +258,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 self.window.present()
 
         def load_files(self, values: Sequence[str]) -> None:
-            selected: list[Path] = []
-            seen: set[Path] = set()
-            for value in values:
-                try:
-                    path = Path(value).expanduser().resolve(strict=True)
-                except (OSError, RuntimeError):
-                    continue
-                if path.is_file() and path not in seen:
-                    selected.append(path)
-                    seen.add(path)
+            selected, current_index = build_image_sequence(values)
             if not selected:
-                self.message.set_text("No readable local image files were selected.")
+                self.message.set_text("No readable local image files were selected or found.")
                 return
             self.files = selected
-            self.index = 0
+            self.index = current_index
             self.show_current()
 
         def show_current(self) -> None:
@@ -206,7 +287,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             self.window.set_title(f"{path.name} — Image Viewer")
             count = f"{self.index + 1} of {len(self.files)}"
             self.details.set_text(f"{path.name}  ·  {resolution}  ·  {count}")
-            self.message.set_text("Use Previous and Next to browse the selected files.")
+            self.message.set_text(
+                "Images in the opened folder are sorted by filename; subfolders are not scanned."
+            )
             self.previous_button.set_sensitive(self.index > 0)
             self.next_button.set_sensitive(self.index + 1 < len(self.files))
 

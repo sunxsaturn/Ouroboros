@@ -2,9 +2,9 @@
 
 An independent, reliability-first Arch Linux + Hyprland desktop environment. **GitHub is the source of truth.**
 
-**Status: Scoped owner-authorized update — current product version: `1.3.0`.**
-**Current version: `1.3.0`.**
-**Release policy:** the owner authorized a narrowly scoped 1.3.0 update for unified Waybar audio controls and a built-in Image Viewer; unrelated feature work remains frozen. See [Maintenance Mode](docs/maintenance-mode.md).
+**Status: Scoped owner-authorized maintenance update — current product version: `1.3.1`.**
+**Current version: `1.3.1`.**
+**Release policy:** the owner authorized a narrowly scoped 1.3.1 correction so the Image Viewer automatically browses supported images in the opened image's folder; unrelated feature work remains frozen. See [Maintenance Mode](docs/maintenance-mode.md).
 
 Ouroboros provides one fixed Arch workstation installation, Hyprland desktop configuration, Settings, Wallpapers, Image Viewer and a read-only Control Center. The wallpaper system derives desktop accent colors from the active image and synchronizes them across supported desktop surfaces while preserving the selected Light/Dark mode. The installer prioritizes official Arch packages and uses Flathub only for declared fallbacks; AUR is not used.
 
@@ -39,7 +39,7 @@ See [Wallpaper accent coverage and application compatibility](docs/appearance-ac
 
 ## Image Viewer
 
-The bundled GTK4 Image Viewer opens local images from the application menu or file manager, supports multi-file previous/next navigation, and displays each image's original pixel dimensions (width × height) in the viewer footer. It is deployed with the same Settings bundle and does not add a package-manifest record.
+The bundled GTK4 Image Viewer opens local images from the application menu or file manager. When you open one image, it automatically finds the supported image files beside it and enables Previous/Next navigation through that folder in natural filename order (so 2 comes before 10). The opened image stays selected; non-image files and subfolders are skipped. It also accepts a folder path directly and displays each image's original pixel dimensions (width × height). It is deployed with the same Settings bundle and does not add a package-manifest record.
 
 ## Control Center
 
@@ -94,10 +94,10 @@ See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md
 
 ## Project status and validation
 
-Ouroboros **1.3.0** adds a unified single-instance Waybar audio popup with per-output and microphone device selection, live volume sliders and mute controls, plus a built-in Image Viewer that reports original pixel dimensions. Publication is gated on successful Portable Arch CI and Physical Arch Desktop CI runs for the exact same `main` commit; the release workflow publishes `v1.3.0` only after both checks succeed. [1.2.3](docs/releases/1.2.3.md) remains available as the previous release record.
+Ouroboros **1.3.1** improves the built-in Image Viewer: opening one image automatically loads the supported image files in its folder for Previous/Next navigation, while retaining original pixel-dimension reporting. Publication is gated on successful Portable Arch CI and Physical Arch Desktop CI runs for the exact same `main` commit; the release workflow publishes `v1.3.1` only after both checks succeed. [1.3.0](docs/releases/1.3.0.md) remains available as the previous release record.
 
 See the [documentation index](docs/README.md), [complete feature inventory](docs/product-overview.md), [maintenance policy](docs/maintenance-mode.md) and [release history](CHANGELOG.md).
 
 ## Contributing
 
-Keep changes small, tested, documented and non-destructive by default. After the owner-authorized 1.3.0 scope is delivered, Ouroboros returns to maintenance mode; unrelated feature work remains frozen. Follow [CONTRIBUTING.md](CONTRIBUTING.md), [maintenance policy](docs/maintenance-mode.md) and [SECURITY.md](SECURITY.md).
+Keep changes small, tested, documented and non-destructive by default. After the owner-authorized 1.3.1 Image Viewer correction is delivered, Ouroboros returns to maintenance mode; unrelated feature work remains frozen. Follow [CONTRIBUTING.md](CONTRIBUTING.md), [maintenance policy](docs/maintenance-mode.md) and [SECURITY.md](SECURITY.md).

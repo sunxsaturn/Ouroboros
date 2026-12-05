@@ -1,18 +1,18 @@
 # Ouroboros maintenance mode
 
 **Effective date:** 2026-12-04  
-**Current product version:** `1.3.0`  
-**Status:** Owner-authorized scoped update for 1.3.0; all unrelated feature development remains frozen.
+**Current product version:** `1.3.1`  
+**Status:** Owner-authorized maintenance correction for 1.3.1; all unrelated feature development remains frozen.
 
-Ouroboros reached its declared complete workstation scope and entered maintenance mode on 2026-12-04. On 2026-12-05, the owner explicitly reopened only the following bounded work for version 1.3.0: correct duplicate Waybar audio popup launches; combine playback-output and microphone selection with their volume and mute controls; and add the built-in Image Viewer with pixel-dimension reporting. This authorization does not reopen unrelated feature development.
+Ouroboros reached its declared complete workstation scope and entered maintenance mode on 2026-12-04. On 2026-12-05, the owner explicitly authorized one bounded 1.3.1 correction to the existing Image Viewer: when an image is opened, discover the supported image files in its containing folder and enable Previous/Next navigation, preserving the opened image as the current selection. Folder scanning is non-recursive and skips non-image files. This authorization does not reopen unrelated feature development.
 
-After 1.3.0 is validated and published, the project returns to maintenance mode. Defects, security issues and compatibility regressions remain eligible for work.
+After 1.3.1 is validated and published, the project returns to maintenance mode. Defects, security issues and compatibility regressions remain eligible for work.
 
 ## What is frozen
 
-The following work remains out of scope; the only current exception is the owner-authorized 1.3.0 scope stated above:
+The following work remains out of scope; the only current exception is the owner-authorized 1.3.1 correction stated above:
 
-- Additional desktop features, Settings pages, applications or optional install profiles beyond the explicitly authorized 1.3.0 scope.
+- Additional desktop features, Settings pages, applications or optional install profiles beyond the explicitly authorized 1.3.1 correction.
 - New themes, visual redesigns or broad appearance changes.
 - New wallpaper discovery/acquisition systems or expanded wallpaper catalogs.
 - New distributions, desktop environments or hardware targets.
@@ -90,4 +90,4 @@ Include the Ouroboros version, the exact failing step, a minimal reproduction an
 
 ## Exit from maintenance mode
 
-Only the project owner can authorize further feature development. The 1.3.0 exception is limited to the three changes recorded above; after its release, further feature work remains frozen unless the owner explicitly reopens the scope again.
+Only the project owner can authorize further feature development. The 1.3.1 exception is limited to the Image Viewer folder-navigation correction recorded above; after its release, further feature work remains frozen unless the owner explicitly reopens the scope again.
