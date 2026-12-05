@@ -159,12 +159,12 @@ def merge_imv_options(content: str) -> str:
     )
     if section_start is None:
         prefix = content
-        if prefix and not prefix.endswith("\\n"):
-            prefix += "\\n"
-        if prefix and not prefix.endswith("\\n\\n"):
-            prefix += "\\n"
+        if prefix and not prefix.endswith("\n"):
+            prefix += "\n"
+        if prefix and not prefix.endswith("\n\n"):
+            prefix += "\n"
         entries = [f"{key} = {value}" for key, value in IMV_DEFAULT_OPTIONS.items()]
-        return prefix + "[options]\\n" + "\\n".join(entries) + "\\n"
+        return prefix + "[options]\n" + "\n".join(entries) + "\n"
 
     section_end = len(lines)
     for index in range(section_start + 1, len(lines)):
@@ -173,9 +173,9 @@ def merge_imv_options(content: str) -> str:
             section_end = index
             break
 
-    existing = parse_imv_options("\\n".join(lines[section_start:section_end]))
+    existing = parse_imv_options("\n".join(lines[section_start:section_end]))
     empty_lines: dict[str, int] = {}
-    key_pattern = re.compile(r"^\\s*([^#;\\s][^=]*?)\\s*=(.*)$")
+    key_pattern = re.compile(r"^\s*([^#;\s][^=]*?)\s*=(.*)$")
     for index in range(section_start + 1, section_end):
         match = key_pattern.match(lines[index])
         if match and not match.group(2).strip():
@@ -191,7 +191,7 @@ def merge_imv_options(content: str) -> str:
             additions.append(f"{key} = {value}")
     if additions:
         lines[section_end:section_end] = additions
-    return "\\n".join(lines) + ("\\n" if content.endswith(("\\n", "\\r")) or additions or empty_lines else "")
+    return "\n".join(lines) + ("\n" if content.endswith(("\n", "\r")) or additions or empty_lines else "")
 
 
 def read_regular_file(path: Path) -> str:

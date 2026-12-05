@@ -91,11 +91,11 @@ class ImageViewerDeploymentTests(unittest.TestCase):
         imv_config_dir = self.config_home / "imv"
         imv_config_dir.mkdir(parents=True)
         original = (
-            "[options]\\n"
-            "overlay = false\\n"
-            "background = 101010\\n"
-            "\\n[binds]\\n"
-            "q = quit\\n"
+            "[options]\n"
+            "overlay = false\n"
+            "background = 101010\n"
+            "\n[binds]\n"
+            "q = quit\n"
         )
         (imv_config_dir / "config").write_text(original, encoding="utf-8")
         self.assertEqual(self.run_cli("--apply"), 0)
@@ -105,7 +105,7 @@ class ImageViewerDeploymentTests(unittest.TestCase):
         self.assertEqual(options["overlay"], "false")
         self.assertEqual(options["background"], "101010")
         self.assertEqual(options["overlay_text"], '"${imv_width} × ${imv_height} px"')
-        self.assertIn("[binds]\\nq = quit\\n", updated)
+        self.assertIn("[binds]\nq = quit\n", updated)
 
     def test_apply_refuses_to_replace_a_symlinked_desktop_entry(self) -> None:
         app_dir = self.data_home / "applications"
