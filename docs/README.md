@@ -53,6 +53,7 @@ This index is the entry point for the supported Ouroboros 1.3.1 product. The REA
 
 ## Versioned release notes
 
+- [Ouroboros 1.3.2 — Recoverable Image Viewer deletion](releases/1.3.2.md)
 - [Ouroboros 1.3.1 — Folder-aware Image Viewer navigation](releases/1.3.1.md)
 - [Ouroboros 1.3.0 — Waybar audio controls and Image Viewer](releases/1.3.0.md)
 - [Ouroboros 1.2.3 — session-wide Wayland application compatibility](releases/1.2.3.md)
