@@ -236,7 +236,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn("custom/audio", config["modules-right"])
         audio = config["custom/audio"]
         self.assertIn("--status", audio["exec"])
-        self.assertIn("--menu", audio["on-click-right"])
+        self.assertIn("--volume", audio["on-click-right"])
         self.assertIn("--volume-up", audio["on-scroll-up"])
         self.assertIn("--volume-down", audio["on-scroll-down"])
         self.assertIn("--volume", audio["on-click"])
