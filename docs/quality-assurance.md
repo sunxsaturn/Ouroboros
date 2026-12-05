@@ -31,6 +31,7 @@ A successful prior install or a green preflight does not prove clean-install rep
 - Verify `lspci -nnk`, `glxinfo -B`, `vulkaninfo --summary` and `vainfo` on the physical workstation as available.
 - Confirm the RX 6750 XT uses `amdgpu`, RADV Vulkan initializes, and both 64-bit and 32-bit Vulkan work after multilib is introduced.
 - Confirm Hyprland enumerates each connected monitor's actual supported modes. Ouroboros selects the highest resolution and then the highest refresh at that resolution after Hyprland starts; saved Studio profiles override automatic selection, and failed switches restore the previous mode.
+- Verify the managed Hyprland session exports the SDL Wayland compatibility hints and that a supported SDL game can expose the physical display mode without changing the compositor mode or scale. On the owner workstation, Counter-Strike 2 was confirmed to offer 2560×1440 while the monitor remained at 2560×1440 / 155 Hz and scale 1.25.
 - Verify PipeWire default sink/source, qpwgraph routing, microphone capture and playback.
 - Verify `us(intl)` dead keys and intended disk mounts using stable UUIDs; preserve protected paths.
 - Verify persistent Wake-on-LAN configuration and perform a magic-packet test from a second device.
