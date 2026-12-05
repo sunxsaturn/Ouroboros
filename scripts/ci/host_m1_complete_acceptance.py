@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 import host_m1_acceptance as baseline  # noqa: E402
 
 EXPECTED_APPLICATIONS = 16
-EXPECTED_NATIVE = 12
+EXPECTED_NATIVE = 13
 EXPECTED_FLATPAK = 3
 
 

@@ -98,7 +98,7 @@ fi
 for required in \
     VERSION manifests/base.txt manifests/applications.toml config/desktop.toml \
     scripts/install/install-base.sh scripts/install/install_applications.py \
-    scripts/install/deploy-image-viewer.py \
+    scripts/install/deploy_image_viewer.py \
     scripts/install/disable_testing_repositories.py \
     scripts/install/discover-data-disks.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh \
     scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh \
@@ -196,7 +196,7 @@ run_complete_preflight() {
     ' _ "$ROOT"
     run_phase "Preflight base packages" bash "$ROOT/scripts/install/install-base.sh" --dry-run
     run_phase "Preflight all declared applications" python "$ROOT/scripts/install/install_applications.py" --dry-run "${APP_ARGS[@]}"
-    run_phase "Preflight Image Viewer integration" python "$ROOT/scripts/install/deploy-image-viewer.py" --dry-run
+    run_phase "Preflight Image Viewer integration" python "$ROOT/scripts/install/deploy_image_viewer.py" --dry-run
     run_phase "Preflight package transaction and recovery tools" python "$ROOT/scripts/maintenance/project-update-transaction.py"
     run_phase "Preflight Hyprland deployment" bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --dry-run
     run_phase "Preflight Control Center deployment" python "$ROOT/scripts/install/deploy-control-center.py" --dry-run
@@ -256,7 +256,7 @@ fi
 
 run_phase "Apply journaled package, application, Wake-on-LAN, storage and core-service stages" python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
 run_phase "Verify every declared base package and all 16 workstation applications" python "$ROOT/scripts/ci/host_m1_complete_acceptance.py"
-run_phase "Configure Image Viewer and image file associations" python "$ROOT/scripts/install/deploy-image-viewer.py" --apply
+run_phase "Configure Image Viewer and image file associations" python "$ROOT/scripts/install/deploy_image_viewer.py" --apply
 run_phase "Install restricted SDDM helper, policy and greeter theme" sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
 run_phase "Deploy read-only Control Center" python "$ROOT/scripts/install/deploy-control-center.py"
 run_phase "Deploy Settings, Waybar, Wallpapers and Zsh" python "$ROOT/scripts/install/deploy-settings.py"
@@ -285,7 +285,7 @@ for binary in waybar awww-daemon zsh fastfetch firefox steam spotify-launcher fl
     fi
 done
 run_phase "Verify all 16 applications and approved package origins" python "$ROOT/scripts/install/install_applications.py" --verify
-run_phase "Verify Image Viewer launcher and MIME defaults" python "$ROOT/scripts/install/deploy-image-viewer.py" --verify
+run_phase "Verify Image Viewer launcher and MIME defaults" python "$ROOT/scripts/install/deploy_image_viewer.py" --verify
 run_phase "Verify complete desktop configuration, themes, launchers and user services" bash -c '
     set -euo pipefail
     home="$1"
