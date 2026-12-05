@@ -13,9 +13,9 @@ This file is a concise index, not a replacement for the version-specific release
 
 ## Current stable release
 
-### [1.2.3 — SDL Wayland display compatibility](docs/releases/1.2.3.md)
+### [1.2.3 — session-wide Wayland application compatibility](docs/releases/1.2.3.md)
 
-Adds the tested SDL Wayland display-mode hints to the managed Hyprland session so SDL games can expose the monitor's physical resolution while retaining the desktop's 1.25× scaling. Includes regression coverage and troubleshooting documentation. Publication is gated on matching Portable Arch CI and Physical Arch Desktop CI results.
+Prefers GTK's native Wayland backend with X11 fallback, propagates the managed toolkit environment into user services and D-Bus activation, preserves Qt's compositor-driven scaling, and applies tested SDL Wayland display-mode hints without forcing Wine/Proton onto an opt-in backend. Includes regression coverage and troubleshooting documentation. Publication is gated on matching Portable Arch CI and Physical Arch Desktop CI results.
 
 ### [1.2.2 — complete fresh-install release](docs/releases/1.2.2.md)
 
