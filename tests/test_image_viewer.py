@@ -144,7 +144,7 @@ class ImageViewerTests(unittest.TestCase):
     def test_trash_action_requires_confirmation_and_updates_folder_sequence(self):
         source = (ROOT / "scripts/image_viewer/app.py").read_text(encoding="utf-8")
         self.assertIn("create_trash_confirmation_dialog(Gtk, path)", source)
-        self.assertIn("Gtk.AlertDialog()", source)
+        self.assertIn("gtk_module.AlertDialog()", source)
         self.assertNotIn("Gtk.AlertDialog.new(", source)
         self.assertIn("move_image_to_trash(path)", source)
         self.assertIn("del self.files[removed_index]", source)
