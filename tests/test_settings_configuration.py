@@ -212,7 +212,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         config = json.loads((ROOT / "config" / "waybar" / "config.jsonc").read_text(encoding="utf-8"))
         audio = config["custom/audio"]
         self.assertIn("--volume", audio["on-click"])
-        self.assertIn("--menu", audio["on-click-right"])
+        self.assertIn("--volume", audio["on-click-right"])
         self.assertIn("def run_volume_menu(", audio_source)
         self.assertIn("_choose_fuzzel_option(", audio_source)
         self.assertIn("Set {value}%", audio_source)
@@ -236,7 +236,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn("custom/audio", config["modules-right"])
         audio = config["custom/audio"]
         self.assertIn("--status", audio["exec"])
-        self.assertIn("--menu", audio["on-click-right"])
+        self.assertIn("--volume", audio["on-click-right"])
         self.assertIn("--volume-up", audio["on-scroll-up"])
         self.assertIn("--volume-down", audio["on-scroll-down"])
         self.assertIn("--volume", audio["on-click"])

@@ -413,7 +413,7 @@ class AudioDeviceSwitchTests(unittest.TestCase):
         self.assertEqual(result["class"], "audio-ok")
         self.assertIn("Playback:", result["tooltip"])
         self.assertIn("Input:", result["tooltip"])
-        self.assertIn("Click to adjust volume", result["tooltip"])
+        self.assertIn("Click to choose output/input", result["tooltip"])
         self.assertNotIn("rename", result["tooltip"].lower())
 
 

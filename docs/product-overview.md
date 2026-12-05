@@ -10,7 +10,7 @@ The supported entry point is the root `install.sh` script:
 curl -fsSL https://raw.githubusercontent.com/sunxsaturn/ouroboros/main/install.sh | bash
 ```
 
-It performs a complete preflight before changing the system, then deploys the base workstation and every supported Ouroboros component in one flow. It does not ask users to install Settings, Waybar, Wallpapers, Control Center or the login greeter separately. Run it as the normal desktop user, never as root.
+It performs a complete preflight before changing the system, then deploys the base workstation and every supported Ouroboros component in one flow. It does not ask users to install Settings, Waybar, Wallpapers, Image Viewer, Control Center or the login greeter separately. Run it as the normal desktop user, never as root.
 
 The installation includes:
 
@@ -19,7 +19,7 @@ The installation includes:
 - NetworkManager, Bluetooth, polkit, PipeWire/WirePlumber dependencies and SDDM integration.
 - The managed Hyprland Lua profile, default keybindings, shell configuration and user-session startup.
 - Waybar, Fuzzel, Kitty, Zsh, Power Menu and application autostart.
-- Settings, Wallpapers, Control Center and Ouroboros Glass SDDM theme.
+- Settings, Wallpapers, the built-in Image Viewer, Control Center and Ouroboros Glass SDDM theme.
 - Wallpaper rotation and wallpaper-derived accent synchronization.
 - Supported data-volume discovery and UUID-based persistent mounts.
 
@@ -95,6 +95,10 @@ The Wallpapers application supports:
 - Last-known-good restoration when publication of a new image or palette fails.
 
 A normal fresh first session recognizes the supported local wallpaper folder locations when present and starts the configured 15-minute random rotation. Saved preferences and deliberate folder selections take priority. The system scans the selected local folder; it does not download, scrape or discover wallpapers online.
+
+## Image Viewer
+
+Ouroboros includes a native GTK4 Image Viewer, deployed with the project applications rather than recorded as an extra manifest package. It opens local files from the application launcher or file manager, accepts multiple files, supports Previous/Next navigation, and reports each image's original width and height in pixels. Opening the same viewer repeatedly reuses its existing application window.
 
 ## Control Center
 
