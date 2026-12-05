@@ -2,7 +2,7 @@
 
 This file is a concise index, not a replacement for the version-specific release records.
 
-## Unreleased maintenance fixes
+## 1.3.0 — Waybar audio controls and Image Viewer
 
 - Remove RPCS3 from the fixed workstation application set, installer and required acceptance checks; the current set is 15 applications (12 official Arch packages and 3 Flathub fallbacks).
 
@@ -11,7 +11,12 @@ This file is a concise index, not a replacement for the version-specific release
 - Make Power Menu, Settings, Wallpapers and Control Center single-instance GTK applications; repeated activations present the existing window.
 - Add regression tests for the H510 safety gate, volume bounds, drop-in deployment and repeated application activation.
 
-## Current stable release
+- Fix repeated Waybar audio popup launches by using a unique GTK application instance and re-presenting the existing popup.
+- Combine default playback and microphone selection with each endpoint's live volume slider and mute switch in the Waybar popup; preserve hotplug refresh and safe error handling.
+- Add a bundled GTK4 Image Viewer with multi-file navigation and original pixel-resolution reporting; deploy its launcher with the normal installer.
+- Add regression coverage and update owner-authorized 1.3.0 scope, installation, usage and acceptance documentation.
+
+## Previous stable release
 
 ### [1.2.3 — session-wide Wayland application compatibility](docs/releases/1.2.3.md)
 

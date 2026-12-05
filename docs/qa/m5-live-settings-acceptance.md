@@ -19,7 +19,14 @@ Run these checks after deploying the current branch from a logged-in Hyprland se
 - Confirm every shipped Waybar module displays an icon only (no inline labels, counters or status text). Hover for details in tooltips. Click the Updates glyph and confirm Settings opens directly on Updates.
 - Hide and restore one optional module, reorder modules, and load each layout preset.
 - Use Restore defaults and confirm the previous default layout returns.
-- Left-click the Waybar audio icon. Confirm each playback device and microphone has a continuous 0-100% slider and mute switch. Move a slider to an arbitrary value (for example 37%) and verify PipeWire reports the same value. Right-click to switch default devices; scroll over the icon for quick five-percent playback adjustments.
+- Left-click the Waybar audio icon. Confirm the same popup contains a playback-output selector and microphone selector, each paired with a continuous 0–100% slider and mute switch. Select each available device and verify the corresponding default changes in WirePlumber; existing streams must not be moved automatically. Move a slider to an arbitrary value (for example 37%) and verify PipeWire reports the same value. Right-click must open the same popup, not a second selector; scroll still adjusts playback in five-percent steps.
+- Click the audio icon repeatedly while the popup is open. Confirm exactly one audio-controls window/task entry remains and the existing popup is presented. Disconnect/reconnect an endpoint and use Refresh devices to confirm hotplug updates do not crash the popup.
+
+## Image Viewer
+- Open Image Viewer from the application menu and open a PNG, JPEG and WebP image. Confirm the footer reports the original pixel width and height, not the scaled display size.
+- Open multiple images in one selection and navigate with Previous/Next. Confirm the filename, resolution and position update for each file.
+- Launch Image Viewer repeatedly from the app menu and open image files from the file manager. Confirm one application window is reused and the selected files open in it.
+- Attempt an unsupported or unreadable file. Confirm an error is displayed without crashing the viewer or affecting the desktop.
 
 ## Hyprland
 - Change inner/outer gaps, layout, border width, corner radius, active/inactive opacity and each animation preset.

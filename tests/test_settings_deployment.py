@@ -334,7 +334,7 @@ class SettingsDeploymentTests(unittest.TestCase):
         self.assertEqual(rendered["network"]["format-ethernet"], template["network"]["format-ethernet"])
         self.assertEqual(rendered["custom/audio"]["custom-user-field"], "keep")
         self.assertIn("--volume", rendered["custom/audio"]["on-click"])
-        self.assertIn("--menu", rendered["custom/audio"]["on-click-right"])
+        self.assertIn("--volume", rendered["custom/audio"]["on-click-right"])
         self.assertIn("--volume-up", rendered["custom/audio"]["on-scroll-up"])
         self.assertIn("--volume-down", rendered["custom/audio"]["on-scroll-down"])
         self.assertEqual(rendered["custom/updates"]["format"], "{text}")
@@ -443,6 +443,12 @@ class SettingsDeploymentTests(unittest.TestCase):
             for app in ("Settings", "PowerMenu", "Wallpaper"):
                 entry = data_home / "applications" / f"org.archhyprland.{app}.desktop"
                 self.assertTrue(entry.is_file(), str(entry))
+            image_viewer = data_home / "applications/org.ouroboros.ImageViewer.desktop"
+            self.assertTrue(image_viewer.is_file(), str(image_viewer))
+            entry_text = image_viewer.read_text(encoding="utf-8")
+            self.assertIn("Name=Image Viewer", entry_text)
+            self.assertIn("%F", entry_text)
+            self.assertIn("MimeType=image/png;", entry_text)
             self.assertFalse((home / ".local/share/applications").exists())
 
 if __name__ == "__main__":

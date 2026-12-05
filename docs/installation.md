@@ -1,4 +1,4 @@
-# Supported Installation — Ouroboros 1.2.3
+# Supported Installation — Ouroboros 1.3.0
 
 ## The complete clean-install command
 
@@ -31,14 +31,15 @@ After the preflight passes, the unattended installer:
 4. Configures Wake-on-LAN and discovers every eligible attached data filesystem, adding UUID-based persistent mounts to `/etc/fstab`.
 5. Enables NetworkManager, Bluetooth and SDDM for boot, and selects `graphical.target` as the default systemd boot target so the display manager is reached on boot.
 6. Deploys the managed Hyprland Lua desktop configuration, including startup-time display mode selection. Hyprland applies monitor modes from its Lua configuration; Ouroboros uses the `highrr` rule at compositor startup instead of attempting the removed legacy `hyprctl keyword monitor` runtime interface. On the validated AOC Q27G2SG4, the highest advertised refresh rate is 155 Hz at native 2560×1440. Saved Hyprland Studio monitor profiles take precedence. A post-start helper verifies the compositor's actual mode and reports mismatches without attempting an unsafe live mode mutation. The same deployment includes default keyboard shortcuts, media keys, window management, workspace rules, startup applications and Power Menu binding.
-7. Installs the read-only GTK4 Control Center with its offline Quick Start guide.
-8. Installs the restricted SDDM settings helper, Polkit policy and Ouroboros Glass greeter theme. On first install, it creates `/etc/sddm.conf.d/90-ouroboros.conf` to select Ouroboros Glass; an existing drop-in is preserved so Login Screen preferences survive reinstalls. It does not change authentication policy, enable autologin or restart SDDM during the active session. If `/usr/libexec` is absent (permitted on Arch), the installer creates it as a root-owned `0755` directory after validating `/usr`; an existing symlink or unsafe directory is rejected.
-9. Deploys the Settings application and its Appearance, Network, Waybar, Hyprland, Keybindings, Audio, Notifications, Login Screen and Updates sections.
-10. Installs the Power Menu application and launcher.
-11. Installs the Wallpapers application, wallpaper daemon/restore/rotation units, and wallpaper-derived accent portal. On first graphical login, an existing Wallpapers Sun folder on the SSD is detected and activated automatically when present; otherwise the Wallpapers app offers the local folder picker.
-12. Deploys the Waybar defaults and themes, wallpaper-linked GTK/Qt/Fuzzel/SwayNC/Hyprland accent integration, the managed Zsh configuration and built-in prompt theme. The installer refreshes the already-approved sudo credential interactively, then updates the current user's login shell through a non-interactive privileged `chsh` call so PAM prompts cannot be hidden inside a captured subprocess.
+7. Installs the bundled GTK4 Image Viewer with its application-menu and image-file launcher; it displays original pixel dimensions and does not add a package-manifest record.
+8. Installs the read-only GTK4 Control Center with its offline Quick Start guide.
+9. Installs the restricted SDDM settings helper, Polkit policy and Ouroboros Glass greeter theme. On first install, it creates `/etc/sddm.conf.d/90-ouroboros.conf` to select Ouroboros Glass; an existing drop-in is preserved so Login Screen preferences survive reinstalls. It does not change authentication policy, enable autologin or restart SDDM during the active session. If `/usr/libexec` is absent (permitted on Arch), the installer creates it as a root-owned `0755` directory after validating `/usr`; an existing symlink or unsafe directory is rejected.
+10. Deploys the Settings application and its Appearance, Network, Waybar, Hyprland, Keybindings, Audio, Notifications, Login Screen and Updates sections.
+11. Installs the Power Menu application and launcher.
+12. Installs the Wallpapers application, wallpaper daemon/restore/rotation units, and wallpaper-derived accent portal. On first graphical login, an existing Wallpapers Sun folder on the SSD is detected and activated automatically when present; otherwise the Wallpapers app offers the local folder picker.
+13. Deploys the Waybar defaults and themes, wallpaper-linked GTK/Qt/Fuzzel/SwayNC/Hyprland accent integration, the managed Zsh configuration and built-in prompt theme. The installer refreshes the already-approved sudo credential interactively, then updates the current user's login shell through a non-interactive privileged `chsh` call so PAM prompts cannot be hidden inside a captured subprocess.
 
-The full installer does not require separate manual commands to install or deploy Settings, keybindings, applications, Power Menu, Wallpapers, wallpaper services, Control Center or the SDDM helper. These are all included in the one `install.sh` apply path.\n\n## First session
+The full installer does not require separate manual commands to install or deploy Settings, keybindings, applications, Power Menu, Wallpapers, Image Viewer, wallpaper services, Control Center or the SDDM helper. These are all included in the one `install.sh` apply path.\n\n## First session
 
 After installation, reboot when convenient to start the configured graphical session. The installer does not reboot automatically. On Hyprland startup, display modes are detected from the active compositor inventory rather than from a hardcoded monitor model or DisplayPort connector.
 

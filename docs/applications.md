@@ -38,6 +38,10 @@ Hyprshot is the required Hyprland screenshot utility. Its official Arch package 
 
 Spotify is delivered through the official `extra/spotify-launcher` package, which fetches and launches Spotify's upstream Linux client. The base system includes `pipewire-jack`, the official PipeWire JACK compatibility layer required by native Guitarix and useful for REAPER.
 
+## Bundled Ouroboros utility applications
+
+The GTK4 **Image Viewer** is shipped directly by the repository and installed by the Settings/application deployer. It is intentionally not a sixteenth manifest record: its GTK4/Gdk dependencies are already included in the base workstation. It opens local image files, navigates multi-file selections and displays original pixel resolution.
+
 ## Source and safety validation
 
 `manifests/applications.toml` contains one fixed `workstation` set referencing all 15 application records. The installer rejects missing or unknown application references, invalid package names, invalid app IDs, unsupported sources and unapproved repositories.

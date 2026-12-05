@@ -1,18 +1,18 @@
 # Ouroboros maintenance mode
 
 **Effective date:** 2026-12-04  
-**Current product version:** `1.2.3`  
-**Status:** Maintenance mode — feature development is frozen.
+**Current product version:** `1.3.0`  
+**Status:** Owner-authorized scoped update for 1.3.0; all unrelated feature development remains frozen.
 
-Ouroboros has reached its declared complete workstation scope. The owner has confirmed that a fresh Arch installation deploys the complete feature set out of the box, and the corresponding Portable Arch CI and Physical Arch Desktop CI runs passed for the validated source revision.
+Ouroboros reached its declared complete workstation scope and entered maintenance mode on 2026-12-04. On 2026-12-05, the owner explicitly reopened only the following bounded work for version 1.3.0: correct duplicate Waybar audio popup launches; combine playback-output and microphone selection with their volume and mute controls; and add the built-in Image Viewer with pixel-dimension reporting. This authorization does not reopen unrelated feature development.
 
-Maintenance mode preserves that result. It is not an abandonment notice: defects, security issues and compatibility regressions remain eligible for work. There is no promised date for resuming feature development.
+After 1.3.0 is validated and published, the project returns to maintenance mode. Defects, security issues and compatibility regressions remain eligible for work.
 
 ## What is frozen
 
-The following work is out of scope while maintenance mode remains active:
+The following work remains out of scope; the only current exception is the owner-authorized 1.3.0 scope stated above:
 
-- New desktop features, Settings pages, applications or optional install profiles.
+- Additional desktop features, Settings pages, applications or optional install profiles beyond the explicitly authorized 1.3.0 scope.
 - New themes, visual redesigns or broad appearance changes.
 - New wallpaper discovery/acquisition systems or expanded wallpaper catalogs.
 - New distributions, desktop environments or hardware targets.
@@ -90,4 +90,4 @@ Include the Ouroboros version, the exact failing step, a minimal reproduction an
 
 ## Exit from maintenance mode
 
-Only the project owner can reopen feature development. That decision should be explicit in the project status, documentation and release planning. Until then, the default response to a new feature request is to preserve it for later rather than expanding the maintained product.
+Only the project owner can authorize further feature development. The 1.3.0 exception is limited to the three changes recorded above; after its release, further feature work remains frozen unless the owner explicitly reopens the scope again.
