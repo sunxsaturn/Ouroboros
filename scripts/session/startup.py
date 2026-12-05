@@ -204,6 +204,8 @@ def run_startup(
         name for name in (
             "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "HYPRLAND_INSTANCE_SIGNATURE",
             "DBUS_SESSION_BUS_ADDRESS", "XDG_CURRENT_DESKTOP",
+            "GDK_BACKEND", "SDL_VIDEO_DRIVER", "SDL_VIDEO_WAYLAND_MODE_EMULATION",
+            "SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY", "QT_QPA_PLATFORMTHEME",
         ) if os.environ.get(name)
     ]
     if not os.environ.get("WAYLAND_DISPLAY") or not os.environ.get("XDG_RUNTIME_DIR"):
@@ -211,6 +213,10 @@ def run_startup(
     _run_optional(["systemctl", "--user", "daemon-reload"], runner)
     if imported and not _run_optional(["systemctl", "--user", "import-environment", *imported], runner):
         reports.append("WARNING: the graphical environment could not be imported into the user service manager.")
+    if "DBUS_SESSION_BUS_ADDRESS" in imported and not _run_optional(
+        ["dbus-update-activation-environment", "--systemd", *imported], runner
+    ):
+        reports.append("WARNING: toolkit and Wayland variables could not be imported into the D-Bus activation environment.")
     if not _run_optional(["systemctl", "--user", "start", "arch-hyprland-accent-portal.service"], runner):
         reports.append("WARNING: wallpaper accent portal could not be started.")
 
