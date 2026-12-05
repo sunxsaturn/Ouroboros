@@ -1,4 +1,4 @@
-# Clean Reinstall Rehearsal — Ouroboros 1.2.2
+# Clean Reinstall Rehearsal — Ouroboros 1.2.3
 
 ## Purpose and authorization boundary
 
@@ -6,7 +6,7 @@ This runbook is the current procedure for reinstalling Arch Linux and then deplo
 
 The rehearsal is an **operator-performed OS reinstall**, not an installer feature. The project does not partition, format, select, repair or erase disks. No destructive operation is run automatically by project scripts. Planning this runbook does not itself authorize a disk erase; the owner must perform the operating-system installation deliberately.
 
-The same physical workstation is an acceptable acceptance target after its OS has been freshly installed. The currently working Arch installation and its self-hosted runner will be retired during the reinstall.
+The same physical workstation is an acceptable acceptance target after its OS has been freshly installed. This workstation is not currently registered as a GitHub Actions self-hosted runner. Physical Arch Desktop CI therefore requires a separately provisioned trusted runner; do not assume this workstation can execute that workflow or restore old runner credentials from a previous installation.
 
 ## Non-negotiable data and disk boundaries
 
@@ -67,7 +67,7 @@ curl --fail --location --show-error --connect-timeout 10 --max-time 60 https://r
 
 The installer repeats all preflight checks, displays the complete change plan and proceeds automatically without an additional confirmation prompt. There is no yes/no installation approval step; executing the apply command starts the unattended transaction. Sudo may still request the account password for privileged operations. Do not interrupt a running package transaction. Keep the machine connected to reliable power and the internet.
 
-Ouroboros 1.2.2 upgrades Arch and installs the fixed desktop baseline and all 15 declared application records (12 official native packages and 3 Flathub fallbacks), configures the declared services and `graphical.target`, selects Ouroboros Glass on first install (while preserving existing Login Screen settings on reinstalls), and deploys the project-managed Hyprland configuration. It does not partition, format, repair or resize disks. It automatically mounts every eligible supported data filesystem, including all Kingston SA400 variants, to a stable label- or UUID-based path below `/mnt`.
+Ouroboros 1.2.3 upgrades Arch and installs the fixed desktop baseline and all 15 declared application records (12 official native packages and 3 Flathub fallbacks), configures the declared services and `graphical.target`, selects Ouroboros Glass on first install (while preserving existing Login Screen settings on reinstalls), and deploys the project-managed Hyprland configuration. It does not partition, format, repair or resize disks. It automatically mounts every eligible supported data filesystem, including all Kingston SA400 variants, to a stable label- or UUID-based path below `/mnt`.
 
 Do not run the apply command on the old installation to simulate a fresh install. Run it only after Stage A has completed successfully.
 
@@ -95,7 +95,7 @@ The final checker is read-only. It must confirm:
 - every declared base package is installed and not classified as foreign;
 - only official Pacman repositories `core`, `extra` and `multilib` are enabled;
 - all 12 native application packages are installed from their declared official repositories;
-- all 4 Flatpak applications are installed system-wide from the canonical Flathub remote;
+- all 3 Flathub fallback applications are installed system-wide from the canonical Flathub remote;
 - all 15 application records are represented by the fixed manifest;
 - base, application and unified-installer dry-runs remain plan-only.
 
