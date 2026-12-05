@@ -48,6 +48,13 @@ class WorkstationProfileTests(unittest.TestCase):
         self.assertIn('string.format("%q", volumeController) .. " down"', self.lua)
         self.assertIn('string.format("%q", volumeController) .. " mute"', self.lua)
 
+    def test_gtk_prefers_wayland_with_x11_fallback_without_forcing_scale(self):
+        self.assertIn('hl.env("GDK_BACKEND", "wayland,x11")', self.lua)
+        self.assertNotIn('hl.env("GDK_SCALE"', self.lua)
+        self.assertNotIn('hl.env("GDK_DPI_SCALE"', self.lua)
+        self.assertNotIn('hl.env("QT_SCALE_FACTOR"', self.lua)
+        self.assertNotIn('hl.env("QT_QPA_PLATFORM"', self.lua)
+
     def test_sdl_games_inherit_wayland_mode_and_physical_scaling_hints(self):
         expected = (
             'hl.env("SDL_VIDEO_DRIVER", "wayland,x11")',
