@@ -21,7 +21,7 @@ class ApplicationManifestTests(unittest.TestCase):
         fallback = {name for name, item in packages.items() if item["source"] == "flatpak"}
         self.assertEqual(native, {
             "firefox", "easyeffects", "qpwgraph", "guitarix", "calf-plugins",
-            "steam", "steam-32bit-mesa", "steam-32bit-vulkan-radeon", "prismlauncher", "reaper", "spotify", "hyprshot",
+            "steam", "steam-32bit-mesa", "steam-32bit-vulkan-radeon", "prismlauncher", "reaper", "spotify", "hyprshot", "imv",
         })
         self.assertEqual(fallback, {"heroic-games-launcher", "discord", "whatsie"})
 
@@ -36,7 +36,7 @@ class ApplicationManifestTests(unittest.TestCase):
         names = {item["name"] for item in selected}
         self.assertEqual(names, set(self.manifest["packages"]))
         self.assertEqual(len(selected), len(self.manifest["packages"]))
-        self.assertEqual(len(names), 15)
+        self.assertEqual(len(names), 16)
 
     def test_complete_set_includes_native_amd_gaming_support_and_all_fallbacks(self):
         selected = install_applications.resolve_applications(self.manifest)
@@ -53,6 +53,13 @@ class ApplicationManifestTests(unittest.TestCase):
         self.assertEqual(
             self.manifest["packages"]["hyprshot"],
             {"source": "official", "package": "hyprshot", "repository": "extra"},
+        )
+
+    def test_imv_is_a_required_official_extra_image_viewer(self):
+        self.assertIn("imv", self.manifest["workstation"]["packages"])
+        self.assertEqual(
+            self.manifest["packages"]["imv"],
+            {"source": "official", "package": "imv", "repository": "extra"},
         )
 
     def test_firefox_is_stable_native_package(self):

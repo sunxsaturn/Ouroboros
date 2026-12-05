@@ -1,8 +1,8 @@
 # M1/M1.1 Application Acceptance — Ouroboros 1.0.0
 
-## Current manifest update — 2026-12-04
+## Current manifest update — 2026-12-05
 
-RPCS3 has been removed from Ouroboros' fixed workstation manifest, installer, and required acceptance checks. The historical RPCS3 launch result below is retained as evidence for the earlier release and is not part of current installation or acceptance.
+RPCS3 has been removed from Ouroboros' fixed workstation manifest, installer, and required acceptance checks. The historical RPCS3 launch result below is retained as evidence for the earlier release and is not part of current installation or acceptance. The owner-approved Image Viewer (`imv`) integration adds the sixteenth application, bringing the current set to 13 official native Arch packages and 3 Flathub fallbacks. Runtime verification of opening an image and navigating its containing folder remains pending application of this update on the physical workstation.
 
 ## Purpose
 
@@ -12,12 +12,12 @@ Run the check only after the complete installer has finished on a freshly instal
 
     python scripts/ci/host_m1_complete_acceptance.py
 
-The check requires a normal, non-root Arch desktop user and verifies the current fixed application set (updated 2026-12-04: 15 applications, 12 official native packages and 3 Flathub fallbacks):
+The check requires a normal, non-root Arch desktop user and verifies the current fixed application set (updated 2026-12-05: 16 applications, 13 official native packages and 3 Flathub fallbacks):
 
 1. Every package in the declared base manifest is installed and is not classified as foreign.
 2. Only official Pacman repositories (core, extra and multilib) are enabled.
-3. The current application manifest contains exactly 15 entries: 12 official native packages and 3 Flathub fallbacks.
-4. All 12 native application packages are installed, available from their declared official repositories, and not classified as foreign.
+3. The current application manifest contains exactly 16 entries: 13 official native packages and 3 Flathub fallbacks.
+4. All 13 native application packages are installed, available from their declared official repositories, and not classified as foreign.
 5. All 3 fallback applications are installed system-wide from the canonical Flathub remote, with Flathub reported as each application's origin.
 6. The base, application and unified-installer dry-runs still succeed without applying changes.
 
@@ -36,6 +36,7 @@ Complete these checks in the graphical session after the read-only package accep
 | Application | Runtime check |
 |---|---|
 | Hyprshot | **PASS — owner confirmed active-monitor, active-window and region shortcuts work and captures save correctly (2026-12-03).**
+| Image Viewer | **PENDING — verify double-click launch from Thunar and next/previous navigation through the containing folder after applying this update.** |
 | Firefox | **PASS — operator confirmed it runs normally on 2026-11-30** |
 | EasyEffects | **PASS — operator confirmed it opens and works with the active audio setup on 2026-11-30** |
 | qpwgraph | **PASS — operator confirmed it opens and displays the audio graph on 2026-11-30** |

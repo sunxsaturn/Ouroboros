@@ -7,7 +7,7 @@ packages = [
   "firefox", "easyeffects", "qpwgraph", "guitarix", "calf-plugins",
   "steam-32bit-mesa", "steam-32bit-vulkan-radeon", "steam",
   "prismlauncher", "heroic-games-launcher",
-  "discord", "spotify", "whatsie", "reaper", "hyprshot",
+  "discord", "spotify", "whatsie", "reaper", "hyprshot", "imv",
 ]
 
 [packages.firefox]
@@ -80,4 +80,9 @@ repository = "extra"
 [packages.hyprshot]
 source = "official"
 package = "hyprshot"
+repository = "extra"
+
+[packages.imv]
+source = "official"
+package = "imv"
 repository = "extra"
