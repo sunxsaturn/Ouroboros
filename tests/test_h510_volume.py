@@ -18,7 +18,7 @@ H510_NODE = (
 )
 
 
-def graph(*, soft_mixer=True, include_sink=True):
+def graph(*, soft_mixer=True, include_sink=True, device_first=True):
     device = {
         "id": 92,
         "type": "PipeWire:Interface:Device",
@@ -30,20 +30,22 @@ def graph(*, soft_mixer=True, include_sink=True):
             }
         },
     }
-    objects = [device]
-    if include_sink:
-        objects.append({
-            "id": 90,
-            "type": "PipeWire:Interface:Node",
-            "info": {
-                "props": {
-                    "media.class": "Audio/Sink",
-                    "node.name": H510_NODE,
-                    "node.description": "H510-PRO Wireless headset Analog Stereo",
-                    "device.id": "92",
-                }
-            },
-        })
+    sink = {
+        "id": 90,
+        "type": "PipeWire:Interface:Node",
+        "info": {
+            "props": {
+                "media.class": "Audio/Sink",
+                "node.name": H510_NODE,
+                "node.description": "H510-PRO Wireless headset Analog Stereo",
+                "device.id": "92",
+            }
+        },
+    }
+    if not include_sink:
+        objects = [device]
+    else:
+        objects = [device, sink] if device_first else [sink, device]
     return json.dumps(objects)
 
 
@@ -54,13 +56,19 @@ VOLUME_25 = (
 
 
 class H510VolumeTests(unittest.TestCase):
-    def fake_runner(self, *, volume_text=VOLUME_25, soft_mixer=True, include_sink=True):
+    def fake_runner(
+        self, *, volume_text=VOLUME_25, soft_mixer=True, include_sink=True, device_first=True
+    ):
         calls = []
 
         def runner(argv, **kwargs):
             calls.append(list(argv))
             if argv == ["pw-dump"]:
-                output = graph(soft_mixer=soft_mixer, include_sink=include_sink)
+                output = graph(
+                    soft_mixer=soft_mixer,
+                    include_sink=include_sink,
+                    device_first=device_first,
+                )
             elif argv == ["pactl", "get-sink-volume", H510_NODE]:
                 output = volume_text
             else:
@@ -75,6 +83,14 @@ class H510VolumeTests(unittest.TestCase):
         self.assertEqual(target, "h510")
         self.assertIn(["pactl", "set-sink-volume", H510_NODE, "30%"], calls)
         self.assertEqual(calls.count(["pw-dump"]), 1)
+        self.assertFalse(any(call[:2] == ["wpctl", "set-volume"] for call in calls))
+
+    def test_h510_sink_is_found_when_node_precedes_parent_device_in_pw_dump(self):
+        calls, runner = self.fake_runner(device_first=False)
+        target = volume.run_action("up", runner=runner)
+
+        self.assertEqual(target, "h510")
+        self.assertIn(["pactl", "set-sink-volume", H510_NODE, "30%"], calls)
         self.assertFalse(any(call[:2] == ["wpctl", "set-volume"] for call in calls))
 
     def test_h510_volume_down_clamps_at_zero(self):

@@ -73,25 +73,28 @@ def find_verified_h510_sink(*, runner: Runner = subprocess.run) -> str | None:
     h510_device_ids: set[int] = set()
     sink_nodes: list[tuple[str, int]] = []
 
+    # PipeWire does not promise parent devices will precede their nodes in pw-dump.
+    # Build the complete device index first, then resolve sink parent IDs.
     for item in objects:
         if not isinstance(item, dict):
             continue
         info = item.get("info")
         props = info.get("props") if isinstance(info, dict) else None
-        if not isinstance(props, dict):
+        if not isinstance(props, dict) or item.get("type") != "PipeWire:Interface:Device":
             continue
         object_id = item.get("id")
-
-        if item.get("type") == "PipeWire:Interface:Device":
-            if not isinstance(object_id, int) or isinstance(object_id, bool):
-                continue
-            devices[object_id] = props
-            components = props.get("alsa.components")
-            if components == H510_COMPONENTS:
-                h510_device_ids.add(object_id)
+        if not isinstance(object_id, int) or isinstance(object_id, bool):
             continue
+        devices[object_id] = props
+        if props.get("alsa.components") == H510_COMPONENTS:
+            h510_device_ids.add(object_id)
 
-        if item.get("type") != "PipeWire:Interface:Node":
+    for item in objects:
+        if not isinstance(item, dict):
+            continue
+        info = item.get("info")
+        props = info.get("props") if isinstance(info, dict) else None
+        if not isinstance(props, dict) or item.get("type") != "PipeWire:Interface:Node":
             continue
         if props.get("media.class") != "Audio/Sink":
             continue

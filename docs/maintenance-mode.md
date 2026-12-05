@@ -4,7 +4,7 @@
 **Current product version:** `1.3.1`  
 **Status:** Owner-authorized maintenance correction for 1.3.1; all unrelated feature development remains frozen.
 
-Ouroboros reached its declared complete workstation scope and entered maintenance mode on 2026-12-04. On 2026-12-05, the owner explicitly authorized one bounded 1.3.1 correction to the existing Image Viewer: when an image is opened, discover the supported image files in its containing folder and enable Previous/Next navigation, preserving the opened image as the current selection. Folder scanning is non-recursive and skips non-image files. This authorization does not reopen unrelated feature development.
+Ouroboros reached its declared complete workstation scope and entered maintenance mode on 2026-12-04. The 1.3.1 maintenance update adds folder-aware navigation to the Image Viewer and corrects H510-PRO sink discovery when PipeWire reports nodes before their parent devices. The audio correction preserves the exact USB-identity and software-mixer safety checks; it does not weaken or bypass the fail-closed behavior. This authorization does not reopen unrelated feature development.
 
 After 1.3.1 is validated and published, the project returns to maintenance mode. Defects, security issues and compatibility regressions remain eligible for work.
 
