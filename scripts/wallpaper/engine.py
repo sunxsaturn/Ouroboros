@@ -526,9 +526,10 @@ def _sync_sddm_background(path):
         os.close(descriptor)
         if not pixbuf.savev(temporary, "png", [], []):
             raise WallpaperError("Could not encode the greeter wallpaper as PNG.")
-        with open(temporary, "rb") as stream:
+        with open(temporary, "rb+") as stream:
             if stream.read(8) != b"\\x89PNG\\r\\n\\x1a\\n":
                 raise WallpaperError("The greeter background encoder did not produce a PNG.")
+            stream.flush()
             os.fsync(stream.fileno())
         os.chmod(temporary, 0o644)
         os.replace(temporary, target)
