@@ -330,12 +330,24 @@ class WallpaperEngineTests(unittest.TestCase):
                         with patch.object(engine, "_sync_sddm_accent_palette", side_effect=sddm):
                             failures = engine._publish_palette_consumers(palette, self.home)
 
-        self.assertEqual(calls, ["Waybar", "appearance", "icons", "cursor", "sddm"])
+        self.assertEqual(calls, ["icons", "cursor", "appearance", "Waybar", "sddm"])
         self.assertEqual(len(failures), 4)
         self.assertIn("Waybar", failures[0])
         self.assertIn("simulated live border failure", failures[1])
         self.assertIn("Arcana icons", failures[2])
         self.assertIn("simulated SDDM accent snapshot failure", failures[3])
+
+    def test_wallpaper_palette_update_also_refreshes_the_greeter_background_snapshot(self):
+        image = self.folder / "current.png"
+        image.write_bytes(b"valid source image data")
+        palette = {"schema": 1, "accent": "#2864c7", "fallback_used": False}
+        with patch.object(engine, "_sync_sddm_background", return_value=True) as background:
+            with patch.object(engine, "extract_palette", return_value=palette):
+                with patch.object(engine, "_publish_palette_consumers", return_value=[]) as consumers:
+                    failures = engine._update_wallpaper_palette(image, self.home)
+        self.assertEqual(failures, [])
+        background.assert_called_once_with(image)
+        consumers.assert_called_once_with(palette, self.home)
 
     def test_sddm_accent_snapshot_uses_only_validated_wallpaper_colors(self):
         import json
