@@ -131,7 +131,7 @@ class WallpaperEngineTests(unittest.TestCase):
         engine.save_preferences(dict(engine.defaults(), folder=str(self.folder)), self.home)
         import json
         saved_palette = engine.palette_from_pixels([(30, 80, 220)] * 10, "dark")
-        palette_bytes = (json.dumps(saved_palette, sort_keys=True) + "\\n").encode()
+        palette_bytes = (json.dumps(saved_palette, sort_keys=True) + "\n").encode()
         engine._write(engine.palette_path(self.home), palette_bytes)
         calls = []
 
@@ -193,7 +193,7 @@ class WallpaperEngineTests(unittest.TestCase):
         )
         engine.save_preferences(preferences, self.home)
         existing_palette = engine.palette_from_pixels([(200, 30, 50)] * 10, "dark", str(first))
-        palette_bytes = (json.dumps(existing_palette, sort_keys=True) + "\\n").encode()
+        palette_bytes = (json.dumps(existing_palette, sort_keys=True) + "\n").encode()
         engine._write(engine.palette_path(self.home), palette_bytes)
         calls = []
 
@@ -230,7 +230,7 @@ class WallpaperEngineTests(unittest.TestCase):
                         active=True, interval_seconds=900, next_change=900)
         engine.save_preferences(original, self.home)
         saved_palette = engine.palette_from_pixels([(200, 30, 50)] * 10, "dark", str(first))
-        palette_bytes = (json.dumps(saved_palette, sort_keys=True) + "\\n").encode()
+        palette_bytes = (json.dumps(saved_palette, sort_keys=True) + "\n").encode()
         engine._write(engine.palette_path(self.home), palette_bytes)
         old_preferences_bytes = engine.preferences_path(self.home).read_bytes()
         calls = []
@@ -261,7 +261,7 @@ class WallpaperEngineTests(unittest.TestCase):
         image.write_bytes(b"candidate")
         preferences = dict(engine.defaults(), folder=str(self.folder))
         saved_palette = engine.palette_from_pixels([(30, 80, 220)] * 10)
-        palette_bytes = (json.dumps(saved_palette, sort_keys=True) + "\\n").encode()
+        palette_bytes = (json.dumps(saved_palette, sort_keys=True) + "\n").encode()
         engine._write(engine.palette_path(self.home), palette_bytes)
         calls = []
 
@@ -296,7 +296,7 @@ class WallpaperEngineTests(unittest.TestCase):
         )
         engine.save_preferences(preferences, self.home)
         palette = engine.palette_from_pixels([(30, 80, 220)] * 10)
-        palette_bytes = (json.dumps(palette) + "\\n").encode()
+        palette_bytes = (json.dumps(palette) + "\n").encode()
         engine._write(engine.palette_path(self.home), palette_bytes)
         calls = []
 
