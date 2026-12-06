@@ -61,6 +61,14 @@ class BrandThemeTests(unittest.TestCase):
             path = ROOT / f"brand/cursors/source/{name}.svg"
             self.assertIn('viewBox="0 0 64 64"', path.read_text(encoding="utf-8"))
 
+    def test_cursor_pointer_uses_the_new_obsidian_crimson_and_silver_design(self):
+        pointer = (ROOT / "brand/cursors/source/pointer.svg").read_text(encoding="utf-8")
+        manifest = (ROOT / "brand/cursors/manifest.hl").read_text(encoding="utf-8")
+        self.assertIn("#0a0b0e", pointer)
+        self.assertIn("#b51e3a", pointer)
+        self.assertIn("#e2e5ec", pointer)
+        self.assertIn("obsidian cursor set", manifest)
+
     def fake_runner(self, calls):
         def runner(argv, **kwargs):
             command = list(argv)
