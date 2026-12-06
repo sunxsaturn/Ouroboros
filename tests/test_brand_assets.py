@@ -432,12 +432,6 @@ class BrandThemeTests(unittest.TestCase):
         self.assertEqual(brand.HYPRCURSOR_MAP["grabbing"], ("grabbed", ("grabbing", "closedhand"), (0.5000, 0.1250)))
         self.assertEqual(brand.HYPRCURSOR_MAP["hand"][0], "pointer")
         self.assertEqual(brand.HYPRCURSOR_MAP["hand"][2], (0.0781, 0.0469))
-        for style, source in brand.POINTER_STYLE_SOURCES.items():
-            with self.subTest(style=style):
-                self.assertEqual(
-                    brand.POINTER_STYLE_SOURCES[style],
-                    brand.POINTER_STYLE_SOURCES[style],
-                )
         self.assertFalse((ROOT / "brand/cursors/source/hand.svg").exists())
 
 
