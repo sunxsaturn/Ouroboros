@@ -968,11 +968,31 @@ def _previous_managed_gtk_candidates(
     return candidates
 
 
-def reconcile_managed_gtk_settings() -> bool:
-    """Adopt only the exact Arcana icon/cursor delta, never arbitrary settings.ini edits.
+def _managed_gtk_settings(payload: bytes) -> dict[str, str | None] | None:
+    """Read only the GTK values owned by Ouroboros, ignoring unrelated preferences."""
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.optionxform = str
+    try:
+        parser.read_string(payload.decode("utf-8"))
+    except (UnicodeError, configparser.Error):
+        return None
+    if not parser.has_section("Settings"):
+        return None
+    settings = parser["Settings"]
+    keys = (
+        "gtk-theme-name",
+        "gtk-application-prefer-dark-theme",
+        *(key for key, _value in BRAND_GTK_SETTINGS),
+    )
+    return {key: settings.get(key, fallback=None) for key in keys}
 
-    This also upgrades installations where the older deployer wrote Adwaita and
-    the Arcana deployer subsequently inserted its three GTK preferences.
+
+def reconcile_managed_gtk_settings() -> bool:
+    """Adopt the Arcana delta while preserving unrelated GTK preferences.
+
+    Reconciliation compares only keys owned by Ouroboros. This also upgrades
+    installations where an older deployer wrote Adwaita before the Arcana
+    deployer inserted its three GTK preferences.
     """
     state = _load_state()
     if state is None:
@@ -1006,12 +1026,19 @@ def reconcile_managed_gtk_settings() -> bool:
             expected_after_brand = previous
             for key, value in BRAND_GTK_SETTINGS:
                 expected_after_brand = _merge_gtk_brand_setting(expected_after_brand, key, value)
-            if expected_after_brand == data:
+
+            # The brand deployer edits only these three keys. Users may also
+            # have changed fonts, animations, or other GTK preferences; those
+            # unrelated values must not prevent icon/cursor deployment.
+            if (
+                _managed_gtk_settings(expected_after_brand)
+                == _managed_gtk_settings(data)
+            ):
                 matched = True
                 break
         if not matched:
             raise AppearanceError(
-                f"{path.name} contains changes beyond the approved Arcana icon/cursor preferences; "
+                f"{path.name} has conflicting Ouroboros-managed GTK theme/icon/cursor values; "
                 "it was left untouched."
             )
         record["last_written_sha256"] = digest
