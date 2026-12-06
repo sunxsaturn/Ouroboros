@@ -500,9 +500,9 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
         # Also set the generic XCursor default for applications that explicitly
         # request "default" rather than reading XCURSOR_THEME.
         default_cursor = (
-            "[Icon Theme]\\n"
-            "Name=Ouroboros Default Cursor\\n"
-            f"Inherits={CURSOR_THEME}\\n"
+            "[Icon Theme]\n"
+            "Name=Ouroboros Default Cursor\n"
+            f"Inherits={CURSOR_THEME}\n"
         ).encode("utf-8")
         for icon_root in (icons_root, legacy_icons_root):
             path = _safe_path(icon_root / "default" / "index.theme", home)
