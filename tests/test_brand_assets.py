@@ -324,9 +324,10 @@ class BrandThemeTests(unittest.TestCase):
                 "XDG_DATA_HOME": str(data_home),
             }
             with patch.dict(os.environ, environment, clear=False):
-                changed = brand.brand_cursor.apply_wallpaper_palette(
-                    target_palette, home=home, runner=self.fake_runner(calls)
-                )
+                with patch.object(brand.brand_cursor, "_has_live_cursor_manager", return_value=False):
+                    changed = brand.brand_cursor.apply_wallpaper_palette(
+                        target_palette, home=home, runner=self.fake_runner(calls)
+                    )
 
             self.assertTrue(changed)
             for root in roots:
@@ -343,9 +344,10 @@ class BrandThemeTests(unittest.TestCase):
             # filesystem swap, or cursor-manager refresh is needed.
             before = len(calls)
             with patch.dict(os.environ, environment, clear=False):
-                changed_again = brand.brand_cursor.apply_wallpaper_palette(
-                    target_palette, home=home, runner=self.fake_runner(calls)
-                )
+                with patch.object(brand.brand_cursor, "_has_live_cursor_manager", return_value=False):
+                    changed_again = brand.brand_cursor.apply_wallpaper_palette(
+                        target_palette, home=home, runner=self.fake_runner(calls)
+                    )
             self.assertFalse(changed_again)
             self.assertEqual(len(calls), before)
 
