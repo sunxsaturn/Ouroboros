@@ -77,6 +77,43 @@ class H510VolumeTests(unittest.TestCase):
 
         return calls, runner
 
+    def test_physical_acceptance_diagnostic_reports_only_h510_profile_state(self):
+        import importlib.util
+        from unittest.mock import patch
+
+        path = ROOT / "scripts/ci/host_runtime_acceptance.py"
+        spec = importlib.util.spec_from_file_location("ouroboros_runtime_acceptance", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        listing = subprocess.CompletedProcess(
+            ["wpctl", "list", "audio", "devices"], 0,
+            stdout=(
+                "ID\\tNAME\\tTYPE\\n"
+                "47\\talsa_card.usb-XiiSound_Technology_Corporation_H510-PRO_Wireless_headset-00\\taudio/device\\n"
+            ),
+            stderr="",
+        )
+        profile = subprocess.CompletedProcess(
+            ["wpctl", "get-profile", "47"], 0,
+            stdout=(
+                "Profiles for device 47 (H510-PRO Wireless headset):\\n"
+                " * 0 Off [available] prio=0\\n"
+                "   1 Analog Stereo Output + Mono Input [unknown] prio=6501\\n"
+            ),
+            stderr="",
+        )
+        with patch.object(module, "command", side_effect=[listing, profile]) as run:
+            detail = module.h510_profile_diagnostic()
+
+        self.assertIn("H510-PRO Wireless headset", detail)
+        self.assertIn("0 Off [available]", detail)
+        self.assertIn("Analog Stereo Output + Mono Input", detail)
+        self.assertEqual(
+            [call.args[0] for call in run.call_args_list],
+            [["wpctl", "list", "audio", "devices"], ["wpctl", "get-profile", "47"]],
+        )
+        self.assertNotIn("Streams", detail)
+
     def test_h510_volume_up_changes_only_the_final_software_sink(self):
         calls, runner = self.fake_runner()
         target = volume.run_action("up", runner=runner)
