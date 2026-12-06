@@ -134,7 +134,7 @@ class SettingsNavigationTests(unittest.TestCase):
         app_source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         update_source = (ROOT / "scripts" / "settings" / "updates.py").read_text(encoding="utf-8")
         self.assertIn("Download available updates", app_source)
-        self.assertIn("Automatically download updates after each check", app_source)
+        self.assertIn("Automatically download available updates after each manual check", app_source)
         self.assertIn("updates.set_auto_download_enabled(enabled)", app_source)
         self.assertIn("updates.download_updates()", app_source)
         self.assertIn("Nothing is installed automatically", app_source)
