@@ -29,10 +29,12 @@ ICON_FILES = (
     "ouroboros-control-center.svg", "org.archhyprland.ControlCenter.svg",
     "ouroboros-crest.svg", "preferences-system.svg", "system-shutdown.svg",
     "preferences-desktop-wallpaper.svg", "image-x-generic.svg",
+    "kitty.svg", "calf-plugins.svg", "com.github.wwmm.easyeffects.svg",
+    "org.rncbc.qpwgraph.svg", "spotify-client.svg",
 )
 CURSOR_SOURCES = (
     "pointer", "hand", "text", "busy", "crosshair", "move",
-    "grab", "grabbed", "resize_ew", "resize_ns", "resize_diag", "forbidden",
+    "grab", "grabbed", "resize_ew", "resize_ns", "resize_diag", "resize_anti", "forbidden",
 )
 # XCursor shape name -> (source image, hotspot x, hotspot y).
 XCURSOR_MAP = {
@@ -46,8 +48,8 @@ XCURSOR_MAP = {
     "grabbing": ("grabbed", 30, 27), "closedhand": ("grabbed", 30, 27),
     "ew-resize": ("resize_ew", 32, 32), "size_hor": ("resize_ew", 32, 32), "col-resize": ("resize_ew", 32, 32),
     "ns-resize": ("resize_ns", 32, 32), "size_ver": ("resize_ns", 32, 32), "row-resize": ("resize_ns", 32, 32),
-    "nwse-resize": ("resize_diag", 32, 32), "nesw-resize": ("resize_diag", 32, 32),
-    "size_fdiag": ("resize_diag", 32, 32), "size_bdiag": ("resize_diag", 32, 32),
+    "nwse-resize": ("resize_diag", 32, 32), "nesw-resize": ("resize_anti", 32, 32),
+    "size_fdiag": ("resize_diag", 32, 32), "size_bdiag": ("resize_anti", 32, 32),
     "not-allowed": ("forbidden", 32, 32), "no-drop": ("forbidden", 32, 32),
 }
 # Hyprcursor shape directory -> (source, overridden names, normalized hotspot).
@@ -63,7 +65,8 @@ HYPRCURSOR_MAP = {
     "grabbing": ("grabbed", ("grabbing", "closedhand"), (0.4688, 0.4219)),
     "ew-resize": ("resize_ew", ("ew-resize", "size_hor", "col-resize"), (0.5, 0.5)),
     "ns-resize": ("resize_ns", ("ns-resize", "size_ver", "row-resize"), (0.5, 0.5)),
-    "nwse-resize": ("resize_diag", ("nwse-resize", "nesw-resize", "size_fdiag", "size_bdiag"), (0.5, 0.5)),
+    "nwse-resize": ("resize_diag", ("nwse-resize", "size_fdiag"), (0.5, 0.5)),
+    "nesw-resize": ("resize_anti", ("nesw-resize", "size_bdiag"), (0.5, 0.5)),
     "not-allowed": ("forbidden", ("not-allowed", "no-drop"), (0.5, 0.5)),
 }
 SOURCE_FILES = (
@@ -107,6 +110,11 @@ SOURCE_FILES = (
     "brand/icons/scalable/apps/system-shutdown.svg",
     "brand/icons/scalable/apps/preferences-desktop-wallpaper.svg",
     "brand/icons/scalable/apps/image-x-generic.svg",
+    "brand/icons/scalable/apps/kitty.svg",
+    "brand/icons/scalable/apps/calf-plugins.svg",
+    "brand/icons/scalable/apps/com.github.wwmm.easyeffects.svg",
+    "brand/icons/scalable/apps/org.rncbc.qpwgraph.svg",
+    "brand/icons/scalable/apps/spotify-client.svg",
     "brand/cursors/index.theme",
     "brand/cursors/manifest.hl",
     "brand/cursors/source/pointer.svg",
@@ -120,6 +128,7 @@ SOURCE_FILES = (
     "brand/cursors/source/resize_ew.svg",
     "brand/cursors/source/resize_ns.svg",
     "brand/cursors/source/resize_diag.svg",
+    "brand/cursors/source/resize_anti.svg",
     "brand/cursors/source/forbidden.svg",
 )
 
