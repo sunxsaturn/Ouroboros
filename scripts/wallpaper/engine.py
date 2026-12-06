@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Local-folder wallpaper rotation with a stable, wallpaper-independent desktop theme."""
 from __future__ import annotations
-import argparse, colorsys, fcntl, json, os, random, re, shutil, stat, subprocess, sys, tempfile, time
+import argparse, colorsys, fcntl, json, math, os, random, re, shutil, stat, subprocess, sys, tempfile, time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -260,8 +260,8 @@ def palette_from_pixels(pixels, mode="dark", source=""):
         )
         item["weight"] += weight
         item["count"] += 1
-        item["cos"] += weight * __import__("math").cos(angle)
-        item["sin"] += weight * __import__("math").sin(angle)
+        item["cos"] += weight * math.cos(angle)
+        item["sin"] += weight * math.sin(angle)
         item["saturation"] += weight * saturation
         item["value"] += weight * value
 
@@ -272,7 +272,7 @@ def palette_from_pixels(pixels, mode="dark", source=""):
 
     def family_color(item):
         total = item["weight"]
-        hue = ( __import__("math").atan2(item["sin"], item["cos"]) / (2 * 3.141592653589793)) % 1.0
+        hue = ( math.atan2(item["sin"], item["cos"]) / (2 * 3.141592653589793)) % 1.0
         saturation = item["saturation"] / total
         value = item["value"] / total
         return tuple(
