@@ -106,6 +106,32 @@ class BrandThemeTests(unittest.TestCase):
         self.assertEqual(brand.HYPRCURSOR_MAP["grabbing"][0], "grabbed")
         self.assertEqual(brand.HYPRCURSOR_MAP["hand"][2], (0.5000, 0.0625))
 
+
+    def test_arcana_covers_common_freedesktop_icon_contexts_and_missing_apps(self):
+        index = (ROOT / "brand/icons/index.theme").read_text(encoding="utf-8")
+        for context in ("apps", "mimetypes", "places", "devices", "status",
+                        "actions", "categories", "emblems"):
+            with self.subTest(context=context):
+                self.assertIn(f"scalable/{context}", index)
+                self.assertTrue(brand.brand_icons.ICON_ARTWORK[context])
+        required_apps = {
+            "cockos-reaper.svg", "gx_head.svg", "map-globe.svg",
+            "libreoffice-calc.svg", "libreoffice-writer.svg",
+            "libreoffice-draw.svg", "libreoffice-impress.svg",
+            "libreoffice-base.svg", "libreoffice-math.svg",
+            "libreoffice-startcenter.svg", "hwloc.svg", "pinentry.svg",
+            "preferences-desktop-theme.svg", "qv4l2.svg", "qvidcap.svg",
+            "xarchiver.svg", "applications-system-symbolic.svg",
+            "org.xfce.about.svg", "steam_icon_601150.svg", "steam_icon_220440.svg",
+        }
+        self.assertTrue(required_apps.issubset(brand.brand_icons.ICON_ARTWORK["apps"]))
+        import xml.etree.ElementTree as ET
+        for context, filename, title, symbol in brand.brand_icons.iter_assets():
+            with self.subTest(context=context, filename=filename):
+                root = ET.fromstring(brand.brand_icons.render_svg(title, symbol))
+                self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+                self.assertIsNotNone(root.find("{http://www.w3.org/2000/svg}title"))
+
     def fake_runner(self, calls):
         def runner(argv, **kwargs):
             command = list(argv)
@@ -188,6 +214,15 @@ class BrandThemeTests(unittest.TestCase):
             self.assertTrue((result["icons"] / "scalable/apps/firefox.svg").is_file())
             self.assertTrue((result["icons"] / "templates/scalable/apps/firefox.svg").is_file())
             self.assertTrue((result["icons"] / "scalable/apps/org.archhyprland.Settings.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/apps/libreoffice-calc.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/apps/cockos-reaper.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/mimetypes/application-pdf.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/places/folder.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/devices/drive-harddisk.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/status/dialog-error.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/actions/edit-copy.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/categories/applications-office.svg").is_file())
+            self.assertTrue((result["icons"] / "templates/scalable/mimetypes/application-pdf.svg").is_file())
             self.assertTrue((result["cursor"] / "cursors/left_ptr").is_file())
             self.assertTrue((result["cursor"] / "hyprcursors/hand/meta.hl").is_file())
             self.assertTrue((home / ".icons" / brand.ICON_THEME / "index.theme").is_file())
