@@ -19,7 +19,7 @@ import brand_palette  # noqa: E402
 
 ICON_THEME = "Ouroboros-Arcana"
 CURSOR_THEME = "Ouroboros-Cursor"
-CURSOR_SIZE = 24
+CURSOR_SIZE = 30
 ICON_FILES = (
     "firefox.svg", "easyeffects.svg", "qpwgraph.svg", "guitarix.svg", "calf.svg",
     "steam.svg", "prismlauncher.svg", "org.prismlauncher.PrismLauncher.svg",
