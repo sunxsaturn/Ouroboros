@@ -32,6 +32,28 @@ class BrandPaletteTests(unittest.TestCase):
         self.assertNotIn("#c91e3d", output)
         self.assertRegex(output, r'fill="#[0-9a-f]{6}"')
 
+    def test_wallpaper_accent_icons_keep_non_text_contrast_in_dark_and_light_modes(self):
+        cases = (
+            (
+                {"schema": 1, "accent": "#17204b", "surface_tint": "#0d111d", "mode": "dark", "fallback_used": False},
+                "dark",
+            ),
+            (
+                {"schema": 1, "accent": "#f16b86", "surface_tint": "#f8e9ed", "mode": "light", "fallback_used": False},
+                "light",
+            ),
+        )
+        for palette, mode in cases:
+            with self.subTest(mode=mode):
+                output = brand_palette.recolor_svg(self.svg, palette).decode("utf-8")
+                color = next(
+                    token for token in brand_palette.COLOR_TOKEN.findall(output)
+                    if token.lower() not in {"#e7e8ed", "#090a0c"}
+                )
+                foreground = brand_palette._hex_rgb(color)
+                surface = brand_palette._hex_rgb(palette["surface_tint"])
+                self.assertGreaterEqual(brand_palette._contrast_ratio(foreground, surface), 3.0)
+
     def test_neutral_wallpaper_uses_silver_toned_accents(self):
         palette = {"schema": 1, "accent": "#929292", "fallback_used": True}
         output = brand_palette.recolor_svg(self.svg, palette).decode("utf-8")

@@ -64,6 +64,66 @@ def _palette_target(palette: object) -> tuple[float, float, float]:
     return hue, max(0.0, min(0.95, saturation)), max(0.22, min(0.96, value))
 
 
+def _relative_luminance(rgb: tuple[int, int, int]) -> float:
+    channels = []
+    for channel in rgb:
+        value = channel / 255
+        channels.append(value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+
+def _contrast_ratio(first: tuple[int, int, int], second: tuple[int, int, int]) -> float:
+    high, low = sorted((_relative_luminance(first), _relative_luminance(second)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def _palette_surface(palette: object) -> tuple[str, tuple[int, int, int]]:
+    """Return the active surface mode and a validated icon contrast background."""
+    mode = palette.get("mode", "dark") if isinstance(palette, dict) else "dark"
+    if mode not in {"dark", "light"}:
+        mode = "dark"
+    if isinstance(palette, dict):
+        surface = palette.get("surface_tint")
+        if isinstance(surface, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", surface):
+            return mode, _hex_rgb(surface)
+        accent = palette.get("accent")
+        if isinstance(accent, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
+            background = (12, 12, 12) if mode == "dark" else (246, 246, 246)
+            foreground = _hex_rgb(accent)
+            mixed = tuple(round(left * 0.86 + right * 0.14) for left, right in zip(background, foreground))
+            return mode, mixed
+    return mode, (12, 12, 12) if mode == "dark" else (246, 246, 246)
+
+
+def _contrast_safe_color(
+    hue: float,
+    saturation: float,
+    value: float,
+    background: tuple[int, int, int],
+    mode: str,
+) -> tuple[int, int, int]:
+    """Keep the wallpaper hue but enforce 3:1 non-text contrast for icon artwork."""
+    def render(level: float) -> tuple[int, int, int]:
+        rgb = colorsys.hsv_to_rgb(hue, saturation, max(0.0, min(1.0, level)))
+        return tuple(max(0, min(255, round(channel * 255))) for channel in rgb)
+
+    original = render(value)
+    if _contrast_ratio(original, background) >= 3.0:
+        return original
+    # Preserve source shading where possible; only move brightness far enough
+    # to make accent details distinct against the current wallpaper surface.
+    levels = (
+        (value + (1.0 - value) * step / 100 for step in range(1, 101))
+        if mode == "dark"
+        else (value * (1.0 - step / 100) for step in range(1, 101))
+    )
+    for level in levels:
+        candidate = render(level)
+        if _contrast_ratio(candidate, background) >= 3.0:
+            return candidate
+    return render(1.0 if mode == "dark" else 0.0)
+
+
 def recolor_svg(source: bytes, palette: object) -> bytes:
     """Retint saturated SVG colors while preserving black and silver artwork."""
     if not source or len(source) > MAX_SVG_BYTES:
@@ -77,6 +137,7 @@ def recolor_svg(source: bytes, palette: object) -> bytes:
         raise BrandPaletteError("An icon template does not have an SVG root element.")
 
     target_hue, target_saturation, _target_value = _palette_target(palette)
+    mode, surface = _palette_surface(palette)
 
     def replace(match: re.Match[str]) -> str:
         token = match.group(0)
@@ -87,8 +148,9 @@ def recolor_svg(source: bytes, palette: object) -> bytes:
         # Preserve each stop's lightness to retain metallic gradients and depth.
         # The wallpaper contributes the hue; neutral silver and black never move.
         mapped_saturation = target_saturation * (0.55 + 0.45 * min(1.0, saturation / 0.8))
-        mapped = colorsys.hsv_to_rgb(target_hue, mapped_saturation, value)
-        channels = tuple(max(0, min(255, round(channel * 255))) for channel in mapped)
+        channels = _contrast_safe_color(
+            target_hue, mapped_saturation, value, surface, mode
+        )
         return "#{:02x}{:02x}{:02x}".format(*channels)
 
     output = COLOR_TOKEN.sub(replace, source_text).encode("utf-8")

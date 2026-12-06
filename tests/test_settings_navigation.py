@@ -48,8 +48,11 @@ class SettingsNavigationTests(unittest.TestCase):
         self.assertIn("polkit", sddm_page.state_description.lower())
         self.assertIn("authentication", sddm_page.state_description.lower())
         updates_page=page_by_key("updates")
-        self.assertEqual(updates_page.state_title,"Read-only checks available")
-        self.assertIn("does not install",updates_page.state_description.lower())
+        self.assertEqual(updates_page.state_title,"Download-only updates available")
+        self.assertIn("neither action installs",updates_page.state_description.lower())
+        self.assertIn("checkupdates --download",updates_page.state_description.lower())
+        self.assertIn("--no-deploy",updates_page.state_description.lower())
+        self.assertIn("automatically download",updates_page.state_description.lower())
 
     def test_appearance_page_exposes_the_persistent_pointer_style_selector(self):
         app_source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
@@ -126,6 +129,18 @@ class SettingsNavigationTests(unittest.TestCase):
                 self.assertIn(f"def {builder}(", source)
                 self.assertIn(f"self.{builder}()", source)
         self.assertNotIn("_build_placeholder_page", source)
+
+    def test_updates_page_exposes_download_only_and_opt_in_automatic_download(self):
+        app_source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
+        update_source = (ROOT / "scripts" / "settings" / "updates.py").read_text(encoding="utf-8")
+        self.assertIn("Download available updates", app_source)
+        self.assertIn("Automatically download available updates after each manual check", app_source)
+        self.assertIn("updates.set_auto_download_enabled(enabled)", app_source)
+        self.assertIn("updates.download_updates()", app_source)
+        self.assertIn("Nothing is installed automatically", app_source)
+        self.assertIn("--download", update_source)
+        self.assertIn("--no-deploy", update_source)
+        self.assertIn("shell=False", update_source)
 
     def test_settings_application_source_compiles(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")

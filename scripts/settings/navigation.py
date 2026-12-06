@@ -78,8 +78,8 @@ PAGES = (
         "updates",
         "Updates",
         "Project releases, Arch package updates and Flathub application updates.",
-        "Read-only checks available",
-        "Check the latest published project release, Arch package updates through checkupdates and Flathub application updates separately. This page does not install, remove, refresh the live Pacman database or reboot; a complete-upgrade apply flow remains future work.",
+        "Download-only updates available",
+        "Check project releases, Arch packages and Flathub applications separately. Download Arch packages with checkupdates --download using its separate temporary database and download Flatpak updates with --no-deploy; neither action installs or deploys software. An opt-in preference can automatically download pending Arch/Flatpak updates after a manual Settings check. Installing remains a separate full-upgrade operation; no AUR source is supported.",
     ),
 )
 

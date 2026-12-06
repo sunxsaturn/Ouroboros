@@ -457,10 +457,16 @@ def _sync_sddm_background(path):
         if not target_dir.exists() and not target_dir.is_symlink():
             return True
         directory_info = target_dir.lstat()
+        # The installer grants the desktop user a named write ACL. Linux exposes
+        # the ACL mask in the group mode bits, so 0o022 would incorrectly reject
+        # a safe 0775 mode where group:: remains read/execute-only. Reject only
+        # world-writable snapshots; the helper resets group ACLs and grants the
+        # named write ACL to the invoking desktop user alone.
         if (
             not stat.S_ISDIR(directory_info.st_mode)
             or directory_info.st_uid != 0
-            or directory_info.st_mode & 0o022
+            or directory_info.st_gid != 0
+            or directory_info.st_mode & 0o002
         ):
             raise WallpaperError("SDDM snapshot directory is not safely root-owned.")
         source = Path(path)
