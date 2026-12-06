@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local-folder wallpaper rotation and deterministic safe accent palette."""
+"""Local-folder wallpaper rotation with a stable, wallpaper-independent desktop theme."""
 from __future__ import annotations
 import argparse, colorsys, json, os, random, re, shutil, stat, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -330,7 +330,9 @@ def _apply_one(path,prefs,home=None,now=None,runner=None):
     folder=validate_folder(prefs["folder"])
     if path.parent!=folder or path.is_symlink() or not path.is_file():
         raise WallpaperError("Image is outside selected folder or unavailable.")
-    palette=extract_palette(path)
+    # Wallpaper changes only the image and rotation state. Palette consumers are
+    # intentionally not touched here: rewriting CSS/icon caches and reloading
+    # compositors or panels on every rotation caused visible desktop instability.
     run=runner or _run
     old_current=str(prefs.get("current",""))
     old_image=Path(old_current) if old_current else None
@@ -338,8 +340,6 @@ def _apply_one(path,prefs,home=None,now=None,runner=None):
         old_image.is_symlink() or not old_image.is_file() or old_image.parent!=folder
     ):
         old_image=None
-    old_palette=load_palette(home)
-    old_palette_bytes=_read(palette_path(home))
     old_preferences_bytes=_read(preferences_path(home))
 
     updated=dict(prefs)
@@ -355,37 +355,22 @@ def _apply_one(path,prefs,home=None,now=None,runner=None):
     })
 
     wallpaper_attempted=False
-    palette_attempted=False
     try:
         run(["systemctl","--user","start","arch-hyprland-awww.service"])
         wallpaper_attempted=True
         run(["awww","img","--transition-type","fade","--transition-duration","1.0","--resize","crop","--",str(path)])
 
-        # Publish semantic colors only after the wallpaper backend accepts the image.
-        palette_attempted=True
-        waybar_settings.apply_wallpaper_palette(palette,home=home)
-        appearance.apply_wallpaper_palette(palette, root=SCRIPT_ROOT.parent)
-        brand_palette.apply_wallpaper_palette(palette, home=home)
-
-        # Commit state last; a failed state write rolls consumers and wallpaper back.
-        _write(palette_path(home),(json.dumps(palette,indent=2,sort_keys=True)+"\n").encode())
+        # Keep desktop colors and icon caches unchanged. Wallpaper switching is
+        # independent from the selected GTK/Qt/Waybar/Hyprland appearance.
         saved=save_preferences(updated,home)
         _sync_sddm_background(path)
         return saved
     except Exception as exc:
         rollback_failures=[]
         try:
-            _restore_file_snapshot(palette_path(home),old_palette_bytes)
-        except Exception as rollback_exc:
-            rollback_failures.append(f"palette state rollback: {rollback_exc}")
-        try:
             _restore_file_snapshot(preferences_path(home),old_preferences_bytes)
         except Exception as rollback_exc:
             rollback_failures.append(f"rotation state rollback: {rollback_exc}")
-
-        if palette_attempted:
-            rollback_palette=old_palette or palette_from_pixels([],str(palette.get("mode","dark")))
-            rollback_failures.extend(_restore_palette_consumers(rollback_palette,home))
 
         if wallpaper_attempted and old_image is not None:
             try:
@@ -447,14 +432,6 @@ def restore_current(home=None,runner=None,attempts=40,retry_delay=0.25):
         "--resize","crop","--",str(image)
     ])
     _sync_sddm_background(image)
-    saved_palette = load_palette(home)
-    if saved_palette is not None:
-        try:
-            brand_palette.apply_wallpaper_palette(saved_palette, home=home)
-        except Exception as exc:
-            # A cache or icon write issue must not prevent the saved wallpaper
-            # from being restored at login.
-            print(f"Ouroboros: icon accent sync skipped: {exc}", file=sys.stderr)
     return True
 
 
