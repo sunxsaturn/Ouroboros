@@ -63,7 +63,6 @@ button:disabled, entry:disabled, spinbutton:disabled {
 entry, spinbutton, textview, combobox > box, dropdown, .view {
   color: @view_fg_color; background-color: @view_bg_color; border: 1px solid @borders;
   border-radius: 7px; caret-color: @accent_color; padding: 6px 8px;
-  selection-background-color: @accent_bg_color; selection-color: @accent_fg_color;
 }
 entry selection, textview selection { background-color: @accent_bg_color; color: @accent_fg_color; }
 textview text { background-color: @view_bg_color; color: @view_fg_color; }

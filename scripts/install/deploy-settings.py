@@ -1050,6 +1050,8 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
             "Settings-only deployment refreshed the Obsidian GTK/Waybar appearance; "
             "saved Waybar Studio preferences were retained. Wallpaper launcher and rotation services were left untouched."
         )
+        for name, backup in backups.items():
+            print(f"Preserved existing {name}: {backup}")
         if not appearance_refreshed:
             print("WARNING: theme files are installed, but appearance activation may require a manual refresh.")
         return {"release": release, "desktop": desktop_path, "portal": portal_paths["descriptor"]}
