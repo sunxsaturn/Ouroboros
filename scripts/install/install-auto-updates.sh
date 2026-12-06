@@ -46,7 +46,21 @@ for target in     "$SCRIPT_TARGET"     "$UNIT_DIR/ouroboros-auto-update.service"
     fi
 done
 
+desktop_user="$(getent passwd "$desktop_uid" | cut -d: -f1)"
+[[ -n "$desktop_user" ]] || {
+    echo "Refusing: could not resolve the invoking desktop user." >&2
+    exit 6
+}
 install -d -o root -g root -m 0755 /usr/lib/ouroboros "$UNIT_DIR" /var/lib/ouroboros/automatic-updates
+install -d -o root -g root -m 0700 /root/.cache/flatpak
+desktop_home="$(getent passwd "$desktop_uid" | cut -d: -f6)"
+[[ "$desktop_home" = /* && -d "$desktop_home" && ! -L "$desktop_home" ]] || {
+    echo "Refusing: the desktop user's home directory is unsafe or unavailable." >&2
+    exit 6
+}
+install -d -o "$desktop_uid" -g "$(id -g "$desktop_user")" -m 0700 \
+    "$desktop_home/.local/share/flatpak" "$desktop_home/.local/state"
+loginctl enable-linger "$desktop_user"
 install -o root -g root -m 0755 "$SCRIPT_SOURCE" "$SCRIPT_TARGET"
 install -o root -g root -m 0644 "$SERVICE_SOURCE" "$UNIT_DIR/ouroboros-auto-update.service"
 install -o root -g root -m 0644 "$TIMER_SOURCE" "$UNIT_DIR/ouroboros-auto-update.timer"
