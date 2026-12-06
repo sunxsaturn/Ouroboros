@@ -668,6 +668,7 @@ def apply_wallpaper_palette(
     staged: list[tuple[Path, Path]] = []
     backups: list[tuple[Path, Path]] = []
     changed = False
+    manager_available = False
     try:
         for theme in targets:
             if _signature_matches(theme, expected):
@@ -700,13 +701,7 @@ def apply_wallpaper_palette(
 
         manager_available = _has_live_cursor_manager()
         if manager_available:
-            try:
-                _refresh_cursor_manager(runner)
-            except CursorPaletteError:
-                for theme in targets:
-                    if theme.is_dir() and not theme.is_symlink():
-                        _set_manager_refreshed(theme, False, current_home)
-                raise
+            _refresh_cursor_manager(runner)
         for theme in targets:
             if theme.is_dir() and not theme.is_symlink():
                 _set_manager_refreshed(theme, manager_available, current_home)
@@ -724,12 +719,17 @@ def apply_wallpaper_palette(
                 if backup.exists() and backup.is_dir() and not backup.is_symlink():
                     os.replace(backup, theme)
             except OSError:
-                pass
+                # Keep an unrecovered backup on disk; never delete the only copy.
+                continue
+        if manager_available:
+            for theme in targets:
+                try:
+                    if theme.is_dir() and not theme.is_symlink():
+                        _set_manager_refreshed(theme, False, current_home)
+                except (OSError, CursorPaletteError):
+                    pass
         raise
     finally:
         for _theme, stage in staged:
             if stage.exists() and stage.is_dir() and not stage.is_symlink():
                 shutil.rmtree(stage, ignore_errors=True)
-        for _theme, backup in backups:
-            if backup.exists() and backup.is_dir() and not backup.is_symlink():
-                shutil.rmtree(backup, ignore_errors=True)
