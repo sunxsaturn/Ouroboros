@@ -348,7 +348,7 @@ class SettingsApplication:
         ))
         if self.appearance_load_error:
             page.append(self._label(
-                f"System appearance could not be read; Settings is using the System fallback. Details: {self.appearance_load_error}",
+                f"Dark appearance could not be verified. Settings will keep the Obsidian Dark theme. Details: {self.appearance_load_error}",
                 css_class="settings-status",
             ))
         return page
@@ -2131,7 +2131,7 @@ class SettingsApplication:
         )
         card = self._card(
             "Notification appearance",
-            "Use bounded values for spacing, shape and typography. Wallpaper accents follow the global System/Light/Dark appearance.",
+            "Use bounded values for spacing, shape and typography. Wallpaper accents follow the fixed Obsidian Dark palette.",
         )
         grid = Gtk.Grid(column_spacing=16, row_spacing=10)
         grid.set_hexpand(True)
