@@ -388,7 +388,16 @@ def audit() -> int:
     # must never persist into subsequent workflow steps.
     for relative in (".github/workflows/portable-arch-ci.yml", ".github/workflows/physical-ci.yml"):
         workflow = (ROOT / relative).read_text(encoding="utf-8")
-        if "permissions:\\n  contents: read" not in workflow:
+        workflow_lines = workflow.splitlines()
+        try:
+            permission_index = workflow_lines.index("permissions:")
+        except ValueError:
+            permission_index = -1
+        if (
+            permission_index < 0
+            or permission_index + 1 >= len(workflow_lines)
+            or workflow_lines[permission_index + 1].strip() != "contents: read"
+        ):
             errors.append(f"{relative} must declare contents: read as its workflow permission ceiling.")
         if "persist-credentials: false" not in workflow:
             errors.append(f"{relative} must disable persisted checkout credentials.")
