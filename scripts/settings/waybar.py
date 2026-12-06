@@ -658,19 +658,27 @@ def _wallpaper_palette_css(
 
     accent = rgb(colors["accent"])
     secondary = rgb(colors["secondary"])
-    families = (
-        accent_policy.family_for_rgb(accent),
-        accent_policy.family_for_rgb(secondary),
-    )
+    accent_family = accent_policy.family_for_rgb(accent)
+    secondary_family = accent_policy.family_for_rgb(secondary)
     if fallback_used:
-        if any(family != "neutral" for family in families):
+        # Grayscale is the only valid fallback output; do not allow a stale
+        # chromatic value to bypass the wallpaper's hue policy.
+        if accent_family != "neutral" or secondary_family != "neutral":
             return ""
         if any(max(color) - min(color) > 5 for color in (accent, secondary)):
             return ""
-    elif any(family in {None, "neutral"} for family in families):
-        # Reject stale/prohibited chromatic palettes rather than painting Waybar
-        # with a disallowed hue. The wallpaper engine will publish a safe one.
+    elif accent_family is None:
+        # A prohibited wallpaper primary becomes silver, not an empty CSS
+        # block. This keeps every Arcana icon visible during warm/pink images.
+        accent, secondary = (176, 176, 176), (205, 205, 205)
+        fallback_used = True
+    elif accent_family == "neutral":
+        # A neutral primary is valid only when the extractor explicitly
+        # identified the image as having no permitted chromatic candidates.
         return ""
+    elif secondary_family is None:
+        # Never let a prohibited secondary hue leak into a valid primary.
+        secondary = accent
 
     background = (12, 12, 12)
     foreground = (242, 242, 242)
