@@ -4,6 +4,7 @@ This file is a concise index, not a replacement for the version-specific release
 
 ## Unreleased — Ouroboros Arcana visual identity
 
+- Safely migrate earlier Adwaita-era GTK appearance state when the only post-write difference is the exact Arcana icon/cursor preference update; reject unrelated or user-edited GTK settings instead of adopting their hashes blindly.
 - Ship and activate a complete first-party Obsidian GTK 3/4 widget theme instead of selecting Adwaita; install light/dark assets in modern and legacy theme roots with transactional replacement, dated backups and symlink refusal.
 - Make Settings refresh reapply the saved GTK theme and Waybar Studio render while retaining neutral widget surfaces and per-user layout preferences.
 - Expose only the dedicated Obsidian GTK theme directory read-only to Flatpak; reconcile GTK icon/cursor settings writes without invalidating appearance-state safety hashes.

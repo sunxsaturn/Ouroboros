@@ -102,32 +102,104 @@ class AppearanceControllerTests(unittest.TestCase):
         self.assertEqual(result["palette"], "light")
         self.assertEqual(appearance.get_mode(runner=self.runner), "system")
 
-    def test_refresh_cli_reapplies_the_saved_appearance_mode(self):
+    def test_refresh_cli_reconciles_known_brand_changes_before_reapplying(self):
+        calls = []
         with patch.object(appearance, "get_mode", return_value="dark"), patch.object(
-            appearance, "set_mode", return_value={"mode": "dark", "palette": "dark"}
-        ) as apply:
+            appearance, "reconcile_managed_gtk_settings", side_effect=lambda: calls.append("reconcile")
+        ), patch.object(
+            appearance, "set_mode", side_effect=lambda mode: calls.append("apply") or {"mode": mode, "palette": "dark"}
+        ):
             self.assertEqual(appearance.main(["--refresh"]), 0)
-        apply.assert_called_once_with("dark")
+        self.assertEqual(calls, ["reconcile", "apply"])
 
-    def test_gtk_settings_reconciliation_adopts_arcana_icon_cursor_changes(self):
+    def test_gtk_settings_reconciliation_adopts_exact_arcana_icon_cursor_changes(self):
         appearance.set_mode("dark", runner=self.runner, root=ROOT)
-        gtk3 = self.config / "gtk-3.0" / "settings.ini"
-        gtk4 = self.config / "gtk-4.0" / "settings.ini"
-        gtk3.write_text(
-            gtk3.read_text(encoding="utf-8") + "gtk-icon-theme-name = Ouroboros-Arcana\n",
-            encoding="utf-8",
-        )
-        gtk4.write_text(
-            gtk4.read_text(encoding="utf-8") + "gtk-cursor-theme-name = Ouroboros-Cursor\n",
-            encoding="utf-8",
-        )
+        for name, path in (
+            ("gtk3", self.config / "gtk-3.0" / "settings.ini"),
+            ("gtk4", self.config / "gtk-4.0" / "settings.ini"),
+        ):
+            data = path.read_bytes()
+            for key, value in appearance.BRAND_GTK_SETTINGS:
+                data = appearance._merge_gtk_brand_setting(data, key, value)
+            path.write_bytes(data)
         self.assertTrue(appearance.reconcile_managed_gtk_settings())
         state = appearance._load_state()
-        for name, path in (("gtk3", gtk3), ("gtk4", gtk4)):
+        for name, path in (
+            ("gtk3", self.config / "gtk-3.0" / "settings.ini"),
+            ("gtk4", self.config / "gtk-4.0" / "settings.ini"),
+        ):
             self.assertEqual(
                 state["files"][name]["last_written_sha256"],
                 appearance.hashlib.sha256(path.read_bytes()).hexdigest(),
             )
+
+    def test_gtk_settings_reconciliation_migrates_previous_adwaita_hash(self):
+        appearance.set_mode("dark", runner=self.runner, root=ROOT)
+        state = appearance._load_state()
+        paths = {
+            "gtk3": self.config / "gtk-3.0" / "settings.ini",
+            "gtk4": self.config / "gtk-4.0" / "settings.ini",
+        }
+        for name, path in paths.items():
+            record = state["files"][name]
+            previous = appearance._render_gtk_settings_from_baseline(record, "Adwaita", "dark")
+            record["last_written_sha256"] = appearance.hashlib.sha256(previous).hexdigest()
+            current = previous
+            for key, value in appearance.BRAND_GTK_SETTINGS:
+                current = appearance._merge_gtk_brand_setting(current, key, value)
+            path.write_bytes(current)
+        appearance._atomic_write(
+            appearance._state_file(),
+            (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+        )
+        self.assertTrue(appearance.reconcile_managed_gtk_settings())
+        saved = appearance._load_state()
+        for name, path in paths.items():
+            self.assertEqual(
+                saved["files"][name]["last_written_sha256"],
+                appearance.hashlib.sha256(path.read_bytes()).hexdigest(),
+            )
+
+    def test_legacy_state_without_gtk4_baseline_is_migrated_safely(self):
+        appearance.set_mode("dark", runner=self.runner, root=ROOT)
+        state = appearance._load_state()
+        gtk4 = self.config / "gtk-4.0" / "settings.ini"
+        # Simulate a saved state created by a version that did not track GTK4 settings.ini.
+        state["files"].pop("gtk4")
+        appearance._atomic_write(
+            appearance._state_file(),
+            (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+        )
+        appearance._write_gtk3_settings("dark", "dark", state)
+        baseline = state["files"]["gtk4"]
+        self.assertTrue(baseline["exists"])
+        self.assertIn(
+            "Ouroboros-Obsidian",
+            appearance.base64.b64decode(baseline["content"], validate=True).decode("utf-8"),
+        )
+        appearance._atomic_write(
+            appearance._state_file(),
+            (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+        )
+        for name, path in (
+            ("gtk3", self.config / "gtk-3.0" / "settings.ini"),
+            ("gtk4", gtk4),
+        ):
+            data = path.read_bytes()
+            for key, value in appearance.BRAND_GTK_SETTINGS:
+                data = appearance._merge_gtk_brand_setting(data, key, value)
+            path.write_bytes(data)
+        self.assertTrue(appearance.reconcile_managed_gtk_settings())
+
+    def test_gtk_settings_reconciliation_refuses_unrelated_edits(self):
+        appearance.set_mode("dark", runner=self.runner, root=ROOT)
+        gtk3 = self.config / "gtk-3.0" / "settings.ini"
+        data = gtk3.read_bytes()
+        for key, value in appearance.BRAND_GTK_SETTINGS:
+            data = appearance._merge_gtk_brand_setting(data, key, value)
+        gtk3.write_bytes(data + b"gtk-font-name = User Changed\n")
+        with self.assertRaises(appearance.AppearanceError):
+            appearance.reconcile_managed_gtk_settings()
 
     def test_failed_qt_update_rolls_back_gtk_and_settings(self):
         with patch.object(

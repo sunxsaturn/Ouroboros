@@ -798,6 +798,14 @@ def _write_gtk3_settings(mode: str, palette_mode: str, state: dict[str, object])
     """Select the bundled widget theme in both GTK generations, preserving other keys."""
     for name in ("gtk3", "gtk4"):
         path = _safe_user_path(_user_files()[name])
+        files = state.setdefault("files", {})
+        if not isinstance(files, dict):
+            raise AppearanceError("The saved appearance file baseline is invalid.")
+        # Older releases did not track GTK4 settings.ini. Capture its current
+        # pre-migration contents before taking ownership, so rollback and the
+        # strict Arcana-key reconciliation remain exact on existing installs.
+        if name not in files:
+            files[name] = _capture_user_file(path)
         record = _file_record(state, name)
         _ensure_managed_file_unchanged(path, record)
         if path.is_symlink() or (path.exists() and not path.is_file()):
@@ -823,42 +831,168 @@ def _write_gtk3_settings(mode: str, palette_mode: str, state: dict[str, object])
         record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
 
 
+BRAND_GTK_SETTINGS = (
+    ("gtk-icon-theme-name", "Ouroboros-Arcana"),
+    ("gtk-cursor-theme-name", "Ouroboros-Cursor"),
+    ("gtk-cursor-theme-size", "30"),
+)
+
+
+def _render_gtk_settings_from_baseline(
+    record: dict[str, object], theme_name: str, palette_mode: str
+) -> bytes:
+    """Recreate an earlier managed GTK write from its preserved pre-theme baseline."""
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.optionxform = str
+    if record.get("exists"):
+        try:
+            original = base64.b64decode(str(record.get("content", "")), validate=True)
+            parser.read_string(original.decode("utf-8"))
+        except (ValueError, UnicodeError, configparser.Error) as exc:
+            raise AppearanceError("The preserved GTK settings baseline is invalid.") from exc
+    if not parser.has_section("Settings"):
+        parser.add_section("Settings")
+    parser["Settings"]["gtk-theme-name"] = theme_name
+    parser["Settings"]["gtk-application-prefer-dark-theme"] = (
+        "true" if palette_mode == "dark" else "false"
+    )
+    from io import StringIO
+    output = StringIO()
+    parser.write(output)
+    return output.getvalue().encode("utf-8")
+
+
+def _merge_gtk_brand_setting(existing: bytes, key: str, value: str) -> bytes:
+    """Mirror the brand deployer's conservative INI merge for exact migration checks."""
+    try:
+        lines = existing.decode("utf-8").splitlines()
+    except UnicodeError as exc:
+        raise AppearanceError("A GTK settings file is not valid UTF-8.") from exc
+    section_start = next(
+        (i for i, line in enumerate(lines) if line.strip().casefold() == "[settings]"),
+        None,
+    )
+    if section_start is None:
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines.extend(("[Settings]", f"{key}={value}"))
+        return ("\n".join(lines).rstrip() + "\n").encode("utf-8")
+    section_end = next(
+        (
+            i for i in range(section_start + 1, len(lines))
+            if lines[i].strip().startswith("[") and lines[i].strip().endswith("]")
+        ),
+        len(lines),
+    )
+    output: list[str] = []
+    inserted = False
+    for line in lines[section_start + 1:section_end]:
+        name, separator, _old = line.partition("=")
+        if separator and name.strip() == key:
+            if not inserted:
+                output.append(f"{key}={value}")
+                inserted = True
+        else:
+            output.append(line)
+    if not inserted:
+        output.append(f"{key}={value}")
+    lines[section_start + 1:section_end] = output
+    return ("\n".join(lines).rstrip() + "\n").encode("utf-8")
+
+
+def _previous_managed_gtk_candidates(
+    state: dict[str, object], name: str, record: dict[str, object]
+) -> list[bytes]:
+    """Generate only historical GTK outputs that this controller actually wrote."""
+    mode = str(state.get("mode", "system"))
+    original_theme = ""
+    if record.get("exists"):
+        try:
+            original = base64.b64decode(str(record.get("content", "")), validate=True)
+            original_parser = configparser.ConfigParser(interpolation=None)
+            original_parser.optionxform = str
+            original_parser.read_string(original.decode("utf-8"))
+            original_theme = original_parser.get("Settings", "gtk-theme-name", fallback="")
+        except (ValueError, UnicodeError, configparser.Error) as exc:
+            raise AppearanceError("The preserved GTK settings baseline is invalid.") from exc
+    if not original_theme:
+        original_values = state.get("original", {})
+        if isinstance(original_values, dict):
+            original_theme = _unquote_gvariant(str(original_values.get("gtk-theme", "'Adwaita'")))
+    theme_names = [GTK_THEME]
+    if mode in {"light", "dark"}:
+        theme_names.append("Adwaita")
+        palette_modes = [mode]
+    else:
+        if original_theme:
+            theme_names.append(original_theme)
+        theme_names.append("Adwaita")
+        palette_modes = ["dark", "light"]
+    candidates: list[bytes] = []
+    seen: set[str] = set()
+    for theme_name in theme_names:
+        if not theme_name or theme_name in seen:
+            continue
+        seen.add(theme_name)
+        for palette_mode in palette_modes:
+            candidates.append(_render_gtk_settings_from_baseline(record, theme_name, palette_mode))
+    return candidates
+
+
 def reconcile_managed_gtk_settings() -> bool:
-    """Adopt icon/cursor keys written by the Arcana deployer without masking user theme edits."""
+    """Adopt only the exact Arcana icon/cursor delta, never arbitrary settings.ini edits.
+
+    This also upgrades installations where the older deployer wrote Adwaita and
+    the Arcana deployer subsequently inserted its three GTK preferences.
+    """
     state = _load_state()
     if state is None:
         return False
     changed = False
     for name in ("gtk3", "gtk4"):
         path = _safe_user_path(_user_files()[name])
+        record = _file_record(state, name)
+        expected_hash = str(record.get("last_written_sha256", ""))
+        if not expected_hash:
+            continue
         if path.is_symlink():
             raise AppearanceError(f"Refusing a symlinked {name.upper()} settings file.")
-        if not path.exists():
-            continue
-        if not path.is_file():
-            raise AppearanceError(f"Refusing a non-regular {name.upper()} settings file.")
+        if not path.exists() or not path.is_file():
+            raise AppearanceError(f"The managed {name.upper()} settings file disappeared.")
         try:
-            parser = configparser.ConfigParser(interpolation=None)
-            parser.optionxform = str
-            parser.read(path, encoding="utf-8")
-            selected = parser.get("Settings", "gtk-theme-name", fallback="")
+            info = path.stat()
+            if info.st_size > MAX_USER_CONFIG_BYTES:
+                raise AppearanceError(f"Refusing an oversized {name.upper()} settings file.")
             data = path.read_bytes()
-        except (OSError, configparser.Error, UnicodeError) as exc:
-            raise AppearanceError(f"Could not reconcile {name.upper()} settings after icon deployment.") from exc
-        if selected != GTK_THEME:
-            continue
-        record = _file_record(state, name)
+        except OSError as exc:
+            raise AppearanceError(f"Could not inspect {name.upper()} settings after icon deployment.") from exc
         digest = hashlib.sha256(data).hexdigest()
-        if record.get("last_written_sha256") != digest:
-            record["last_written_sha256"] = digest
-            changed = True
+        if digest == expected_hash:
+            continue
+
+        matched = False
+        for previous in _previous_managed_gtk_candidates(state, name, record):
+            if hashlib.sha256(previous).hexdigest() != expected_hash:
+                continue
+            expected_after_brand = previous
+            for key, value in BRAND_GTK_SETTINGS:
+                expected_after_brand = _merge_gtk_brand_setting(expected_after_brand, key, value)
+            if expected_after_brand == data:
+                matched = True
+                break
+        if not matched:
+            raise AppearanceError(
+                f"{path.name} contains changes beyond the approved Arcana icon/cursor preferences; "
+                "it was left untouched."
+            )
+        record["last_written_sha256"] = digest
+        changed = True
     if changed:
         _atomic_write(
             _state_file(),
             (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"),
         )
     return changed
-
 
 def _write_qt_palette(
     version: str,
@@ -1299,6 +1433,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"XDG portal color-scheme: {portal if portal is not None else 'unavailable'}")
             return 0
         if args.refresh:
+            reconcile_managed_gtk_settings()
             mode = get_mode()
             result = set_mode(mode)
             print(f"Reapplied the saved {result['mode']} appearance; resolved palette: {result['palette']}.")
