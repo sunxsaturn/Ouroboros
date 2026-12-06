@@ -599,7 +599,7 @@ def _arcana_waybar_icon_css(home: Path | None = None) -> str:
         lines.append(
             f"{selector} {{ background-image: url('{image(filename)}'); "
             "background-repeat: no-repeat; background-position: center; "
-            "background-size: 48px 48px; min-width: 50px; min-height: 50px; margin-top: 1px; margin-bottom: 1px; "
+            "background-size: 52px 52px; min-width: 54px; min-height: 54px; margin-top: 1px; margin-bottom: 1px; "
             "padding-left: 1px; padding-right: 1px; font-size: 0; color: transparent; }\n"
         )
     lines.append(
@@ -610,8 +610,8 @@ def _arcana_waybar_icon_css(home: Path | None = None) -> str:
     lines.append(
         "#workspaces button { background-image: url('" + inactive + "'); "
         "background-repeat: no-repeat; background-position: center; "
-        "background-size: 42px 42px; min-width: 44px; min-height: 44px; margin-left: 1px; margin-right: 1px; "
-        "font-size: 0; color: transparent; padding-left: 1px; padding-right: 1px; }\n"
+        "background-size: 48px 48px; min-width: 50px; min-height: 50px; margin-top: 1px; margin-bottom: 1px; "
+        "margin-left: 1px; margin-right: 1px; font-size: 0; color: transparent; padding-left: 1px; padding-right: 1px; }\n"
     )
     lines.append(
         "#workspaces button.focused, #workspaces button.active, #workspaces button.urgent { "
@@ -745,39 +745,61 @@ def load_wallpaper_palette(home: Path | None = None) -> dict[str, object] | None
     return palette
 
 
+def _merge_wallpaper_palette_block(original: bytes, css: str) -> bytes:
+    """Replace one managed block while retaining all user CSS around it."""
+    begin = b"/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */"
+    end = b"/* END ARCH HYPRLAND WALLPAPER PALETTE */"
+    starts = [match.start() for match in re.finditer(re.escape(begin), original)]
+    ends = [match.start() for match in re.finditer(re.escape(end), original)]
+    if not starts and not ends:
+        prefix = original
+        if prefix and not prefix.endswith(b"\n"):
+            prefix += b"\n"
+        if prefix and not prefix.endswith(b"\n\n"):
+            prefix += b"\n"
+        return prefix + begin + b"\n" + css.encode("utf-8") + end + b"\n"
+    if len(starts) != 1 or len(ends) != 1 or ends[0] <= starts[0]:
+        raise WaybarSettingsError(
+            "The existing wallpaper palette markers are incomplete or ambiguous; the stylesheet was left untouched."
+        )
+    finish = ends[0] + len(end)
+    return original[:starts[0]] + begin + b"\n" + css.encode("utf-8") + end + original[finish:]
+
+
 def apply_wallpaper_palette(palette: object, home: Path | None = None, reload: bool = True) -> bool:
+    """Synchronize Arcana artwork and the active palette in every Waybar stylesheet."""
     current_home = _home_path(home)
     palette_css = _wallpaper_palette_css(palette, home=current_home)
     if not palette_css:
         raise WaybarSettingsError("The supplied wallpaper palette is invalid.")
     css = _arcana_waybar_icon_css(current_home) + palette_css
     _config, style_path, _state = _paths(current_home)
-    original = _read_regular(style_path) or b""
-    marker = b"\n/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */"
-    end_marker = b"/* END ARCH HYPRLAND WALLPAPER PALETTE */"
-    start = original.find(marker)
-    if start < 0:
-        base, suffix = original.rstrip(), b"\n"
-    else:
-        end = original.find(end_marker, start + len(marker))
-        if end < 0:
-            raise WaybarSettingsError(
-                "The existing wallpaper palette block is incomplete; the stylesheet was left untouched."
-            )
-        base = original[:start].rstrip()
-        suffix = original[end + len(end_marker):]
-        if marker in suffix or end_marker in suffix:
-            raise WaybarSettingsError(
-                "The existing stylesheet contains ambiguous wallpaper palette markers; it was left untouched."
-            )
-    updated = (
-        base + marker + b"\n" + css.encode("utf-8")
-        + end_marker + suffix
+    candidates = (
+        style_path,
+        style_path.with_name("style-light.css"),
+        style_path.with_name("style-dark.css"),
     )
-    if updated == original:
+    existing: list[tuple[Path, bytes]] = []
+    for candidate in candidates:
+        content = _read_regular(candidate)
+        if content is not None:
+            existing.append((candidate, content))
+    # Waybar falls back to style.css when neither appearance-specific file exists.
+    if not existing:
+        existing.append((style_path, b""))
+
+    writes: dict[Path, tuple[bytes, int]] = {}
+    for candidate, original in existing:
+        updated = _merge_wallpaper_palette_block(original, css)
+        if updated == original:
+            continue
+        mode = stat.S_IMODE(candidate.stat().st_mode) if candidate.exists() else 0o644
+        writes[candidate] = (updated, mode)
+    if not writes:
         return False
-    mode = stat.S_IMODE(style_path.stat().st_mode) if style_path.exists() else 0o644
-    _atomic_write(style_path, updated, mode)
+    # Wallpaper changes happen frequently; keep the transaction rollback-safe
+    # without creating a new permanent backup for every rotation tick.
+    _publish(writes, current_home, backup_existing=False)
     return request_reload() if reload else False
 
 
@@ -900,12 +922,18 @@ def render_style(
         f"#idle_inhibitor, #custom-launcher, #tray {{ margin: 3px 1px; }}\n"
         f"tooltip {{ border-radius: {corner_radius}px; }}\n"
     )
-    # Arcana artwork is a permanent layer. A wallpaper whose hue is outside
-    # the allowed accent palette must never blank the icons along with its CSS.
-    css += _arcana_waybar_icon_css()
+    # Arcana artwork and wallpaper-derived colors are one managed layer in
+    # every appearance-specific stylesheet. Wallpaper updates can replace this
+    # block without touching the user's surrounding CSS.
+    managed_css = _arcana_waybar_icon_css()
     palette = load_wallpaper_palette()
     if palette is not None:
-        css += _wallpaper_palette_css(palette, theme_mode)
+        managed_css += _wallpaper_palette_css(palette, theme_mode)
+    css += (
+        "\\n/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */\\n"
+        + managed_css
+        + "/* END ARCH HYPRLAND WALLPAPER PALETTE */\\n"
+    )
     if preferences["icon_style"] == "nerd":
         if not nerd_font:
             raise WaybarSettingsError("Nerd Font icons are unavailable.")
@@ -1023,6 +1051,13 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
     tray_size = tray.get("icon-size", 40)
     tray["icon-size"] = max(40, tray_size) if isinstance(tray_size, int) and not isinstance(tray_size, bool) else 40
     result["tray"] = tray
+    tray = result.get("tray")
+    if not isinstance(tray, dict):
+        raise WaybarSettingsError("The existing Waybar tray configuration is invalid.")
+    tray = dict(tray)
+    tray_size = tray.get("icon-size", 48)
+    tray["icon-size"] = max(48, tray_size) if isinstance(tray_size, int) and not isinstance(tray_size, bool) else 48
+    result["tray"] = tray
     position = str(preferences["position"])
     result["position"] = position
     result["spacing"] = int(preferences["spacing"])
@@ -1072,7 +1107,12 @@ def _atomic_write(path: Path, data: bytes, mode: int) -> None:
             pass
 
 
-def _publish(files: dict[Path, tuple[bytes, int]], home: Path) -> tuple[Path, ...]:
+def _publish(
+    files: dict[Path, tuple[bytes, int]],
+    home: Path,
+    *,
+    backup_existing: bool = True,
+) -> tuple[Path, ...]:
     snapshots: dict[Path, tuple[bytes | None, int]] = {}
     backups: list[Path] = []
     staged: dict[Path, Path] = {}
@@ -1082,9 +1122,10 @@ def _publish(files: dict[Path, tuple[bytes, int]], home: Path) -> tuple[Path, ..
         mode = 0o644
         if original is not None:
             mode = stat.S_IMODE(path.stat().st_mode)
-            backup = _backup_name(path)
-            shutil.copy2(path, backup)
-            backups.append(backup)
+            if backup_existing:
+                backup = _backup_name(path)
+                shutil.copy2(path, backup)
+                backups.append(backup)
         snapshots[path] = (original, mode)
     try:
         for path, (data, mode) in files.items():
