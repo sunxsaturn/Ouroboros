@@ -279,6 +279,7 @@ run_complete_preflight() {
     run_phase "Preflight Settings, Waybar and wallpaper deployment" python "$ROOT/scripts/install/deploy-settings.py" --dry-run
     run_phase "Preflight original Arcana icon and cursor themes" python "$ROOT/scripts/install/deploy-brand-assets.py" --dry-run
     run_phase "Preflight SDDM helper and theme" bash "$ROOT/scripts/install/install-sddm-helper.sh" --dry-run
+    run_phase "Preflight unattended Arch and Flatpak updates" bash "$ROOT/scripts/install/install-auto-updates.sh" --dry-run
     run_phase "Preflight Wake-on-LAN configuration" bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
     run_phase "Preflight core services" bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
     run_phase "Preflight safe data-volume mounting" bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
