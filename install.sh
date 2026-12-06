@@ -108,7 +108,7 @@ for required in \
     config/gtk/Ouroboros-Obsidian/gtk-3.0/gtk-dark.css \
     config/gtk/Ouroboros-Obsidian/gtk-4.0/gtk.css \
     config/gtk/Ouroboros-Obsidian/gtk-4.0/gtk-dark.css \
-    scripts/brand_palette.py \
+    scripts/accent_policy.py scripts/brand_palette.py \
     scripts/brand_cursor.py \
     scripts/brand_icons.py \
     brand/crest.svg \
@@ -146,7 +146,6 @@ for required in \
     brand/icons/scalable/apps/org.ouroboros.ImageViewer.svg \
     brand/icons/scalable/apps/ouroboros-control-center.svg \
     brand/icons/scalable/apps/org.archhyprland.ControlCenter.svg \
-    brand/icons/scalable/apps/ouroboros-crest.svg \
     brand/icons/scalable/apps/preferences-system.svg \
     brand/icons/scalable/apps/system-shutdown.svg \
     brand/icons/scalable/apps/preferences-desktop-wallpaper.svg \
