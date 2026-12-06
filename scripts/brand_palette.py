@@ -102,6 +102,8 @@ def recolor_svg(source: bytes, palette: object) -> bytes:
 def _atomic_write(path: Path, payload: bytes, mode: int = 0o644) -> None:
     if path.is_symlink() or (path.exists() and not path.is_file()):
         raise BrandPaletteError(f"Refusing to replace an unsafe icon file: {path.name}")
+    if path.exists() and path.read_bytes() == payload:
+        return
     fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as stream:
@@ -196,8 +198,35 @@ def apply_wallpaper_palette(palette: object, home: Path | None = None) -> bool:
                     raise BrandPaletteError(f"Refusing an unsafe installed icon: {target_path.name}")
                 original = target_path.read_bytes()
                 mode = stat.S_IMODE(target_info.st_mode)
-            pending.append((target_path, output, original, mode))
-        themes.append(theme)
+            if original != output:
+                pending.append((target_path, output, original, mode))
+        if any(item[0].is_relative_to(active_root) for item in pending):
+            themes.append(theme)
+
+    # The master crest uses the same immutable-source strategy as the Arcana
+    # icons, so wallpaper accents stay consistent in every Ouroboros surface.
+    configured = os.environ.get("XDG_DATA_HOME")
+    data_home = Path(configured) if configured else current_home / ".local" / "share"
+    if not data_home.is_absolute():
+        raise BrandPaletteError("XDG_DATA_HOME must be absolute.")
+    crest_dir = _safe_user_path(data_home / "ouroboros", current_home)
+    crest_template = _safe_user_path(crest_dir / "templates" / "crest.svg", current_home)
+    crest_target = _safe_user_path(crest_dir / "crest.svg", current_home)
+    if crest_template.is_file() and not crest_template.is_symlink():
+        info = crest_template.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size <= 0 or info.st_size > MAX_SVG_BYTES:
+            raise BrandPaletteError("Refusing an unsafe master crest template.")
+        output = recolor_svg(crest_template.read_bytes(), palette)
+        original = None
+        mode = 0o644
+        if crest_target.exists():
+            info = crest_target.lstat()
+            if not stat.S_ISREG(info.st_mode):
+                raise BrandPaletteError("Refusing an unsafe installed master crest.")
+            original = crest_target.read_bytes()
+            mode = stat.S_IMODE(info.st_mode)
+        if original != output:
+            pending.append((crest_target, output, original, mode))
 
     if not pending:
         return False
