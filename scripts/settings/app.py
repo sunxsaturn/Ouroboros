@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import brand_cursor  # noqa: E402
 from settings import appearance, audio, hyprland, keybindings, navigation, network, notifications, sddm, updates, waybar  # noqa: E402
 from wallpaper import engine as wallpaper_engine  # noqa: E402
 
@@ -141,6 +142,9 @@ class SettingsApplication:
         self.audio_hardware_box = None
         self.appearance_dropdown = None
         self.appearance_load_error = ""
+        self.cursor_style_dropdown = None
+        self.cursor_style_load_error = ""
+        self.cursor_style_selected = brand_cursor.DEFAULT_POINTER_STYLE
         self.status = None
         self.css_provider = None
         self.stack = None
@@ -307,6 +311,37 @@ class SettingsApplication:
         card.append(self.appearance_dropdown)
         self._connect_live_control(self.appearance_dropdown, "notify::selected", self.apply_appearance)
         page.append(card)
+
+        cursor_card = self._card(
+            "Mouse pointer",
+            "Choose the primary pointer silhouette. Selection, text, drag, movement and resize cursors keep their dedicated medieval designs.",
+        )
+        self.cursor_style_dropdown = Gtk.DropDown.new_from_strings(
+            [brand_cursor.POINTER_STYLE_OPTIONS[key] for key in brand_cursor.POINTER_STYLE_OPTIONS]
+        )
+        try:
+            self.cursor_style_selected = brand_cursor.load_pointer_style()
+        except brand_cursor.CursorPaletteError as exc:
+            self.cursor_style_load_error = str(exc)
+            self.cursor_style_selected = brand_cursor.DEFAULT_POINTER_STYLE
+        pointer_styles = tuple(brand_cursor.POINTER_STYLE_OPTIONS)
+        self.cursor_style_dropdown.set_selected(pointer_styles.index(self.cursor_style_selected))
+        self.cursor_style_dropdown.set_sensitive(not bool(self.cursor_style_load_error))
+        cursor_card.append(self._setting_field("Pointer design", self.cursor_style_dropdown))
+        self._connect_live_control(
+            self.cursor_style_dropdown, "notify::selected", self.apply_cursor_style
+        )
+        page.append(cursor_card)
+        if self.cursor_style_load_error:
+            page.append(self._label(
+                f"Saved cursor preference could not be loaded: {self.cursor_style_load_error}",
+                css_class="settings-status",
+            ))
+        else:
+            page.append(self._label(
+                "The selected design is rendered at 30 px and 60 px for XCursor and Hyprcursor. The active wallpaper recolors its accent inlay; Hyprland refreshes without a compositor restart."
+            ))
+
         page.append(self._label(
             "Compatibility varies by application. GTK and portal-aware programs may update live; some Qt, Electron or independently themed applications need a restart or their own setting."
         ))
@@ -2801,6 +2836,28 @@ class SettingsApplication:
             )
         except (appearance.AppearanceError, OSError, ValueError) as exc:
             self._update_status(f"Appearance update failed: {exc}")
+
+    def apply_cursor_style(self, *_args):
+        if self.cursor_style_dropdown is None:
+            return
+        styles = tuple(brand_cursor.POINTER_STYLE_OPTIONS)
+        selected = self.cursor_style_dropdown.get_selected()
+        if selected < 0 or selected >= len(styles):
+            return
+        style = styles[selected]
+        if style == self.cursor_style_selected:
+            return
+        previous = self.cursor_style_selected
+        try:
+            brand_cursor.set_pointer_style(style)
+            self.cursor_style_selected = style
+            label = brand_cursor.POINTER_STYLE_OPTIONS[style]
+            self._update_status(
+                f"Mouse pointer changed to {label} at 30 px (60 px high-DPI assets also updated)."
+            )
+        except (brand_cursor.CursorPaletteError, OSError, ValueError) as exc:
+            self.cursor_style_dropdown.set_selected(styles.index(previous))
+            self._update_status(f"Mouse pointer change failed; the previous cursor was restored: {exc}")
 
     def refresh_audio(self):
         old_output = self._selected_audio_device("output")
