@@ -153,7 +153,7 @@ for required in \
     brand/cursors/index.theme \
     brand/cursors/manifest.hl \
     brand/cursors/source/pointer.svg \
-    brand/cursors/source/hand.svg \
+    brand/cursors/source/selection_sword.svg \
     brand/cursors/source/text.svg \
     brand/cursors/source/busy.svg \
     brand/cursors/source/crosshair.svg \
@@ -300,7 +300,7 @@ printf '%s\n' \
     "  9. Install the SDDM helper, Polkit policy and Ouroboros Glass greeter theme." \
     " 10. Deploy Settings, editable keybindings, Waybar/Hyprland Studio, Power Menu and Wallpapers." \
     " 11. Install wallpaper restoration/rotation services, wallpaper accent synchronization and Zsh." \
-    " 12. Install the original Arcana icon glyphs and dragon-talon cursor theme with wallpaper-reactive icon accents." \
+    " 12. Install the original Arcana icon glyphs and black-and-crimson sword cursor theme with stable Arcana icon glyphs." \
     "" \
     "It will NOT partition, format or repair disks. Root, boot, EFI, swap, unformatted, locked-encrypted, unsupported and system-owned filesystems are skipped; all eligible supported data filesystems are included regardless of model or mountpoint."
 if [[ ! -r /dev/tty ]]; then
@@ -323,7 +323,7 @@ run_phase "Verify every declared base package and all 15 workstation application
 run_phase "Install restricted SDDM helper, policy and greeter theme" sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
 run_phase "Deploy read-only Control Center" python "$ROOT/scripts/install/deploy-control-center.py"
 run_phase "Deploy Settings, Waybar, Wallpapers and Zsh" python "$ROOT/scripts/install/deploy-settings.py"
-run_phase "Deploy original Ouroboros Arcana icon and dragon-talon cursor themes" python "$ROOT/scripts/install/deploy-brand-assets.py"
+run_phase "Deploy original Ouroboros Arcana icon and black-and-crimson sword cursor themes" python "$ROOT/scripts/install/deploy-brand-assets.py"
 
 # Verify that the exact startup assets the Hyprland hook consumes are present.
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
