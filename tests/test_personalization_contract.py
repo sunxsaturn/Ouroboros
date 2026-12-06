@@ -11,7 +11,6 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
         cls.hypr = read('config/hyprland/hyprland.lua')
         cls.waybar = json.loads(read('config/waybar/config.jsonc'))
         cls.dark = read('config/waybar/themes/dark.css')
-        cls.light = read('config/waybar/themes/light.css')
         cls.wallpaper = read('scripts/wallpaper/engine.py')
         cls.zsh = read('config/zsh/.zshrc')
         cls.startup = read('scripts/session/startup.py')
@@ -36,20 +35,17 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
 
     def test_waybar_layout_and_glass_surfaces(self):
         self.assertEqual(self.waybar['position'], 'top')
-        self.assertEqual(self.waybar['height'], 56)
+        self.assertEqual(self.waybar['height'], 64)
         self.assertIn('rgba(12, 12, 12, 0.60)', re.sub(r'\\s+', ' ', self.dark))
-        self.assertIn('rgba(246, 246, 246, 0.60)', re.sub(r'\\s+', ' ', self.light))
         self.assertIn('wallpaper supplies all accent color', self.dark.lower())
-        self.assertIn('wallpaper supplies all accent color', self.light.lower())
         self.assertIn('custom/audio', self.waybar)
         self.assertIn('custom/updates', self.waybar)
 
     def test_fuzzel_and_sddm_theme(self):
-        dark, light = configparser.ConfigParser(), configparser.ConfigParser()
+        dark = configparser.ConfigParser()
         dark.read_string(read('config/fuzzel/themes/dark.ini'))
-        light.read_string(read('config/fuzzel/themes/light.ini'))
         self.assertEqual(dark['colors']['background'], '0f0f0f99')
-        self.assertEqual(light['colors']['background'], 'f7f7f799')
+        self.assertFalse((ROOT / 'config/fuzzel/themes/light.ini').exists())
         self.assertTrue((ROOT/'config/sddm/ouroboros-glass/Main.qml').is_file())
         self.assertTrue((ROOT/'config/sddm/ouroboros-glass/theme.conf').is_file())
 
@@ -75,7 +71,7 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
         self.assertIn('session-startup.log', self.startup)
 
     def test_settings_customization_contract_is_documented(self):
-        for token in ('system/light/dark','wallpaper-derived','keybinding','waybar','hyprland studio','login screen','opacity'): self.assertIn(token,self.m5)
+        for token in ('dark','wallpaper-derived','keybinding','waybar','hyprland studio','login screen','opacity'): self.assertIn(token,self.m5)
         self.assertIn('Yellow, orange and brown remain prohibited', self.m6)
         self.assertIn('15 minutes', self.m6)
         self.assertIn('random order', self.m6.lower())
