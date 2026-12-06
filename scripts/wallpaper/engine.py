@@ -451,7 +451,9 @@ def restore_current(home=None,runner=None,attempts=40,retry_delay=0.25):
     if saved_palette is not None:
         try:
             brand_palette.apply_wallpaper_palette(saved_palette, home=home)
-        except brand_palette.BrandPaletteError as exc:
+        except Exception as exc:
+            # Icon recoloring is a best-effort visual enhancement; a transient
+            # filesystem or cache error must not prevent wallpaper restoration.
             print(f"Ouroboros: icon accent sync skipped: {exc}", file=sys.stderr)
     return True
 
