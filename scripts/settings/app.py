@@ -143,6 +143,7 @@ class SettingsApplication:
         self.appearance_dropdown = None
         self.appearance_load_error = ""
         self.cursor_style_dropdown = None
+        self.cursor_style_preview = None
         self.cursor_style_load_error = ""
         self.cursor_style_selected = brand_cursor.DEFAULT_POINTER_STYLE
         self.status = None
@@ -314,7 +315,7 @@ class SettingsApplication:
 
         cursor_card = self._card(
             "Mouse pointer",
-            "Choose the primary pointer silhouette. Selection, text, drag, movement and resize cursors keep their dedicated medieval designs.",
+            "Choose the pointer artwork used for both idle and clickable states. Dragon talon, royal broadsword, crowned scepter, scribe's quill and arcane grimoire are available.",
         )
         self.cursor_style_dropdown = Gtk.DropDown.new_from_strings(
             [brand_cursor.POINTER_STYLE_OPTIONS[key] for key in brand_cursor.POINTER_STYLE_OPTIONS]
@@ -327,7 +328,16 @@ class SettingsApplication:
         pointer_styles = tuple(brand_cursor.POINTER_STYLE_OPTIONS)
         self.cursor_style_dropdown.set_selected(pointer_styles.index(self.cursor_style_selected))
         self.cursor_style_dropdown.set_sensitive(not bool(self.cursor_style_load_error))
-        cursor_card.append(self._setting_field("Pointer design", self.cursor_style_dropdown))
+
+        pointer_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
+        pointer_row.set_hexpand(True)
+        pointer_row.append(self._setting_field("Pointer design", self.cursor_style_dropdown))
+        self.cursor_style_preview = Gtk.Picture()
+        self.cursor_style_preview.set_size_request(112, 112)
+        self.cursor_style_preview.set_can_shrink(True)
+        pointer_row.append(self.cursor_style_preview)
+        cursor_card.append(pointer_row)
+        self._update_cursor_style_preview(self.cursor_style_selected)
         self._connect_live_control(
             self.cursor_style_dropdown, "notify::selected", self.apply_cursor_style
         )
@@ -339,7 +349,7 @@ class SettingsApplication:
             ))
         else:
             page.append(self._label(
-                "The selected design is rendered at 30 px and 60 px for XCursor and Hyprcursor. The active wallpaper recolors its accent inlay; Hyprland refreshes without a compositor restart."
+                "Idle and clickable pointers use the exact same selected artwork. Drag, text, wait and resize roles retain their dedicated symbols. The selected design is rendered at 30 px and 60 px, and its accent follows the wallpaper."
             ))
 
         page.append(self._label(
@@ -2386,25 +2396,22 @@ class SettingsApplication:
         page.append(appearance_card)
 
         background_card = self._card(
-            "Theme background",
-            "Ouroboros Glass uses a protected system snapshot of the current desktop wallpaper. The snapshot is stored for the SDDM greeter at boot, so the wallpaper volume does not have to be mounted for the login screen.",
+            "Wallpaper-synchronized greeter",
+            "Ouroboros Glass always displays the current desktop wallpaper. A normalized PNG snapshot is refreshed whenever the wallpaper changes, so the greeter does not depend on the data SSD being mounted at boot.",
         )
         background_row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.sddm_background_entry = Gtk.Entry()
         self.sddm_background_entry.set_editable(False)
-        self.sddm_background_entry.set_placeholder_text("No custom background selected")
+        self.sddm_background_entry.set_placeholder_text("Wallpaper snapshot is synchronized automatically")
         background_row.append(self.sddm_background_entry)
-        self.sddm_background_button = self._button(
-            "Choose image…", self.choose_sddm_background
-        )
-        background_row.append(self.sddm_background_button)
+        self.sddm_background_button = None
         self.sddm_current_wallpaper_button = self._button(
-            "Use current desktop wallpaper for the login screen",
+            "Synchronize current desktop wallpaper",
             self.apply_current_wallpaper_to_login_screen,
         )
         background_row.append(self.sddm_current_wallpaper_button)
         self.sddm_background_hint = self._label(
-            "The selected wallpaper is copied into /var/lib/sddm/ouroboros as a root-owned boot-safe image. Translucent credential fields are part of the Ouroboros Glass theme.",
+            "The greeter reads /var/lib/sddm/ouroboros/background.png, crest.svg and accent.json. The snapshot is local, boot-safe and independent of the wallpaper volume.",
             css_class="settings-status",
         )
         background_row.append(self.sddm_background_hint)
@@ -2498,16 +2505,16 @@ class SettingsApplication:
 
     def _on_sddm_theme_selected(self, *_args):
         theme = self._selected_sddm_theme()
-        available = bool(theme and theme.supports_background)
-        if self.sddm_background_button is not None:
-            self.sddm_background_button.set_sensitive(available)
+        available = bool(theme and theme.name == "ouroboros-glass")
+        if self.sddm_current_wallpaper_button is not None:
+            self.sddm_current_wallpaper_button.set_sensitive(available)
         if self.sddm_background_hint is not None:
             if theme is None:
-                message = "Install an SDDM theme to enable theme customization."
+                message = "Install Ouroboros Glass to enable automatic wallpaper synchronization."
             elif available:
-                message = f"{theme.display_name} declares a background setting. PNG, JPEG and WebP are supported."
+                message = "The next wallpaper palette update refreshes the local PNG snapshot, crest and accent before the next greeter start."
             else:
-                message = f"{theme.display_name} does not declare a background key; no theme files will be edited."
+                message = f"{theme.display_name} is not the wallpaper-synchronized Ouroboros Glass theme."
             self.sddm_background_hint.set_text(message)
 
     def apply_current_wallpaper_to_login_screen(self, *_args):
@@ -2517,23 +2524,17 @@ class SettingsApplication:
             image = Path(current) if isinstance(current, str) and current else None
             if image is None or image.is_symlink() or not image.is_file():
                 raise ValueError("No valid current desktop wallpaper is selected.")
-            theme_index = next(
-                (index for index, theme in enumerate(self.sddm_themes)
-                 if theme.name == "ouroboros-glass" and theme.supports_background),
-                None,
+            if not any(theme.name == "ouroboros-glass" for theme in self.sddm_themes):
+                raise ValueError("Ouroboros Glass is not installed. Run the unified deployment command first.")
+            failures = wallpaper_engine.refresh_current_palette()
+            if failures:
+                raise ValueError("; ".join(failures[:4]))
+            self.sddm_background_entry.set_text(str(image))
+            self.sddm_status.set_text(
+                "Current wallpaper, Arcana crest, accent and 30 px greeter cursor snapshots are synchronized. They appear at the next greeter start."
             )
-            if theme_index is None:
-                raise ValueError("The Ouroboros Glass theme is not installed. Run the unified deployment command first.")
-            self._syncing_controls = True
-            try:
-                self.sddm_background_entry.set_text(str(image))
-                self.sddm_theme_dropdown.set_selected(theme_index)
-            finally:
-                self._syncing_controls = False
-            self._on_sddm_theme_selected()
-            self.apply_sddm_settings()
         except (wallpaper_engine.WallpaperError, OSError, ValueError) as exc:
-            self.sddm_status.set_text(f"Current wallpaper was not applied to the login screen: {exc}")
+            self.sddm_status.set_text(f"Wallpaper synchronization failed: {exc}")
 
     def choose_sddm_background(self, *_args):
         Gtk = self.Gtk
@@ -2663,7 +2664,7 @@ class SettingsApplication:
             "font": font,
             "cursor_theme": cursor,
             "cursor_size": self.sddm_cursor_size.get_value_as_int(),
-            "background": self.sddm_background_entry.get_text().strip(),
+            "background": "",
         }
         self._start_sddm_operation(
             lambda: sddm.apply_settings(payload),
@@ -2837,6 +2838,25 @@ class SettingsApplication:
         except (appearance.AppearanceError, OSError, ValueError) as exc:
             self._update_status(f"Appearance update failed: {exc}")
 
+    def _update_cursor_style_preview(self, style: str) -> None:
+        """Preview the selected immutable pointer artwork at a larger size."""
+        picture = self.cursor_style_preview
+        if picture is None:
+            return
+        source_name = brand_cursor.POINTER_STYLE_SOURCES.get(style)
+        if source_name is None:
+            picture.set_paintable(None)
+            return
+        try:
+            for theme in brand_cursor._theme_roots(Path.home()):
+                candidate = theme / "templates" / "source" / f"{source_name}.svg"
+                if candidate.is_file() and not candidate.is_symlink():
+                    picture.set_filename(str(candidate))
+                    return
+        except (brand_cursor.CursorPaletteError, OSError):
+            pass
+        picture.set_paintable(None)
+
     def apply_cursor_style(self, *_args):
         if self.cursor_style_dropdown is None:
             return
@@ -2851,12 +2871,14 @@ class SettingsApplication:
         try:
             brand_cursor.set_pointer_style(style)
             self.cursor_style_selected = style
+            self._update_cursor_style_preview(style)
             label = brand_cursor.POINTER_STYLE_OPTIONS[style]
             self._update_status(
                 f"Mouse pointer changed to {label} at 30 px (60 px high-DPI assets also updated)."
             )
         except (brand_cursor.CursorPaletteError, OSError, ValueError) as exc:
             self.cursor_style_dropdown.set_selected(styles.index(previous))
+            self._update_cursor_style_preview(previous)
             self._update_status(f"Mouse pointer change failed; the previous cursor was restored: {exc}")
 
     def refresh_audio(self):
