@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and safely recolor Ouroboros's Hyprcursor and XCursor sword themes."""
+"""Build and safely recolor Ouroboros's Hyprcursor and XCursor cursor themes."""
 from __future__ import annotations
 
 import json
@@ -16,8 +16,28 @@ import brand_palette
 
 CURSOR_THEME = "Ouroboros-Cursor"
 CURSOR_SIZE = 30
+DEFAULT_POINTER_STYLE = "dragon-talon"
+POINTER_STYLE_OPTIONS = {
+    "dragon-talon": "Dragon talon",
+    "broadsword": "Royal broadsword",
+    "scepter": "Crowned scepter",
+    "quill": "Scribe's quill",
+}
+POINTER_STYLE_SOURCES = {
+    "dragon-talon": "pointer",
+    "broadsword": "pointer_broadsword",
+    "scepter": "pointer_scepter",
+    "quill": "pointer_quill",
+}
+POINTER_STYLE_HOTSPOTS = {
+    "dragon-talon": (5, 3),
+    "broadsword": (4, 4),
+    "scepter": (5, 5),
+    "quill": (7, 7),
+}
 CURSOR_SOURCES = (
-    "pointer", "selection_sword", "text", "busy", "crosshair", "move",
+    "pointer", "pointer_broadsword", "pointer_scepter", "pointer_quill",
+    "selection_sword", "text", "busy", "crosshair", "move",
     "grab", "grabbed", "resize_ew", "resize_ns", "resize_diag", "resize_anti", "forbidden",
 )
 # XCursor shape name -> (source image, hotspot x, hotspot y).
@@ -125,9 +145,97 @@ def _run(argv: Sequence[str], *, runner: Runner, timeout: float = 12.0, env: dic
     return result.stdout or ""
 
 
-def _palette_signature(palette: object) -> dict[str, object]:
+def _cursor_style_path(home: Path) -> Path:
+    configured = os.environ.get("XDG_CONFIG_HOME")
+    config_home = Path(configured) if configured else home / ".config"
+    if not config_home.is_absolute():
+        raise CursorPaletteError("XDG_CONFIG_HOME must be an absolute path.")
+    return _safe_user_path(config_home / "ouroboros" / "cursor-style.json", home)
+
+
+def load_pointer_style(home: Path | None = None) -> str:
+    """Read the user's selected pointer silhouette, defaulting safely on first use."""
+    try:
+        current_home = (Path(home) if home is not None else Path.home()).resolve(strict=True)
+    except OSError as exc:
+        raise CursorPaletteError("The desktop user's home directory is unavailable.") from exc
+    path = _cursor_style_path(current_home)
+    if not path.exists():
+        return DEFAULT_POINTER_STYLE
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 4096:
+        raise CursorPaletteError("The saved pointer style preference is unsafe or oversized.")
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise CursorPaletteError("The saved pointer style preference is invalid.") from exc
+    if not isinstance(state, dict) or state.get("schema") != 1 or state.get("pointer_style") not in POINTER_STYLE_SOURCES:
+        raise CursorPaletteError("The saved pointer style preference has an unsupported schema or value.")
+    return str(state["pointer_style"])
+
+
+def _atomic_user_write(path: Path, payload: bytes, *, mode: int = 0o600) -> None:
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise CursorPaletteError(f"Refusing to replace an unsafe pointer preference: {path.name}")
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, mode & 0o777)
+        os.replace(temporary, path)
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
+def set_pointer_style(style: str, home: Path | None = None, *, runner: Runner = subprocess.run) -> str:
+    """Persist a pointer silhouette and rebuild both cursor formats transactionally."""
+    if style not in POINTER_STYLE_SOURCES:
+        raise CursorPaletteError("Choose a supported Ouroboros pointer style.")
+    try:
+        current_home = (Path(home) if home is not None else Path.home()).resolve(strict=True)
+    except OSError as exc:
+        raise CursorPaletteError("The desktop user's home directory is unavailable.") from exc
+    path = _cursor_style_path(current_home)
+    previous: bytes | None = None
+    previous_mode = 0o600
+    if path.exists():
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 4096:
+            raise CursorPaletteError("The saved pointer style preference is unsafe or oversized.")
+        previous = path.read_bytes()
+        previous_mode = path.stat().st_mode & 0o777
+    payload = (json.dumps({"schema": 1, "pointer_style": style}, sort_keys=True) + "\n").encode("utf-8")
+    _atomic_user_write(path, payload)
+    try:
+        try:
+            from wallpaper import engine as wallpaper_engine
+            palette = wallpaper_engine.load_palette(current_home)
+        except ImportError:
+            palette = None
+        if palette is None:
+            palette = {"schema": 1, "accent": "#b51e3a", "fallback_used": False}
+        apply_wallpaper_palette(palette, home=current_home, runner=runner)
+    except Exception:
+        try:
+            if previous is None:
+                path.unlink(missing_ok=True)
+            else:
+                _atomic_user_write(path, previous, mode=previous_mode)
+        except OSError:
+            pass
+        raise
+    return style
+
+
+def _palette_signature(palette: object, pointer_style: str = DEFAULT_POINTER_STYLE) -> dict[str, object]:
     hue, saturation, _value = brand_palette._palette_target(palette)
-    return {"schema": 1, "hue": round(hue, 8), "saturation": round(saturation, 8)}
+    if pointer_style not in POINTER_STYLE_SOURCES:
+        raise CursorPaletteError("Choose a supported Ouroboros pointer style.")
+    return {"schema": 1, "hue": round(hue, 8), "saturation": round(saturation, 8), "pointer_style": pointer_style}
 
 
 def _write_palette_signature(
@@ -161,14 +269,17 @@ def build_cursor_theme(
     stage: Path,
     palette: object,
     *,
+    pointer_style: str = DEFAULT_POINTER_STYLE,
     index_data: bytes | None = None,
     manifest_data: bytes | None = None,
     runner: Runner = subprocess.run,
 ) -> None:
     """Build both cursor formats from immutable SVG sources in source_root/source."""
+    if pointer_style not in POINTER_STYLE_SOURCES:
+        raise CursorPaletteError("Choose a supported Ouroboros pointer style.")
     source_dir = source_root / "source"
     if source_dir.is_symlink() or not source_dir.is_dir():
-        raise CursorPaletteError("Immutable sword SVG source directory is missing or unsafe.")
+        raise CursorPaletteError("Immutable cursor SVG source directory is missing or unsafe.")
     if index_data is None:
         index_data = _read_regular(source_root / "index.theme")
     if manifest_data is None:
@@ -223,7 +334,12 @@ def build_cursor_theme(
         # Many XCursor aliases share both artwork and hotspot. Render each unique
         # combination once, then hard-link the immutable binary for its aliases.
         binaries: dict[tuple[str, int, int], Path] = {}
+        pointer_source = POINTER_STYLE_SOURCES[pointer_style]
+        pointer_hotspot_x, pointer_hotspot_y = POINTER_STYLE_HOTSPOTS[pointer_style]
         for cursor_name, (source_name, hotspot_x, hotspot_y) in XCURSOR_MAP.items():
+            if source_name == "pointer":
+                source_name = pointer_source
+                hotspot_x, hotspot_y = pointer_hotspot_x, pointer_hotspot_y
             key = (source_name, hotspot_x, hotspot_y)
             target = cursor_output / cursor_name
             cached = binaries.get(key)
@@ -247,7 +363,12 @@ def build_cursor_theme(
             except OSError:
                 shutil.copy2(cached, target)
 
+    pointer_hotspot = POINTER_STYLE_HOTSPOTS[pointer_style]
+    pointer_source = POINTER_STYLE_SOURCES[pointer_style]
     for cursor_name, (source_name, aliases, hotspot) in HYPRCURSOR_MAP.items():
+        if source_name == "pointer":
+            source_name = pointer_source
+            hotspot = (pointer_hotspot[0] / 64, pointer_hotspot[1] / 64)
         directory = hypr_output / cursor_name
         directory.mkdir(parents=True, mode=0o755)
         (directory / "image.svg").write_bytes(source_images[source_name])
@@ -261,7 +382,7 @@ def build_cursor_theme(
         )
         (directory / "meta.hl").write_text(meta, encoding="utf-8")
 
-    _write_palette_signature(stage, _palette_signature(palette))
+    _write_palette_signature(stage, _palette_signature(palette, pointer_style))
 
 
 def _theme_roots(home: Path) -> tuple[Path, ...]:
@@ -355,7 +476,8 @@ def apply_wallpaper_palette(
         current_home = (Path(home) if home is not None else Path.home()).resolve(strict=True)
     except OSError as exc:
         raise CursorPaletteError("The desktop user's home directory is unavailable.") from exc
-    signature = _palette_signature(palette)
+    pointer_style = load_pointer_style(current_home)
+    signature = _palette_signature(palette, pointer_style)
     prepared: list[tuple[Path, Path]] = []
     replacements: list[tuple[Path, Path | None]] = []
     matched: list[Path] = []
@@ -394,6 +516,7 @@ def apply_wallpaper_palette(
                 template_root,
                 stage,
                 palette,
+                pointer_style=pointer_style,
                 index_data=index_data,
                 manifest_data=manifest_data,
                 runner=runner,

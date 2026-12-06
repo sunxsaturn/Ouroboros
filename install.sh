@@ -154,6 +154,9 @@ for required in \
     brand/cursors/index.theme \
     brand/cursors/manifest.hl \
     brand/cursors/source/pointer.svg \
+    brand/cursors/source/pointer_broadsword.svg \
+    brand/cursors/source/pointer_scepter.svg \
+    brand/cursors/source/pointer_quill.svg \
     brand/cursors/source/selection_sword.svg \
     brand/cursors/source/text.svg \
     brand/cursors/source/busy.svg \

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy the complete Ouroboros Arcana icon and sword cursor themes."""
+"""Deploy the complete Ouroboros Arcana icon and selectable cursor themes."""
 from __future__ import annotations
 
 import json
@@ -96,6 +96,9 @@ SOURCE_FILES = (
     "brand/cursors/index.theme",
     "brand/cursors/manifest.hl",
     "brand/cursors/source/pointer.svg",
+    "brand/cursors/source/pointer_broadsword.svg",
+    "brand/cursors/source/pointer_scepter.svg",
+    "brand/cursors/source/pointer_quill.svg",
     "brand/cursors/source/selection_sword.svg",
     "brand/cursors/source/text.svg",
     "brand/cursors/source/busy.svg",
@@ -259,12 +262,19 @@ def _build_icon_theme(root: Path, stage: Path) -> None:
         )
 
 
-def _build_cursor_theme(root: Path, stage: Path, *, runner: Runner = subprocess.run) -> None:
-    """Build Hyprcursor and XCursor outputs while retaining immutable sword SVG sources."""
+def _build_cursor_theme(
+    root: Path,
+    stage: Path,
+    *,
+    pointer_style: str = brand_cursor.DEFAULT_POINTER_STYLE,
+    runner: Runner = subprocess.run,
+) -> None:
+    """Build Hyprcursor and XCursor outputs while retaining immutable SVG sources."""
     brand_cursor.build_cursor_theme(
         root / "brand" / "cursors",
         stage,
         {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+        pointer_style=pointer_style,
         runner=runner,
     )
 
@@ -383,9 +393,12 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
     installed_trees: list[tuple[Path, Path | None]] = []
     changed_files: list[tuple[Path, Path | None]] = []
     try:
+        pointer_style = brand_cursor.load_pointer_style(home)
         for name, builder in (
             (ICON_THEME, lambda stage: _build_icon_theme(root, stage)),
-            (CURSOR_THEME, lambda stage: _build_cursor_theme(root, stage, runner=runner)),
+            (CURSOR_THEME, lambda stage: _build_cursor_theme(
+                root, stage, pointer_style=pointer_style, runner=runner
+            )),
         ):
             target = _safe_path(icons_root / name, home)
             stage = Path(tempfile.mkdtemp(prefix=f".{name}-", dir=icons_root))
@@ -551,7 +564,7 @@ def main() -> int:
             raise DeploymentError("XDG_DATA_HOME must be an absolute path.")
         icons_root = _safe_path(data_home / "icons", home)
         if "--dry-run" in args:
-            print("PLAN ONLY — install the complete Ouroboros Arcana application/file/device icon family and sword-only cursor theme.")
+            print("PLAN ONLY — install the complete Ouroboros Arcana application/file/device icon family and selectable medieval cursor theme.")
             print(f"Icon destination: {icons_root / ICON_THEME}")
             print(f"Cursor destination: {icons_root / CURSOR_THEME}")
             print("GTK 3/4, Qt 5/6, Hyprcursor, XCursor and Flatpak integration will be configured.")

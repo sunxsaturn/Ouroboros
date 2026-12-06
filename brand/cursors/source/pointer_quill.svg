@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>Ouroboros Scribe Quill Pointer</title>
+<desc>A fine diagonal silver quill pointer with a sharp upper-left nib, obsidian feather and wallpaper-recolored crimson spine.</desc>
+<path d="M7 7 19 9Q52 12 59 50 39 29 7 7Z" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M9 9q28 11 45 35Q30 25 9 9Z" fill="#b51e3a" stroke="#70172a" stroke-width="1.2"/>
+<path d="m7 7 44 46" stroke="#d9d5d7" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M7 7 18 29 14 22 24 26 7 7Z" fill="#d9d5d7" stroke="#0a0b0e" stroke-width="1.7" stroke-linejoin="round"/>
+<path d="m10 11 37 37m-25-22 10-3m-1 12 10-4m-1 12 8-3" stroke="#b51e3a" stroke-width="1.5" stroke-linecap="round"/>
+<path d="m51 49 7 7-5 6-7-7Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="m7 7 7 18-6-5Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="1.6" stroke-linejoin="round"/>
+</svg>

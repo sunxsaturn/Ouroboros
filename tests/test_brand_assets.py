@@ -49,6 +49,120 @@ class BrandThemeTests(unittest.TestCase):
             self.assertIn("<svg", content)
             self.assertIn('viewBox="0 0 360 360"', content)
 
+    def test_primary_pointer_styles_are_selectable_and_recolorable(self):
+        import xml.etree.ElementTree as ET
+
+        expected = {
+            "dragon-talon": ("pointer", "Regal Dragon Talon Pointer"),
+            "broadsword": ("pointer_broadsword", "Ouroboros Royal Broadsword Pointer"),
+            "scepter": ("pointer_scepter", "Ouroboros Crowned Scepter Pointer"),
+            "quill": ("pointer_quill", "Ouroboros Scribe Quill Pointer"),
+        }
+        self.assertEqual(set(brand.brand_cursor.POINTER_STYLE_OPTIONS), set(expected))
+        for style, (source_name, title) in expected.items():
+            with self.subTest(style=style):
+                self.assertEqual(brand.brand_cursor.POINTER_STYLE_SOURCES[style], source_name)
+                source = (ROOT / "brand/cursors/source" / f"{source_name}.svg").read_bytes()
+                root = ET.fromstring(source)
+                self.assertEqual(root.find("{http://www.w3.org/2000/svg}title").text, title)
+                recolored = brand.brand_palette.recolor_svg(
+                    source,
+                    {"schema": 1, "accent": "#2864c7", "fallback_used": False},
+                )
+                self.assertNotIn(b"#b51e3a", recolored)
+                self.assertNotIn(b"#70172a", recolored)
+                self.assertIn(b"#0a0b0e", recolored)
+
+    def test_selected_pointer_style_builds_both_cursor_formats_from_selected_source(self):
+        import xml.etree.ElementTree as ET
+
+        calls = []
+        with tempfile.TemporaryDirectory() as temporary:
+            stage = Path(temporary) / "Ouroboros-Cursor"
+            stage.mkdir()
+            brand._build_cursor_theme(
+                ROOT, stage, pointer_style="broadsword",
+                runner=self.fake_runner(calls),
+            )
+            active = ET.fromstring(
+                (stage / "hyprcursors/left_ptr/image.svg").read_bytes()
+            )
+            self.assertEqual(
+                active.find("{http://www.w3.org/2000/svg}title").text,
+                "Ouroboros Royal Broadsword Pointer",
+            )
+            meta = (stage / "hyprcursors/left_ptr/meta.hl").read_text(encoding="utf-8")
+            self.assertIn("hotspot_x = 0.0625", meta)
+            self.assertIn("hotspot_y = 0.0625", meta)
+            self.assertTrue((stage / "cursors/left_ptr").is_file())
+            self.assertTrue((stage / "templates/source/pointer_quill.svg").is_file())
+
+    def test_pointer_style_preference_rebuilds_both_themes_and_survives_palette_updates(self):
+        import json
+        import xml.etree.ElementTree as ET
+
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            config = home / ".config"
+            data_home = home / ".local/share"
+            roots = (
+                data_home / "icons" / brand.CURSOR_THEME,
+                home / ".icons" / brand.CURSOR_THEME,
+            )
+            calls = []
+            for root in roots:
+                root.mkdir(parents=True)
+                brand._build_cursor_theme(ROOT, root, runner=self.fake_runner(calls))
+
+            environment = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(config),
+                "XDG_DATA_HOME": str(data_home),
+            }
+            with patch.dict(os.environ, environment, clear=False):
+                with patch.object(
+                    brand.brand_cursor, "_has_live_cursor_manager", return_value=False
+                ):
+                    selected = brand.brand_cursor.set_pointer_style(
+                        "quill", home=home, runner=self.fake_runner(calls)
+                    )
+                self.assertEqual(selected, "quill")
+                self.assertEqual(brand.brand_cursor.load_pointer_style(home), "quill")
+                saved = json.loads(
+                    (config / "ouroboros/cursor-style.json").read_text(encoding="utf-8")
+                )
+                self.assertEqual(saved, {"schema": 1, "pointer_style": "quill"})
+                for root in roots:
+                    active = ET.fromstring(
+                        (root / "hyprcursors/left_ptr/image.svg").read_bytes()
+                    )
+                    self.assertEqual(
+                        active.find("{http://www.w3.org/2000/svg}title").text,
+                        "Ouroboros Scribe Quill Pointer",
+                    )
+                    self.assertTrue((root / "cursors/left_ptr").is_file())
+
+            with patch.dict(os.environ, environment, clear=False):
+                self.assertEqual(brand.brand_cursor.load_pointer_style(home), "quill")
+                calls.clear()
+                with patch.object(
+                    brand.brand_cursor, "_has_live_cursor_manager", return_value=False
+                ):
+                    brand.brand_cursor.apply_wallpaper_palette(
+                        {"schema": 1, "accent": "#2864c7", "fallback_used": False},
+                        home=home,
+                        runner=self.fake_runner(calls),
+                    )
+                for root in roots:
+                    active = ET.fromstring(
+                        (root / "hyprcursors/left_ptr/image.svg").read_bytes()
+                    )
+                    self.assertEqual(
+                        active.find("{http://www.w3.org/2000/svg}title").text,
+                        "Ouroboros Scribe Quill Pointer",
+                    )
+
     def test_cursor_theme_has_both_native_hyprcursor_and_legacy_xcursor_sources(self):
         manifest = (ROOT / "brand/cursors/manifest.hl").read_text(encoding="utf-8")
         self.assertIn('cursors_directory = "hyprcursors"', manifest)
