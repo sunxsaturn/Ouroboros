@@ -107,6 +107,7 @@ loginctl enable-linger "$desktop_user"
 systemctl daemon-reload
 systemctl enable --now ouroboros-auto-update.timer
 systemctl is-enabled --quiet ouroboros-auto-update.timer
+systemctl is-active --quiet ouroboros-auto-update.timer
 
 echo "Ouroboros unattended Arch and system Flatpak updates are scheduled."
 echo "The user Flatpak timer is enabled by the normal-user Settings deployment."

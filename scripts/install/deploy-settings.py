@@ -603,6 +603,51 @@ def _desktop_quote(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def _enable_required_user_auto_update_timer(systemctl: str) -> None:
+    """Enable and verify the persistent user Flatpak updater before deployment succeeds."""
+    if not isinstance(systemctl, str) or not Path(systemctl).is_absolute():
+        raise DeploymentError("A verified systemctl executable is required for unattended updates.")
+
+    operations = (
+        ("reload the user service manager", ["--user", "daemon-reload"], 8),
+        (
+            "enable and start the daily user Flatpak update timer",
+            ["--user", "enable", "--now", "arch-hyprland-auto-update-user.timer"],
+            30,
+        ),
+        (
+            "verify that the user Flatpak update timer is enabled",
+            ["--user", "is-enabled", "--quiet", "arch-hyprland-auto-update-user.timer"],
+            8,
+        ),
+        (
+            "verify that the user Flatpak update timer is active",
+            ["--user", "is-active", "--quiet", "arch-hyprland-auto-update-user.timer"],
+            8,
+        ),
+    )
+    for description, arguments, timeout in operations:
+        try:
+            result = subprocess.run(
+                [systemctl, *arguments],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                check=False,
+                shell=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise DeploymentError(
+                f"Could not {description}; unattended user Flatpak updates are not ready: {exc}"
+            ) from exc
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or f"systemctl exited with {result.returncode}").strip()
+            raise DeploymentError(
+                f"Could not {description}; unattended user Flatpak updates are not ready: {detail[-600:]}"
+            )
+
+
 def reload_waybar() -> None:
     """Ask Waybar to reload its user config without touching PipeWire services."""
     pgrep = shutil.which("pgrep")
@@ -1133,34 +1178,30 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         backup = _atomic_write(systemd_root / name, unit.encode("utf-8"), home)
         if backup:
             backups[f"systemd-{name}"] = backup
-    systemctl = shutil.which("systemctl")
+    systemctl = shutil.which("systemctl", path="/usr/bin:/bin")
+    if not systemctl:
+        raise DeploymentError(
+            "systemctl is unavailable; the required unattended user Flatpak update timer cannot be enabled."
+        )
+    _enable_required_user_auto_update_timer(systemctl)
+
     restore_enabled = False
     waybar_enabled = False
-    user_updates_enabled = False
-    if systemctl:
-        try:
-            subprocess.run([systemctl, "--user", "daemon-reload"], stdin=subprocess.DEVNULL,
-                           capture_output=True, text=True, timeout=5, check=False, shell=False)
-            enabled = subprocess.run(
-                [systemctl, "--user", "enable", "arch-hyprland-wallpaper-restore.service"],
-                stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=8, check=False, shell=False,
-            )
-            restore_enabled = enabled.returncode == 0
-            waybar_enabled = subprocess.run(
-                [systemctl, "--user", "enable", "arch-hyprland-waybar.service"],
-                stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=8, check=False, shell=False,
-            ).returncode == 0
-            user_updates_enabled = subprocess.run(
-                [systemctl, "--user", "enable", "--now", "arch-hyprland-auto-update-user.timer"],
-                stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                timeout=8, check=False, shell=False,
-            ).returncode == 0
-        except (OSError, subprocess.TimeoutExpired):
-            restore_enabled = False
-            waybar_enabled = False
-            user_updates_enabled = False
+    try:
+        enabled = subprocess.run(
+            [systemctl, "--user", "enable", "arch-hyprland-wallpaper-restore.service"],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True,
+            timeout=8, check=False, shell=False,
+        )
+        restore_enabled = enabled.returncode == 0
+        waybar_enabled = subprocess.run(
+            [systemctl, "--user", "enable", "arch-hyprland-waybar.service"],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True,
+            timeout=8, check=False, shell=False,
+        ).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        restore_enabled = False
+        waybar_enabled = False
     zsh_backup = _configure_zsh(payload["config/zsh/.zshrc"], home)
     appearance_refreshed = _refresh_appearance(release)
     print("Zsh is now the default login shell. Open a new terminal or log in again to activate it.")
@@ -1170,7 +1211,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     print(f"Installed Waybar configuration and theme files: {waybar_root}")
     print("Early wallpaper restoration is enabled for graphical sessions." if restore_enabled else "WARNING: early wallpaper restoration could not be enabled; the unit is installed but not linked into graphical-session.target.")
     print("Waybar is installed as a supervised systemd user service." if waybar_enabled else "WARNING: Waybar service could not be enabled; session startup will attempt a direct fallback.")
-    print("User Flatpak automatic updates are scheduled daily." if user_updates_enabled else "WARNING: user Flatpak automatic-update timer could not be enabled.")
+    print("User Flatpak automatic updates are scheduled daily; the timer is enabled and active.")
     for name, backup in backups.items():
         print(f"Preserved existing {name}: {backup}")
     reload_waybar()
