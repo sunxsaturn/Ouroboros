@@ -489,9 +489,11 @@ def _sync_sddm_background(path):
         finally:
             os.close(descriptor)
 
+        png_signature = bytes.fromhex("89504e470d0a1a0a")
+        jpeg_signature = bytes.fromhex("ffd8ff")
         valid = (
-            data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
-            or data.startswith(b"\\xff\\xd8\\xff")
+            data.startswith(png_signature)
+            or data.startswith(jpeg_signature)
             or (data.startswith(b"RIFF") and data[8:12] == b"WEBP")
             or data.startswith((b"GIF87a", b"GIF89a"))
             or (len(data) >= 12 and data[4:8] == b"ftyp" and data[8:12] in {b"avif", b"avis"})
@@ -527,7 +529,7 @@ def _sync_sddm_background(path):
         if not pixbuf.savev(temporary, "png", [], []):
             raise WallpaperError("Could not encode the greeter wallpaper as PNG.")
         with open(temporary, "rb+") as stream:
-            if stream.read(8) != b"\\x89PNG\\r\\n\\x1a\\n":
+            if stream.read(8) != png_signature:
                 raise WallpaperError("The greeter background encoder did not produce a PNG.")
             stream.flush()
             os.fsync(stream.fileno())
