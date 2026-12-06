@@ -194,8 +194,8 @@ def apply_wallpaper_palette(palette: object, home: Path | None = None) -> bool:
             mode = 0o644
             if target_path.exists():
                 target_info = target_path.lstat()
-                if not stat.S_ISREG(target_info.st_mode):
-                    raise BrandPaletteError(f"Refusing an unsafe installed icon: {target_path.name}")
+                if not stat.S_ISREG(target_info.st_mode) or target_info.st_size > MAX_SVG_BYTES:
+                    raise BrandPaletteError(f"Refusing an unsafe or oversized installed icon: {target_path.name}")
                 original = target_path.read_bytes()
                 mode = stat.S_IMODE(target_info.st_mode)
             if original != output:
