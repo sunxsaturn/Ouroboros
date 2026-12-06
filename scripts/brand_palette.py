@@ -17,6 +17,8 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 
+import accent_policy
+
 ICON_THEME = "Ouroboros-Arcana"
 COLOR_TOKEN = re.compile(r"#[0-9a-fA-F]{6}(?![0-9a-fA-F])")
 MAX_SVG_BYTES = 1024 * 1024
@@ -59,11 +61,9 @@ def _palette_target(palette: object) -> tuple[float, float, float]:
         raise BrandPaletteError("The wallpaper palette fallback flag is invalid.")
     # A neutral wallpaper produces restrained silver accents, not an arbitrary
     # fallback hue. Chromatic wallpapers supply their own hue and saturation.
-    # Avoid the warm yellow/orange/brown band for every shared Arcana asset.
-    # A warm wallpaper therefore yields a restrained silver accent instead of
-    # painting the desktop in hues that the owner has explicitly ruled out.
-    degrees = hue * 360
-    if fallback or saturation < 0.22 or (saturation >= 0.22 and 15 <= degrees < 75):
+    # Apply the same hue rule as the picker and wallpaper extractor.
+    # Excluded colors become neutral silver rather than leaking into the icon set.
+    if fallback or saturation < accent_policy.NEUTRAL_SATURATION or not accent_policy.is_allowed_rgb(rgb):
         saturation = 0.08
     return hue, max(0.0, min(0.95, saturation)), max(0.22, min(0.96, value))
 
