@@ -2,9 +2,9 @@
 
 An independent, reliability-first Arch Linux + Hyprland desktop environment. **GitHub is the source of truth.**
 
-**Status: Scoped owner-authorized maintenance fix — current product version: `1.3.3`.**
-**Current version: `1.3.3`.**
-**Release policy:** the owner authorized folder-aware Image Viewer navigation (1.3.1), recoverable Move to Trash (1.3.2), and the narrowly scoped PyGObject confirmation-dialog fix (1.3.3); unrelated feature work remains frozen. See [Maintenance Mode](docs/maintenance-mode.md).
+**Status: Owner-authorized desktop-scaling update — current product version: `1.4.0`.**
+**Current version: `1.4.0`.**
+**Release policy:** the owner authorized a 125% desktop scaling default with XWayland 1:1 output and retained native SDL display modes. Unrelated feature development remains frozen; the project returns to maintenance mode after this release. See [Maintenance Mode](docs/maintenance-mode.md).
 
 Ouroboros provides one fixed Arch workstation installation, Hyprland desktop configuration, Settings, Wallpapers, Image Viewer and a read-only Control Center. The wallpaper system derives desktop accent colors from the active image and synchronizes them across supported desktop surfaces while preserving the selected Light/Dark mode. The installer prioritizes official Arch packages and uses Flathub only for declared fallbacks; AUR is not used.
 
@@ -70,7 +70,7 @@ Existing Waybar module placement, ordering, custom modules and non-presentation 
 
 The **Wallpapers** application provides a local folder picker, paginated image previews, immediate first-image application, configurable rotation interval/order, pause/resume, next/previous controls and a user-level systemd timer with awww. On a clean first login, it recognizes the known SSD library path and starts a random 15-minute rotation automatically; saved preferences and deliberate user selections take priority. On every timed or manual wallpaper change, it extracts a fresh palette from the incoming image and updates GTK3/GTK4, Qt 5/6, Waybar, Fuzzel, SwayNC and Hyprland accents without changing the selected System/Light/Dark mode. The scheduler polls every 15 seconds. Failed wallpaper/palette publication attempts restore the last-known-good image and palette. The application follows the global Light/Dark appearance and uses the current wallpaper as its accent source. The user confirmed Wallpapers is working after deployment on 2026-12-01. The user visually approved the current wallpaper/Waybar rendering on 2026-12-01; the green/teal accents are only the palette extracted from that image, never a permanent theme choice. On 2026-12-01, the owner confirmed that a manual wallpaper change updates visible accents across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty without changing the Light/Dark mode, and that automatic rotation updates wallpaper-derived accents in sync. The exact configured interval and number of observed cycles were not recorded. It scans only the selected folder; there is no online search, discovery or automatic acquisition.
 
-The managed Hyprland Lua configuration applies the highest advertised refresh mode at compositor startup (highrr), rather than attempting a legacy runtime mode switch. On the validated AOC Q27G2SG4, that mode is 2560×1440 at 155 Hz. Saved Hyprland Studio monitor profiles take precedence. A post-start helper verifies the active mode and reports a mismatch without issuing unsupported or temporary runtime monitor commands.
+The managed Hyprland Lua configuration applies the highest advertised refresh mode at compositor startup (highrr) and defaults the desktop to 125% fractional scaling. On the validated AOC Q27G2SG4, the physical output remains 2560×1440 at 155 Hz while the logical desktop is 2048×1152. Saved Hyprland Studio monitor profiles take precedence. XWayland clients are kept at 1:1 compositor scale to avoid fractional upscaling; older XWayland desktop applications may consequently look smaller. SDL Wayland mode-emulation and scale-to-display hints remain enabled so compatible games can request physical display modes. This is a compatibility preference, not a guarantee for every non-SDL or Wine/Proton title. A post-start helper verifies the active mode and reports a mismatch without issuing unsupported or temporary runtime monitor commands.
 
 The existing Control Center remains read-only. See [M5 Settings and desktop customization](docs/m5-visual-customization.md) and [M6 Wallpaper system](docs/m6-wallpaper-system.md).
 
@@ -94,10 +94,10 @@ See [M3 backup, recovery and diagnostics](docs/maintenance/m3-backup-recovery.md
 
 ## Project status and validation
 
-Ouroboros **1.3.3** fixes the Image Viewer Trash confirmation dialog so the recoverable action opens correctly through GTK's Python bindings. [1.3.2](docs/releases/1.3.2.md) introduced the action. [1.3.1](docs/releases/1.3.1.md) added folder-aware Previous/Next navigation, and [1.3.0](docs/releases/1.3.0.md) introduced the viewer and Waybar audio controls. Publication is gated on successful Portable Arch CI and Physical Arch Desktop CI runs for the exact same `main` commit.
+Ouroboros **1.4.0** adds persistent 125% desktop scaling while preserving native display-mode selection for compatible games. [1.3.3](docs/releases/1.3.3.md) fixed the Image Viewer Trash confirmation dialog; [1.3.2](docs/releases/1.3.2.md) introduced the recoverable action. [1.3.1](docs/releases/1.3.1.md) added folder-aware Previous/Next navigation, and [1.3.0](docs/releases/1.3.0.md) introduced the viewer and Waybar audio controls. Publication is gated on successful Portable Arch CI and Physical Arch Desktop CI runs for the exact same `main` commit.
 
 See the [documentation index](docs/README.md), [complete feature inventory](docs/product-overview.md), [maintenance policy](docs/maintenance-mode.md) and [release history](CHANGELOG.md).
 
 ## Contributing
 
-Keep changes small, tested, documented and non-destructive by default. The owner-authorized 1.3.3 Image Viewer confirmation-dialog fix is a maintenance correction; unrelated feature work remains frozen. Follow [CONTRIBUTING.md](CONTRIBUTING.md), [maintenance policy](docs/maintenance-mode.md) and [SECURITY.md](SECURITY.md).
+Keep changes small, tested, documented and non-destructive by default. The owner-authorized 1.4.0 desktop-scaling update is narrowly scoped; unrelated feature work remains frozen and the project returns to maintenance mode after its release. Follow [CONTRIBUTING.md](CONTRIBUTING.md), [maintenance policy](docs/maintenance-mode.md) and [SECURITY.md](SECURITY.md).
