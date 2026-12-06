@@ -487,8 +487,19 @@ def _sync_sddm_accent_palette(palette: object) -> bool:
             or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent)
             or not isinstance(accent_foreground, str)
             or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent_foreground)
+            or not isinstance(palette.get("fallback_used"), bool)
         ):
             raise WallpaperError("The wallpaper accent contains an invalid color token.")
+        try:
+            accent_rgb = accent_policy.parse_hex(accent)
+        except accent_policy.AccentColorError as exc:
+            raise WallpaperError(str(exc)) from exc
+        family = accent_policy.family_for_rgb(accent_rgb)
+        if family is None or (family == "neutral" and palette.get("fallback_used") is not True):
+            raise WallpaperError("The wallpaper accent is outside the approved color policy.")
+        foreground_rgb = accent_policy.parse_hex(accent_foreground)
+        if _contrast(accent_rgb, foreground_rgb) < 4.5:
+            raise WallpaperError("The SDDM accent foreground does not meet the contrast requirement.")
         payload = (
             json.dumps(
                 {
