@@ -47,6 +47,7 @@ class AppearanceControllerTests(unittest.TestCase):
             "HOME": str(self.home),
             "XDG_CONFIG_HOME": str(self.config),
             "XDG_STATE_HOME": str(self.state),
+            "HYPRLAND_INSTANCE_SIGNATURE": "",
         })
         self.env.start()
         self.addCleanup(self.env.stop)
@@ -176,6 +177,8 @@ class AppearanceControllerTests(unittest.TestCase):
         self.assertEqual(self.values, before)
         self.assertEqual(result["mode"], "system")
         self.assertEqual(result["palette"], "light")
+        self.assertFalse(result["hyprland_reloaded"])
+        self.assertFalse(result["hyprland_updated_live"])
         gtk3 = self.config / "gtk-3.0" / "gtk.css"
         gtk4 = self.config / "gtk-4.0" / "gtk.css"
         swaync = self.config / "swaync" / "style.css"
@@ -195,6 +198,64 @@ class AppearanceControllerTests(unittest.TestCase):
         self.assertIn("include ./arch-hyprland-accent.conf", kitty_config.read_text(encoding="utf-8"))
         self.assertIn("cursor #285ec7", kitty_palette.read_text(encoding="utf-8"))
         self.assertIn("active_tab_background #285ec7", kitty_palette.read_text(encoding="utf-8"))
+
+
+    def test_live_wallpaper_accent_uses_lua_eval_without_compositor_reload(self):
+        palette = self.wallpaper_palette()
+        def runner(argv, **kwargs):
+            if argv and argv[0] == "/usr/bin/hyprctl":
+                self.runner_calls.append(argv)
+                return subprocess.CompletedProcess(argv, 0, stdout="ok", stderr="")
+            return self.runner(argv, **kwargs)
+
+        with patch.dict(os.environ, {"HYPRLAND_INSTANCE_SIGNATURE": "test-instance"}, clear=False):
+            with patch.object(appearance.shutil, "which", return_value="/usr/bin/hyprctl"):
+                result = appearance.apply_wallpaper_palette(
+                    palette, runner=runner, root=ROOT
+                )
+
+        self.assertTrue(result["hyprland_updated_live"])
+        self.assertFalse(result["hyprland_reloaded"])
+        commands = [call for call in self.runner_calls if call and call[0] == "/usr/bin/hyprctl"]
+        self.assertEqual(len(commands), 1)
+        self.assertEqual(commands[0][1], "eval")
+        self.assertIn("hl.config", commands[0][2])
+        self.assertIn("active_border", commands[0][2])
+        self.assertNotIn("reload", commands[0])
+
+
+    def test_failed_live_hyprland_update_is_retried_for_the_same_palette(self):
+        palette = self.wallpaper_palette()
+        live_calls = []
+
+        def runner(argv, **kwargs):
+            if argv and argv[0] == "/usr/bin/hyprctl":
+                live_calls.append(argv)
+                if len(live_calls) == 1:
+                    return subprocess.CompletedProcess(argv, 1, stdout="", stderr="temporary socket error")
+                return subprocess.CompletedProcess(argv, 0, stdout="ok", stderr="")
+            return self.runner(argv, **kwargs)
+
+        with patch.dict(os.environ, {"HYPRLAND_INSTANCE_SIGNATURE": "test-instance"}, clear=False):
+            with patch.object(appearance.shutil, "which", return_value="/usr/bin/hyprctl"):
+                first = appearance.apply_wallpaper_palette(palette, runner=runner, root=ROOT)
+                second = appearance.apply_wallpaper_palette(palette, runner=runner, root=ROOT)
+
+        self.assertIn("temporary socket error", first["hyprland_update_error"])
+        self.assertFalse(first["hyprland_updated_live"])
+        self.assertTrue(second["hyprland_updated_live"])
+        self.assertEqual(second["hyprland_update_error"], "")
+        self.assertEqual(len(live_calls), 2)
+
+    def test_same_wallpaper_accent_does_not_reload_unchanged_services(self):
+        palette = self.wallpaper_palette()
+        with patch.object(appearance.shutil, "which", return_value=None):
+            with patch.object(appearance, "_reload_swaync", return_value=True) as reload_swaync:
+                first = appearance.apply_wallpaper_palette(palette, runner=self.runner, root=ROOT)
+                second = appearance.apply_wallpaper_palette(palette, runner=self.runner, root=ROOT)
+        self.assertTrue(first["swaync_reloaded"])
+        self.assertFalse(second["swaync_reloaded"])
+        reload_swaync.assert_called_once()
 
     def test_wallpaper_palette_rejects_prohibited_hues_and_rolls_back_partial_outputs(self):
         palette = self.wallpaper_palette()

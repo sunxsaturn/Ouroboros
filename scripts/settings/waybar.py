@@ -662,6 +662,8 @@ def apply_wallpaper_palette(palette: object, home: Path | None = None, reload: b
     marker = b"\n/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */"
     base = original.split(marker, 1)[0].rstrip()
     updated = base + marker + b"\n" + css.encode("utf-8") + b"/* END ARCH HYPRLAND WALLPAPER PALETTE */\n"
+    if updated == original:
+        return False
     mode = stat.S_IMODE(style_path.stat().st_mode) if style_path.exists() else 0o644
     _atomic_write(style_path, updated, mode)
     return request_reload() if reload else False

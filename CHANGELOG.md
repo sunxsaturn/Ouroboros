@@ -6,8 +6,11 @@ This file is a concise index, not a replacement for the version-specific release
 
 - Extend Ouroboros Arcana across application icons and the Freedesktop file, folder, device, status, action, category and emblem families; generate themed fallback sigils for installed desktop-entry icons not in the curated list.
 - Build both Hyprcursor and legacy XCursor assets from the same SVG source files; install with official Arch rendering/generation tools only.
-- Keep wallpaper rotation visually isolated: changing wallpapers no longer rewrites appearance files, reloads Waybar/SwayNC/Hyprland, recolors SVGs or refreshes icon caches.
-- Preserve the saved desktop accent palette across manual changes, timed rotation and login restoration.
+- Restore wallpaper-derived accents across GTK/Qt, Waybar, Fuzzel, SwayNC, Hyprland, Kitty, the full Arcana icon family, master crest and both cursor formats.
+- Publish accents after committing the wallpaper; isolate consumer failures, serialize concurrent updates and keep the wallpaper change successful even if a theme consumer fails.
+- Avoid desktop-wide restarts: use idempotent CSS writes, targeted Waybar/SwayNC style reloads, Lua `hyprctl eval` border updates and the dedicated Hyprcursor `setcursor` refresh.
+- Retain immutable cursor SVG sources, rebuild 30/60 px XCursor/Hyprcursor assets transactionally, deduplicate repeated XCursor renders and skip unchanged palettes.
+- Add `--refresh-palette` for safely reapplying the active wallpaper's accent after a theme deployment.
 - Redesign every cursor glyph in obsidian black and crimson; use swords for pointer, selection, idle/wait and drag states, with crossed swords while dragging. No hand, gauntlet, tome or scepter artwork remains.
 - Include theme assets, cursor configuration, cache refresh, Flatpak read-only theme access, deployment rollback and verification in the mandatory installer.
 

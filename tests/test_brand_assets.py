@@ -199,11 +199,16 @@ class BrandThemeTests(unittest.TestCase):
             self.assertTrue((stage / "cursors/hand2").is_file())
             self.assertTrue((stage / "cursors/not-allowed").is_file())
             self.assertTrue((stage / "hyprcursors/left_ptr/image.svg").is_file())
+            self.assertTrue((stage / "templates/source/pointer.svg").is_file())
             meta = (stage / "hyprcursors/left_ptr/meta.hl").read_text(encoding="utf-8")
             self.assertIn("hotspot_x = 0.0781", meta)
             self.assertIn("define_override = default", meta)
             self.assertIn("define_size = 64, image.svg", meta)
-            self.assertEqual(sum(c[0] == "xcursorgen" for c in calls), len(brand.XCURSOR_MAP))
+            unique_xcursor_shapes = {
+                (source, hot_x, hot_y)
+                for source, hot_x, hot_y in brand.XCURSOR_MAP.values()
+            }
+            self.assertEqual(sum(c[0] == "xcursorgen" for c in calls), len(unique_xcursor_shapes))
 
     def test_deploy_installs_themes_configures_toolkits_and_limits_flatpak_access(self):
         calls = []
@@ -259,6 +264,9 @@ class BrandThemeTests(unittest.TestCase):
             self.assertTrue((result["icons"] / "templates/scalable/mimetypes/application-pdf.svg").is_file())
             self.assertTrue((result["cursor"] / "cursors/left_ptr").is_file())
             self.assertTrue((result["cursor"] / "hyprcursors/hand/meta.hl").is_file())
+            self.assertTrue((result["cursor"] / "templates/source/pointer.svg").is_file())
+            self.assertTrue((result["cursor"] / "templates/palette-state.json").is_file())
+            self.assertTrue((home / ".local/share/ouroboros/templates/crest.svg").is_file())
             self.assertTrue((home / ".icons" / brand.ICON_THEME / "index.theme").is_file())
             self.assertTrue((home / ".icons" / brand.CURSOR_THEME / "cursors/left_ptr").is_file())
             self.assertIn(
@@ -290,6 +298,99 @@ class BrandThemeTests(unittest.TestCase):
             self.assertEqual(len(permissions), 1)
             self.assertEqual(permissions[0], f"--filesystem={home / '.icons'}:ro")
             self.assertTrue(any((config / "gtk-3.0").glob("settings.ini.backup.*")))
+
+
+    def test_wallpaper_palette_rebuilds_both_cursor_mirrors_from_immutable_sources(self):
+        import json
+
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            data_home = home / ".local/share"
+            roots = (
+                data_home / "icons" / brand.CURSOR_THEME,
+                home / ".icons" / brand.CURSOR_THEME,
+            )
+            calls = []
+            base_palette = {"schema": 1, "accent": "#b51e3a", "fallback_used": False}
+            target_palette = {"schema": 1, "accent": "#2864c7", "fallback_used": False}
+            for root in roots:
+                root.mkdir(parents=True)
+                brand._build_cursor_theme(ROOT, root, runner=self.fake_runner(calls))
+            original_source = (ROOT / "brand/cursors/source/pointer.svg").read_bytes()
+
+            environment = {
+                "HOME": str(home),
+                "XDG_DATA_HOME": str(data_home),
+            }
+            with patch.dict(os.environ, environment, clear=False):
+                changed = brand.brand_cursor.apply_wallpaper_palette(
+                    target_palette, home=home, runner=self.fake_runner(calls)
+                )
+
+            self.assertTrue(changed)
+            for root in roots:
+                pointer = (root / "hyprcursors/left_ptr/image.svg").read_bytes()
+                self.assertNotEqual(pointer, original_source)
+                self.assertNotIn(b"#b51e3a", pointer)
+                self.assertEqual(
+                    (root / "templates/source/pointer.svg").read_bytes(),
+                    original_source,
+                )
+                signature = json.loads((root / "templates/palette-state.json").read_text())
+                self.assertEqual(signature["schema"], 1)
+            # A second pass with the same hue/saturation is a no-op: no rendering,
+            # filesystem swap, or cursor-manager refresh is needed.
+            before = len(calls)
+            with patch.dict(os.environ, environment, clear=False):
+                changed_again = brand.brand_cursor.apply_wallpaper_palette(
+                    target_palette, home=home, runner=self.fake_runner(calls)
+                )
+            self.assertFalse(changed_again)
+            self.assertEqual(len(calls), before)
+
+
+    def test_same_cursor_palette_retries_manager_refresh_after_transient_failure(self):
+        import json
+
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            data_home = home / ".local/share"
+            roots = (
+                data_home / "icons" / brand.CURSOR_THEME,
+                home / ".icons" / brand.CURSOR_THEME,
+            )
+            calls = []
+            for root in roots:
+                root.mkdir(parents=True)
+                brand._build_cursor_theme(ROOT, root, runner=self.fake_runner(calls))
+
+            palette = {"schema": 1, "accent": "#b51e3a", "fallback_used": False}
+            environment = {"HOME": str(home), "XDG_DATA_HOME": str(data_home)}
+            with patch.dict(os.environ, environment, clear=False):
+                with patch.object(brand.brand_cursor, "_has_live_cursor_manager", return_value=True):
+                    with patch.object(
+                        brand.brand_cursor, "_refresh_cursor_manager",
+                        side_effect=brand.brand_cursor.CursorPaletteError("temporary socket failure"),
+                    ):
+                        with self.assertRaises(brand.brand_cursor.CursorPaletteError):
+                            brand.brand_cursor.apply_wallpaper_palette(palette, home=home)
+
+            for root in roots:
+                state = json.loads((root / "templates/palette-state.json").read_text())
+                self.assertFalse(state["manager_refreshed"])
+
+            with patch.dict(os.environ, environment, clear=False):
+                with patch.object(brand.brand_cursor, "_has_live_cursor_manager", return_value=True):
+                    with patch.object(brand.brand_cursor, "_refresh_cursor_manager", return_value=True) as refresh:
+                        changed = brand.brand_cursor.apply_wallpaper_palette(palette, home=home)
+
+            self.assertFalse(changed)
+            refresh.assert_called_once()
+            for root in roots:
+                state = json.loads((root / "templates/palette-state.json").read_text())
+                self.assertTrue(state["manager_refreshed"])
 
     def test_failed_flatpak_integration_restores_previous_themes_and_gtk_settings(self):
         with tempfile.TemporaryDirectory() as temporary:

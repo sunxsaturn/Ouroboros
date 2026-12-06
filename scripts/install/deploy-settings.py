@@ -39,6 +39,7 @@ SOURCE_FILES = (
     "scripts/power_menu/__init__.py",
     "scripts/power_menu/app.py",
     "scripts/brand_palette.py",
+    "scripts/brand_cursor.py",
     "scripts/wallpaper/__init__.py",
     "scripts/wallpaper/engine.py",
     "scripts/wallpaper/session.py",
