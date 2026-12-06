@@ -69,6 +69,24 @@ class BrandThemeTests(unittest.TestCase):
         self.assertIn("#e2e5ec", pointer)
         self.assertIn("obsidian cursor set", manifest)
 
+    def test_cursor_artwork_uses_regal_weapons_and_an_arcane_tome(self):
+        import xml.etree.ElementTree as ET
+
+        expected = {
+            "pointer.svg": "Regal Sword Pointer",
+            "hand.svg": "Royal Scepter Link Cursor",
+            "busy.svg": "Illuminated Arcane Tome",
+            "crosshair.svg": "Crossed Sword Rune Target",
+            "move.svg": "Crossed Blades Compass Cursor",
+            "forbidden.svg": "Crossed Blades Forbidden Sigil",
+        }
+        for filename, title in expected.items():
+            with self.subTest(filename=filename):
+                path = ROOT / "brand/cursors/source" / filename
+                root = ET.fromstring(path.read_text(encoding="utf-8"))
+                self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+                self.assertEqual(root.find("{http://www.w3.org/2000/svg}title").text, title)
+
     def fake_runner(self, calls):
         def runner(argv, **kwargs):
             command = list(argv)
