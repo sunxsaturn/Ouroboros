@@ -156,7 +156,7 @@ class BrandThemeTests(unittest.TestCase):
             self.assertIn(f"icon_theme={brand.ICON_THEME}", qt5)
             self.assertTrue(list(icons.glob(f"{brand.ICON_THEME}.backup.*")))
             self.assertTrue(list(icons.glob(f"{brand.CURSOR_THEME}.backup.*")))
-            flatpak = next(call for call in calls if call[0] == "flatpak")
+            flatpak = next(call for call in calls if Path(call[0]).name == "flatpak")
             permissions = [part for part in flatpak if part.startswith("--filesystem=")]
             self.assertEqual(len(permissions), 1)
             self.assertEqual(permissions[0], f"--filesystem={home / '.icons'}:ro")
