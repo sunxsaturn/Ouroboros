@@ -233,7 +233,11 @@ def _neutral_fallback_color(value: object) -> bool:
     return max(rgb) - min(rgb) <= 5 and 0.22 <= rgb[0] / 255 <= 0.96
 
 
-def _waybar_palette_matches(stylesheet: str, palette: dict[str, object]) -> bool:
+def _waybar_palette_matches(
+    stylesheet: str,
+    palette: dict[str, object],
+    home: Path | None = None,
+) -> bool:
     """Compare Waybar's generated palette block, including derived contrast shades."""
     begin = "/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */"
     end = "/* END ARCH HYPRLAND WALLPAPER PALETTE */"
@@ -247,9 +251,9 @@ def _waybar_palette_matches(stylesheet: str, palette: dict[str, object]) -> bool
     # derived palette CSS. Validate the complete block so live readiness checks
     # do not mistake correctly installed Arcana icons for a stale palette.
     expected = (
-        waybar_settings._arcana_waybar_icon_css()
+        waybar_settings._arcana_waybar_icon_css(home)
         + waybar_settings._wallpaper_palette_css(
-            palette, "dark"
+            palette, "dark", home=home
         )
     )
     if not expected.strip():
@@ -447,7 +451,7 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
             text = data.decode("utf-8", errors="replace") if data is not None else ""
             present = data is not None
             if name == "Waybar":
-                matches = present and _waybar_palette_matches(text, stored_palette)
+                matches = present and _waybar_palette_matches(text, stored_palette, current_home)
             else:
                 matches = present and expected[name] in text
             if name in optional and optional[name]:
@@ -469,6 +473,107 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
     }
     if not portal_matches:
         blockers.append("XDG Desktop Portal is not publishing the saved desktop accent.")
+    # Cursor artwork and accent signatures are part of the same automatic
+    # palette transaction. Verify both user-visible mirrors, and require a
+    # live Hyprland manager refresh when this check runs inside that session.
+    cursor = engine.brand_cursor
+    cursor_roots = cursor._theme_roots(current_home)
+    cursor_present = [
+        theme for theme in cursor_roots
+        if theme.exists() and theme.is_dir() and not theme.is_symlink()
+    ]
+    cursor_required = bool(cursor_present)
+    cursor_matches = False
+    try:
+        pointer_style = cursor.load_pointer_style(current_home)
+        expected_cursor = cursor._palette_signature(stored_palette, pointer_style)
+        manager_required = cursor._has_live_cursor_manager()
+        cursor_matches = (
+            len(cursor_present) == len(cursor_roots)
+            and all(
+                cursor._signature_matches(
+                    theme,
+                    expected_cursor,
+                    require_manager_refresh=manager_required,
+                )
+                for theme in cursor_roots
+            )
+        )
+    except Exception:
+        cursor_matches = False
+    consumers["Cursor (XCursor + Hyprcursor)"] = {
+        "installed": bool(cursor_present),
+        "configured": len(cursor_present) == len(cursor_roots),
+        "matches_accent": cursor_matches,
+        "required": cursor_required,
+    }
+    if cursor_required and not cursor_matches:
+        blockers.append("The XCursor/Hyprcursor mirrors do not match the current wallpaper accent or live cursor manager.")
+
+    # SDDM reads immutable boot-safe files, so verify the next-boot snapshot
+    # separately from the user's live cursor and wallpaper configuration.
+    sddm_dir = engine.SDDM_SNAPSHOT_DIR
+    if sddm_dir.exists() or sddm_dir.is_symlink():
+        sddm_ok = False
+        try:
+            directory_info = sddm_dir.lstat()
+            if (
+                not stat.S_ISDIR(directory_info.st_mode)
+                or stat.S_ISLNK(directory_info.st_mode)
+                or directory_info.st_uid != 0
+                or directory_info.st_mode & 0o002
+            ):
+                raise ValueError("snapshot directory ownership or permissions are unsafe")
+            accent_file = sddm_dir / "accent.json"
+            background_file = sddm_dir / "background.png"
+            accent_info = accent_file.lstat()
+            background_info = background_file.lstat()
+            if (
+                not stat.S_ISREG(accent_info.st_mode)
+                or stat.S_ISLNK(accent_info.st_mode)
+                or accent_info.st_uid != 0
+                or accent_info.st_size <= 0
+                or accent_info.st_size > 4096
+                or not stat.S_ISREG(background_info.st_mode)
+                or stat.S_ISLNK(background_info.st_mode)
+                or background_info.st_uid not in {0, os.getuid()}
+                or background_info.st_size < 16
+                or background_info.st_size > 20 * 1024 * 1024
+            ):
+                raise ValueError("snapshot accent or wallpaper file is unsafe")
+            saved_sddm = json.loads(accent_file.read_text(encoding="utf-8"))
+            sddm_cursor = sddm_dir / "icons" / cursor.CURSOR_THEME
+            sddm_cursor_index = sddm_cursor / "index.theme"
+            sddm_cursor_pointer = sddm_cursor / "cursors" / "left_ptr"
+            for item in (sddm_cursor_index, sddm_cursor_pointer):
+                info = item.lstat()
+                if not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode) or info.st_size <= 0:
+                    raise ValueError("SDDM cursor snapshot is incomplete or unsafe")
+            sddm_ok = (
+                isinstance(saved_sddm, dict)
+                and saved_sddm.get("schema") == 1
+                and str(saved_sddm.get("accent", "")).lower() == accent
+                and str(saved_sddm.get("accent_foreground", "")).lower()
+                    == str(stored_palette.get("accent_foreground", "")).lower()
+            )
+        except (OSError, UnicodeError, json.JSONDecodeError, ValueError):
+            sddm_ok = False
+        consumers["SDDM (next boot)"] = {
+            "installed": True,
+            "configured": sddm_ok,
+            "matches_accent": sddm_ok,
+            "required": True,
+        }
+        if not sddm_ok:
+            blockers.append("The next-boot SDDM wallpaper, accent or cursor snapshot is stale or incomplete.")
+    else:
+        consumers["SDDM (next boot)"] = {
+            "installed": False,
+            "configured": False,
+            "matches_accent": False,
+            "required": False,
+        }
+
     result["consumers"] = consumers
     result["status"] = "ready" if not blockers else "needs_attention"
     return result
