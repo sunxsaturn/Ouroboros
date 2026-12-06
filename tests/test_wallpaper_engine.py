@@ -10,6 +10,7 @@ class WallpaperEngineTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory(); self.home=Path(self.tmp.name)/"home"; self.home.mkdir()
         self.config=self.home/".config"; self.folder=self.home/"Wallpapers"; self.folder.mkdir()
         self.env=patch.dict(os.environ,{"HOME":str(self.home),"XDG_CONFIG_HOME":str(self.config),
+             "XDG_DATA_HOME":str(self.home/".local"/"share"),
              "WAYLAND_DISPLAY":"wayland-1","XDG_RUNTIME_DIR":str(self.home/"runtime")})
         self.env.start(); self.addCleanup(self.env.stop)
     def tearDown(self): self.tmp.cleanup()
