@@ -465,10 +465,11 @@ def _active_hyprland_signature() -> str | None:
             return None
 
         requested = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "").strip()
+        available = sorted(item.name for item in instances_root.iterdir())
         names = (
-            [requested]
+            [requested, *(name for name in available if name != requested)]
             if requested and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", requested)
-            else sorted(item.name for item in instances_root.iterdir())
+            else available
         )
         live: list[str] = []
         for name in names:
@@ -498,6 +499,8 @@ def _active_hyprland_signature() -> str | None:
             finally:
                 probe.close()
             live.append(name)
+        if requested in live:
+            return requested
         return live[0] if len(live) == 1 else None
     except OSError:
         return None
