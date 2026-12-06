@@ -73,15 +73,16 @@ class AppearanceControllerTests(unittest.TestCase):
         self.assertEqual(result["mode"], "dark")
         self.assertEqual(appearance.get_mode(runner=self.runner), "dark")
 
-    def test_first_run_default_preserves_existing_user_choice(self):
-        appearance.set_mode("light", runner=self.runner, root=ROOT)
+    def test_first_run_default_repairs_legacy_non_dark_preferences(self):
         calls_before = len(self.runner_calls)
         result = appearance.ensure_default_mode(runner=self.runner, root=ROOT)
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["mode"], "dark")
+        self.assertEqual(self.values["color-scheme"], "'prefer-dark'")
         calls_after = len(self.runner_calls)
-        self.assertFalse(result["changed"])
-        self.assertEqual(result["mode"], "light")
-        self.assertEqual(calls_after, calls_before)
-        self.assertEqual(appearance.get_mode(runner=self.runner), "light")
+        self.assertGreater(calls_after, calls_before)
+        second = appearance.ensure_default_mode(runner=self.runner, root=ROOT)
+        self.assertFalse(second["changed"])
 
     def test_set_dark_sets_gsettings_and_portal_value(self):
         result = appearance.set_mode("dark", runner=self.runner, root=ROOT)
@@ -95,13 +96,13 @@ class AppearanceControllerTests(unittest.TestCase):
             self.assertIn("gtk-application-prefer-dark-theme = true", value)
         self.assertEqual(appearance.get_mode(runner=self.runner), "dark")
 
-    def test_system_restores_color_scheme_but_keeps_managed_gtk_theme(self):
-        appearance.set_mode("dark", runner=self.runner, root=ROOT)
-        result = appearance.set_mode("system", runner=self.runner, root=ROOT)
+    def test_light_and_system_modes_are_rejected(self):
+        for mode in ("light", "system"):
+            with self.subTest(mode=mode):
+                with self.assertRaises(ValueError):
+                    appearance.set_mode(mode, runner=self.runner, root=ROOT)
         self.assertEqual(self.values["color-scheme"], "'default'")
-        self.assertEqual(self.values["gtk-theme"], "'Ouroboros-Obsidian'")
-        self.assertEqual(result["palette"], "light")
-        self.assertEqual(appearance.get_mode(runner=self.runner), "system")
+        self.assertEqual(self.values["gtk-theme"], "'Adwaita'")
 
     def test_refresh_cli_reconciles_known_brand_changes_before_reapplying(self):
         calls = []
@@ -268,17 +269,17 @@ class AppearanceControllerTests(unittest.TestCase):
         user_style = stylesheet.read_bytes() + b"\\n/* user-owned Waybar adjustment */\\n#custom-user-adjustment { opacity: 0.91; }\\n"
         stylesheet.write_bytes(user_style)
 
-        result = appearance.set_mode("light", runner=self.runner, root=ROOT)
+        result = appearance.set_mode("dark", runner=self.runner, root=ROOT)
 
         self.assertFalse(result["waybar_updated"])
         self.assertEqual(stylesheet.read_bytes(), user_style)
         self.assertEqual(self.values["gtk-theme"], "'Ouroboros-Obsidian'")
-        self.assertEqual(self.values["color-scheme"], "'prefer-light'")
+        self.assertEqual(self.values["color-scheme"], "'prefer-dark'")
         for version in ("gtk-3.0", "gtk-4.0"):
             settings = (self.config / version / "settings.ini").read_text(encoding="utf-8")
             self.assertIn("gtk-theme-name = Ouroboros-Obsidian", settings)
-            self.assertIn("gtk-application-prefer-dark-theme = false", settings)
-        self.assertEqual(appearance.get_mode(runner=self.runner), "light")
+            self.assertIn("gtk-application-prefer-dark-theme = true", settings)
+        self.assertEqual(appearance.get_mode(runner=self.runner), "dark")
 
     def test_saved_waybar_theme_and_typography_survive_global_appearance_changes(self):
         waybar_root = self.config / "waybar"
@@ -286,7 +287,7 @@ class AppearanceControllerTests(unittest.TestCase):
         state_root = self.config / "arch-hyprland-desktop"
         state_root.mkdir(parents=True)
         preferences = waybar.default_preferences()
-        preferences.update({"theme": "light", "font_family": "DejaVu Sans", "font_size": 17})
+        preferences.update({"theme": "dark", "font_family": "DejaVu Sans", "font_size": 17})
         state_file = state_root / "waybar.json"
         state_file.write_text(json.dumps({"schema": 1, **preferences}), encoding="utf-8")
         managed_state = {
@@ -304,7 +305,7 @@ class AppearanceControllerTests(unittest.TestCase):
         ):
             appearance._write_waybar_fallback_palette("dark", ROOT, managed_state)
         stylesheet = (waybar_root / "style.css").read_text(encoding="utf-8")
-        self.assertIn("rgba(246, 246, 246", stylesheet)
+        self.assertIn("rgba(12, 12, 12", stylesheet)
         self.assertIn('font-family: "DejaVu Sans", sans-serif;', stylesheet)
         self.assertIn("font-size: 17px;", stylesheet)
 
@@ -345,8 +346,8 @@ class AppearanceControllerTests(unittest.TestCase):
         with patch.object(appearance.shutil, "which", return_value=None):
             result = appearance.apply_wallpaper_palette(palette, runner=self.runner, root=ROOT)
         self.assertEqual(self.values, before)
-        self.assertEqual(result["mode"], "system")
-        self.assertEqual(result["palette"], "light")
+        self.assertEqual(result["mode"], "dark")
+        self.assertEqual(result["palette"], "dark")
         self.assertFalse(result["hyprland_reloaded"])
         self.assertFalse(result["hyprland_updated_live"])
         gtk3 = self.config / "gtk-3.0" / "gtk.css"
@@ -512,15 +513,16 @@ class AppearanceControllerTests(unittest.TestCase):
         self.assertNotIn("cursor #285ec7", generated)
 
     def test_appearance_state_is_private(self):
-        appearance.set_mode("light", runner=self.runner, root=ROOT)
+        appearance.set_mode("dark", runner=self.runner, root=ROOT)
         state_file = self.state / "arch-hyprland-desktop" / "appearance.json"
         self.assertTrue(state_file.is_file())
         self.assertEqual(state_file.stat().st_mode & 0o777, 0o600)
-        self.assertEqual(json.loads(state_file.read_text())["mode"], "light")
+        self.assertEqual(json.loads(state_file.read_text())["mode"], "dark")
 
-    def test_invalid_mode_is_rejected(self):
-        with self.assertRaises(ValueError):
-            appearance.set_mode("sepia", runner=self.runner, root=ROOT)
+    def test_non_dark_modes_are_rejected(self):
+        for mode in ("light", "system", "sepia"):
+            with self.subTest(mode=mode), self.assertRaises(ValueError):
+                appearance.set_mode(mode, runner=self.runner, root=ROOT)
 
     def test_config_home_outside_user_home_is_refused(self):
         with patch.dict(os.environ, {"XDG_CONFIG_HOME": "/mnt/storage/forbidden"}):
