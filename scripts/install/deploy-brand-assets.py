@@ -250,7 +250,10 @@ def _build_cursor_theme(root: Path, stage: Path, *, runner: Runner = subprocess.
     (stage / "index.theme").write_bytes(_source_bytes(root, "brand/cursors/index.theme"))
     (stage / "manifest.hl").write_bytes(_source_bytes(root, "brand/cursors/manifest.hl"))
     source_images = {
-        name: _source_bytes(root, f"brand/cursors/source/{name}.svg")
+        name: brand_palette.recolor_svg(
+            _source_bytes(root, f"brand/cursors/source/{name}.svg"),
+            {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+        )
         for name in CURSOR_SOURCES
     }
 
@@ -478,7 +481,14 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
         crest_dir = _safe_path(data_home / "ouroboros", home)
         crest_dir.mkdir(parents=True, exist_ok=True, mode=0o755)
         crest_path = _safe_path(crest_dir / "crest.svg", home)
-        crest_backup = _atomic_write(crest_path, _source_bytes(root, "brand/crest.svg"), home)
+        crest_backup = _atomic_write(
+            crest_path,
+            brand_palette.recolor_svg(
+                _source_bytes(root, "brand/crest.svg"),
+                {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+            ),
+            home,
+        )
         changed_files.append((crest_path, crest_backup))
         if crest_backup is not None:
             backups["crest.svg"] = crest_backup
