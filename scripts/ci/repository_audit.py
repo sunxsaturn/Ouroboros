@@ -322,6 +322,7 @@ def audit() -> int:
     for deployer in (
         ROOT / "scripts/install/deploy-settings.py",
         ROOT / "scripts/install/deploy-control-center.py",
+        ROOT / "scripts/install/deploy-brand-assets.py",
     ):
         deployment_sources.update(source_files_from_deployer(deployer))
     missing_payloads = sorted(deployment_sources - required)
