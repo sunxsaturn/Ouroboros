@@ -395,6 +395,7 @@ class BrandThemeTests(unittest.TestCase):
             brand.brand_icons.render_svg("Firefox", "web"),
             brand.brand_icons.render_svg("Documents", "folder"),
             brand.brand_icons.render_svg("Ornament", "ornament"),
+            brand.brand_icons.render_svg("Emblem", "emblem"),
             brand.brand_icons.render_application_fallback("Unlisted application", "unlisted-app"),
         )
         for rendered in samples:
