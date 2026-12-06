@@ -17,7 +17,7 @@ SPECIAL_NAMES = {"VERSION", "Makefile", ".ouroboros-managed", ".gitignore", ".ed
 SUPPORTED_SUFFIXES = {
     ".editorconfig", ".gitignore", ".md", ".py", ".sh", ".toml", ".txt",
     ".json", ".jsonc", ".svg", ".policy", ".desktop", ".service", ".timer",
-    ".ini", ".conf", ".css", ".qml", ".lua", ".trigger", ".yml", ".yaml",
+    ".ini", ".conf", ".css", ".qml", ".lua", ".hl", ".trigger", ".yml", ".yaml",
 }
 SECRET_PATTERNS = {
     "private-key": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
@@ -322,6 +322,7 @@ def audit() -> int:
     for deployer in (
         ROOT / "scripts/install/deploy-settings.py",
         ROOT / "scripts/install/deploy-control-center.py",
+        ROOT / "scripts/install/deploy-brand-assets.py",
     ):
         deployment_sources.update(source_files_from_deployer(deployer))
     missing_payloads = sorted(deployment_sources - required)
