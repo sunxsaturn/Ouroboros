@@ -1,0 +1,121 @@
+/* Ouroboros Obsidian — GTK 4 dark.
+   Wallpaper providers override only named accent roles. */
+@define-color accent_bg_color #b51e3a;
+@define-color accent_fg_color #ffffff;
+@define-color accent_color #b51e3a;
+@define-color window_bg_color #141820;
+@define-color window_fg_color #edf1f7;
+@define-color view_bg_color #0e1117;
+@define-color view_fg_color #e8edf5;
+@define-color headerbar_bg_color #1a202a;
+@define-color headerbar_fg_color #f1f4f8;
+@define-color card_bg_color #141820;
+@define-color popover_bg_color #1d2430;
+@define-color popover_fg_color #edf1f7;
+@define-color dialog_bg_color #141820;
+@define-color dialog_fg_color #edf1f7;
+@define-color sidebar_bg_color #171d26;
+@define-color sidebar_fg_color #edf1f7;
+@define-color theme_bg_color @window_bg_color;
+@define-color theme_fg_color @window_fg_color;
+@define-color theme_base_color @view_bg_color;
+@define-color theme_text_color @view_fg_color;
+@define-color theme_selected_bg_color @accent_bg_color;
+@define-color theme_selected_fg_color @accent_fg_color;
+@define-color selected_bg_color @accent_bg_color;
+@define-color selected_fg_color @accent_fg_color;
+@define-color borders #3b4554;
+@define-color insensitive_fg_color #747e8c;
+@define-color ouroboros_surface #252c38;
+@define-color ouroboros_surface_hover #303949;
+@define-color ouroboros_muted #7f8a9a;
+@define-color ouroboros_subtle #aab4c2;
+* {
+  outline-color: alpha(@accent_color, 0.72);
+  -gtk-secondary-caret-color: @accent_color;
+}
+window, dialog { color: @window_fg_color; background-color: @window_bg_color; }
+.background { background-color: @window_bg_color; color: @window_fg_color; }
+headerbar, .titlebar {
+  background-color: @headerbar_bg_color; color: @headerbar_fg_color;
+  border: 0; border-bottom: 1px solid @borders; box-shadow: none; min-height: 42px;
+}
+headerbar button, .titlebar button { background-color: transparent; background-image: none; border-color: transparent; }
+headerbar button:hover, .titlebar button:hover { background-color: alpha(@window_fg_color, 0.08); }
+button, menubutton > button, modelbutton {
+  color: @window_fg_color; background-color: @ouroboros_surface; background-image: none;
+  border: 1px solid @borders; border-radius: 8px; padding: 6px 12px; min-height: 18px; box-shadow: none;
+}
+button:hover, menubutton > button:hover, modelbutton:hover {
+  background-color: @ouroboros_surface_hover; border-color: alpha(@accent_color, 0.72);
+}
+button:active, button:checked, button:focus:checked {
+  color: @accent_fg_color; background-color: @accent_bg_color; border-color: @accent_bg_color;
+}
+button:focus, entry:focus, spinbutton:focus, dropdown:focus, combobox:focus {
+  outline: 1px solid @accent_color; outline-offset: 1px; border-color: @accent_color;
+}
+button:disabled, entry:disabled, spinbutton:disabled {
+  color: @insensitive_fg_color; background-color: alpha(@ouroboros_surface, 0.55); border-color: alpha(@borders, 0.65);
+}
+entry, spinbutton, textview, combobox > box, dropdown, .view {
+  color: @view_fg_color; background-color: @view_bg_color; border: 1px solid @borders;
+  border-radius: 7px; caret-color: @accent_color; padding: 6px 8px;
+}
+entry selection, textview selection { background-color: @accent_bg_color; color: @accent_fg_color; }
+textview text { background-color: @view_bg_color; color: @view_fg_color; }
+check, radio { color: @accent_color; background-color: @ouroboros_surface; border: 1px solid @borders; }
+check:checked, radio:checked { color: @accent_fg_color; background-color: @accent_bg_color; border-color: @accent_bg_color; }
+switch { background-color: alpha(@window_fg_color, 0.18); border: 1px solid @borders; border-radius: 999px; }
+switch:checked { background-color: @accent_bg_color; border-color: @accent_bg_color; }
+switch slider {
+  background-color: #ffffff; border: 1px solid alpha(@window_fg_color, 0.24); border-radius: 999px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
+}
+scale trough, progressbar trough {
+  background-color: alpha(@window_fg_color, 0.12); border: 1px solid @borders; border-radius: 999px; min-height: 6px;
+}
+scale highlight, progressbar progress { background-color: @accent_bg_color; border-radius: 999px; }
+scale slider {
+  background-color: @accent_bg_color; border: 2px solid @window_bg_color; border-radius: 999px;
+  min-width: 14px; min-height: 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
+}
+popover, popover.background, menu, .menu, .context-menu {
+  color: @popover_fg_color; background-color: @popover_bg_color; border: 1px solid @borders;
+  border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.38);
+}
+popover contents { padding: 6px; }
+menuitem { padding: 7px 10px; border-radius: 6px; }
+menuitem:hover, modelbutton:hover { background-color: alpha(@accent_color, 0.16); color: @window_fg_color; }
+tooltip {
+  color: #edf1f7; background-color: #0a0d12; border: 1px solid @borders;
+  border-radius: 7px; padding: 6px 9px;
+}
+scrollbar trough { background-color: transparent; }
+scrollbar slider {
+  background-color: alpha(@window_fg_color, 0.28); border: 2px solid transparent;
+  border-radius: 999px; min-width: 7px; min-height: 7px;
+}
+scrollbar slider:hover { background-color: alpha(@accent_color, 0.76); }
+scrollbar slider:active { background-color: @accent_bg_color; }
+separator { background-color: @borders; min-width: 1px; min-height: 1px; }
+frame > border { border: 1px solid @borders; border-radius: 8px; }
+notebook header { background-color: @headerbar_bg_color; border-color: @borders; }
+notebook tab { color: @ouroboros_muted; padding: 8px 14px; border-bottom: 2px solid transparent; }
+notebook tab:checked { color: @window_fg_color; border-bottom-color: @accent_color; }
+infobar { background-color: @ouroboros_surface; border: 1px solid @borders; }
+
+listview, gridview, columnview, .view, .navigation-sidebar {
+  background-color: @view_bg_color; color: @view_fg_color;
+}
+listview row, gridview child, columnview row, .navigation-sidebar row {
+  border-radius: 6px; padding: 4px 6px;
+}
+listview row:selected, gridview child:selected, columnview row:selected, .navigation-sidebar row:selected {
+  background-color: @accent_bg_color; color: @accent_fg_color;
+}
+.card, .boxed-list, .frame {
+  background-color: @card_bg_color; color: @window_fg_color; border: 1px solid @borders; border-radius: 10px;
+}
+searchbar, .toolbar { background-color: @headerbar_bg_color; color: @headerbar_fg_color; }
+

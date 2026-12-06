@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+from datetime import datetime, timezone
 import base64
 import configparser
 import colorsys
@@ -19,6 +20,7 @@ import tempfile
 from typing import Callable, Sequence
 
 SCHEMA = "org.gnome.desktop.interface"
+GTK_THEME = "Ouroboros-Obsidian"
 COLOR_KEY = "color-scheme"
 MODE_TO_GSETTINGS = {
     "system": "default",
@@ -119,6 +121,7 @@ def _user_files() -> dict[str, Path]:
     config = _config_home()
     return {
         "gtk3": config / "gtk-3.0" / "settings.ini",
+        "gtk4": config / "gtk-4.0" / "settings.ini",
         "gtk3_css": config / "gtk-3.0" / "gtk.css",
         "gtk4_css": config / "gtk-4.0" / "gtk.css",
         "qt5": config / "qt5ct" / "qt5ct.conf",
@@ -244,10 +247,8 @@ def _apply_gsettings(mode: str, keys: set[str], state: dict[str, object], runner
     else:
         desired = {COLOR_KEY: f"'{MODE_TO_GSETTINGS[mode]}'"}
         palette_mode = mode
-        # GTK3 dark preference is handled in its settings.ini; GTK4 consumes
-        # color-scheme through the desktop settings portal.
-        if "gtk-theme" in keys:
-            desired["gtk-theme"] = "'Adwaita'"
+    if "gtk-theme" in keys:
+        desired["gtk-theme"] = f"'{GTK_THEME}'"
 
     old_values: dict[str, str] = {}
     for key in desired:
@@ -771,52 +772,92 @@ def _write_waybar_fallback_palette(palette_mode: str, root: Path, state: dict[st
         if not source.is_file() or source.is_symlink():
             raise AppearanceError("The matching Waybar fallback palette is missing or unsafe.")
         data = source.read_bytes()
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise AppearanceError("Refusing an unsafe Waybar stylesheet.")
+    if path.exists() and not record.get("last_written_sha256"):
+        try:
+            current = path.read_bytes()
+        except OSError as exc:
+            raise AppearanceError("Could not preserve the existing Waybar stylesheet.") from exc
+        if current != data:
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            backup = path.with_name(f"{path.name}.backup.{stamp}")
+            suffix = 0
+            while backup.exists() or backup.is_symlink():
+                suffix += 1
+                backup = path.with_name(f"{path.name}.backup.{stamp}.{suffix}")
+            try:
+                shutil.copy2(path, backup)
+            except OSError as exc:
+                raise AppearanceError("Could not back up the previous Waybar stylesheet; it was left untouched.") from exc
     _atomic_write(path, data, 0o600)
     record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
 
 
 def _write_gtk3_settings(mode: str, palette_mode: str, state: dict[str, object]) -> None:
-    path = _safe_user_path(_user_files()["gtk3"])
-    record = _file_record(state, "gtk3")
-    _ensure_managed_file_unchanged(path, record)
-    parser = configparser.ConfigParser(interpolation=None)
-    parser.optionxform = str
-    if path.is_symlink():
-        raise AppearanceError("Refusing a symlinked GTK3 settings file.")
-    if path.exists():
-        try:
-            parser.read(path, encoding="utf-8")
-        except (OSError, configparser.Error) as exc:
-            raise AppearanceError("Could not preserve existing GTK3 settings.") from exc
-    if not parser.has_section("Settings"):
-        parser.add_section("Settings")
-    if mode == "system":
-        original_files = state.get("files", {})
-        original_gtk = original_files.get("gtk3", {}) if isinstance(original_files, dict) else {}
-        original_theme = ""
-        if isinstance(original_gtk, dict) and original_gtk.get("exists"):
+    """Select the bundled widget theme in both GTK generations, preserving other keys."""
+    for name in ("gtk3", "gtk4"):
+        path = _safe_user_path(_user_files()[name])
+        record = _file_record(state, name)
+        _ensure_managed_file_unchanged(path, record)
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise AppearanceError(f"Refusing an unsafe {name.upper()} settings file.")
+        parser = configparser.ConfigParser(interpolation=None)
+        parser.optionxform = str
+        if path.exists():
             try:
-                original_data = base64.b64decode(str(original_gtk.get("content", "")), validate=True)
-                original_parser = configparser.ConfigParser(interpolation=None)
-                original_parser.read_string(original_data.decode("utf-8"))
-                if original_parser.has_section("Settings"):
-                    original_theme = original_parser.get("Settings", "gtk-theme-name", fallback="")
-            except (ValueError, UnicodeError, configparser.Error):
-                original_theme = ""
-        if not original_theme:
-            original_values = state.get("original", {})
-            if isinstance(original_values, dict):
-                original_theme = _unquote_gvariant(str(original_values.get("gtk-theme", "'Adwaita'")))
-        parser["Settings"]["gtk-theme-name"] = original_theme or "Adwaita"
-    else:
-        parser["Settings"]["gtk-theme-name"] = "Adwaita"
-    parser["Settings"]["gtk-application-prefer-dark-theme"] = "true" if palette_mode == "dark" else "false"
-    from io import StringIO
-    output = StringIO()
-    parser.write(output)
-    data = output.getvalue().encode("utf-8")
-    _atomic_write(path, data, 0o600)
-    record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
+                parser.read(path, encoding="utf-8")
+            except (OSError, configparser.Error) as exc:
+                raise AppearanceError(f"Could not preserve the existing {name.upper()} settings.") from exc
+        if not parser.has_section("Settings"):
+            parser.add_section("Settings")
+        parser["Settings"]["gtk-theme-name"] = GTK_THEME
+        parser["Settings"]["gtk-application-prefer-dark-theme"] = (
+            "true" if palette_mode == "dark" else "false"
+        )
+        from io import StringIO
+        output = StringIO()
+        parser.write(output)
+        data = output.getvalue().encode("utf-8")
+        _atomic_write(path, data, 0o600)
+        record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
+
+
+def reconcile_managed_gtk_settings() -> bool:
+    """Adopt icon/cursor keys written by the Arcana deployer without masking user theme edits."""
+    state = _load_state()
+    if state is None:
+        return False
+    changed = False
+    for name in ("gtk3", "gtk4"):
+        path = _safe_user_path(_user_files()[name])
+        if path.is_symlink():
+            raise AppearanceError(f"Refusing a symlinked {name.upper()} settings file.")
+        if not path.exists():
+            continue
+        if not path.is_file():
+            raise AppearanceError(f"Refusing a non-regular {name.upper()} settings file.")
+        try:
+            parser = configparser.ConfigParser(interpolation=None)
+            parser.optionxform = str
+            parser.read(path, encoding="utf-8")
+            selected = parser.get("Settings", "gtk-theme-name", fallback="")
+            data = path.read_bytes()
+        except (OSError, configparser.Error, UnicodeError) as exc:
+            raise AppearanceError(f"Could not reconcile {name.upper()} settings after icon deployment.") from exc
+        if selected != GTK_THEME:
+            continue
+        record = _file_record(state, name)
+        digest = hashlib.sha256(data).hexdigest()
+        if record.get("last_written_sha256") != digest:
+            record["last_written_sha256"] = digest
+            changed = True
+    if changed:
+        _atomic_write(
+            _state_file(),
+            (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+        )
+    return changed
 
 
 def _write_qt_palette(
@@ -1248,6 +1289,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     group.add_argument("--get", action="store_true", help="show the current preference")
     group.add_argument("--set", choices=tuple(MODE_TO_GSETTINGS), help="set the global preference")
     group.add_argument("--ensure-default", action="store_true", help="apply the dark first-run profile only when no preference has been saved")
+    group.add_argument("--refresh", action="store_true", help="reapply the saved appearance and refresh supported desktop themes")
     args = parser.parse_args(argv)
     try:
         if args.get:
@@ -1255,6 +1297,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Appearance: {mode}")
             portal = get_portal_color_scheme()
             print(f"XDG portal color-scheme: {portal if portal is not None else 'unavailable'}")
+            return 0
+        if args.refresh:
+            mode = get_mode()
+            result = set_mode(mode)
+            print(f"Reapplied the saved {result['mode']} appearance; resolved palette: {result['palette']}.")
+            print(f"GTK theme: {GTK_THEME}. Some already-open GTK/Qt applications may need restarting.")
             return 0
         if args.ensure_default:
             result = ensure_default_mode()

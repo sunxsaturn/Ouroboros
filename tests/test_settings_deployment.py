@@ -100,6 +100,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Waybar Power Menu module", result.stdout)
             self.assertIn("accent portal backend", result.stdout)
+            self.assertIn("Ouroboros-Obsidian", result.stdout)
             self.assertNotIn("Waybar files:", result.stdout)
             self.assertFalse((home / ".config").exists())
             self.assertFalse((home / ".local").exists())
@@ -116,6 +117,61 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("outside the user's home", result.stderr)
             self.assertFalse((home / ".local").exists())
+
+    def test_gtk_theme_deployment_refuses_a_symlinked_destination(self):
+        import importlib.util
+        from unittest.mock import patch
+
+        spec = importlib.util.spec_from_file_location("deploy_settings_gtk_safety", DEPLOY)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            outside = Path(temporary) / "outside"
+            outside.mkdir()
+            legacy_root = home / ".themes"
+            legacy_root.mkdir()
+            link = legacy_root / "Ouroboros-Obsidian"
+            link.symlink_to(outside, target_is_directory=True)
+            payload = {
+                relative: module._source_bytes(ROOT, relative)
+                for relative in module.SOURCE_FILES
+            }
+            with self.assertRaises(module.DeploymentError):
+                module._install_gtk_theme(payload, home / ".local/share", home, {})
+            self.assertTrue(link.is_symlink())
+            self.assertTrue(outside.is_dir())
+
+    def test_gtk_theme_replacement_does_not_follow_nested_symlinks(self):
+        import importlib.util
+        from unittest.mock import patch
+
+        spec = importlib.util.spec_from_file_location("deploy_settings_gtk_nested_symlink", DEPLOY)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            outside = Path(temporary) / "outside"
+            outside.mkdir()
+            protected = outside / "gtk.css"
+            protected.write_text("external theme must remain untouched\n", encoding="utf-8")
+            theme_root = home / ".themes" / "Ouroboros-Obsidian"
+            (theme_root / "gtk-4.0").mkdir(parents=True)
+            (theme_root / "gtk-3.0").symlink_to(outside, target_is_directory=True)
+            payload = {
+                relative: module._source_bytes(ROOT, relative)
+                for relative in module.SOURCE_FILES
+            }
+            with patch.object(module.os, "geteuid", return_value=1000):
+                module._install_gtk_theme(payload, home / ".local/share", home, {})
+            self.assertFalse((theme_root / "gtk-3.0").is_symlink())
+            self.assertTrue((theme_root / "gtk-3.0/gtk.css").is_file())
+            self.assertEqual(protected.read_text(encoding="utf-8"), "external theme must remain untouched\n")
+            backups = list(theme_root.parent.glob("Ouroboros-Obsidian.backup.*"))
+            self.assertEqual(len(backups), 1)
+            self.assertTrue((backups[0] / "gtk-3.0").is_symlink())
 
     def test_settings_only_apply_preserves_waybar_wallpaper_and_services(self):
         import importlib.util
@@ -152,12 +208,15 @@ class SettingsDeploymentTests(unittest.TestCase):
                 "XDG_CONFIG_HOME": str(home / ".config"),
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_DATA_DIRS": "/opt/test/share:/usr/local/share:/usr/share",
-            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar") as reload, patch.object(module, "activate_accent_backend", return_value=True) as backend_start, patch.object(module, "reload_desktop_portal", return_value=False) as portal_reload, patch.object(module, "_configure_zsh", return_value=None), patch.object(module, "_restart_wireplumber_if_active", return_value=None) as wireplumber_restart:
+            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar") as reload, patch.object(module, "activate_accent_backend", return_value=True) as backend_start, patch.object(module, "reload_desktop_portal", return_value=False) as portal_reload, patch.object(module, "_configure_zsh", return_value=None), patch.object(module, "_restart_wireplumber_if_active", return_value=None) as wireplumber_restart, patch.object(module, "_refresh_appearance", return_value=True) as appearance_refresh:
                 result = module.deploy(ROOT, home, settings_only=True)
+                appearance_refresh.assert_called_once()
                 wireplumber_restart.assert_called_once()
 
             self.assertTrue((result["release"] / "scripts/settings/app.py").is_file())
             self.assertTrue((result["release"] / "scripts/settings/accent_portal.py").is_file())
+            self.assertTrue((home / ".local/share/themes/Ouroboros-Obsidian/gtk-4.0/gtk-dark.css").is_file())
+            self.assertTrue((home / ".themes/Ouroboros-Obsidian/gtk-3.0/gtk.css").is_file())
             self.assertTrue((applications / "org.archhyprland.Settings.desktop").is_file())
             descriptor = home / ".local/share/xdg-desktop-portal/portals/archhyprland.portal"
             service = home / ".local/share/dbus-1/services/org.freedesktop.impl.portal.desktop.archhyprland.service"
@@ -216,9 +275,10 @@ class SettingsDeploymentTests(unittest.TestCase):
                 "XDG_CONFIG_HOME": str(home / ".config"),
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_DATA_DIRS": "/opt/test/share:/usr/local/share:/usr/share",
-            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar"), patch.object(module, "activate_accent_backend", return_value=True), patch.object(module, "reload_desktop_portal"), patch.object(module, "_configure_zsh", return_value=None), patch.object(module, "_restart_wireplumber_if_active", return_value=None) as wireplumber_restart:
+            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar"), patch.object(module, "activate_accent_backend", return_value=True), patch.object(module, "reload_desktop_portal"), patch.object(module, "_configure_zsh", return_value=None), patch.object(module, "_restart_wireplumber_if_active", return_value=None) as wireplumber_restart, patch.object(module, "_refresh_appearance", return_value=True) as appearance_refresh:
                 module.deploy(ROOT, home)
                 wireplumber_restart.assert_called_once()
+                appearance_refresh.assert_called_once()
 
             config_data = json.loads((waybar / "config.jsonc").read_text(encoding="utf-8"))
             self.assertIn("custom/audio", config_data["modules-right"])
@@ -236,6 +296,8 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertIn("scripts/power_menu/app.py", config_data["custom/power-menu"]["on-click"])
             self.assertTrue((waybar / "style-dark.css").is_file())
             self.assertTrue((waybar / "style-light.css").is_file())
+            self.assertTrue((home / ".local/share/themes/Ouroboros-Obsidian/gtk-3.0/gtk-dark.css").is_file())
+            self.assertTrue((home / ".themes/Ouroboros-Obsidian/index.theme").is_file())
             expected_style = (ROOT / "config/waybar/themes/dark.css").read_text(encoding="utf-8")
             self.assertEqual(old_style.read_text(encoding="utf-8"), expected_style)
             backups = list(waybar.glob("style.css.backup.*"))

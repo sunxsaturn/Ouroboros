@@ -85,17 +85,49 @@ class AppearanceControllerTests(unittest.TestCase):
     def test_set_dark_sets_gsettings_and_portal_value(self):
         result = appearance.set_mode("dark", runner=self.runner, root=ROOT)
         self.assertEqual(self.values["color-scheme"], "'prefer-dark'")
-        self.assertEqual(self.values["gtk-theme"], "'Adwaita'")
+        self.assertEqual(self.values["gtk-theme"], "'Ouroboros-Obsidian'")
         self.assertEqual(result["portal"], 1)
+        gtk3 = (self.config / "gtk-3.0" / "settings.ini").read_text(encoding="utf-8")
+        gtk4 = (self.config / "gtk-4.0" / "settings.ini").read_text(encoding="utf-8")
+        for value in (gtk3, gtk4):
+            self.assertIn("gtk-theme-name = Ouroboros-Obsidian", value)
+            self.assertIn("gtk-application-prefer-dark-theme = true", value)
         self.assertEqual(appearance.get_mode(runner=self.runner), "dark")
 
-    def test_system_restores_original_user_settings(self):
+    def test_system_restores_color_scheme_but_keeps_managed_gtk_theme(self):
         appearance.set_mode("dark", runner=self.runner, root=ROOT)
         result = appearance.set_mode("system", runner=self.runner, root=ROOT)
         self.assertEqual(self.values["color-scheme"], "'default'")
-        self.assertEqual(self.values["gtk-theme"], "'Adwaita'")
+        self.assertEqual(self.values["gtk-theme"], "'Ouroboros-Obsidian'")
         self.assertEqual(result["palette"], "light")
         self.assertEqual(appearance.get_mode(runner=self.runner), "system")
+
+    def test_refresh_cli_reapplies_the_saved_appearance_mode(self):
+        with patch.object(appearance, "get_mode", return_value="dark"), patch.object(
+            appearance, "set_mode", return_value={"mode": "dark", "palette": "dark"}
+        ) as apply:
+            self.assertEqual(appearance.main(["--refresh"]), 0)
+        apply.assert_called_once_with("dark")
+
+    def test_gtk_settings_reconciliation_adopts_arcana_icon_cursor_changes(self):
+        appearance.set_mode("dark", runner=self.runner, root=ROOT)
+        gtk3 = self.config / "gtk-3.0" / "settings.ini"
+        gtk4 = self.config / "gtk-4.0" / "settings.ini"
+        gtk3.write_text(
+            gtk3.read_text(encoding="utf-8") + "gtk-icon-theme-name = Ouroboros-Arcana\n",
+            encoding="utf-8",
+        )
+        gtk4.write_text(
+            gtk4.read_text(encoding="utf-8") + "gtk-cursor-theme-name = Ouroboros-Cursor\n",
+            encoding="utf-8",
+        )
+        self.assertTrue(appearance.reconcile_managed_gtk_settings())
+        state = appearance._load_state()
+        for name, path in (("gtk3", gtk3), ("gtk4", gtk4)):
+            self.assertEqual(
+                state["files"][name]["last_written_sha256"],
+                appearance.hashlib.sha256(path.read_bytes()).hexdigest(),
+            )
 
     def test_failed_qt_update_rolls_back_gtk_and_settings(self):
         with patch.object(

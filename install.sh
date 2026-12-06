@@ -103,6 +103,11 @@ for required in \
     scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh \
     scripts/install/deploy-control-center.py scripts/install/deploy-settings.py \
     scripts/install/deploy-brand-assets.py \
+    config/gtk/Ouroboros-Obsidian/index.theme \
+    config/gtk/Ouroboros-Obsidian/gtk-3.0/gtk.css \
+    config/gtk/Ouroboros-Obsidian/gtk-3.0/gtk-dark.css \
+    config/gtk/Ouroboros-Obsidian/gtk-4.0/gtk.css \
+    config/gtk/Ouroboros-Obsidian/gtk-4.0/gtk-dark.css \
     scripts/brand_palette.py \
     scripts/brand_cursor.py \
     scripts/brand_icons.py \

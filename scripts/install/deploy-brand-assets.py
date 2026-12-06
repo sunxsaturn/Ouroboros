@@ -25,6 +25,7 @@ HYPRCURSOR_MAP = brand_cursor.HYPRCURSOR_MAP
 
 ICON_THEME = "Ouroboros-Arcana"
 CURSOR_THEME = "Ouroboros-Cursor"
+GTK_THEME = "Ouroboros-Obsidian"
 CURSOR_SIZE = 30
 ICON_FILES = (
     "firefox.svg", "easyeffects.svg", "qpwgraph.svg", "guitarix.svg", "calf.svg",
@@ -360,17 +361,26 @@ def _configure_gsettings(runner: Runner) -> bool:
         return False
 
 
-def _grant_flatpak_theme_access(icons_root: Path, legacy_icons_root: Path, runner: Runner) -> bool:
+def _grant_flatpak_theme_access(
+    icons_root: Path,
+    legacy_icons_root: Path,
+    runner: Runner,
+    gtk_theme_root: Path | None = None,
+) -> bool:
     flatpak = shutil.which("flatpak", path="/usr/bin:/bin")
     if not flatpak:
         return False
-    # Flatpak uses an app-private XDG_DATA_HOME. Grant read-only access to the
-    # legacy icon root, which contains only the two Ouroboros themes plus any
-    # user-supplied icon assets already stored there.
-    _run([
+    # Flatpak uses an app-private XDG_DATA_HOME. Expose only the managed legacy
+    # icon tree and this one GTK theme, both read-only; never grant ~/.themes.
+    command = [
         flatpak, "override", "--user",
         f"--filesystem={legacy_icons_root}:ro",
-    ], runner=runner)
+    ]
+    if gtk_theme_root is not None:
+        if gtk_theme_root.is_symlink() or not gtk_theme_root.is_dir():
+            raise DeploymentError("The Obsidian GTK theme path is unsafe; no Flatpak override was applied.")
+        command.append(f"--filesystem={gtk_theme_root}:ro")
+    _run(command, runner=runner)
     return True
 
 
@@ -511,12 +521,25 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
                     f"Could not apply the saved wallpaper accent to Arcana assets: {exc}"
                 ) from exc
 
-        flatpak_access = _grant_flatpak_theme_access(icons_root, legacy_icons_root, runner)
+        gtk_theme_root = _safe_path(home / ".themes" / GTK_THEME, home)
+        if gtk_theme_root.exists() and (gtk_theme_root.is_symlink() or not gtk_theme_root.is_dir()):
+            raise DeploymentError("The installed Obsidian GTK theme path is unsafe.")
+        flatpak_access = _grant_flatpak_theme_access(
+            icons_root, legacy_icons_root, runner,
+            gtk_theme_root if gtk_theme_root.is_dir() else None,
+        )
         _configure_gsettings(runner)
+        try:
+            from settings import appearance as appearance_settings
+            appearance_settings.reconcile_managed_gtk_settings()
+        except Exception as exc:
+            raise DeploymentError(
+                f"Could not reconcile managed GTK settings after icon/cursor deployment: {exc}"
+            ) from exc
         print(f"Installed icon theme: {icons_root / ICON_THEME}")
         print(f"Installed Hyprcursor and XCursor theme: {icons_root / CURSOR_THEME}")
         print(f"Mirrored the same two themes for legacy clients: {legacy_icons_root}")
-        print("Configured GTK 3/4 and Qt 5/6 icon preferences.")
+        print("Configured GTK 3/4 and Qt 5/6 icon preferences; retained the active Obsidian widget theme.")
         print(f"Installed the master heraldic crest: {crest_path}")
         print("Flatpak themes are exposed read-only." if flatpak_access else "Flatpak was unavailable; no sandbox override was needed.")
         for name, backup in backups.items():
