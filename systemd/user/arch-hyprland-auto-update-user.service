@@ -2,11 +2,15 @@
 Description=Ouroboros automatic user Flatpak updates
 Documentation=https://github.com/sunxsaturn/Ouroboros
 ConditionPathExists=%h/.local/lib/arch-hyprland-desktop/settings/current/scripts/maintenance/automatic-updates.py
+StartLimitIntervalSec=8h
+StartLimitBurst=5
 
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 %h/.local/lib/arch-hyprland-desktop/settings/current/scripts/maintenance/automatic-updates.py --user
 TimeoutStartSec=90min
+Restart=on-failure
+RestartSec=30min
 UMask=0077
 StandardOutput=journal
 StandardError=journal
