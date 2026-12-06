@@ -667,6 +667,16 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertIn("#workspaces button.focused", css)
         self.assertNotEqual(css, "")
 
+    def test_neutral_secondary_color_does_not_block_waybar_wallpaper_icons(self):
+        palette = {
+            "schema": 1, "mode": "dark", "accent": "#321b78",
+            "secondary": "#777777", "fallback_used": False,
+        }
+        css = waybar._wallpaper_palette_css(palette, "dark")
+        self.assertTrue(css)
+        for selector in ("#custom-launcher", "#custom-power-menu", "#custom-updates", "#cpu", "#network", "#bluetooth", "#workspaces button"):
+            self.assertIn(selector, css)
+
     def test_different_wallpaper_accents_produce_different_waybar_styles(self):
         first = {"schema": 1, "mode": "dark", "accent": "#285ec7", "secondary": "#7556b5"}
         second = {"schema": 1, "mode": "dark", "accent": "#c83250", "secondary": "#31a66b"}

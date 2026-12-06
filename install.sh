@@ -206,6 +206,7 @@ for required in \
     config/sddm/ouroboros-glass/arrow-down.svg \
     config/sddm/ouroboros-glass/.ouroboros-managed \
     config/sddm/90-ouroboros.conf \
+    config/sddm/sddm.service.d/20-ouroboros-cursor-path.conf \
     polkit/org.ouroboros.sddm.policy \
     systemd/arch-hyprland-desktop-wol.service \
     systemd/user/arch-hyprland-awww.service \

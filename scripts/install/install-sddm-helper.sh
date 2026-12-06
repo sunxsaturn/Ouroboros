@@ -46,7 +46,7 @@ if [[ "$MODE" == "--dry-run" ]]; then
   echo "  $THEME_TARGET (root:root, 0755; QML files 0644)"
   echo "The theme reads the boot-safe wallpaper snapshot from $SNAPSHOT_DIR."
   echo "The first install creates the Ouroboros Glass SDDM theme selection only when no Ouroboros drop-in exists."
-  echo "Existing SDDM Settings preferences are preserved; the greeter service is not restarted."
+  echo "Existing SDDM Settings preferences are preserved except legacy Ouroboros cursor defaults (migrated to 30 px on apply); the greeter service is not restarted."
   exit 0
 fi
 [[ $EUID -eq 0 ]] || {
@@ -124,6 +124,22 @@ fi
 if [[ -e "$SDDM_CONFIG_TARGET" || -L "$SDDM_CONFIG_TARGET" ]]; then
   [[ ! -L "$SDDM_CONFIG_TARGET" && -f "$SDDM_CONFIG_TARGET" && -O "$SDDM_CONFIG_TARGET" ]] || {
     echo "Refusing an unowned, symlinked or non-regular SDDM configuration: $SDDM_CONFIG_TARGET" >&2
+    exit 6
+  }
+fi
+if [[ -e "$SDDM_CURSOR_DROPIN_DIR" || -L "$SDDM_CURSOR_DROPIN_DIR" ]]; then
+  [[ -d "$SDDM_CURSOR_DROPIN_DIR" && ! -L "$SDDM_CURSOR_DROPIN_DIR" && -O "$SDDM_CURSOR_DROPIN_DIR" ]] || {
+    echo "Refusing an unsafe SDDM service drop-in directory: $SDDM_CURSOR_DROPIN_DIR" >&2
+    exit 6
+  }
+fi
+if [[ -e "$SDDM_CURSOR_DROPIN_TARGET" || -L "$SDDM_CURSOR_DROPIN_TARGET" ]]; then
+  [[ ! -L "$SDDM_CURSOR_DROPIN_TARGET" && -f "$SDDM_CURSOR_DROPIN_TARGET" && -O "$SDDM_CURSOR_DROPIN_TARGET" ]] || {
+    echo "Refusing an unsafe SDDM cursor service drop-in: $SDDM_CURSOR_DROPIN_TARGET" >&2
+    exit 6
+  }
+  grep -q '^# Managed by Ouroboros:' "$SDDM_CURSOR_DROPIN_TARGET" || {
+    echo "Refusing to overwrite a custom SDDM service drop-in: $SDDM_CURSOR_DROPIN_TARGET" >&2
     exit 6
   }
 fi

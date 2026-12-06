@@ -61,6 +61,20 @@ class SDDMPrivilegedHelperTests(unittest.TestCase):
             "[General]\nbackground=/var/lib/sddm/ouroboros/background.webp\n",
         )
 
+    def test_ouroboros_cursor_validation_accepts_only_the_owned_greeter_snapshot(self):
+        import os
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            cursor_root = root / "icons"
+            cursor = cursor_root / "Ouroboros-Cursor"
+            (cursor / "cursors").mkdir(parents=True)
+            (cursor / "index.theme").write_text("[Icon Theme]\nName=Ouroboros Cursor\n", encoding="utf-8")
+            (cursor / "cursors/left_ptr").write_bytes(b"cursor")
+            with patch.object(helper, "SDDM_CURSOR_ROOT", cursor_root):
+                self.assertEqual(helper._validate_cursor("Ouroboros-Cursor", os.getuid()), "Ouroboros-Cursor")
+                with self.assertRaises(helper.Refusal):
+                    helper._validate_cursor("Missing-Cursor", os.getuid())
+
     def test_recovery_path_allowlist_rejects_arbitrary_system_files(self):
         self.assertEqual(helper._validate_managed_target(str(helper.CONF_PATH)), helper.CONF_PATH)
         for forbidden in ("/etc/sddm.conf", "/etc/passwd", "/mnt/storage/secret"):
@@ -135,7 +149,7 @@ class SDDMPrivilegedHelperTests(unittest.TestCase):
 
     def test_first_install_selects_ouroboros_glass_without_changing_authentication(self):
         config = (ROOT / "config" / "sddm" / "90-ouroboros.conf").read_text(encoding="utf-8")
-        self.assertEqual(config, "[Theme]\nCurrent=ouroboros-glass\nCursorSize=24\n")
+        self.assertEqual(config, "[Theme]\nCurrent=ouroboros-glass\nCursorTheme=Ouroboros-Cursor\nCursorSize=30\n")
         self.assertNotIn("Autologin", config)
         self.assertNotIn("Session=", config)
 
@@ -174,6 +188,8 @@ class SDDMPrivilegedHelperTests(unittest.TestCase):
         self.assertIn('"$THEME_SOURCE/arrow-down.svg"', installer)
         self.assertIn("arrow-down.svg", installer)
         self.assertIn("/var/lib/sddm/ouroboros", result.stdout)
+        self.assertIn("XCURSOR_PATH", result.stdout)
+        self.assertIn("30 px", result.stdout)
         self.assertIn("Ouroboros Glass SDDM theme selection", result.stdout)
         self.assertIn("Existing SDDM Settings preferences are preserved", result.stdout)
         self.assertIn("The SDDM service was not restarted", installer)

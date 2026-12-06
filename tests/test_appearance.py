@@ -1,4 +1,5 @@
 import ast
+import configparser
 from pathlib import Path
 import json
 import os
@@ -316,6 +317,10 @@ class AppearanceControllerTests(unittest.TestCase):
         self.assertIn("@define-color accent_bg_color #285ec7;", gtk_css)
         self.assertIn("button.suggested-action", gtk_css)
         self.assertIn("prompt = 285ec7ff", fuzzel.read_text(encoding="utf-8"))
+        fuzzel_config = configparser.ConfigParser()
+        fuzzel_config.read(fuzzel, encoding="utf-8")
+        self.assertEqual(fuzzel_config["main"]["icons-enabled"], "yes")
+        self.assertEqual(fuzzel_config["main"]["icon-theme"], "Ouroboros-Arcana")
         self.assertIn('active_border = { colors = {"rgba(285ec7ff)"', hypr.read_text(encoding="utf-8"))
         self.assertIn(".notification", swaync.read_text(encoding="utf-8"))
         self.assertIn("include ./arch-hyprland-accent.conf", kitty_config.read_text(encoding="utf-8"))

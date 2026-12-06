@@ -72,6 +72,18 @@ Item {
         }
     }
 
+    Image {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: panel.top
+        anchors.bottomMargin: 0
+        width: 66
+        height: 66
+        source: "file:///var/lib/sddm/ouroboros/crest.svg"
+        fillMode: Image.PreserveAspectFit
+        asynchronous: true
+        cache: false
+    }
+
     Rectangle {
         id: panel
         width: 430

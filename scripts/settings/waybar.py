@@ -588,15 +588,16 @@ def _wallpaper_palette_css(palette: object, theme_mode: str | None = None) -> st
 
     accent = rgb(colors["accent"])
     secondary = rgb(colors["secondary"])
-    for candidate in (accent, secondary):
+    for index, candidate in enumerate((accent, secondary)):
         hue, saturation, brightness = colorsys.rgb_to_hsv(*(channel / 255 for channel in candidate))
         degrees = hue * 360
         if brightness < 0.22 or brightness > 0.96:
             return ""
-        if saturation >= 0.24:
-            if 15 <= degrees < 75:
-                return ""
-        elif not fallback_used:
+        if saturation >= 0.24 and 15 <= degrees < 75:
+            return ""
+        # Only the primary accent must be chromatic. Neutral secondary tones
+        # are common in real wallpapers and must not block icon refreshes.
+        if index == 0 and saturation < 0.24 and not fallback_used:
             return ""
     if fallback_used and any(max(color) - min(color) > 5 for color in (accent, secondary)):
         return ""
@@ -623,14 +624,16 @@ def _wallpaper_palette_css(palette: object, theme_mode: str | None = None) -> st
         (255, 255, 255) if contrast((255, 255, 255), surface) >= contrast(nearblack, surface) else nearblack
     )
     return (
-        "\n/* Active wallpaper palette: every chromatic Waybar accent comes from this image. */\n"
+        "\n/* Active wallpaper palette: every symbolic Waybar icon follows this image. */\n"
         f"#workspaces {{ background: {hex_color(surface)}; border-color: {hex_color(border)}; }}\n"
+        f"#workspaces button {{ color: {secondary_text}; border-color: transparent; }}\n"
         f"#workspaces button.focused {{ color: {accent_foreground}; background: {hex_color(surface)}; border-color: {hex_color(border)}; border-bottom-color: {hex_color(focus)}; }}\n"
-        f"#workspaces button:hover {{ background: {hex_color(surface)}; border-color: {hex_color(border)}; }}\n"
-        f"#custom-launcher {{ color: {accent_text}; background: {hex_color(surface)}; border-color: {hex_color(border)}; }}\n"
+        f"#workspaces button:hover {{ color: {accent_text}; background: {hex_color(surface)}; border-color: {hex_color(border)}; }}\n"
+        f"#workspaces button.urgent {{ color: {accent_text}; border-color: {hex_color(border)}; }}\n"
+        f"#custom-launcher, #custom-power-menu, #custom-updates {{ color: {accent_text}; background: {hex_color(surface)}; border-color: {hex_color(border)}; }}\n"
         f"#window, #clock, #mpris, #custom-audio, #custom-notifications {{ color: {accent_text}; border-color: {hex_color(border)}; }}\n"
-        f"#cpu, #memory, #temperature, #disk, #network, #bluetooth, #language {{ color: {secondary_text}; border-color: {hex_color(border)}; }}\n"
-        f"#custom-audio {{ background: {hex_color(surface)}; }}\n"
+        f"#cpu, #memory, #temperature, #disk, #network, #bluetooth, #language, #idle_inhibitor {{ color: {secondary_text}; border-color: {hex_color(border)}; }}\n"
+        f"#custom-audio, #custom-launcher, #custom-power-menu, #custom-updates {{ background: {hex_color(surface)}; }}\n"
         f"#idle_inhibitor.activated {{ color: {accent_text}; background: {hex_color(surface)}; border-color: {hex_color(border)}; }}\n"
         f"#temperature.critical, #custom-audio.audio-warning, #custom-audio.audio-error {{ color: {accent_text}; border-color: {hex_color(border)}; }}\n"
         f"#tray {{ border-color: {hex_color(border)}; }}\n"
