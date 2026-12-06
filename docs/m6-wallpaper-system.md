@@ -1,6 +1,6 @@
 # M6 — Wallpapers, Rotation and Dynamic Desktop Palette
 
-**Status — Ouroboros 1.0.0: PASS (owner-confirmed).** The owner confirmed wallpaper changes update accents across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty without changing the selected Light/Dark mode, and that automatic timed rotation keeps the wallpaper and derived accents synchronized. The current default rotation target is one minute; the earlier 15-minute schema-1 default is migrated on first load. Qt 5/6 and XDG Desktop Portal support was verified at the interface/configuration level, not as separate visual acceptance.
+**Status — Obsidian Dark palette pipeline.** Wallpaper changes update accents across Waybar, GTK, Fuzzel, SwayNC, Hyprland, Kitty and Arcana icons without changing the fixed dark surface theme. The current default rotation target is one minute; the earlier 15-minute schema-1 default is migrated on first load. Qt 5/6 and XDG Desktop Portal support was verified at the interface/configuration level, not as separate visual acceptance.
 
 ## Product direction
 
@@ -51,8 +51,8 @@ Every wallpaper change triggers a deterministic local palette extraction step:
 1. Decode and downsample the selected image.
 2. Extract dominant and secondary candidate colors.
 3. Check hue/saturation/value and contrast suitability.
-4. Generate shared semantic tokens (accent, secondary accent, surface tint, border, focus and related derived values).
-5. Keep readable foreground/background contrast for the active System/Light/Dark scheme.
+4. Rank eligible hue families by pixel coverage and chroma; use a secondary family only when it contributes a meaningful share of the image's chromatic signal.
+5. Generate shared dark-surface semantic tokens (accent, secondary accent, surface tint, border, focus and readable foreground values).
 6. Publish the resulting tokens to project-owned components.
 
 Target consumers:
@@ -65,7 +65,7 @@ Target consumers:
 - Hyprland active/inactive borders and supported decorations.
 - Other project-owned shell components.
 
-Wallpaper colors control accents and coordinated styling; the global System/Light/Dark selection still controls light/dark surfaces and foreground behavior. A wallpaper change must not unexpectedly switch the user's selected light/dark mode.
+Wallpaper colors control chromatic accents and coordinated details only. Obsidian Dark owns all desktop surfaces and foreground defaults; wallpaper changes never switch the desktop to a light palette.
 
 ### Palette safeguards
 
