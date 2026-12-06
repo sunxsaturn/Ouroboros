@@ -284,7 +284,7 @@ class SessionStartupTests(unittest.TestCase):
                     home, directories=[folder], wait_seconds=0,
                     sleep=lambda _seconds: None, monotonic=lambda: 0.0,
                 )
-            self.assertIn("15-minute", result)
+            self.assertIn("one-minute", result)
             initialize.assert_called_once_with(home=home, directories=[folder.resolve()])
 
 
