@@ -143,6 +143,37 @@ class WallpaperEngineTests(unittest.TestCase):
         self.assertNotIn("#7567d6",palette.values())
         self.assertNotIn("#4f78c9",palette.values())
 
+    def test_wallpaper_accent_uses_the_dominant_allowed_family_not_tiny_speckles(self):
+        import colorsys
+
+        pixels = [(65, 120, 220)] * 200 + [(235, 25, 45)] * 8
+        palette = engine.palette_from_pixels(pixels, "light")
+        rgb = engine._rgb(palette["accent"])
+        hue = colorsys.rgb_to_hsv(*(channel / 255 for channel in rgb))[0] * 360
+        self.assertEqual(palette["mode"], "dark")
+        self.assertFalse(palette["fallback_used"])
+        self.assertEqual(engine._family(hue), "blue")
+        self.assertEqual(palette["accent"], palette["secondary"])
+
+    def test_secondary_accent_requires_a_meaningful_share_of_the_image(self):
+        import colorsys
+
+        dominant = [(65, 120, 220)] * 200
+        meaningful = engine.palette_from_pixels(
+            dominant + [(125, 55, 200)] * 75, "dark"
+        )
+        weak = engine.palette_from_pixels(
+            dominant + [(235, 25, 45)] * 15, "dark"
+        )
+        accent_rgb = engine._rgb(meaningful["accent"])
+        secondary_rgb = engine._rgb(meaningful["secondary"])
+        accent_hue = colorsys.rgb_to_hsv(*(channel / 255 for channel in accent_rgb))[0] * 360
+        secondary_hue = colorsys.rgb_to_hsv(*(channel / 255 for channel in secondary_rgb))[0] * 360
+        self.assertEqual(engine._family(accent_hue), "blue")
+        self.assertEqual(engine._family(secondary_hue), "purple")
+        self.assertNotEqual(meaningful["accent"], meaningful["secondary"])
+        self.assertEqual(weak["accent"], weak["secondary"])
+
     def test_single_eligible_wallpaper_color_is_not_paired_with_a_fixed_hue(self):
         palette=engine.palette_from_pixels([(200,30,50)]*20,"dark")
         self.assertFalse(palette["fallback_used"])
