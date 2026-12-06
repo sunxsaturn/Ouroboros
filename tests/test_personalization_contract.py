@@ -57,7 +57,7 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
         self.assertIn('return hue_family(hue * 360.0)', self.accent_policy)
         self.assertIn('def _family(h):', self.wallpaper)
         self.assertIn('return accent_policy.hue_family(h)', self.wallpaper)
-        self.assertIn('item["weight"] >= ranked[0][1]["weight"] * 0.22', self.wallpaper)
+        self.assertIn('ranked[1][1]["weight"] >= ranked[0][1]["weight"] * 0.22', self.wallpaper)
         self.assertIn('mode = "dark"', self.wallpaper)
         self.assertIn('"interval_seconds":60', self.wallpaper.replace(' ', ''))
         self.assertNotIn('accent_override', self.wallpaper)
