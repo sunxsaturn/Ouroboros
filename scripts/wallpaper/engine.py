@@ -389,13 +389,13 @@ def set_accent_color(value, home=None):
         override = {"schema": 1, "accent": accent}
         _write(
             accent_override_path(home),
-            (json.dumps(override, sort_keys=True) + "\\n").encode("utf-8"),
+            (json.dumps(override, sort_keys=True) + "\n").encode("utf-8"),
             home=home,
         )
         palette = palette_from_accent(accent)
         _write(
             palette_path(home),
-            (json.dumps(palette, indent=2, sort_keys=True) + "\\n").encode("utf-8"),
+            (json.dumps(palette, indent=2, sort_keys=True) + "\n").encode("utf-8"),
             home=home,
         )
         failures = _publish_palette_consumers(palette, home)
