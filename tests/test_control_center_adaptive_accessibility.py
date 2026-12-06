@@ -75,7 +75,7 @@ class AdaptiveAccessibilityTests(unittest.TestCase):
         css = control_center_app.CSS_PREFERENCES.decode("utf-8")
         self.assertIn(".status-card { border: 2px solid #f8faff; }", css)
         self.assertIn(".sidebar row:focus, .refresh-button:focus { border: 4px solid #ffffff; }", css)
-        self.assertIn(".sidebar row:focus, .refresh-button:focus { border: 4px solid #233fbd; }", css)
+        self.assertNotIn("#233fbd", css)
 
 
     def test_installed_gtk_css_provider_parses_the_versioned_stylesheet(self):
