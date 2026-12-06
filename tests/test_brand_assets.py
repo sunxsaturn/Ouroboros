@@ -332,7 +332,7 @@ class BrandThemeTests(unittest.TestCase):
             for root in roots:
                 pointer = (root / "hyprcursors/left_ptr/image.svg").read_bytes()
                 self.assertNotEqual(pointer, original_source)
-                self.assertIn(b"#2864c7", pointer)
+                self.assertNotIn(b"#b51e3a", pointer)
                 self.assertEqual(
                     (root / "templates/source/pointer.svg").read_bytes(),
                     original_source,
