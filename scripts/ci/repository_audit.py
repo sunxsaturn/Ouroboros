@@ -388,15 +388,20 @@ def audit() -> int:
     # must never persist into subsequent workflow steps.
     for relative in (".github/workflows/portable-arch-ci.yml", ".github/workflows/physical-ci.yml"):
         workflow = (ROOT / relative).read_text(encoding="utf-8")
-        if not re.search(r"(?m)^permissions:\\n  contents: read\\s*$", workflow):
+        if "permissions:\\n  contents: read" not in workflow:
             errors.append(f"{relative} must declare contents: read as its workflow permission ceiling.")
         if "persist-credentials: false" not in workflow:
             errors.append(f"{relative} must disable persisted checkout credentials.")
-        for action, reference in re.findall(r"(?m)^\\s+uses:\\s+([^@\\s]+)@([^\\s#]+)", workflow):
-            if action.startswith("./"):
+        for line in workflow.splitlines():
+            stripped = line.strip()
+            if not stripped.startswith("uses:"):
                 continue
-            if not re.fullmatch(r"[0-9a-f]{40}", reference):
-                errors.append(f"{relative} uses an unpinned GitHub Action: {action}@{reference}")
+            reference = stripped.split("uses:", 1)[1].strip()
+            if reference.startswith("./"):
+                continue
+            action, separator, revision = reference.rpartition("@")
+            if not separator or not re.fullmatch(r"[0-9a-f]{40}", revision):
+                errors.append(f"{relative} uses an unpinned GitHub Action: {reference}")
     if "pull_request:" in physical or "pull_request_target:" in physical:
         errors.append("Physical CI must never execute untrusted pull-request code on the persistent desktop runner.")
 
