@@ -1,5 +1,5 @@
 from pathlib import Path
-import json, subprocess, sys, tempfile, unittest
+import json, os, subprocess, sys, tempfile, unittest
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
@@ -110,6 +110,57 @@ class UpdateChecksTests(unittest.TestCase):
         self.assertEqual(report["project"]["status"],"up_to_date")
         self.assertEqual(report["arch"]["status"],"none")
         self.assertEqual(report["flatpak"]["status"],"none")
+
+    def test_user_automatic_update_report_is_read_with_owner_and_schema_checks(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            state = home / ".local" / "state"
+            reports = state / "ouroboros" / "automatic-updates"
+            reports.mkdir(parents=True)
+            payload = {
+                "schema": 1,
+                "scope": "user",
+                "completed_at": "2026-12-06T12:00:00+00:00",
+                "status": "partial",
+                "results": {
+                    "flatpak_user": {
+                        "status": "partial",
+                        "message": "One ref failed.",
+                        "refs": [{"ref": "app/org.example.App/x86_64/stable", "status": "failed", "message": "offline"}],
+                    }
+                },
+                "reboot_required": False,
+            }
+            report = reports / "latest-user.json"
+            report.write_text(json.dumps(payload), encoding="utf-8")
+            report.chmod(0o600)
+            with patch.dict(os.environ, {"XDG_STATE_HOME": str(state)}, clear=False):
+                history = updates.read_auto_update_history(home)
+            self.assertIsNone(history["system"])
+            self.assertEqual(history["user"]["status"], "partial")
+            self.assertEqual(history["user"]["results"]["flatpak_user"]["refs"][0]["status"], "failed")
+
+    def test_automatic_update_report_reader_rejects_symlinks_and_unsafe_modes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            report = root / "latest-user.json"
+            valid = {
+                "schema": 1, "scope": "user", "completed_at": "2026-12-06T12:00:00+00:00",
+                "status": "no_updates", "results": {}, "reboot_required": False,
+            }
+            report.write_text(json.dumps(valid), encoding="utf-8")
+            report.chmod(0o666)
+            with self.assertRaises(updates.UpdateCheckError):
+                updates._read_auto_update_report(report, os.getuid(), "user")
+            report.chmod(0o600)
+            self.assertEqual(updates._read_auto_update_report(report, os.getuid(), "user")["status"], "no_updates")
+            outside = root / "outside.json"
+            outside.write_text(json.dumps(valid), encoding="utf-8")
+            outside.chmod(0o600)
+            report.unlink()
+            report.symlink_to(outside)
+            with self.assertRaises(updates.UpdateCheckError):
+                updates._read_auto_update_report(report, os.getuid(), "user")
 
     def test_waybar_indicator_is_icon_only_and_reports_updates(self):
         from io import StringIO
