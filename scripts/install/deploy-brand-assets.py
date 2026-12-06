@@ -363,14 +363,12 @@ def _grant_flatpak_theme_access(icons_root: Path, legacy_icons_root: Path, runne
     flatpak = shutil.which("flatpak", path="/usr/bin:/bin")
     if not flatpak:
         return False
-    # Flatpak's XDG_DATA_HOME is app-private. Expose only these four exact
-    # theme directories in the host XDG and legacy ~/.icons search roots.
+    # Flatpak uses an app-private XDG_DATA_HOME. Grant read-only access to the
+    # legacy icon root, which contains only the two Ouroboros themes plus any
+    # user-supplied icon assets already stored there.
     _run([
         flatpak, "override", "--user",
-        f"--filesystem={icons_root / ICON_THEME}:ro",
-        f"--filesystem={icons_root / CURSOR_THEME}:ro",
-        f"--filesystem={legacy_icons_root / ICON_THEME}:ro",
-        f"--filesystem={legacy_icons_root / CURSOR_THEME}:ro",
+        f"--filesystem={legacy_icons_root}:ro",
     ], runner=runner)
     return True
 
