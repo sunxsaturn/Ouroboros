@@ -69,7 +69,7 @@ for user_path in "$desktop_home/.local" "$desktop_home/.local/share" "$desktop_h
     }
 done
 runuser -u "$desktop_user" -- /usr/bin/mkdir -p \
-    "$desktop_home/.local/share/flatpak" "$desktop_home/.local/state"
+    "$desktop_home/.local/share/flatpak" "$desktop_home/.local/state" "$desktop_home/.cache/flatpak"
 install -d -o root -g root -m 0700 /root/.cache/flatpak
 loginctl enable-linger "$desktop_user"
 install -o root -g root -m 0755 "$SCRIPT_SOURCE" "$SCRIPT_TARGET"
