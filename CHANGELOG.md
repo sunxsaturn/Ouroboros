@@ -14,6 +14,7 @@ This file is a concise index, not a replacement for the version-specific release
 - Add `--refresh-palette` for safely reapplying the active wallpaper's accent after a theme deployment.
 - Retry incomplete accent consumers on subsequent wallpaper timer ticks without re-applying the image, advancing its schedule or restarting the compositor.
 - Add an Appearance setting to choose Dragon Talon, Royal Broadsword, Crowned Scepter or Scribe's Quill as the primary pointer; persist the selection and refresh XCursor/Hyprcursor transactionally.
+- Extend wallpaper accent publication to the boot-safe SDDM snapshot; Ouroboros Glass recolors focus, selection and sign-in controls from validated local palette data with a crimson fallback.
 - Give the cursor family a medieval arcane vocabulary: dragon talon, crowned scepter, quill, grimoire compass, royal gauntlets, broadsword resize marks and heraldic shield. Keep idle/wait and selection artwork byte-for-byte identical with role-specific hotspots.
 - Include theme assets, cursor configuration, cache refresh, Flatpak read-only theme access, deployment rollback and verification in the mandatory installer.
 
