@@ -47,6 +47,7 @@ ICON_FILES = (
     "org.rncbc.qpwgraph.svg", "spotify-client.svg",
 )
 SOURCE_FILES = (
+    "scripts/accent_policy.py",
     "scripts/brand_palette.py",
     "scripts/brand_cursor.py",
     "scripts/brand_icons.py",
@@ -224,7 +225,7 @@ def _build_icon_theme(root: Path, stage: Path) -> None:
         active.write_bytes(
             brand_palette.recolor_svg(
                 source,
-                {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+                {"schema": 1, "accent": "#b52c20", "fallback_used": False},
             )
         )
 
@@ -242,7 +243,7 @@ def _build_icon_theme(root: Path, stage: Path) -> None:
         active.write_bytes(
             brand_palette.recolor_svg(
                 source,
-                {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+                {"schema": 1, "accent": "#b52c20", "fallback_used": False},
             )
         )
 
@@ -259,7 +260,7 @@ def _build_icon_theme(root: Path, stage: Path) -> None:
         active.write_bytes(
             brand_palette.recolor_svg(
                 source,
-                {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+                {"schema": 1, "accent": "#b52c20", "fallback_used": False},
             )
         )
 
@@ -293,7 +294,7 @@ def _build_cursor_theme(
     brand_cursor.build_cursor_theme(
         root / "brand" / "cursors",
         stage,
-        {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+        {"schema": 1, "accent": "#b52c20", "fallback_used": False},
         pointer_style=pointer_style,
         runner=runner,
     )
@@ -507,7 +508,7 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
             crest_path,
             brand_palette.recolor_svg(
                 _source_bytes(root, "brand/crest.svg"),
-                {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+                {"schema": 1, "accent": "#b52c20", "fallback_used": False},
             ),
             home,
         )
