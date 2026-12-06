@@ -363,10 +363,12 @@ class WallpaperEngineTests(unittest.TestCase):
                 + struct.pack(">I", binascii.crc32(kind + payload) & 0xffffffff)
             )
 
+        png_signature = bytes.fromhex("89504e470d0a1a0a")
+        scanline = bytes((0x00, 0x80, 0x20, 0x40))
         png = (
-            b"\\x89PNG\\r\\n\\x1a\\n"
+            png_signature
             + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(b"\\x00\\x80\\x20\\x40"))
+            + chunk(b"IDAT", zlib.compress(scanline))
             + chunk(b"IEND", b"")
         )
 
@@ -388,7 +390,7 @@ class WallpaperEngineTests(unittest.TestCase):
                     self.assertTrue(engine._sync_sddm_background(image))
 
             target = snapshot / "background.png"
-            self.assertEqual(target.read_bytes()[:8], b"\\x89PNG\\r\\n\\x1a\\n")
+            self.assertEqual(target.read_bytes()[:8], png_signature)
             self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o644)
             self.assertGreater(target.stat().st_size, 32)
 
