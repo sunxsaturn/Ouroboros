@@ -1,7 +1,7 @@
 """Read-only project, Arch and Flathub update checks for Settings."""
 from __future__ import annotations
 from datetime import datetime, timezone
-import json, os, re, shutil, subprocess
+import json, os, re, shutil, stat, subprocess, tempfile
 from pathlib import Path
 from typing import Callable
 from urllib.error import HTTPError, URLError
@@ -11,9 +11,177 @@ GITHUB_RELEASE_API="https://api.github.com/repos/sunxsaturn/Ouroboros/releases?p
 GITHUB_RELEASES_PAGE="https://github.com/sunxsaturn/Ouroboros/releases"
 MAX_OUTPUT_BYTES=128*1024
 MAX_ITEMS=100
+UPDATE_PREFS_SCHEMA=1
+
 
 class UpdateCheckError(RuntimeError):
     """A read-only update check could not be completed safely."""
+
+def _preferences_path() -> Path:
+    """Resolve private update preferences beneath the user's XDG config directory."""
+    try:
+        home = Path.home().resolve(strict=True)
+    except OSError as exc:
+        raise UpdateCheckError("The user's home directory is unavailable.") from exc
+    configured = os.environ.get("XDG_CONFIG_HOME")
+    config_home = Path(configured) if configured else home / ".config"
+    if not config_home.is_absolute():
+        raise UpdateCheckError("XDG_CONFIG_HOME must be absolute.")
+    config_home = Path(os.path.abspath(config_home))
+    if config_home == home or home not in config_home.parents:
+        raise UpdateCheckError("Update preferences must remain inside the user's home.")
+    current = home
+    for part in (*config_home.relative_to(home).parts, "arch-hyprland-desktop"):
+        current = current / part
+        if current.is_symlink():
+            raise UpdateCheckError("A symlink in the update preference path is refused.")
+    return current / "updates.json"
+
+
+def get_auto_download_enabled() -> bool:
+    path = _preferences_path()
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        raise UpdateCheckError("Could not inspect update preferences.") from exc
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_size > 4096:
+        raise UpdateCheckError("The update preference file is unsafe.")
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise UpdateCheckError("The update preference file is invalid.") from exc
+    if (
+        not isinstance(value, dict)
+        or set(value) != {"schema", "auto_download"}
+        or value.get("schema") != UPDATE_PREFS_SCHEMA
+        or not isinstance(value.get("auto_download"), bool)
+    ):
+        raise UpdateCheckError("The update preference file has an unsupported schema.")
+    return value["auto_download"]
+
+
+def set_auto_download_enabled(enabled: bool) -> bool:
+    """Persist the opt-in for download-only actions after manual update checks."""
+    if not isinstance(enabled, bool):
+        raise UpdateCheckError("Automatic download preference must be a boolean.")
+    path = _preferences_path()
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise UpdateCheckError("Refusing to replace an unsafe update preference file.")
+    payload = (json.dumps({"schema": UPDATE_PREFS_SCHEMA, "auto_download": enabled}, sort_keys=True) + "\\n").encode("utf-8")
+    if path.exists() and path.read_bytes() == payload:
+        return enabled
+    descriptor, temporary = tempfile.mkstemp(prefix=".updates.", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, path)
+        directory = os.open(path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+    return enabled
+
+
+def _run_download_action(
+    argv: list[str],
+    runner: Callable = subprocess.run,
+    timeout: int = 1800,
+) -> dict[str, str]:
+    """Run a fixed download-only action without a shell."""
+    executable = shutil.which(argv[0], path="/usr/bin:/bin")
+    if not executable:
+        return {"status": "unavailable", "message": f"{argv[0]} is not installed."}
+    env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
+    for key in (
+        "HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR",
+        "DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY",
+    ):
+        if key in os.environ:
+            env[key] = os.environ[key]
+    try:
+        result = runner(
+            [executable, *argv[1:]],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+            shell=False,
+            env=env,
+        )
+    except subprocess.TimeoutExpired:
+        return {"status": "error", "message": f"{argv[0]} download timed out."}
+    except OSError as exc:
+        return {"status": "error", "message": f"{argv[0]} could not run: {type(exc).__name__}."}
+    output = " ".join((result.stdout or result.stderr or "").split())[:600]
+    if result.returncode == 0:
+        if output and "nothing to do" not in output.casefold():
+            return {"status": "downloaded", "message": output}
+        return {"status": "none", "message": output or "No downloads were needed."}
+    if result.returncode in {126, 127} and argv[0] == "pkexec":
+        return {"status": "cancelled", "message": "Administrator authorization was cancelled."}
+    if result.returncode == 2 and argv[-1:] == ["--download"]:
+        return {"status": "none", "message": "No Arch package updates were available to download."}
+    return {"status": "error", "message": output or f"{argv[0]} download failed (exit {result.returncode})."}
+
+
+def download_updates(runner: Callable = subprocess.run) -> dict[str, object]:
+    """Download Arch and Flatpak updates without installing or deploying them."""
+    checkupdates = shutil.which("checkupdates", path="/usr/bin:/bin")
+    pkexec = shutil.which("pkexec", path="/usr/bin:/bin")
+    if checkupdates and pkexec:
+        arch = _run_download_action(["pkexec", checkupdates, "--download"], runner)
+    elif not checkupdates:
+        arch = {"status": "unavailable", "message": "pacman-contrib checkupdates is not installed."}
+    else:
+        arch = {"status": "unavailable", "message": "pkexec is required for authorized Arch package-cache downloads."}
+
+    flatpak_path = shutil.which("flatpak", path="/usr/bin:/bin")
+    if flatpak_path:
+        flatpak_user = _run_download_action(
+            ["flatpak", "--user", "update", "--no-deploy", "--assumeyes", "--noninteractive"],
+            runner,
+        )
+        flatpak_system = _run_download_action(
+            ["flatpak", "--system", "update", "--no-deploy", "--assumeyes", "--noninteractive"],
+            runner,
+        )
+    else:
+        flatpak_user = {"status": "unavailable", "message": "Flatpak is not installed."}
+        flatpak_system = {"status": "unavailable", "message": "Flatpak is not installed."}
+
+    sources = {"arch": arch, "flatpak_user": flatpak_user, "flatpak_system": flatpak_system}
+    statuses = [item["status"] for item in sources.values()]
+    if "error" in statuses:
+        overall = "partial" if any(status in {"downloaded", "none"} for status in statuses) else "error"
+    elif "cancelled" in statuses:
+        overall = "partial"
+    elif "downloaded" in statuses:
+        overall = "downloaded"
+    elif all(status == "none" for status in statuses):
+        overall = "none"
+    else:
+        overall = "partial"
+    return {
+        "status": overall,
+        "message": "Download-only operations finished. No packages were installed or deployed.",
+        "sources": sources,
+    }
+
 
 def _version_parts(value: str):
     """Parse SemVer including multi-part prerelease identifiers such as alpha.110.5."""
@@ -160,7 +328,11 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description="Read-only project, Arch and Flathub update checks.")
     parser.add_argument("--json",action="store_true")
     parser.add_argument("--indicator",action="store_true",help="print a compact icon-only Waybar update indicator")
+    parser.add_argument("--download",action="store_true",help="download Arch/Flatpak updates only; never install them")
     args=parser.parse_args(argv)
+    if args.download:
+        print(json.dumps(download_updates(),indent=2,sort_keys=True))
+        return 0
     report=check_updates(Path(__file__).resolve().parents[2])
     if args.indicator:
         sources = (report["project"], report["arch"], report["flatpak"])
