@@ -300,7 +300,7 @@ printf '%s\n' \
     "  9. Install the SDDM helper, Polkit policy and Ouroboros Glass greeter theme." \
     " 10. Deploy Settings, editable keybindings, Waybar/Hyprland Studio, Power Menu and Wallpapers." \
     " 11. Install wallpaper restoration/rotation services, wallpaper accent synchronization and Zsh." \
-    " 12. Install the original Arcana icon glyphs and black-and-crimson sword cursor theme with stable Arcana icon glyphs." \
+    " 12. Install complete Arcana application, file, folder, device, status, action, category and emblem icons plus sword-only black/crimson cursors." \
     "" \
     "It will NOT partition, format or repair disks. Root, boot, EFI, swap, unformatted, locked-encrypted, unsupported and system-owned filesystems are skipped; all eligible supported data filesystems are included regardless of model or mountpoint."
 if [[ ! -r /dev/tty ]]; then
