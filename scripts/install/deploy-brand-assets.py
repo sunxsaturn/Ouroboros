@@ -275,7 +275,7 @@ def _build_cursor_theme(root: Path, stage: Path, *, runner: Runner = subprocess.
                 yhot = round(hotspot_y * size / 64)
                 if not (0 <= xhot < size and 0 <= yhot < size):
                     raise DeploymentError(f"The {cursor_name} cursor hotspot is outside its image.")
-                entries.append(f"{size} {xhot} {yhot} {png_paths[(source_name, size)}")
+                entries.append(f"{size} {xhot} {yhot} {png_paths[(source_name, size)]}")
             config.write_text("\n".join(entries) + "\n", encoding="utf-8")
             _run(
                 ["xcursorgen", str(config), str(stage / "cursors" / cursor_name)],
