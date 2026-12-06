@@ -41,7 +41,7 @@ ICON_FILES = (
     "ouroboros-wallpaper.svg", "org.archhyprland.Wallpaper.svg",
     "ouroboros-image-viewer.svg", "org.ouroboros.ImageViewer.svg",
     "ouroboros-control-center.svg", "org.archhyprland.ControlCenter.svg",
-    "ouroboros-crest.svg", "preferences-system.svg", "system-shutdown.svg",
+    "preferences-system.svg", "system-shutdown.svg",
     "preferences-desktop-wallpaper.svg", "image-x-generic.svg",
     "kitty.svg", "calf-plugins.svg", "com.github.wwmm.easyeffects.svg",
     "org.rncbc.qpwgraph.svg", "spotify-client.svg",
@@ -85,7 +85,6 @@ SOURCE_FILES = (
     "brand/icons/scalable/apps/org.ouroboros.ImageViewer.svg",
     "brand/icons/scalable/apps/ouroboros-control-center.svg",
     "brand/icons/scalable/apps/org.archhyprland.ControlCenter.svg",
-    "brand/icons/scalable/apps/ouroboros-crest.svg",
     "brand/icons/scalable/apps/preferences-system.svg",
     "brand/icons/scalable/apps/system-shutdown.svg",
     "brand/icons/scalable/apps/preferences-desktop-wallpaper.svg",
@@ -209,9 +208,9 @@ def _build_icon_theme(root: Path, stage: Path) -> None:
     templates_root.mkdir(parents=True, mode=0o755)
     (stage / "index.theme").write_bytes(_source_bytes(root, "brand/icons/index.theme"))
 
-    # Curated application marks retain their original central artwork, but the
-    # old shared starburst background is replaced by the medieval sword shield.
-    # The decorated SVG becomes the immutable wallpaper-recoloring template.
+    # Curated application marks retain their original central artwork inside
+    # the shared Obsidian medallion. The decorated SVG becomes the immutable
+    # wallpaper-recoloring template.
     for name in ICON_FILES:
         relative = Path("apps") / name
         original = _source_bytes(root, f"brand/icons/scalable/{relative.as_posix()}")
