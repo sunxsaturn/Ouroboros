@@ -1,8 +1,8 @@
 [Icon Theme]
 Name=Ouroboros Arcana
-Comment=Original heraldic arcane glyphs for Ouroboros
+Comment=Obsidian-black and crimson heraldic glyphs for applications, folders, devices and files
 Inherits=hicolor
-Directories=scalable/apps
+Directories=scalable/apps,scalable/mimetypes,scalable/places,scalable/devices,scalable/status,scalable/actions,scalable/categories,scalable/emblems
 
 [scalable/apps]
 Size=256
@@ -10,3 +10,52 @@ Type=Scalable
 MinSize=16
 MaxSize=512
 Context=Applications
+
+[scalable/mimetypes]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=MimeTypes
+
+[scalable/places]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Places
+
+[scalable/devices]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Devices
+
+[scalable/status]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Status
+
+[scalable/actions]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Actions
+
+[scalable/categories]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Categories
+
+[scalable/emblems]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Emblems
