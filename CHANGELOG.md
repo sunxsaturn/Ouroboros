@@ -12,7 +12,8 @@ This file is a concise index, not a replacement for the version-specific release
 - Avoid desktop-wide restarts: use idempotent CSS writes, targeted Waybar/SwayNC style reloads, Lua `hyprctl eval` border updates and the dedicated Hyprcursor `setcursor` refresh.
 - Retain immutable cursor SVG sources, rebuild 30/60 px XCursor/Hyprcursor assets transactionally, deduplicate repeated XCursor renders and skip unchanged palettes.
 - Add `--refresh-palette` for safely reapplying the active wallpaper's accent after a theme deployment.
-- Redesign every cursor glyph in obsidian black and crimson; use swords for pointer, selection, idle/wait and drag states, with crossed swords while dragging. No hand, gauntlet, tome or scepter artwork remains.
+- Retry incomplete accent consumers on subsequent wallpaper timer ticks without re-applying the image, advancing its schedule or restarting the compositor.
+- Give the cursor family a medieval arcane vocabulary: dragon talon, crowned scepter, quill, grimoire compass, royal gauntlets, broadsword resize marks and heraldic shield. Keep idle/wait and selection artwork byte-for-byte identical with role-specific hotspots.
 - Include theme assets, cursor configuration, cache refresh, Flatpak read-only theme access, deployment rollback and verification in the mandatory installer.
 
 

@@ -715,6 +715,35 @@ def rotate(direction="next",home=None,now=None,runner=None):
         return _rotate_locked(direction,home,now,runner)
 
 
+def _retry_pending_palette_update(prefs, home=None) -> bool:
+    """Retry failed accent consumers without changing the committed wallpaper or schedule."""
+    if not str(prefs.get("last_error", "")).startswith("Wallpaper accent update incomplete:"):
+        return False
+    if not prefs.get("current") or not prefs.get("folder"):
+        return False
+
+    failures: list[str]
+    try:
+        folder = validate_folder(str(prefs["folder"]))
+        candidate = Path(str(prefs["current"]))
+        if not candidate.is_absolute() or candidate.is_symlink():
+            raise WallpaperError("The saved wallpaper path is not a safe absolute file.")
+        image = candidate.resolve(strict=True)
+        if image.parent != folder or not image.is_file() or image.suffix.lower() not in EXTENSIONS:
+            raise WallpaperError("The saved wallpaper is unavailable inside the selected folder.")
+        failures = _update_wallpaper_palette(image, home)
+    except Exception as exc:
+        # The timer is a recovery path: record the reason and keep the timer alive.
+        failures = [f"retry: {type(exc).__name__}: {exc}"]
+
+    prefs["last_error"] = (
+        "Wallpaper accent update incomplete: " + "; ".join(failures[:4])
+        if failures else ""
+    )
+    save_preferences(prefs, home)
+    return not failures
+
+
 def tick(home=None,now=None,runner=None):
     with _wallpaper_operation_lock(home):
         prefs=load_preferences(home)
@@ -725,12 +754,20 @@ def tick(home=None,now=None,runner=None):
                 except WallpaperError:
                     pass
             return False
-        ts=int(time.time() if now is None else now)
         if (
-            ts<int(prefs["next_change"])
-            or not os.environ.get("WAYLAND_DISPLAY")
+            not os.environ.get("WAYLAND_DISPLAY")
             or not os.environ.get("XDG_RUNTIME_DIR")
         ):
+            return False
+
+        # A previous wallpaper commit remains authoritative. Retry only its failed
+        # accent consumers on each timer tick; do not re-apply the image or advance
+        # its schedule. A failure stays visible and is retried on a later tick.
+        if str(prefs.get("last_error", "")).startswith("Wallpaper accent update incomplete:"):
+            _retry_pending_palette_update(prefs, home)
+
+        ts=int(time.time() if now is None else now)
+        if ts<int(prefs["next_change"]):
             return False
         try:
             _rotate_locked("next",home,ts,runner)

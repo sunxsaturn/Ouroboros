@@ -1,6 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Scribe Blade Text Cursor</title>
-<path d="M32 3 39 15 35 19 35 44 32 58 29 44 29 19 25 15Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2.5" stroke-linejoin="round"/>
-<path d="m32 5 4 10-4 3-4-3Z" fill="#b51e3a" stroke="#70172a" stroke-width="1.5"/>
-<path d="M29 20h6v24l-3 10-3-10Z" fill="#0a0b0e" stroke="#70172a" stroke-width="1.5"/>
-<path d="M18 8h28M18 56h28" stroke="#b51e3a" stroke-width="3" stroke-linecap="round"/>
-<path d="m21 8 4-4m-4 4 4 4m18-4-4-4m4 4-4 4M21 56l4-4m-4 4 4 4m18-4-4-4m4 4-4 4" stroke="#b51e3a" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>Scribe's Quill Text Cursor</title>
+<desc>A fine silver writing quill forms a legible vertical text caret, with crimson spine and nib.</desc>
+<path d="M32 4 39 13 37 28 33 46 28 36 25 19Z" fill="#d9d5d7" stroke="#0a0b0e" stroke-width="2" stroke-linejoin="round"/>
+<path d="m32 7-3 23 4 15 4-23Z" fill="#b51e3a" stroke="#70172a" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="m32 7 1 36m-1-23-8-7m9 15 8-8m-9 18-8-6" fill="none" stroke="#0a0b0e" stroke-width="1.2" stroke-linecap="round"/>
+<path d="m28 39 4 9 4-9-4 19Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M17 5h30M17 59h30" stroke="#b51e3a" stroke-width="2.8" stroke-linecap="round"/>
+<path d="m20 5 4-3m-4 3 4 3m20-3-4-3m4 3-4 3M20 59l4-3m-4 3 4 3m20-3-4-3m4 3-4 3" fill="none" stroke="#d9d5d7" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

@@ -1,6 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Twin Sword Horizontal Resize</title>
-<path d="m3 32 17-12-3 9h30l-3-9 17 12-17 12 3-9H17l3 9Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2.8" stroke-linejoin="round"/>
-<path d="M18 29h28v6H18Z" fill="#70172a"/>
-<path d="m3 32 17-12-4 9H3Zm58 0L44 20l4 9h13Z" fill="#b51e3a" stroke="#b51e3a" stroke-width="1"/>
-<path d="M26 26h12v12H26Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="1.8"/>
-<path d="m32 27 3 5-3 5-3-5Z" fill="#b51e3a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>Silver Broadsword Horizontal Resize</title>
+<desc>Opposing broadsword points mark horizontal resizing, joined by an ornate crimson crossguard.</desc>
+<path d="m3 32 17-13-3 10h30l-3-10 17 13-17 13 3-10H17l3 10Z" fill="#d9d5d7" stroke="#0a0b0e" stroke-width="2.7" stroke-linejoin="round"/>
+<path d="M18 29h28v6H18Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="1.8"/>
+<path d="m3 32 17-13-4 10H3Zm58 0L44 19l4 10h13Z" fill="#b51e3a" stroke="#70172a" stroke-width="1.2"/>
+<path d="m24 24 8 5 8-5v16l-8-5-8 5Z" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="1.7" stroke-linejoin="round"/>
+<circle cx="32" cy="32" r="3" fill="#b51e3a"/>
+</svg>

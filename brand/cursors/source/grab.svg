@@ -1,8 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Obsidian Crimson Ready Sword</title>
-<path d="M7 7 48 34 38 44Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="3" stroke-linejoin="round"/>
-<path d="m12 11 32 23-6 6Z" fill="#0a0b0e" stroke="#70172a" stroke-width="1.8"/>
-<path d="m38 34 8-8 8 8-8 8Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2.5"/>
-<path d="m44 40 8 8-5 5-8-8Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2.5"/>
-<path d="m49 49 7 7-5 5-7-7Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2"/>
-<path d="m16 15 23 17" stroke="#b51e3a" stroke-width="1.8" stroke-linecap="round"/>
-<path d="m37 33 5 5" stroke="#b51e3a" stroke-width="2.2" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>Open Royal Gauntlet Cursor</title>
+<desc>An open articulated knight's gauntlet with silver finger plates and wallpaper-recolored crimson joints.</desc>
+<path d="M18 39 15 22q-1-6 4-7 5-1 6 6l2 8-1-17q0-6 5-6t5 6l1 16 2-13q1-5 6-4 4 1 3 6l-1 14 3-7q2-5 6-3 4 2 1 8l-7 22q-3 11-14 11H27q-11-1-13-11Z" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="m17 22 5-1 2 13-5 2Zm12-15 5 1 1 22-5 1Zm12 7 5 2-2 18-5-1Zm10 14 5 2-7 15-5-2Z" fill="#b51e3a" stroke="#70172a" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M22 39q10-5 20 0l-2 13q-8 6-16 0Z" fill="#101018" stroke="#b51e3a" stroke-width="2"/>
+<path d="m24 41 8 3 8-3m-16 7 8 3 8-3" fill="none" stroke="#d9d5d7" stroke-width="1.5" stroke-linecap="round"/>
+<path d="m18 56 8 5h13l7-5" fill="none" stroke="#b51e3a" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
