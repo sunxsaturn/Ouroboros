@@ -1072,8 +1072,10 @@ def _apply_hyprland_palette_live(
 ) -> bool:
     """Update only live border colors through the Lua provider; never reload Hyprland."""
     executable = shutil.which("hyprctl", path="/usr/bin:/bin")
-    if not executable or not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         return False
+    if not executable:
+        raise AppearanceError("Hyprland is active, but hyprctl is unavailable.")
     accent = "".join(f"{channel:02x}" for channel in _hex_rgb(palette["accent"]))
     secondary = "".join(f"{channel:02x}" for channel in _hex_rgb(palette["secondary"]))
     inactive = "".join(f"{channel:02x}" for channel in _hex_rgb(palette["border"]))
@@ -1102,9 +1104,12 @@ def _apply_hyprland_palette_live(
             shell=False,
             env=environment,
         )
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return result.returncode == 0
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise AppearanceError("Could not update the live Hyprland border palette.") from exc
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "Hyprland rejected the Lua palette update.").strip()
+        raise AppearanceError(detail[:300])
+    return True
 
 
 def apply_wallpaper_palette(
@@ -1132,6 +1137,7 @@ def apply_wallpaper_palette(
         for key in ("mode", "accent", "secondary", "surface_tint", "border", "focus", "foreground", "accent_foreground")
     }
     palette_changed = state.get("wallpaper_palette_signature") != signature
+    hyprland_update_error = ""
     try:
         _write_gtk_accent_css(normalized, state)
         _write_fuzzel_config(palette_mode, project_root, state, normalized)
@@ -1141,7 +1147,6 @@ def apply_wallpaper_palette(
         _write_hyprland_palette(normalized, state)
         _write_kitty_accent(normalized, state)
         state["mode"] = selected_mode
-        state["wallpaper_palette_signature"] = signature
         _atomic_write(_state_file(), (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"))
     except Exception:
         for name, path in _user_files().items():
@@ -1161,7 +1166,16 @@ def apply_wallpaper_palette(
     # SwayNC stylesheet actually changed. Hyprland receives a targeted Lua
     # config merge; a full compositor reload is deliberately never requested.
     swaync_reloaded = _reload_swaync() if swaync_css_changed else False
-    hyprland_updated_live = _apply_hyprland_palette_live(normalized, runner) if palette_changed else False
+    hyprland_updated_live = False
+    if palette_changed:
+        try:
+            hyprland_updated_live = _apply_hyprland_palette_live(normalized, runner)
+        except AppearanceError as exc:
+            # Keep the previous signature so a later wallpaper event retries.
+            hyprland_update_error = str(exc)
+        else:
+            state["wallpaper_palette_signature"] = signature
+            _atomic_write(_state_file(), (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"))
     return {
         "mode": selected_mode,
         "palette": palette_mode,
@@ -1170,6 +1184,7 @@ def apply_wallpaper_palette(
         "swaync_reloaded": swaync_reloaded,
         "hyprland_reloaded": False,
         "hyprland_updated_live": hyprland_updated_live,
+        "hyprland_update_error": hyprland_update_error,
         "restart_gtk_apps": True,
         "restart_qt_apps": True,
         "fuzzel_next_launch": True,
