@@ -79,7 +79,7 @@ PAGES = (
         "Updates",
         "Project releases, Arch package updates and Flathub application updates.",
         "Download-only updates available",
-        "Check project releases, Arch packages and Flathub applications separately. Download Arch packages with checkupdates --download using its separate temporary database and download Flatpak updates with --no-deploy; neither action installs or deploys software. An opt-in preference can automatically download Arch/Flatpak updates after a manual check. Installing remains a separate full-upgrade operation; no AUR source is supported.",
+        "Check project releases, Arch packages and Flathub applications separately. Download Arch packages with checkupdates --download using its separate temporary database and download Flatpak updates with --no-deploy; neither action installs or deploys software. An opt-in preference can automatically download pending Arch/Flatpak updates after a manual Settings check. Installing remains a separate full-upgrade operation; no AUR source is supported.",
     ),
 )
 
