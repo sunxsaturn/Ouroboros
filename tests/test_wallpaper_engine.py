@@ -289,7 +289,7 @@ class WallpaperEngineTests(unittest.TestCase):
         palette = engine.palette_from_pixels([(30, 80, 220)] * 10)
         engine._write(
             engine.palette_path(self.home),
-            (json.dumps(palette) + "\\n").encode("utf-8"),
+            (json.dumps(palette) + "\n").encode("utf-8"),
         )
         calls = []
 
