@@ -104,6 +104,7 @@ for required in \
     scripts/install/deploy-control-center.py scripts/install/deploy-settings.py \
     scripts/install/deploy-brand-assets.py \
     scripts/brand_palette.py \
+    scripts/brand_icons.py \
     brand/crest.svg \
     brand/icons/index.theme \
     brand/icons/scalable/apps/firefox.svg \
