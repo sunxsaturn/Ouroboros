@@ -1,18 +1,18 @@
 # Ouroboros maintenance mode
 
 **Effective date:** 2026-12-04  
-**Current product version:** `1.3.3`  
-**Status:** Owner-authorized, narrowly scoped Image Viewer maintenance update; all unrelated feature development remains frozen.
+**Current product version:** `1.4.0`  
+**Status:** Owner-authorized, narrowly scoped 1.4.0 desktop-scaling update; unrelated feature development remains frozen and maintenance mode resumes after publication.
 
-Ouroboros reached its declared complete workstation scope and entered maintenance mode on 2026-12-04. The 1.3.1 maintenance update added folder-aware Image Viewer navigation and corrected H510-PRO sink discovery while preserving the exact USB-identity and software-mixer safeguards. The owner subsequently authorized the bounded 1.3.2 Image Viewer Move to Trash action. A follow-up defect report showed that the confirmation dialog failed to open under the installed PyGObject binding; the 1.3.3 maintenance fix constructs the GTK alert through the supported Python API. This authorization does not reopen unrelated feature development.
+Ouroboros reached its declared complete workstation scope and entered maintenance mode on 2026-12-04. The 1.3.1–1.3.3 maintenance updates completed folder-aware Image Viewer navigation, recoverable Move to Trash, its PyGObject dialog correction and H510-PRO sink verification. The owner has now explicitly authorized one narrowly scoped 1.4.0 desktop update: a 125% Hyprland desktop scale with XWayland 1:1 compositor output and the existing SDL physical-mode hints retained. Saved Hyprland Studio monitor profiles remain authoritative. This authorization does not reopen unrelated feature development.
 
-After 1.3.3 is validated and published, the project remains in maintenance mode. Defects, security issues and compatibility regressions remain eligible for work.
+After 1.4.0 is validated and published, the project returns to maintenance mode. Defects, security issues and compatibility regressions remain eligible for work.
 
 ## What is frozen
 
-The following work remains out of scope; the current exception is the owner-authorized 1.3.3 correction to the already shipped Image Viewer Trash action stated above:
+The following work remains out of scope; the current exception is the owner-authorized 1.4.0 desktop-scaling update stated above:
 
-- Additional desktop features, Settings pages, applications or optional install profiles beyond the explicitly authorized 1.3.3 maintenance correction.
+- Additional desktop features, Settings pages, applications or optional install profiles beyond the explicitly authorized 1.4.0 desktop-scaling update.
 - New themes, visual redesigns or broad appearance changes.
 - New wallpaper discovery/acquisition systems or expanded wallpaper catalogs.
 - New distributions, desktop environments or hardware targets.
@@ -90,4 +90,4 @@ Include the Ouroboros version, the exact failing step, a minimal reproduction an
 
 ## Exit from maintenance mode
 
-Only the project owner can authorize further feature development. The 1.3.3 exception is limited to correcting the PyGObject confirmation-dialog API for the previously authorized recoverable Image Viewer Trash action; further feature work remains frozen unless the owner explicitly reopens the scope again.
+Only the project owner can authorize further feature development. The 1.4.0 exception is limited to applying a 125% desktop scale while preserving native display-mode handling for compatible games. After publication, further feature work remains frozen unless the owner explicitly reopens the scope again.
