@@ -241,7 +241,7 @@ class BrandThemeTests(unittest.TestCase):
                         "flatpak": "/usr/bin/flatpak",
                     }.get(name)):
                         result = brand.deploy(ROOT, home, runner=self.fake_runner(calls))
-     self.assertEqual(result["icons"], icons / brand.ICON_THEME)
+            self.assertEqual(result["icons"], icons / brand.ICON_THEME)
             self.assertEqual(result["cursor"], icons / brand.CURSOR_THEME)
             self.assertTrue((result["icons"] / "scalable/apps/firefox.svg").is_file())
             self.assertTrue((result["icons"] / "templates/scalable/apps/firefox.svg").is_file())
