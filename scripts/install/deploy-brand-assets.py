@@ -287,6 +287,23 @@ def _build_icon_theme(root: Path, stage: Path) -> None:
             )
         )
 
+    # Add a themed glyph for every installed desktop entry not already covered
+    # by a hand-authored app icon or the curated common-app alias inventory.
+    for filename, title in brand_icons.iter_installed_application_icons():
+        relative = Path("apps") / filename
+        template = templates_root / relative
+        active = active_root / relative
+        template.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        active.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        source = brand_icons.render_application_fallback(title, Path(filename).stem)
+        template.write_bytes(source)
+        active.write_bytes(
+            brand_palette.recolor_svg(
+                source,
+                {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+            )
+        )
+
 
 def _build_cursor_theme(root: Path, stage: Path, *, runner: Runner = subprocess.run) -> None:
     """Build native Hyprcursor SVGs and legacy XCursor binaries from the same originals."""
