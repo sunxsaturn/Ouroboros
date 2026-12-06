@@ -1,0 +1,12 @@
+[Icon Theme]
+Name=Ouroboros Arcana
+Comment=Original heraldic arcane glyphs for Ouroboros
+Inherits=hicolor
+Directories=scalable/apps
+
+[scalable/apps]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Applications
