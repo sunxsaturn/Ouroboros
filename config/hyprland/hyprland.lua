@@ -1,15 +1,16 @@
 -- Arch Hyprland Desktop
--- Apply the highest advertised refresh rate at compositor startup. For the
--- owner's AOC Q27G2SG4, the highest refresh is 155 Hz at native 2560x1440.
+-- Apply the highest advertised refresh rate at compositor startup and use
+-- 125% fractional scaling for the desktop. The owner's AOC Q27G2SG4 remains
+-- at native 2560x1440 / 155 Hz; its logical desktop is 2048x1152.
 -- Hyprland 0.57 applies monitor rules through its Lua configuration; the
 -- scripts/settings/monitor_auto.py verifies the active mode after startup
 -- and never uses the removed legacy runtime monitor keyword interface.
--- Saved Studio profiles below take precedence over this fallback rule.
+-- Explicit saved Studio profiles take precedence over this fallback rule.
 hl.monitor({
     output   = "",
     mode     = "highrr",
     position = "auto",
-    scale    = 1,
+    scale    = 1.25,
 })
 
 hl.env("XCURSOR_SIZE", "24")
@@ -20,14 +21,16 @@ hl.env("GDK_BACKEND", "wayland,x11")
 
 -- SDL 3.2+: prefer native Wayland with X11 fallback and expose physical modes.
 -- SCALE_TO_DISPLAY is only for non-DPI-aware SDL Wayland windows; the compositor
--- continues to own the desktop scale, and this hint may affect legacy window sizing.
+-- preserves one-to-one output for non-DPI-aware SDL Wayland games.
 -- Qt selects its Wayland platform automatically in this session. Do not force a
 -- global QT_SCALE_FACTOR/GDK_SCALE: that can double-scale DPI-aware applications.
--- Wine/Proton retains its upstream backend selection and the XWayland fallback.
+-- XWayland is kept at scale 1 below so legacy fullscreen clients do not inherit
+-- the desktop's fractional upscaling; this also means older XWayland desktop apps
+-- may appear smaller. Wine/Proton backend selection itself is left unchanged.
 
 -- SDL games: prefer native Wayland, keep X11 as a safe fallback, and expose
--- physical display modes to non-DPI-aware Wayland clients. These hints let
--- fullscreen games use the monitor resolution without changing Hyprland scaling.
+-- physical display modes to non-DPI-aware Wayland clients. SDL3 can therefore
+-- request the physical display mode while the desktop uses a logical 125% scale.
 hl.env("SDL_VIDEO_DRIVER", "wayland,x11")
 hl.env("SDL_VIDEO_WAYLAND_MODE_EMULATION", "1")
 hl.env("SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY", "1")
@@ -35,6 +38,12 @@ hl.env("SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY", "1")
 hl.env("QT_QPA_PLATFORMTHEME", "qt5ct:qt6ct")
 
 hl.config({
+    xwayland = {
+        -- Keep X11 clients at 1:1 pixels on the fractional-scaled desktop.
+        -- This avoids compositor upscaling for legacy games; XWayland desktop
+        -- applications share the setting and may appear smaller.
+        force_zero_scaling = true,
+    },
     input = {
         kb_layout  = "us",
         kb_variant = "intl",
