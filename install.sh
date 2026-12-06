@@ -162,6 +162,7 @@ for required in \
     brand/cursors/source/pointer_broadsword.svg \
     brand/cursors/source/pointer_scepter.svg \
     brand/cursors/source/pointer_quill.svg \
+    brand/cursors/source/pointer_grimoire.svg \
     brand/cursors/source/selection_sword.svg \
     brand/cursors/source/text.svg \
     brand/cursors/source/busy.svg \
