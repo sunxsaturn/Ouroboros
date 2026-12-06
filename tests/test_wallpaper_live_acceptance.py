@@ -18,6 +18,14 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.home = Path(self.temporary.name) / "home"
         self.home.mkdir()
+        # These tests use a synthetic HOME but the SDDM snapshot is a
+        # system-wide root-owned path. Keep readiness checks hermetic and
+        # model an uninstalled snapshot unless a test explicitly supplies one.
+        self.sddm_snapshot_patch = patch.object(
+            engine, "SDDM_SNAPSHOT_DIR", self.home / "sddm-snapshot"
+        )
+        self.sddm_snapshot_patch.start()
+        self.addCleanup(self.sddm_snapshot_patch.stop)
         self.config = self.home / ".config"
         self.state = self.home / ".local" / "state"
         self.folder = self.home / "Wallpapers"
@@ -134,6 +142,7 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
         self.assertTrue(result["image_decodes"])
         self.assertTrue(result["saved_desktop_palette_available"])
         self.assertTrue(result["accent_hues_allowed"])
+        self.assertFalse(result["consumers"]["SDDM (next boot)"]["required"])
         self.assertTrue(all(
             not item.get("required", True) or item["matches_accent"]
             for item in result["consumers"].values()
