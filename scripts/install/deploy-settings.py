@@ -1153,7 +1153,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
                 timeout=8, check=False, shell=False,
             ).returncode == 0
             user_updates_enabled = subprocess.run(
-                [systemctl, "--user", "enable", "arch-hyprland-auto-update-user.timer"],
+                [systemctl, "--user", "enable", "--now", "arch-hyprland-auto-update-user.timer"],
                 stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=8, check=False, shell=False,
             ).returncode == 0
