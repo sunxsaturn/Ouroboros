@@ -12,6 +12,7 @@ import subprocess
 
 from settings import appearance, waybar as waybar_settings
 from wallpaper import engine
+import accent_policy
 
 MAX_CONFIG_BYTES = 1024 * 1024
 
@@ -211,15 +212,12 @@ def _read_user_file(path: Path, home: Path) -> bytes | None:
 
 
 def _eligible_color(value: object) -> bool:
-    if not isinstance(value, str) or len(value) != 7 or not value.startswith("#"):
-        return False
     try:
-        rgb = tuple(int(value[index:index + 2], 16) for index in (1, 3, 5))
-    except ValueError:
+        rgb = accent_policy.parse_hex(value)
+    except accent_policy.AccentColorError:
         return False
-    hue, saturation, brightness = colorsys.rgb_to_hsv(*(channel / 255 for channel in rgb))
-    degrees = hue * 360
-    return not (15 <= degrees < 75 or saturation < 0.24 or brightness < 0.22 or brightness > 0.96)
+    family = accent_policy.family_for_rgb(rgb)
+    return family is not None and family != "neutral"
 
 
 def _neutral_fallback_color(value: object) -> bool:
@@ -230,7 +228,7 @@ def _neutral_fallback_color(value: object) -> bool:
         rgb = tuple(int(value[index:index + 2], 16) for index in (1, 3, 5))
     except ValueError:
         return False
-    return max(rgb) - min(rgb) <= 5 and 0.22 <= rgb[0] / 255 <= 0.96
+    return accent_policy.family_for_rgb(rgb) == "neutral"
 
 
 def _waybar_palette_matches(
