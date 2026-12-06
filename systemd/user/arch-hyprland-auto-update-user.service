@@ -3,7 +3,7 @@ Description=Ouroboros automatic user Flatpak updates
 Documentation=https://github.com/sunxsaturn/Ouroboros
 Wants=network-online.target
 After=network-online.target
-ConditionPathIsExecutable=%h/.local/lib/arch-hyprland-desktop/settings/current/scripts/maintenance/automatic-updates.py
+ConditionPathExists=%h/.local/lib/arch-hyprland-desktop/settings/current/scripts/maintenance/automatic-updates.py
 
 [Service]
 Type=oneshot
