@@ -866,6 +866,8 @@ def render_style(
     palette = load_wallpaper_palette()
     if palette is not None:
         css += _wallpaper_palette_css(palette, theme_mode)
+    else:
+        css += _arcana_waybar_icon_css()
     if preferences["icon_style"] == "nerd":
         if not nerd_font:
             raise WaybarSettingsError("Nerd Font icons are unavailable.")
