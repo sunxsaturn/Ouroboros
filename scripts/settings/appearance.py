@@ -182,6 +182,8 @@ def _atomic_write(path: Path, content: bytes, mode: int = 0o600) -> None:
         raise AppearanceError(f"Refusing to replace a symlink: {path}")
     if len(content) > MAX_USER_CONFIG_BYTES:
         raise AppearanceError("Refusing to write an oversized appearance configuration.")
+    if path.exists() and path.is_file() and path.read_bytes() == content:
+        return
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
