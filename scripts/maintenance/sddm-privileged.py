@@ -23,7 +23,7 @@ import tempfile
 
 THEME_ROOT = Path("/usr/share/sddm/themes")
 CURSOR_ROOT = Path("/usr/share/icons")
-SDDM_CURSOR_ROOT = BACKGROUND_ROOT / "icons"
+SDDM_CURSOR_ROOT = Path("/var/lib/sddm/ouroboros/icons")
 FONT_LIST = Path("/usr/bin/fc-list")
 CONF_PATH = Path("/etc/sddm.conf.d/90-ouroboros.conf")
 BACKGROUND_ROOT = Path("/var/lib/sddm/ouroboros")
