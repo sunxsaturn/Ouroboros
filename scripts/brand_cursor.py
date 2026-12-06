@@ -147,6 +147,8 @@ def build_cursor_theme(
 ) -> None:
     """Build both cursor formats from immutable SVG sources in source_root/source."""
     source_dir = source_root / "source"
+    if source_dir.is_symlink() or not source_dir.is_dir():
+        raise CursorPaletteError("Immutable sword SVG source directory is missing or unsafe.")
     if index_data is None:
         index_data = _read_regular(source_root / "index.theme")
     if manifest_data is None:
@@ -310,8 +312,15 @@ def apply_wallpaper_palette(
                 raise CursorPaletteError(f"Refusing an unsafe cursor theme directory: {theme}")
             if _signature_matches(theme, signature):
                 continue
+            # Refuse links and special files anywhere in a theme before copying
+            # it into a staging tree. copytree must never follow user-controlled links.
+            for existing in theme.rglob("*"):
+                _safe_user_path(existing, current_home)
+                info = existing.lstat()
+                if not (existing.is_dir() and not existing.is_symlink()) and not (existing.is_file() and not existing.is_symlink()):
+                    raise CursorPaletteError(f"Refusing a special file in the cursor theme: {existing.name}")
             template_root = _safe_user_path(theme / "templates", current_home)
-            if not (template_root / "source").is_dir():
+            if not (template_root / "source").is_dir() or (template_root / "source").is_symlink():
                 raise CursorPaletteError(
                     "The installed cursor theme has no immutable SVG sources; redeploy the latest Arcana assets first."
                 )
@@ -343,7 +352,10 @@ def apply_wallpaper_palette(
 
         for _theme, backup in replacements:
             if backup is not None:
-                shutil.rmtree(backup)
+                try:
+                    shutil.rmtree(backup)
+                except OSError as exc:
+                    print(f"Ouroboros: an obsolete cursor-theme backup could not be removed: {backup} ({exc})", file=sys.stderr)
         if replacements:
             _refresh_cursor_manager(runner)
             return True
