@@ -612,7 +612,6 @@ def _arcana_waybar_icon_css(home: Path | None = None) -> str:
         "background-image: url('" + image("audio-volume-muted.svg") + "'); }\n"
         "#network.disconnected { background-image: url('" + image("network-offline.svg") + "'); }\n"
         "#idle_inhibitor.activated { background-image: url('" + image("ouroboros-waybar-idle.svg") + "'); }\n"
-        "#tray image { -gtk-icon-size: 18px; }\n"
     )
     return "".join(lines)
 
