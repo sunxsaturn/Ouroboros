@@ -88,17 +88,17 @@ class H510VolumeTests(unittest.TestCase):
         listing = subprocess.CompletedProcess(
             ["wpctl", "list", "audio", "devices"], 0,
             stdout=(
-                "ID\\tNAME\\tTYPE\\n"
-                "47\\talsa_card.usb-XiiSound_Technology_Corporation_H510-PRO_Wireless_headset-00\\taudio/device\\n"
+                "ID\tNAME\tTYPE\n"
+                "47\talsa_card.usb-XiiSound_Technology_Corporation_H510-PRO_Wireless_headset-00\taudio/device\n"
             ),
             stderr="",
         )
         profile = subprocess.CompletedProcess(
             ["wpctl", "get-profile", "47"], 0,
             stdout=(
-                "Profiles for device 47 (H510-PRO Wireless headset):\\n"
-                " * 0 Off [available] prio=0\\n"
-                "   1 Analog Stereo Output + Mono Input [unknown] prio=6501\\n"
+                "Profiles for device 47 (H510-PRO Wireless headset):\n"
+                " * 0 Off [available] prio=0\n"
+                "   1 Analog Stereo Output + Mono Input [unknown] prio=6501\n"
             ),
             stderr="",
         )
