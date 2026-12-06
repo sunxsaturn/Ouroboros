@@ -48,6 +48,13 @@ class WorkstationProfileTests(unittest.TestCase):
         self.assertIn('string.format("%q", volumeController) .. " down"', self.lua)
         self.assertIn('string.format("%q", volumeController) .. " mute"', self.lua)
 
+    def test_original_ouroboros_icon_and_cursor_themes_are_fixed_in_hyprland(self):
+        self.assertIn('hl.env("XCURSOR_THEME", "Ouroboros-Cursor")', self.lua)
+        self.assertIn('hl.env("HYPRCURSOR_THEME", "Ouroboros-Cursor")', self.lua)
+        self.assertIn('hl.env("XCURSOR_PATH", dataHome .. "/icons:" .. homePath .. "/.icons:/usr/share/icons")', self.lua)
+        self.assertIn("librsvg", self.base)
+        self.assertIn("xorg-xcursorgen", self.base)
+
     def test_desktop_uses_fractional_125_percent_scale_without_changing_physical_mode(self):
         self.assertIn('mode     = "highrr"', self.lua)
         self.assertIn("scale    = 1.25", self.lua)
