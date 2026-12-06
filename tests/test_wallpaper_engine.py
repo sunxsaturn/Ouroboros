@@ -514,6 +514,7 @@ class WallpaperEngineTests(unittest.TestCase):
                 "accent": "#2864C7",
                 "accent_foreground": "#ffffff",
                 "secondary": "#7556b5",
+                "fallback_used": False,
             }
             with patch.object(engine, "SDDM_SNAPSHOT_DIR", snapshot):
                 with patch.object(Path, "lstat", root_owned_directory):
