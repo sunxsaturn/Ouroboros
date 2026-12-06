@@ -431,16 +431,19 @@ def _apply_one_locked(path,prefs,home=None,now=None,runner=None):
         "last_error":"",
     })
 
+    same_image = old_current == str(path)
     wallpaper_attempted=False
     try:
-        run(["systemctl","--user","start","arch-hyprland-awww.service"])
-        wallpaper_attempted=True
-        run(["awww","img","--transition-type","fade","--transition-duration","1.0","--resize","crop","--",str(path)])
+        if not same_image:
+            run(["systemctl","--user","start","arch-hyprland-awww.service"])
+            wallpaper_attempted=True
+            run(["awww","img","--transition-type","fade","--transition-duration","1.0","--resize","crop","--",str(path)])
 
-        # Commit the wallpaper first. Accent publication is a separate
+        # Commit scheduling state first. Accent publication is a separate
         # best-effort phase and can never roll the image back.
         saved=save_preferences(updated,home)
-        _sync_sddm_background(path)
+        if not same_image:
+            _sync_sddm_background(path)
         palette_failures = _update_wallpaper_palette(path, home)
         if palette_failures:
             saved["last_error"] = "Wallpaper accent update incomplete: " + "; ".join(palette_failures[:4])
@@ -477,8 +480,6 @@ def _apply_one(path,prefs,home=None,now=None,runner=None):
             # but use the newest committed current image and rotation metadata.
             latest["history"] = list(prefs.get("history", latest["history"]))
             prefs = latest
-            if prefs.get("current") == str(path):
-                return prefs
         return _apply_one_locked(path,prefs,home,now,runner)
 
 
@@ -531,13 +532,16 @@ def _restore_current_locked(home=None,runner=None,attempts=40,retry_delay=0.25):
     ])
     _sync_sddm_background(image)
     palette_failures = _update_wallpaper_palette(image, home)
+    prefs["last_error"] = (
+        "Wallpaper accent update incomplete: " + "; ".join(palette_failures[:4])
+        if palette_failures else ""
+    )
     if palette_failures:
-        print("Ouroboros: Wallpaper accent update incomplete: " + "; ".join(palette_failures[:4]), file=sys.stderr)
-        prefs["last_error"] = "Wallpaper accent update incomplete: " + "; ".join(palette_failures[:4])
-        try:
-            save_preferences(prefs, home)
-        except Exception as exc:
-            print(f"Ouroboros: could not save palette diagnostics: {exc}", file=sys.stderr)
+        print("Ouroboros: " + prefs["last_error"], file=sys.stderr)
+    try:
+        save_preferences(prefs, home)
+    except Exception as exc:
+        print(f"Ouroboros: could not save palette diagnostics: {exc}", file=sys.stderr)
     return True
 
 def restore_current(home=None,runner=None,attempts=40,retry_delay=0.25):
