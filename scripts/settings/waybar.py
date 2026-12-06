@@ -620,7 +620,7 @@ def _wallpaper_palette_css(
     """Render all Waybar accent colors from the active wallpaper, never a fixed hue."""
     if not isinstance(palette, dict) or palette.get("schema") != 1:
         return ""
-    theme_mode = theme_mode or str(palette.get("mode", "dark"))
+    theme_mode = "dark"
     if theme_mode != "dark":
         return ""
     fallback_used = palette.get("fallback_used", False)
@@ -678,8 +678,8 @@ def _wallpaper_palette_css(
     if fallback_used and any(max(color) - min(color) > 5 for color in (accent, secondary)):
         return ""
 
-    background = (12, 12, 12) if theme_mode == "dark" else (246, 246, 246)
-    foreground = (242, 242, 242) if theme_mode == "dark" else (18, 18, 18)
+    background = (12, 12, 12)
+    foreground = (242, 242, 242)
     nearblack = (8, 8, 8)
     surface = blend(background, accent, 0.14)
     border = blend(background, accent, 0.56)
@@ -726,7 +726,7 @@ def load_wallpaper_palette(home: Path | None = None) -> dict[str, object] | None
         palette = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise WaybarSettingsError("Saved wallpaper palette is invalid.") from exc
-    if not _wallpaper_palette_css(palette, home=current_home):
+    if not _wallpaper_palette_css(palette, "dark", home=current_home):
         raise WaybarSettingsError("Saved wallpaper palette has invalid color tokens.")
     return palette
 
@@ -894,7 +894,7 @@ def render_style(
     managed_css = _arcana_waybar_icon_css()
     palette = load_wallpaper_palette()
     if palette is not None:
-        managed_css += _wallpaper_palette_css(palette, theme_mode)
+        managed_css += _wallpaper_palette_css(palette, "dark")
     css += (
         "\n/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */\n"
         + managed_css
