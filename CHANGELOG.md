@@ -12,6 +12,10 @@ This file is a concise index, not a replacement for the version-specific release
 
 ## Unreleased — Ouroboros Arcana visual identity
 
+- Accept the installer-managed desktop-user ACL on the root-owned SDDM wallpaper snapshot while continuing to reject world-writable directories; cover both permissions in wallpaper-engine tests.
+- Keep wallpaper-derived Arcana SVG accents legible against dark and light surfaces by enforcing a 3:1 non-text contrast floor while preserving silver and black artwork.
+- Add explicit Arch and Flatpak download-only actions to Settings, plus an opt-in automatic-download-after-check preference; use checkupdates --download and Flatpak --no-deploy without installing or deploying software.
+
 - Increase the recolorable Waybar Arcana SVG glyphs from 22px to 28px, workspace marks from 18px to 24px and native system-tray icons to 24px, with tighter local spacing so larger icons remain legible without inflating the panel; preserve explicit user tray-size overrides.
 
 - Keep user-modified Waybar stylesheets intact without allowing a Waybar ownership conflict to abort or roll back GTK, Qt, Fuzzel and the remaining global appearance update; surface the Waybar-only skip explicitly.
