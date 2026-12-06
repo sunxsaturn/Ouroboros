@@ -2,18 +2,25 @@
 """Deploy the single Ouroboros Arcana icon and dragon-talon cursor themes."""
 from __future__ import annotations
 
+import base64
+import binascii
+import io
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import zipfile
+import zlib
 from datetime import datetime, timezone
 from typing import Callable, Sequence
 
 ICON_THEME = "Ouroboros-Arcana"
 CURSOR_THEME = "Ouroboros-Cursor"
 CURSOR_SIZE = 24
+CURSOR_PNG_PAYLOAD = "brand/cursors/xcursor-png-payload.zip.b64"
 ICON_FILES = (
     "firefox.svg", "easyeffects.svg", "qpwgraph.svg", "guitarix.svg", "calf.svg",
     "steam.svg", "prismlauncher.svg", "org.prismlauncher.PrismLauncher.svg",
@@ -117,6 +124,7 @@ SOURCE_FILES = (
     "brand/icons/scalable/apps/spotify-client.svg",
     "brand/cursors/index.theme",
     "brand/cursors/manifest.hl",
+    CURSOR_PNG_PAYLOAD,
     "brand/cursors/source/pointer.svg",
     "brand/cursors/source/hand.svg",
     "brand/cursors/source/text.svg",
@@ -227,7 +235,221 @@ def _build_icon_theme(root: Path, stage: Path) -> None:
         )
 
 
-def _build_cursor_theme(root: Path, stage: Path, *, runner: Runner) -> None:
+def _paeth_predictor(left: int, above: int, upper_left: int) -> int:
+    estimate = left + above - upper_left
+    distances = (
+        abs(estimate - left),
+        abs(estimate - above),
+        abs(estimate - upper_left),
+    )
+    if distances[0] <= distances[1] and distances[0] <= distances[2]:
+        return left
+    if distances[1] <= distances[2]:
+        return above
+    return upper_left
+
+
+def _decode_png_rgba(data: bytes) -> tuple[int, int, list[tuple[int, int, int, int]]]:
+    """Decode the small non-interlaced PNGs in the packaged cursor payload."""
+    signature = b"\\x89PNG\\r\\n\\x1a\\n"
+    if not data.startswith(signature):
+        raise DeploymentError("The packaged XCursor image has an invalid PNG signature.")
+    offset = len(signature)
+    compressed: list[bytes] = []
+    palette: bytes | None = None
+    transparency: bytes = b""
+    header: tuple[int, int, int, int, int, int, int] | None = None
+    while offset + 12 <= len(data):
+        length = struct.unpack(">I", data[offset:offset + 4])[0]
+        chunk_type = data[offset + 4:offset + 8]
+        chunk_start = offset + 8
+        chunk_end = chunk_start + length
+        if chunk_end + 4 > len(data):
+            raise DeploymentError("The packaged XCursor PNG contains a truncated chunk.")
+        chunk = data[chunk_start:chunk_end]
+        if chunk_type == b"IHDR":
+            if length != 13:
+                raise DeploymentError("The packaged XCursor PNG has an invalid header.")
+            header = struct.unpack(">IIBBBBB", chunk)
+        elif chunk_type == b"IDAT":
+            compressed.append(chunk)
+        elif chunk_type == b"PLTE":
+            palette = chunk
+        elif chunk_type == b"tRNS":
+            transparency = chunk
+        elif chunk_type == b"IEND":
+            break
+        offset = chunk_end + 4
+
+    if header is None or not compressed:
+        raise DeploymentError("The packaged XCursor PNG is missing image data.")
+    width, height, depth, color_type, compression, filter_method, interlace = header
+    if (
+        width not in (24, 48) or height != width or depth != 8
+        or compression != 0 or filter_method != 0 or interlace != 0
+        or color_type not in (2, 3, 6)
+    ):
+        raise DeploymentError("The packaged XCursor PNG has an unsupported image format.")
+    bytes_per_pixel = {2: 3, 3: 1, 6: 4}[color_type]
+    stride = width * bytes_per_pixel
+    try:
+        raw = zlib.decompress(b"".join(compressed))
+    except zlib.error as exc:
+        raise DeploymentError("The packaged XCursor PNG data could not be decompressed.") from exc
+    if len(raw) != height * (stride + 1):
+        raise DeploymentError("The packaged XCursor PNG has an invalid scanline length.")
+
+    pixels = bytearray(height * stride)
+    cursor = 0
+    for row in range(height):
+        filter_type = raw[cursor]
+        cursor += 1
+        scanline = bytearray(raw[cursor:cursor + stride])
+        cursor += stride
+        previous = pixels[(row - 1) * stride:row * stride] if row else None
+        for index in range(stride):
+            left = scanline[index - bytes_per_pixel] if index >= bytes_per_pixel else 0
+            above = previous[index] if previous is not None else 0
+            upper_left = (
+                previous[index - bytes_per_pixel]
+                if previous is not None and index >= bytes_per_pixel else 0
+            )
+            if filter_type == 0:
+                predictor = 0
+            elif filter_type == 1:
+                predictor = left
+            elif filter_type == 2:
+                predictor = above
+            elif filter_type == 3:
+                predictor = (left + above) // 2
+            elif filter_type == 4:
+                predictor = _paeth_predictor(left, above, upper_left)
+            else:
+                raise DeploymentError("The packaged XCursor PNG uses an unknown row filter.")
+            scanline[index] = (scanline[index] + predictor) & 0xFF
+        pixels[row * stride:(row + 1) * stride] = scanline
+
+    rgba: list[tuple[int, int, int, int]] = []
+    if color_type == 6:
+        rgba = [tuple(pixels[i:i + 4]) for i in range(0, len(pixels), 4)]
+    elif color_type == 2:
+        rgba = [
+            (pixels[i], pixels[i + 1], pixels[i + 2], 255)
+            for i in range(0, len(pixels), 3)
+        ]
+    else:
+        if palette is None or len(palette) % 3:
+            raise DeploymentError("The packaged indexed XCursor PNG has no valid palette.")
+        colors = [tuple(palette[i:i + 3]) for i in range(0, len(palette), 3)]
+        for palette_index in pixels:
+            if palette_index >= len(colors):
+                raise DeploymentError("The packaged indexed XCursor PNG references a missing color.")
+            red, green, blue = colors[palette_index]
+            alpha = transparency[palette_index] if palette_index < len(transparency) else 255
+            rgba.append((red, green, blue, alpha))
+    return width, height, rgba
+
+
+def _load_cursor_pngs(root: Path) -> dict[tuple[str, int], tuple[int, int, list[tuple[int, int, int, int]]]]:
+    encoded = _source_bytes(root, CURSOR_PNG_PAYLOAD).strip()
+    try:
+        payload = base64.b64decode(encoded, validate=True)
+        archive = zipfile.ZipFile(io.BytesIO(payload), mode="r")
+    except (binascii.Error, zipfile.BadZipFile, ValueError) as exc:
+        raise DeploymentError("The bundled XCursor PNG payload is invalid.") from exc
+
+    expected = {f"{name}-{size}.png" for name in CURSOR_SOURCES for size in (24, 48)}
+    result: dict[tuple[str, int], tuple[int, int, list[tuple[int, int, int, int]]]] = {}
+    try:
+        entries = archive.infolist()
+        names = [entry.filename for entry in entries]
+        if len(names) != len(expected) or set(names) != expected:
+            raise DeploymentError("The bundled XCursor payload has a missing, duplicate or unexpected image.")
+        total_size = 0
+        for entry in entries:
+            if (
+                entry.is_dir() or "/" in entry.filename or "\\\\" in entry.filename
+                or entry.file_size <= 0 or entry.file_size > 64_000
+            ):
+                raise DeploymentError("The bundled XCursor payload contains an unsafe archive entry.")
+            total_size += entry.file_size
+            if total_size > 2_000_000:
+                raise DeploymentError("The bundled XCursor payload exceeds its size limit.")
+            stem, suffix = entry.filename[:-4].rsplit("-", 1)
+            size = int(suffix)
+            width, height, rgba = _decode_png_rgba(archive.read(entry))
+            if width != size or height != size:
+                raise DeploymentError("An XCursor source image does not match its declared size.")
+            result[(stem, size)] = (width, height, rgba)
+    finally:
+        archive.close()
+    return result
+
+
+def _xcursor_blob(
+    source: str,
+    hotspot_x: int,
+    hotspot_y: int,
+    pngs: dict[tuple[str, int], tuple[int, int, list[tuple[int, int, int, int]]]],
+) -> bytes:
+    image_type = 0xFFFD0002
+    chunks: list[tuple[int, bytes]] = []
+    for size in (24, 48):
+        width, height, rgba = pngs[(source, size)]
+        xhot = round(hotspot_x * size / 64)
+        yhot = round(hotspot_y * size / 64)
+        if not (0 <= xhot < width and 0 <= yhot < height):
+            raise DeploymentError("An XCursor hotspot lies outside its image.")
+        packed_pixels = bytearray()
+        for red, green, blue, alpha in rgba:
+            packed_pixels.extend(struct.pack("<I", (alpha << 24) | (red << 16) | (green << 8) | blue))
+        image_chunk = (
+            struct.pack("<9I", 36, image_type, size, 1, width, height, xhot, yhot, 0)
+            + packed_pixels
+        )
+        chunks.append((size, image_chunk))
+
+    header_length = 16
+    table_length = 12 * len(chunks)
+    next_offset = header_length + table_length
+    table = bytearray()
+    payload = bytearray()
+    for size, chunk in chunks:
+        table.extend(struct.pack("<3I", image_type, size, next_offset))
+        payload.extend(chunk)
+        next_offset += len(chunk)
+    header = struct.pack("<4I", 0x72756358, header_length, 0x00010000, len(chunks))
+    result = header + table + payload
+    _validate_xcursor_blob(result)
+    return result
+
+
+def _validate_xcursor_blob(data: bytes) -> None:
+    if len(data) < 40 or data[:4] != b"Xcur":
+        raise DeploymentError("A generated XCursor file has an invalid header.")
+    magic, header_length, version, count = struct.unpack("<4I", data[:16])
+    if (magic, header_length, version, count) != (0x72756358, 16, 0x00010000, 2):
+        raise DeploymentError("A generated XCursor file has unsupported metadata.")
+    seen_sizes: set[int] = set()
+    for index in range(count):
+        entry_start = 16 + index * 12
+        chunk_type, nominal_size, position = struct.unpack("<3I", data[entry_start:entry_start + 12])
+        if chunk_type != 0xFFFD0002 or nominal_size not in (24, 48) or position + 36 > len(data):
+            raise DeploymentError("A generated XCursor file contains an invalid image table.")
+        chunk = struct.unpack("<9I", data[position:position + 36])
+        header, actual_type, subtype, image_version, width, height, hotspot_x, hotspot_y, _delay = chunk
+        expected_end = position + 36 + width * height * 4
+        if (
+            header != 36 or actual_type != chunk_type or subtype != nominal_size
+            or image_version != 1 or width != nominal_size or height != nominal_size
+            or hotspot_x >= width or hotspot_y >= height or expected_end > len(data)
+        ):
+            raise DeploymentError("A generated XCursor file contains an invalid image chunk.")
+        seen_sizes.add(nominal_size)
+    if seen_sizes != {24, 48}:
+        raise DeploymentError("A generated XCursor file is missing a required scale.")
+
+def _build_cursor_theme(root: Path, stage: Path) -> None:
     (stage / "cursors").mkdir(parents=True, mode=0o755)
     (stage / "hyprcursors").mkdir(parents=True, mode=0o755)
     (stage / "index.theme").write_bytes(_source_bytes(root, "brand/cursors/index.theme"))
@@ -236,32 +458,11 @@ def _build_cursor_theme(root: Path, stage: Path, *, runner: Runner) -> None:
         name: _source_bytes(root, f"brand/cursors/source/{name}.svg")
         for name in CURSOR_SOURCES
     }
-    with tempfile.TemporaryDirectory(prefix=".ouroboros-cursors-", dir=stage) as temporary:
-        work = Path(temporary)
-        rendered: dict[tuple[str, int], Path] = {}
-        for name, data in source_images.items():
-            source = work / f"{name}.svg"
-            source.write_bytes(data)
-            for size in (32, 64):
-                png = work / f"{name}-{size}.png"
-                _run(
-                    ["rsvg-convert", "--format=png", f"--width={size}", f"--height={size}",
-                     f"--output={png}", str(source)],
-                    runner=runner,
-                )
-                rendered[(name, size)] = png
-
-        for cursor_name, (source_name, xhot, yhot) in XCURSOR_MAP.items():
-            config = work / f"{cursor_name}.conf"
-            config.write_text(
-                f"64 {xhot} {yhot} {rendered[(source_name, 64)]} 0\n"
-                f"32 {max(0, round(xhot / 2))} {max(0, round(yhot / 2))} {rendered[(source_name, 32)]} 0\n",
-                encoding="utf-8",
-            )
-            _run(
-                ["xcursorgen", str(config), str(stage / "cursors" / cursor_name)],
-                runner=runner,
-            )
+    pngs = _load_cursor_pngs(root)
+    for cursor_name, (source_name, xhot, yhot) in XCURSOR_MAP.items():
+        (stage / "cursors" / cursor_name).write_bytes(
+            _xcursor_blob(source_name, xhot, yhot, pngs)
+        )
 
     for cursor_name, (source_name, aliases, hotspot) in HYPRCURSOR_MAP.items():
         directory = stage / "hyprcursors" / cursor_name
@@ -394,7 +595,7 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
     try:
         for name, builder in (
             (ICON_THEME, lambda stage: _build_icon_theme(root, stage)),
-            (CURSOR_THEME, lambda stage: _build_cursor_theme(root, stage, runner=runner)),
+            (CURSOR_THEME, lambda stage: _build_cursor_theme(root, stage)),
         ):
             target = _safe_path(icons_root / name, home)
             stage = Path(tempfile.mkdtemp(prefix=f".{name}-", dir=icons_root))
@@ -497,9 +698,7 @@ def main() -> int:
         root = Path(__file__).resolve().parents[2]
         for relative in SOURCE_FILES:
             _source_bytes(root, relative)
-        for binary in ("rsvg-convert", "xcursorgen"):
-            if not shutil.which(binary, path="/usr/bin:/bin"):
-                raise DeploymentError(f"The required cursor build tool is missing: {binary}")
+        _load_cursor_pngs(root)
         home = _home()
         data_value = os.environ.get("XDG_DATA_HOME")
         data_home = Path(data_value) if data_value else home / ".local" / "share"
