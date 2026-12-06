@@ -828,7 +828,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         "Terminal=false\n"
         "StartupNotify=true\n"
         "Categories=Settings;DesktopSettings;\n"
-        "Icon=preferences-system\n"
+        "Icon=org.archhyprland.Settings\n"
         f"StartupWMClass={APP_ID}\n"
     )
     backup = _atomic_write(desktop_path, desktop.encode("utf-8"), home)
@@ -863,7 +863,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         "Terminal=false\n"
         "StartupNotify=true\n"
         "Categories=System;Settings;\n"
-        "Icon=system-shutdown\n"
+        "Icon=org.archhyprland.PowerMenu\n"
         "StartupWMClass=org.archhyprland.PowerMenu\n"
     )
     backup = _atomic_write(power_menu_entry, power_menu_desktop.encode("utf-8"), home)
@@ -884,7 +884,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         "Terminal=false\n"
         "StartupNotify=true\n"
         "Categories=Graphics;Viewer;\n"
-        "Icon=image-x-generic\n"
+        "Icon=org.ouroboros.ImageViewer\n"
         "MimeType=image/png;image/jpeg;image/webp;image/gif;image/bmp;image/tiff;image/avif;\n"
         "StartupWMClass=org.ouroboros.ImageViewer\n"
     )
@@ -915,7 +915,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         "Comment=Preview local images, rotate wallpapers and sync desktop accents\n"
         f"Exec={_desktop_quote(sys.executable)} {_desktop_quote(str(wallpaper_app))}\n"
         "Terminal=false\nStartupNotify=true\nCategories=Settings;DesktopSettings;\n"
-        "Icon=preferences-desktop-wallpaper\nStartupWMClass=org.archhyprland.Wallpaper\n"
+        "Icon=org.archhyprland.Wallpaper\nStartupWMClass=org.archhyprland.Wallpaper\n"
     )
     backup = _atomic_write(wallpaper_entry, wallpaper_desktop.encode("utf-8"), home)
     if backup:
