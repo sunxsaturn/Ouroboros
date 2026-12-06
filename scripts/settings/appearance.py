@@ -833,6 +833,8 @@ def _write_qt_palette(
     qt_root = _config_home() / tool
     config_path = qt_root / f"{tool}.conf"
     record = _file_record(state, f"qt{version}")
+    previous_palette_path = str(record.get("palette_path", ""))
+    previous_config_hash = str(record.get("last_written_sha256", ""))
 
     source = root / "config" / "qt-colors" / f"{palette_mode}.conf"
     if not source.is_file() or source.is_symlink():
@@ -846,8 +848,10 @@ def _write_qt_palette(
         try:
             theme.read_string(palette_data.decode("utf-8"))
             scheme = theme["ColorScheme"]
+
             def qt_color(color: object) -> str:
                 return "#ff" + "".join(f"{channel:02x}" for channel in _hex_rgb(color))
+
             for key, accent_role in (
                 ("active_colors", "accent"),
                 ("inactive_colors", "accent"),
@@ -881,9 +885,53 @@ def _write_qt_palette(
     record["palette_path"] = str(palette_path)
     record["palette_sha256"] = hashlib.sha256(palette_data).hexdigest()
 
-    _ensure_managed_file_unchanged(config_path, record)
     if config_path.is_symlink():
-        raise AppearanceError(f"Refusing a symlinked {tool} configuration.")
+        print(f"Ouroboros: preserving symlinked {tool} configuration; wallpaper palette remains available to other consumers.")
+        return False
+
+    # A Qt application is allowed to customize its own config (font, style,
+    # icon size, toolbar settings, etc.). The only settings Ouroboros owns are
+    # the reference to its generated palette and the custom_palette switch.
+    # If the file changed since our last write, compare only those two keys.
+    # When they still point at the previously installed generated palette, the
+    # user's unrelated edits are safe: leave the file byte-for-byte untouched
+    # and simply refresh the palette file it already references.
+    if previous_config_hash:
+        if not config_path.is_file():
+            print(f"Ouroboros: preserving the missing {tool} configuration; Qt accent integration is skipped.")
+            return False
+        try:
+            existing_bytes = config_path.read_bytes()
+        except OSError as exc:
+            print(f"Ouroboros: preserving unreadable {tool} configuration: {exc}")
+            return False
+        if hashlib.sha256(existing_bytes).hexdigest() != previous_config_hash:
+            existing = configparser.ConfigParser(interpolation=None)
+            existing.optionxform = str
+            try:
+                existing.read_string(existing_bytes.decode("utf-8"))
+                appearance_section = existing["Appearance"]
+                existing_path = appearance_section.get("color_scheme_path", "")
+                custom_palette = appearance_section.get("custom_palette", "").strip().lower()
+            except (UnicodeError, configparser.Error, KeyError):
+                print(f"Ouroboros: {tool} configuration has custom edits that cannot be safely reconciled; it was left untouched.")
+                return False
+            if (
+                previous_palette_path
+                and existing_path == previous_palette_path
+                and custom_palette in {"true", "1", "yes", "on"}
+                and existing_path == str(palette_path)
+            ):
+                print(f"Ouroboros: preserved custom {tool} preferences; refreshed only its referenced wallpaper palette.")
+                return True
+            print(f"Ouroboros: preserved custom {tool} palette settings; Qt palette integration was skipped without changing your file.")
+            return False
+
+    # The checksum still matches, or this is a new/unmanaged configuration.
+    # It is now safe to merge the two Ouroboros-owned keys while preserving all
+    # unrelated Qt preferences and sections.
+    if config_path.exists() and not config_path.is_file():
+        raise AppearanceError(f"Refusing a non-regular {tool} configuration.")
     parser = configparser.ConfigParser(interpolation=None)
     parser.optionxform = str
     if config_path.exists():
