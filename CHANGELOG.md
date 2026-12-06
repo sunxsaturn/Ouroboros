@@ -12,6 +12,8 @@ This file is a concise index, not a replacement for the version-specific release
 
 ## Unreleased — Ouroboros Arcana visual identity
 
+- Increase the recolorable Waybar Arcana SVG glyphs from 22px to 28px and workspace marks from 18px to 24px, with tighter local spacing so larger icons remain legible without inflating the panel.
+
 - Keep user-modified Waybar stylesheets intact without allowing a Waybar ownership conflict to abort or roll back GTK, Qt, Fuzzel and the remaining global appearance update; surface the Waybar-only skip explicitly.
 
 - Safely migrate earlier Adwaita-era GTK appearance state when the only post-write difference is the exact Arcana icon/cursor preference update; reject unrelated or user-edited GTK settings instead of adopting their hashes blindly.
