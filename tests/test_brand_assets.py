@@ -180,9 +180,13 @@ class BrandThemeTests(unittest.TestCase):
         import xml.etree.ElementTree as ET
         for context, filename, title, symbol in brand.brand_icons.iter_assets():
             with self.subTest(context=context, filename=filename):
-                root = ET.fromstring(brand.brand_icons.render_svg(title, symbol))
+                rendered = brand.brand_icons.render_svg(title, symbol)
+                root = ET.fromstring(rendered)
                 self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
                 self.assertIsNotNone(root.find("{http://www.w3.org/2000/svg}title"))
+                self.assertEqual(root.attrib.get("data-theme"), "medieval-heraldic")
+                self.assertEqual(root.attrib.get("data-primary-motif"), "crossed-swords")
+                self.assertEqual(len(root.findall(".//*[@data-weapon='sword']")), 2)
 
 
     def test_installed_app_icon_inventory_adds_arcana_sigils_for_unknown_apps(self):
