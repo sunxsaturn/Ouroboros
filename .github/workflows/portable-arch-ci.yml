@@ -40,6 +40,7 @@ jobs:
               pacman -Syu --noconfirm --needed python python-gobject python-pyqt6 gtk3 gtk4 git librsvg xorg-xcursorgen fontconfig ttf-dejavu
               python scripts/ci/validate_manifest.py
               python scripts/ci/compile_python_sources.py
+              systemd-analyze verify systemd/ouroboros-auto-update.service systemd/ouroboros-auto-update.timer systemd/user/arch-hyprland-auto-update-user.service systemd/user/arch-hyprland-auto-update-user.timer
               test_home="$(mktemp -d)"
               trap "rm -rf \"$test_home\"" EXIT
               chown nobody:nobody "$test_home"
