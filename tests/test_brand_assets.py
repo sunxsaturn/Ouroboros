@@ -109,6 +109,11 @@ class BrandThemeTests(unittest.TestCase):
             stage = Path(temporary) / "Ouroboros-Cursor"
             stage.mkdir()
             brand._build_cursor_theme(ROOT, stage, runner=self.fake_runner(calls))
+            render_sizes = {
+                part for command in calls if command[0] == "rsvg-convert"
+                for part in command if part.startswith("--width=")
+            }
+            self.assertEqual(render_sizes, {"--width=30", "--width=60"})
             self.assertTrue((stage / "manifest.hl").is_file())
             self.assertTrue((stage / "index.theme").is_file())
             self.assertTrue((stage / "cursors/left_ptr").is_file())
