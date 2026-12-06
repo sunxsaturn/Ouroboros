@@ -328,7 +328,7 @@ class WallpaperEngineTests(unittest.TestCase):
         self.assertEqual(calls, ["Waybar", "appearance", "icons", "cursor"])
         self.assertEqual(len(failures), 3)
         self.assertIn("Waybar", failures[0])
-        self.assertIn("Hyprland", failures[1])
+        self.assertIn("simulated live border failure", failures[1])
         self.assertIn("Arcana icons", failures[2])
 
     def test_single_image_rotation_advances_schedule_without_replaying_wallpaper(self):
