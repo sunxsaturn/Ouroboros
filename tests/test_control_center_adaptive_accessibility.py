@@ -287,15 +287,6 @@ class PreviewThemeTests(unittest.TestCase):
             control_center_app._apply_preview_theme(PreferenceGtk(4, 19, None), provider, preview_high_contrast=True)
         self.assertEqual(provider.values, {})
 
-    def test_preview_high_contrast_fails_closed_on_older_gtk(self):
-        provider = FakeProvider()
-        with self.assertRaisesRegex(RuntimeError, "GTK 4.20 or newer"):
-            control_center_app._apply_preview_theme(
-                PreferenceGtk(4, 19, None),
-                provider,
-                preview_high_contrast=True,
-            )
-        self.assertEqual(provider.values, {})
 
 
 if __name__ == "__main__":
