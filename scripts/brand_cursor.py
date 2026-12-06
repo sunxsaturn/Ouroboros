@@ -130,10 +130,30 @@ def _palette_signature(palette: object) -> dict[str, object]:
     return {"schema": 1, "hue": round(hue, 8), "saturation": round(saturation, 8)}
 
 
-def _write_palette_signature(stage: Path, signature: dict[str, object]) -> None:
+def _write_palette_signature(
+    stage: Path,
+    signature: dict[str, object],
+    *,
+    manager_refreshed: bool = False,
+) -> None:
     path = stage / "templates" / "palette-state.json"
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
-    path.write_text(json.dumps(signature, sort_keys=True) + "\n", encoding="utf-8")
+    payload = dict(signature)
+    payload["manager_refreshed"] = manager_refreshed
+    data = (json.dumps(payload, sort_keys=True) + "\n").encode("utf-8")
+    descriptor, temporary = tempfile.mkstemp(prefix=".palette-state.", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, path)
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
 
 
 def build_cursor_theme(
@@ -255,21 +275,55 @@ def _theme_roots(home: Path) -> tuple[Path, ...]:
     )))
 
 
-def _signature_matches(theme: Path, expected: dict[str, object]) -> bool:
+def _palette_state(theme: Path) -> dict[str, object] | None:
     path = theme / "templates" / "palette-state.json"
     if path.is_symlink() or not path.is_file():
-        return False
+        return None
     try:
         if path.stat().st_size > 4096:
-            return False
+            return None
         current = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError):
-        return False
-    return current == expected
+        return None
+    return current if isinstance(current, dict) else None
+
+
+def _signature_matches(theme: Path, expected: dict[str, object]) -> bool:
+    current = _palette_state(theme)
+    return current is not None and all(current.get(key) == value for key, value in expected.items())
+
+
+def _set_manager_refreshed(theme: Path, refreshed: bool, home: Path) -> None:
+    state = _palette_state(theme)
+    if state is None:
+        raise CursorPaletteError("The cursor palette state is unavailable.")
+    state["manager_refreshed"] = refreshed
+    path = _safe_user_path(theme / "templates" / "palette-state.json", home)
+    data = (json.dumps(state, sort_keys=True) + "\n").encode("utf-8")
+    descriptor, temporary = tempfile.mkstemp(prefix=".palette-state.", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, path)
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
+def _has_live_cursor_manager() -> bool:
+    return bool(
+        os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+        and shutil.which("hyprctl", path="/usr/bin:/bin")
+    )
 
 
 def _refresh_cursor_manager(runner: Runner) -> bool:
-    """Reload only Hyprland's cursor manager; never reload the compositor config."""
+    """Refresh only Hyprland's cursor manager; never reload the compositor config."""
     if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         return False
     executable = shutil.which("hyprctl", path="/usr/bin:/bin")
@@ -281,13 +335,13 @@ def _refresh_cursor_manager(runner: Runner) -> bool:
             "HOME", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE"
         ) if key in os.environ},
     }
-    try:
-        _run([executable, "setcursor", CURSOR_THEME, str(CURSOR_SIZE)],
-             runner=runner, timeout=5.0, env=environment)
-        return True
-    except CursorPaletteError as exc:
-        print(f"Ouroboros: sword cursor files were updated, but Hyprland could not refresh them: {exc}", file=sys.stderr)
-        return False
+    _run(
+        [executable, "setcursor", CURSOR_THEME, str(CURSOR_SIZE)],
+        runner=runner,
+        timeout=5.0,
+        env=environment,
+    )
+    return True
 
 
 def apply_wallpaper_palette(
@@ -296,7 +350,7 @@ def apply_wallpaper_palette(
     *,
     runner: Runner = subprocess.run,
 ) -> bool:
-    """Atomically publish a wallpaper-derived hue to both cursor formats and mirrors."""
+    """Publish wallpaper hue to both cursor formats and retry incomplete live refreshes."""
     try:
         current_home = (Path(home) if home is not None else Path.home()).resolve(strict=True)
     except OSError as exc:
@@ -304,6 +358,8 @@ def apply_wallpaper_palette(
     signature = _palette_signature(palette)
     prepared: list[tuple[Path, Path]] = []
     replacements: list[tuple[Path, Path | None]] = []
+    matched: list[Path] = []
+    changed = False
     try:
         for theme in _theme_roots(current_home):
             if not theme.exists():
@@ -311,16 +367,20 @@ def apply_wallpaper_palette(
             if theme.is_symlink() or not theme.is_dir():
                 raise CursorPaletteError(f"Refusing an unsafe cursor theme directory: {theme}")
             if _signature_matches(theme, signature):
+                matched.append(theme)
                 continue
-            # Refuse links and special files anywhere in a theme before copying
-            # it into a staging tree. copytree must never follow user-controlled links.
+            # Refuse links and special files anywhere in a theme before copying.
             for existing in theme.rglob("*"):
                 _safe_user_path(existing, current_home)
                 info = existing.lstat()
-                if not (existing.is_dir() and not existing.is_symlink()) and not (existing.is_file() and not existing.is_symlink()):
+                if not (
+                    (existing.is_dir() and not existing.is_symlink())
+                    or (existing.is_file() and not existing.is_symlink())
+                ):
                     raise CursorPaletteError(f"Refusing a special file in the cursor theme: {existing.name}")
             template_root = _safe_user_path(theme / "templates", current_home)
-            if not (template_root / "source").is_dir() or (template_root / "source").is_symlink():
+            source_root = template_root / "source"
+            if not source_root.is_dir() or source_root.is_symlink():
                 raise CursorPaletteError(
                     "The installed cursor theme has no immutable SVG sources; redeploy the latest Arcana assets first."
                 )
@@ -349,17 +409,39 @@ def apply_wallpaper_palette(
                 os.replace(backup, theme)
                 raise
             replacements.append((theme, backup))
+            changed = True
 
+        themes = [*matched, *(theme for _stage, theme in prepared)]
+        # During boot there may be no live compositor. A false marker persists
+        # and causes the first later wallpaper update to retry the narrow refresh.
+        if _has_live_cursor_manager():
+            needs_refresh = changed or any(
+                not bool((_palette_state(theme) or {}).get("manager_refreshed", False))
+                for theme in themes
+            )
+            if needs_refresh:
+                try:
+                    refreshed = _refresh_cursor_manager(runner)
+                except CursorPaletteError as exc:
+                    raise CursorPaletteError(
+                        f"Cursor assets are staged, but Hyprland could not refresh them: {exc}"
+                    ) from exc
+                if not refreshed:
+                    raise CursorPaletteError("Hyprland cursor-manager refresh was unavailable.")
+                for theme in themes:
+                    _set_manager_refreshed(theme, True, current_home)
+
+        # Backups are kept until the running cursor manager confirms the new set.
         for _theme, backup in replacements:
             if backup is not None:
                 try:
                     shutil.rmtree(backup)
                 except OSError as exc:
-                    print(f"Ouroboros: an obsolete cursor-theme backup could not be removed: {backup} ({exc})", file=sys.stderr)
-        if replacements:
-            _refresh_cursor_manager(runner)
-            return True
-        return False
+                    print(
+                        f"Ouroboros: an obsolete cursor-theme backup could not be removed: {backup} ({exc})",
+                        file=sys.stderr,
+                    )
+        return changed
     except Exception:
         for theme, backup in reversed(replacements):
             try:
@@ -374,3 +456,4 @@ def apply_wallpaper_palette(
         for stage, _theme in prepared:
             if stage.exists() and stage.is_dir() and not stage.is_symlink():
                 shutil.rmtree(stage, ignore_errors=True)
+
