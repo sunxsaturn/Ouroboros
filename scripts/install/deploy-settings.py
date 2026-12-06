@@ -974,19 +974,6 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     waybar_state = _safe_path(config_home / "arch-hyprland-desktop" / "waybar.json", home)
     if waybar_state.is_symlink() or (waybar_state.exists() and not waybar_state.is_file()):
         raise DeploymentError("The saved Waybar Studio state is not a regular file.")
-    has_saved_waybar_preferences = waybar_state.is_file()
-    if not settings_only:
-        for name, data in (
-            ("style.css", payload["config/waybar/themes/dark.css"]),
-        ):
-            target = waybar_root / name
-            if has_saved_waybar_preferences and (target.exists() or target.is_symlink()):
-                _read_user_regular(target, home)
-                continue
-            backup = _atomic_write(target, data, home)
-            if backup:
-                backups[name] = backup
-
     if not settings_only:
         # Re-render Waybar from the saved layout through the same validated
         # dark-only renderer used by Settings. This also backs up and removes
