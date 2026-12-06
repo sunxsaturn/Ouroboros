@@ -10,6 +10,7 @@ if str(SCRIPT_ROOT) not in sys.path: sys.path.insert(0,str(SCRIPT_ROOT))
 from settings import appearance, waybar as waybar_settings  # noqa: E402
 import brand_palette  # noqa: E402
 import brand_cursor  # noqa: E402
+import accent_policy  # noqa: E402
 EXTENSIONS={".png",".jpg",".jpeg",".webp",".avif",".gif"}
 SDDM_SNAPSHOT_DIR = Path("/var/lib/sddm/ouroboros")
 FIELDS={"folder","interval_seconds","order","active","current","next_change","history","last_error"}
@@ -56,6 +57,22 @@ def _config_dir(home=None):
 
 def preferences_path(home=None): return _config_dir(home)/"wallpaper.json"
 def palette_path(home=None): return _config_dir(home)/"wallpaper-palette.json"
+def accent_override_path(home=None): return _config_dir(home)/"accent-override.json"
+
+def load_accent_override(home=None):
+    raw = _read(accent_override_path(home))
+    if raw is None:
+        return None
+    try:
+        value = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise WallpaperError("Saved accent selection is invalid.") from exc
+    if not isinstance(value, dict) or set(value) != {"schema", "accent"} or value.get("schema") != 1:
+        raise WallpaperError("Saved accent selection has an unsupported schema.")
+    try:
+        return accent_policy.validate_hex(value.get("accent"))
+    except accent_policy.AccentColorError as exc:
+        raise WallpaperError(str(exc)) from exc
 
 @contextmanager
 def _wallpaper_operation_lock(home=None):
@@ -220,11 +237,8 @@ def _contrast(a,b):
     hi,lo=sorted((_lum(a),_lum(b)),reverse=True); return (hi+.05)/(lo+.05)
 def _blend(a,b,t): return tuple(round(x*(1-t)+y*t) for x,y in zip(a,b))
 def _family(h):
-    if h<15 or h>=345: return "red"
-    if 75<=h<170: return "green"
-    if 170<=h<255: return "blue"
-    if 255<=h<345: return "purple"
-    return None
+    """Map accepted hues to stable buckets; yellow/orange/brown and pink are excluded."""
+    return accent_policy.hue_family(h)
 
 def palette_from_pixels(pixels, mode="dark", source=""):
     """Extract dominant chromatic accents from the actual wallpaper pixels.
@@ -267,7 +281,7 @@ def palette_from_pixels(pixels, mode="dark", source=""):
 
     ranked = sorted(
         groups.items(),
-        key=lambda pair: (-pair[1]["weight"], ("red", "green", "blue", "purple").index(pair[0])),
+        key=lambda pair: (-pair[1]["weight"], ("red", "green", "cyan", "blue", "purple").index(pair[0])),
     )
 
     def family_color(item):
@@ -318,6 +332,92 @@ def palette_from_pixels(pixels, mode="dark", source=""):
         "accent_foreground": _hex(text),
         "fallback_used": fallback,
     }
+
+
+def palette_from_accent(value, source="manual-selection"):
+    """Build a complete, contrast-aware palette from one explicitly chosen color."""
+    try:
+        accent_hex = accent_policy.validate_hex(value)
+        accent = accent_policy.parse_hex(accent_hex)
+    except accent_policy.AccentColorError as exc:
+        raise WallpaperError(str(exc)) from exc
+    hue, saturation, brightness = colorsys.rgb_to_hsv(*(channel / 255 for channel in accent))
+    neutral = saturation < accent_policy.NEUTRAL_SATURATION
+    # Preserve the selected hue exactly. A restrained, same-hue secondary gives
+    # the desktop depth without introducing an unrelated color.
+    secondary = accent
+    if not neutral:
+        secondary = tuple(
+            max(0, min(255, round(channel * 255)))
+            for channel in colorsys.hsv_to_rgb(
+                hue, max(0.0, saturation * 0.82), min(0.96, brightness * 1.08)
+            )
+        )
+    background = (12, 12, 12)
+    foreground = (242, 242, 242)
+    white, nearblack = (255, 255, 255), (8, 8, 8)
+    accent_foreground = white if _contrast(accent, white) >= _contrast(accent, nearblack) else nearblack
+    focus = accent
+    if _contrast(focus, background) < 3.0:
+        for step in range(1, 101):
+            candidate = _blend(accent, foreground, step / 100)
+            if _contrast(candidate, background) >= 3.0:
+                focus = candidate
+                break
+    return {
+        "schema": 1,
+        "source": str(source)[:4096],
+        "mode": "dark",
+        "accent": _hex(accent),
+        "secondary": _hex(secondary),
+        "surface_tint": _hex(_blend(background, accent, 0.14)),
+        "border": _hex(_blend(background, accent, 0.58)),
+        "focus": _hex(focus),
+        "foreground": _hex(foreground),
+        "accent_foreground": _hex(accent_foreground),
+        "fallback_used": neutral,
+    }
+
+
+def set_accent_color(value, home=None):
+    """Persist a manual accent and apply it through every managed desktop consumer."""
+    try:
+        accent = accent_policy.validate_hex(value)
+    except accent_policy.AccentColorError as exc:
+        raise WallpaperError(str(exc)) from exc
+    with _wallpaper_operation_lock(home):
+        override = {"schema": 1, "accent": accent}
+        _write(
+            accent_override_path(home),
+            (json.dumps(override, sort_keys=True) + "\\n").encode("utf-8"),
+            home=home,
+        )
+        palette = palette_from_accent(accent)
+        _write(
+            palette_path(home),
+            (json.dumps(palette, indent=2, sort_keys=True) + "\\n").encode("utf-8"),
+            home=home,
+        )
+        failures = _publish_palette_consumers(palette, home)
+    return {"palette": palette, "failures": failures}
+
+
+def clear_accent_color(home=None):
+    """Remove the manual override and resume the current wallpaper's own palette."""
+    with _wallpaper_operation_lock(home):
+        path = accent_override_path(home)
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise WallpaperError("Refusing an unsafe accent override file.")
+        path.unlink(missing_ok=True)
+        preferences = load_preferences(home)
+        current = str(preferences.get("current", ""))
+        if not current:
+            raise WallpaperError("Apply a wallpaper before returning to automatic accent colors.")
+        image = Path(current)
+        if image.is_symlink() or not image.is_file():
+            raise WallpaperError("The current wallpaper is no longer available.")
+        failures = _update_wallpaper_palette(image, home)
+        return {"palette": load_palette(home), "failures": failures}
 
 
 def _mode():
@@ -424,7 +524,12 @@ def _update_wallpaper_palette(image: Path, home: Path | None = None) -> list[str
     if not _sync_sddm_background(image):
         failures.append("SDDM wallpaper snapshot could not be synchronized.")
     try:
-        palette = extract_palette(image)
+        override = load_accent_override(home)
+        palette = (
+            palette_from_accent(override)
+            if override is not None
+            else extract_palette(image)
+        )
     except Exception as exc:
         failures.append(f"palette extraction: {exc}")
         return failures
