@@ -106,32 +106,19 @@ class WallpaperApplication:
             palette = engine.load_palette()
         except engine.WallpaperError:
             palette = None
-        try:
-            mode = engine.appearance.get_effective_palette_mode()
-        except Exception:
-            mode = str(palette.get("mode", "dark")) if palette else "dark"
-        if mode not in {"light", "dark"}:
-            mode = "dark"
-        if mode == "dark":
-            window_background = "#090c14"
-            card_background = "#121826"
-            hero_background = "#0f1520"
-            text_color = "#f4f6fb"
-            muted_color = "#aab3c3"
-            border_color = "#273143"
-        else:
-            window_background = "#f5f7fb"
-            card_background = "#ffffff"
-            hero_background = "#eef2f8"
-            text_color = "#202738"
-            muted_color = "#626d7f"
-            border_color = "#dde3ec"
+        mode = "dark"
+        window_background = "#090c14"
+        card_background = "#121826"
+        hero_background = "#0f1520"
+        text_color = "#f4f6fb"
+        muted_color = "#aab3c3"
+        border_color = "#273143"
         accent = palette.get("accent") if palette else None
         foreground = palette.get("accent_foreground") if palette else None
         if not isinstance(accent, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
-            accent = "#ffffff" if mode == "dark" else "#56647a"
+            accent = "#b6c0d0"
         if not isinstance(foreground, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", foreground):
-            foreground = "#111722" if mode == "dark" else "#ffffff"
+            foreground = "#111722"
         css = f"""
 @define-color wallpaper_accent {accent};
 @define-color wallpaper_accent_foreground {foreground};
