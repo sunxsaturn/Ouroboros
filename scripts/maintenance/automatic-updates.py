@@ -259,7 +259,8 @@ def _state_paths(scope: str) -> tuple[Path, Path, int, int]:
 
 
 def _publish_report(directory: Path, payload: dict[str, object], expected_uid: int, mode: int) -> Path:
-    _safe_directory(directory, expected_uid, mode)
+    directory_mode = 0o755 if expected_uid == 0 else 0o700
+    _safe_directory(directory, expected_uid, directory_mode)
     target = directory / f"latest-{payload['scope']}.json"
     if target.is_symlink() or (target.exists() and not target.is_file()):
         raise AutoUpdateError("The latest update report target is unsafe.")
