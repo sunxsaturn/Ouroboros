@@ -299,6 +299,62 @@ class WallpaperEngineTests(unittest.TestCase):
         publish.assert_not_called()
         self.assertEqual([call[-1] for call in calls if call[0] == "awww"], [str(image)])
 
+
+    def test_palette_consumers_are_isolated_and_all_are_attempted(self):
+        calls = []
+        palette = engine.palette_from_pixels([(30, 80, 220)] * 10)
+
+        def waybar(*args, **kwargs):
+            calls.append("Waybar")
+            raise RuntimeError("simulated Waybar failure")
+
+        def appearance(*args, **kwargs):
+            calls.append("appearance")
+            return {"hyprland_update_error": "simulated live border failure"}
+
+        def icons(*args, **kwargs):
+            calls.append("icons")
+            raise RuntimeError("simulated icon cache failure")
+
+        def cursor(*args, **kwargs):
+            calls.append("cursor")
+
+        with patch.object(engine.waybar_settings, "apply_wallpaper_palette", side_effect=waybar):
+            with patch.object(engine.appearance, "apply_wallpaper_palette", side_effect=appearance):
+                with patch.object(engine.brand_palette, "apply_wallpaper_palette", side_effect=icons):
+                    with patch.object(engine.brand_cursor, "apply_wallpaper_palette", side_effect=cursor):
+                        failures = engine._publish_palette_consumers(palette, self.home)
+
+        self.assertEqual(calls, ["Waybar", "appearance", "icons", "cursor"])
+        self.assertEqual(len(failures), 3)
+        self.assertIn("Waybar", failures[0])
+        self.assertIn("Hyprland", failures[1])
+        self.assertIn("Arcana icons", failures[2])
+
+    def test_single_image_rotation_advances_schedule_without_replaying_wallpaper(self):
+        image = self.folder / "only.png"
+        image.write_bytes(b"one image")
+        preferences = dict(
+            engine.defaults(), folder=str(self.folder), current=str(image),
+            active=True, interval_seconds=900, next_change=900,
+        )
+        engine.save_preferences(preferences, self.home)
+        palette = engine.palette_from_pixels([(30, 80, 220)] * 10, "dark", str(image))
+        calls = []
+
+        def runner(argv):
+            calls.append(argv)
+
+        with patch.object(engine, "extract_palette", return_value=palette):
+            with patch.object(engine, "_publish_palette_consumers", return_value=[]):
+                changed = engine.tick(self.home, now=900, runner=runner)
+
+        self.assertTrue(changed)
+        saved = engine.load_preferences(self.home)
+        self.assertEqual(saved["current"], str(image))
+        self.assertEqual(saved["next_change"], 1800)
+        self.assertFalse(any(call and call[0] == "awww" for call in calls))
+
     def test_unavailable_folder_persistently_pauses_rotation(self):
         preferences = dict(
             engine.defaults(),
