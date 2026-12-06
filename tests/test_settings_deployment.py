@@ -74,6 +74,45 @@ class SettingsDeploymentTests(unittest.TestCase):
              patch.dict(os.environ, {"XDG_RUNTIME_DIR": ""}):
             self.assertFalse(module.activate_accent_backend())
 
+    def test_required_user_auto_update_timer_is_enabled_and_verified_active(self):
+        import importlib.util
+        from unittest.mock import patch
+
+        spec = importlib.util.spec_from_file_location("deploy_settings_update_timer", DEPLOY)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        success = subprocess.CompletedProcess(args=["systemctl"], returncode=0, stdout="", stderr="")
+        with patch.object(module.subprocess, "run", return_value=success) as run:
+            module._enable_required_user_auto_update_timer("/usr/bin/systemctl")
+
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertEqual(
+            commands,
+            [
+                ["/usr/bin/systemctl", "--user", "daemon-reload"],
+                ["/usr/bin/systemctl", "--user", "enable", "--now", "arch-hyprland-auto-update-user.timer"],
+                ["/usr/bin/systemctl", "--user", "is-enabled", "--quiet", "arch-hyprland-auto-update-user.timer"],
+                ["/usr/bin/systemctl", "--user", "is-active", "--quiet", "arch-hyprland-auto-update-user.timer"],
+            ],
+        )
+        self.assertTrue(all(call.kwargs["shell"] is False for call in run.call_args_list))
+        self.assertTrue(all(call.kwargs["stdin"] == subprocess.DEVNULL for call in run.call_args_list))
+
+    def test_required_user_auto_update_timer_fails_deployment_when_not_active(self):
+        import importlib.util
+        from unittest.mock import patch
+
+        spec = importlib.util.spec_from_file_location("deploy_settings_update_timer_failure", DEPLOY)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        success = subprocess.CompletedProcess(args=["systemctl"], returncode=0, stdout="", stderr="")
+        inactive = subprocess.CompletedProcess(
+            args=["systemctl"], returncode=1, stdout="", stderr="inactive"
+        )
+        with patch.object(module.subprocess, "run", side_effect=[success, success, success, inactive]):
+            with self.assertRaisesRegex(module.DeploymentError, "timer is active"):
+                module._enable_required_user_auto_update_timer("/usr/bin/systemctl")
+
     def test_dry_run_does_not_create_user_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / "home"
@@ -275,7 +314,7 @@ class SettingsDeploymentTests(unittest.TestCase):
                 "XDG_CONFIG_HOME": str(home / ".config"),
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_DATA_DIRS": "/opt/test/share:/usr/local/share:/usr/share",
-            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar"), patch.object(module, "activate_accent_backend", return_value=True), patch.object(module, "reload_desktop_portal"), patch.object(module, "_configure_zsh", return_value=None), patch.object(module, "_restart_wireplumber_if_active", return_value=None) as wireplumber_restart, patch.object(module, "_refresh_appearance", return_value=True) as appearance_refresh:
+            }), patch.object(module.os, "geteuid", return_value=1000), patch.object(module, "reload_waybar"), patch.object(module, "activate_accent_backend", return_value=True), patch.object(module, "reload_desktop_portal"), patch.object(module, "_configure_zsh", return_value=None), patch.object(module, "_restart_wireplumber_if_active", return_value=None) as wireplumber_restart, patch.object(module, "_refresh_appearance", return_value=True) as appearance_refresh, patch.object(module, "_enable_required_user_auto_update_timer") as update_timer:
                 module.deploy(ROOT, home)
                 wireplumber_restart.assert_called_once()
                 appearance_refresh.assert_called_once()
@@ -509,7 +548,9 @@ class SettingsDeploymentTests(unittest.TestCase):
                  patch.object(module, "activate_accent_backend", return_value=True), \
                  patch.object(module, "reload_desktop_portal", return_value=False), \
                  patch.object(module, "_configure_zsh", return_value=None), \
-                 patch.object(module.shutil, "which", return_value=None):
+                 patch.object(module, "_refresh_appearance", return_value=True), \
+                 patch.object(module.shutil, "which", side_effect=lambda name, path=None: "/usr/bin/systemctl" if name == "systemctl" else None), \
+                 patch.object(module, "_enable_required_user_auto_update_timer"):
                 module.deploy(ROOT, home)
 
             for app in ("Settings", "PowerMenu", "Wallpaper"):
