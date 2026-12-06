@@ -1,19 +1,19 @@
 # Ouroboros maintenance mode
 
-**Effective date:** 2026-12-04  
-**Current product version:** `1.4.0`  
-**Status:** Owner-authorized, narrowly scoped 1.4.0 desktop-scaling update; unrelated feature development remains frozen and maintenance mode resumes after publication.
+**Effective date:** 2026-12-06  
+**Current product version:** `1.5.0`  
+**Status:** Owner-authorized, narrowly scoped 1.5.0 original icon and cursor identity; unrelated feature development remains frozen and maintenance mode resumes after publication.
 
-Ouroboros reached its declared complete workstation scope and entered maintenance mode on 2026-12-04. The 1.3.1–1.3.3 maintenance updates completed folder-aware Image Viewer navigation, recoverable Move to Trash, its PyGObject dialog correction and H510-PRO sink verification. The owner has now explicitly authorized one narrowly scoped 1.4.0 desktop update: a 125% Hyprland desktop scale with XWayland 1:1 compositor output and the existing SDL physical-mode hints retained. Saved Hyprland Studio monitor profiles remain authoritative. This authorization does not reopen unrelated feature development.
+Ouroboros reached its declared complete workstation scope and entered maintenance mode on 2026-12-04. The owner subsequently authorized two narrowly scoped feature exceptions: 1.4.0 desktop scaling with XWayland 1:1 output and retained SDL physical-mode hints, followed by 1.5.0's original Ouroboros Arcana heraldic identity. The 1.5.0 exception is limited to one icon theme and one coordinated Hyprcursor/XCursor theme, with installer integration and documented tests. Saved Hyprland Studio monitor profiles remain authoritative. No other feature development is reopened.
 
-After 1.4.0 is validated and published, the project returns to maintenance mode. Defects, security issues and compatibility regressions remain eligible for work.
+After 1.5.0 is validated and published, the project returns to maintenance mode. Defects, security issues and compatibility regressions remain eligible for work.
 
 ## What is frozen
 
 The following work remains out of scope; the current exception is the owner-authorized 1.4.0 desktop-scaling update stated above:
 
-- Additional desktop features, Settings pages, applications or optional install profiles beyond the explicitly authorized 1.4.0 desktop-scaling update.
-- New themes, visual redesigns or broad appearance changes.
+- Additional desktop features, Settings pages, applications or optional install profiles beyond the explicitly authorized 1.5.0 original theme and cursor update.
+- Additional themes or cursors beyond the single owner-approved Ouroboros Arcana identity; unrelated visual redesigns remain frozen.
 - New wallpaper discovery/acquisition systems or expanded wallpaper catalogs.
 - New distributions, desktop environments or hardware targets.
 - Broad dependency migrations, naming migrations or architectural rewrites without a demonstrated maintenance need.
@@ -90,4 +90,4 @@ Include the Ouroboros version, the exact failing step, a minimal reproduction an
 
 ## Exit from maintenance mode
 
-Only the project owner can authorize further feature development. The 1.4.0 exception is limited to applying a 125% desktop scale while preserving native display-mode handling for compatible games. After publication, further feature work remains frozen unless the owner explicitly reopens the scope again.
+Only the project owner can authorize further feature development. The 1.5.0 exception is limited to the owner-approved Ouroboros Arcana icon and cursor themes. The earlier 1.4.0 display-scaling behavior remains part of the released product. After publication, further feature work remains frozen unless the owner explicitly reopens the scope again.
