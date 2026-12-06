@@ -206,7 +206,7 @@ class BrandThemeTests(unittest.TestCase):
             self.assertEqual((old_icon / "marker").read_text(encoding="utf-8"), "old icon")
             self.assertEqual((old_cursor / "marker").read_text(encoding="utf-8"), "old cursor")
             self.assertEqual(settings.read_text(encoding="utf-8"), "[Settings]\nuser-option=keep\n")
-            self.assertFalse((icons / ".Ouroboros-Arcana").exists())
+            self.assertFalse(list(icons.glob(".Ouroboros-*")))
 
 
 if __name__ == "__main__":
