@@ -266,3 +266,105 @@ def iter_assets():
     for context in sorted(ICON_ARTWORK):
         for filename, (title, symbol) in sorted(ICON_ARTWORK[context].items()):
             yield context, filename, title, symbol
+
+
+def _application_icon_roots() -> tuple[Path, ...]:
+    """Return standard XDG and Flatpak application-entry directories."""
+    home = Path.home()
+    data_home = Path(os.environ.get("XDG_DATA_HOME", home / ".local/share"))
+    return tuple(dict.fromkeys((
+        Path("/usr/share/applications"),
+        Path("/usr/local/share/applications"),
+        Path("/var/lib/flatpak/exports/share/applications"),
+        home / ".local/share/applications",
+        data_home / "flatpak/exports/share/applications",
+    )))
+
+
+def iter_installed_application_icons(roots: tuple[Path, ...] | None = None):
+    """Yield every safe, named Icon= value declared by installed desktop files.
+
+    Existing hand-authored glyphs take precedence; unknown installed apps receive
+    deterministic Arcana fallback sigils so they never show an unrelated default
+    icon. Absolute-path icons are intentionally not copied or rewritten.
+    """
+    import re
+
+    safe = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.+@-]{0,180}$")
+    known = {Path(name).stem for name in (
+        "firefox.svg", "easyeffects.svg", "qpwgraph.svg", "guitarix.svg", "calf.svg",
+        "steam.svg", "prismlauncher.svg", "org.prismlauncher.PrismLauncher.svg",
+        "heroic.svg", "com.heroicgameslauncher.hgl.svg", "discord.svg",
+        "com.discordapp.Discord.svg", "spotify.svg", "spotify-launcher.svg",
+        "com.spotify.Client.svg", "whatsie.svg", "com.ktechpit.whatsie.svg",
+        "reaper.svg", "hyprshot.svg", "thunar.svg", "org.xfce.thunar.svg",
+        "utilities-terminal.svg", "fuzzel.svg", "ouroboros-settings.svg",
+        "org.archhyprland.Settings.svg", "ouroboros-power.svg",
+        "org.archhyprland.PowerMenu.svg", "ouroboros-wallpaper.svg",
+        "org.archhyprland.Wallpaper.svg", "ouroboros-image-viewer.svg",
+        "org.ouroboros.ImageViewer.svg", "ouroboros-control-center.svg",
+        "org.archhyprland.ControlCenter.svg", "ouroboros-crest.svg",
+        "preferences-system.svg", "system-shutdown.svg",
+        "preferences-desktop-wallpaper.svg", "image-x-generic.svg", "kitty.svg",
+        "calf-plugins.svg", "com.github.wwmm.easyeffects.svg",
+        "org.rncbc.qpwgraph.svg", "spotify-client.svg",
+    )} | set(ICON_ARTWORK["apps"])
+    discovered: set[str] = set()
+    for root in roots if roots is not None else _application_icon_roots():
+        try:
+            entries = sorted(root.glob("*.desktop"), key=lambda item: item.name)
+        except OSError:
+            continue
+        for entry in entries:
+            try:
+                if entry.is_symlink() or not entry.is_file() or entry.stat().st_size > 256 * 1024:
+                    continue
+                section = ""
+                for raw in entry.read_text(encoding="utf-8", errors="strict").splitlines():
+                    line = raw.strip()
+                    if line.startswith("[") and line.endswith("]"):
+                        section = line[1:-1]
+                    elif section == "Desktop Entry" and line.startswith("Icon="):
+                        value = line.partition("=")[2].strip()
+                        if value.endswith((".svg", ".png", ".xpm")):
+                            value = value.rsplit(".", 1)[0]
+                        if safe.fullmatch(value) and value not in known:
+                            discovered.add(value)
+                        break
+            except (OSError, UnicodeError):
+                continue
+    for name in sorted(discovered, key=str.casefold):
+        yield f"{name}.svg", name
+
+
+def render_application_fallback(title: str, icon_name: str) -> bytes:
+    """Create a unique Arcana shield sigil for an otherwise unthemed installed app."""
+    import hashlib
+
+    lowered = icon_name.casefold()
+    if any(word in lowered for word in ("audio", "music", "sound", "guitar", "reaper", "pipewire")):
+        symbol = "audio"
+    elif any(word in lowered for word in ("video", "camera", "capture", "obs")):
+        symbol = "video"
+    elif any(word in lowered for word in ("browser", "firefox", "chrom", "web")):
+        symbol = "web"
+    elif any(word in lowered for word in ("terminal", "console", "shell", "kitty")):
+        symbol = "terminal"
+    elif any(word in lowered for word in ("game", "steam", "heroic", "prism", "play")):
+        symbol = "game"
+    elif any(word in lowered for word in ("archive", "zip", "compress")):
+        symbol = "archive"
+    elif any(word in lowered for word in ("settings", "control", "config", "preferences")):
+        symbol = "preferences"
+    elif any(word in lowered for word in ("image", "photo", "picture", "graphics")):
+        symbol = "image"
+    else:
+        symbol = "crest"
+    base = render_svg(title, symbol).decode("utf-8")
+    mark = "".join(character for character in icon_name if character.isalnum())[:2].upper() or "A"
+    seed = hashlib.sha256(icon_name.encode("utf-8")).digest()
+    offset = int.from_bytes(seed[:2], "big") % 8
+    glyph = f'<text x="128" y="151" text-anchor="middle" font-family="serif" font-size="34" font-weight="bold" fill="#d9d5d7" stroke="#0a0b0e" stroke-width="1.5">{escape(mark)}</text>'
+    anchor = "<path d=\"m113 232 15-9 15 9\""
+    # Add the app-specific monogram inside the same Arcana escutcheon.
+    return base.replace(anchor, glyph + anchor, 1).encode("utf-8")
