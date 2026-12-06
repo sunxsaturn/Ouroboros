@@ -11,6 +11,7 @@ from settings import appearance, waybar as waybar_settings  # noqa: E402
 import brand_palette  # noqa: E402
 import brand_cursor  # noqa: E402
 EXTENSIONS={".png",".jpg",".jpeg",".webp",".avif",".gif"}
+SDDM_SNAPSHOT_DIR = Path("/var/lib/sddm/ouroboros")
 FIELDS={"folder","interval_seconds","order","active","current","next_change","history","last_error"}
 
 class WallpaperError(RuntimeError): pass
@@ -315,11 +316,16 @@ def _publish_palette_consumers(palette: dict[str, object], home: Path | None) ->
         if isinstance(result, dict) and result.get("hyprland_update_error"):
             raise WallpaperError(str(result["hyprland_update_error"]))
 
+    def apply_sddm_accent() -> None:
+        if not _sync_sddm_accent_palette(palette):
+            raise WallpaperError("The wallpaper accent snapshot could not be updated.")
+
     consumers = (
         ("Waybar", lambda: waybar_settings.apply_wallpaper_palette(palette, home=home)),
         ("desktop appearance", apply_appearance),
         ("Arcana icons and crest", lambda: brand_palette.apply_wallpaper_palette(palette, home=home)),
-        ("sword cursor", lambda: brand_cursor.apply_wallpaper_palette(palette, home=home)),
+        ("cursor theme", lambda: brand_cursor.apply_wallpaper_palette(palette, home=home)),
+        ("SDDM login screen", apply_sddm_accent),
     )
     for name, apply in consumers:
         try:
@@ -371,9 +377,69 @@ def refresh_current_palette(home: Path | None = None) -> list[str]:
         return failures
 
 
+def _sync_sddm_accent_palette(palette: object) -> bool:
+    """Publish only validated wallpaper accent tokens to the boot-safe SDDM snapshot."""
+    target_dir = SDDM_SNAPSHOT_DIR
+    target = target_dir / "accent.json"
+    temporary = None
+    try:
+        if not target_dir.exists() and not target_dir.is_symlink():
+            # SDDM's restricted snapshot directory is created by the optional
+            # greeter helper. Its absence means there is no managed greeter to update.
+            return True
+        directory_info = target_dir.lstat()
+        if (
+            not stat.S_ISDIR(directory_info.st_mode)
+            or directory_info.st_uid != 0
+            or directory_info.st_mode & 0o002
+        ):
+            raise WallpaperError("SDDM accent snapshot directory is not safely root-owned.")
+        if not isinstance(palette, dict) or palette.get("schema") != 1:
+            raise WallpaperError("The wallpaper palette schema is invalid for SDDM.")
+        accent = palette.get("accent")
+        accent_foreground = palette.get("accent_foreground", "#ffffff")
+        if (
+            not isinstance(accent, str)
+            or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent)
+            or not isinstance(accent_foreground, str)
+            or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent_foreground)
+        ):
+            raise WallpaperError("The wallpaper accent contains an invalid color token.")
+        payload = (
+            json.dumps(
+                {
+                    "schema": 1,
+                    "accent": accent.lower(),
+                    "accent_foreground": accent_foreground.lower(),
+                },
+                sort_keys=True,
+            ) + "\n"
+        ).encode("utf-8")
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise WallpaperError("Refusing an unsafe SDDM accent snapshot target.")
+        descriptor, temporary = tempfile.mkstemp(prefix=".accent.", dir=target_dir)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, target)
+        temporary = None
+        return True
+    except (OSError, WallpaperError) as exc:
+        print(f"Ouroboros: SDDM accent sync skipped: {exc}", file=sys.stderr)
+        return False
+    finally:
+        if temporary:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
+
 def _sync_sddm_background(path):
     """Best-effort publish of the active wallpaper for the next SDDM greeter."""
-    target_dir=Path("/var/lib/sddm/ouroboros")
+    target_dir=SDDM_SNAPSHOT_DIR
     target=target_dir/"background.png"
     temp=None
     try:
@@ -804,6 +870,9 @@ def main():
                 raise WallpaperError("The saved wallpaper is unavailable or outside its selected folder.")
             if not _sync_sddm_background(image):
                 raise WallpaperError("SDDM wallpaper snapshot could not be updated.")
+            saved_palette = load_palette()
+            if saved_palette is not None and not _sync_sddm_accent_palette(saved_palette):
+                raise WallpaperError("SDDM wallpaper accent snapshot could not be updated.")
             print(f"SDDM wallpaper snapshot updated: {image.name}")
         elif args.tick: tick()
         elif args.restore:

@@ -319,17 +319,92 @@ class WallpaperEngineTests(unittest.TestCase):
         def cursor(*args, **kwargs):
             calls.append("cursor")
 
+        def sddm(*args, **kwargs):
+            calls.append("sddm")
+            raise RuntimeError("simulated SDDM accent snapshot failure")
+
         with patch.object(engine.waybar_settings, "apply_wallpaper_palette", side_effect=waybar):
             with patch.object(engine.appearance, "apply_wallpaper_palette", side_effect=appearance):
                 with patch.object(engine.brand_palette, "apply_wallpaper_palette", side_effect=icons):
                     with patch.object(engine.brand_cursor, "apply_wallpaper_palette", side_effect=cursor):
-                        failures = engine._publish_palette_consumers(palette, self.home)
+                        with patch.object(engine, "_sync_sddm_accent_palette", side_effect=sddm):
+                            failures = engine._publish_palette_consumers(palette, self.home)
 
-        self.assertEqual(calls, ["Waybar", "appearance", "icons", "cursor"])
-        self.assertEqual(len(failures), 3)
+        self.assertEqual(calls, ["Waybar", "appearance", "icons", "cursor", "sddm"])
+        self.assertEqual(len(failures), 4)
         self.assertIn("Waybar", failures[0])
         self.assertIn("simulated live border failure", failures[1])
         self.assertIn("Arcana icons", failures[2])
+        self.assertIn("simulated SDDM accent snapshot failure", failures[3])
+
+    def test_sddm_accent_snapshot_uses_only_validated_wallpaper_colors(self):
+        import json
+        import stat
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as temporary:
+            snapshot = Path(temporary) / "sddm"
+            snapshot.mkdir()
+            real_lstat = Path.lstat
+
+            def root_owned_directory(path):
+                if path == snapshot:
+                    return SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_uid=0)
+                return real_lstat(path)
+
+            palette = {
+                "schema": 1,
+                "accent": "#2864C7",
+                "accent_foreground": "#ffffff",
+                "secondary": "#7556b5",
+            }
+            with patch.object(engine, "SDDM_SNAPSHOT_DIR", snapshot):
+                with patch.object(Path, "lstat", root_owned_directory):
+                    self.assertTrue(engine._sync_sddm_accent_palette(palette))
+
+            target = snapshot / "accent.json"
+            saved = json.loads(target.read_text(encoding="utf-8"))
+            self.assertEqual(saved, {
+                "schema": 1,
+                "accent": "#2864c7",
+                "accent_foreground": "#ffffff",
+            })
+            self.assertEqual(target.stat().st_mode & 0o777, 0o644)
+
+    def test_sddm_accent_snapshot_rejects_invalid_color_and_symlink_targets(self):
+        import stat
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as temporary:
+            snapshot = Path(temporary) / "sddm"
+            snapshot.mkdir()
+            target = snapshot / "accent.json"
+            protected = Path(temporary) / "protected.json"
+            protected.write_text('{"schema":1,"accent":"#123456"}\n', encoding="utf-8")
+            target.symlink_to(protected)
+            real_lstat = Path.lstat
+
+            def root_owned_directory(path):
+                if path == snapshot:
+                    return SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_uid=0)
+                return real_lstat(path)
+
+            with patch.object(engine, "SDDM_SNAPSHOT_DIR", snapshot):
+                with patch.object(Path, "lstat", root_owned_directory):
+                    self.assertFalse(engine._sync_sddm_accent_palette({
+                        "schema": 1,
+                        "accent": "red",
+                        "accent_foreground": "#ffffff",
+                    }))
+                    self.assertFalse(engine._sync_sddm_accent_palette({
+                        "schema": 1,
+                        "accent": "#b51e3a",
+                        "accent_foreground": "#ffffff",
+                    }))
+            self.assertEqual(
+                protected.read_text(encoding="utf-8"),
+                '{"schema":1,"accent":"#123456"}\n',
+            )
 
     def test_single_image_rotation_advances_schedule_without_replaying_wallpaper(self):
         image = self.folder / "only.png"
