@@ -316,12 +316,16 @@ def _publish_palette_consumers(palette: dict[str, object], home: Path | None) ->
         if isinstance(result, dict) and result.get("hyprland_update_error"):
             raise WallpaperError(str(result["hyprland_update_error"]))
 
+    def apply_sddm_accent() -> None:
+        if not _sync_sddm_accent_palette(palette):
+            raise WallpaperError("The wallpaper accent snapshot could not be updated.")
+
     consumers = (
         ("Waybar", lambda: waybar_settings.apply_wallpaper_palette(palette, home=home)),
         ("desktop appearance", apply_appearance),
         ("Arcana icons and crest", lambda: brand_palette.apply_wallpaper_palette(palette, home=home)),
         ("cursor theme", lambda: brand_cursor.apply_wallpaper_palette(palette, home=home)),
-        ("SDDM login screen", lambda: _sync_sddm_accent_palette(palette)),
+        ("SDDM login screen", apply_sddm_accent),
     )
     for name, apply in consumers:
         try:
