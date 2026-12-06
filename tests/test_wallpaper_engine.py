@@ -382,7 +382,7 @@ class WallpaperEngineTests(unittest.TestCase):
 
             def root_owned_snapshot(path):
                 if path == snapshot:
-                    return SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_uid=0)
+                    return SimpleNamespace(st_mode=stat.S_IFDIR | 0o775, st_uid=0)
                 return real_lstat(path)
 
             with patch.object(engine, "SDDM_SNAPSHOT_DIR", snapshot):
@@ -391,6 +391,16 @@ class WallpaperEngineTests(unittest.TestCase):
 
             target = snapshot / "background.png"
             self.assertEqual(target.read_bytes()[:8], png_signature)
+
+            # A world-writable snapshot is still unsafe and must be rejected.
+            def world_writable_snapshot(path):
+                if path == snapshot:
+                    return SimpleNamespace(st_mode=stat.S_IFDIR | 0o777, st_uid=0)
+                return real_lstat(path)
+
+            with patch.object(engine, "SDDM_SNAPSHOT_DIR", snapshot):
+                with patch.object(Path, "lstat", world_writable_snapshot):
+                    self.assertFalse(engine._sync_sddm_background(image))
             self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o644)
             self.assertGreater(target.stat().st_size, 32)
 
