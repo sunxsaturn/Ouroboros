@@ -75,8 +75,8 @@ class BrandThemeTests(unittest.TestCase):
 
         expected = {
             "pointer.svg": "Obsidian Crimson Sword Pointer",
-            "selection_sword.svg": "Crimson Sword Selection Cursor",
-            "busy.svg": "Crimson Sword Idle Cursor",
+            "selection_sword.svg": "Crimson Sword Cursor",
+            "busy.svg": "Crimson Sword Cursor",
             "grab.svg": "Obsidian Crimson Ready Sword",
             "grabbed.svg": "Obsidian Crimson Crossed Swords",
             "crosshair.svg": "Crossed Sword Rune Target",
@@ -91,6 +91,25 @@ class BrandThemeTests(unittest.TestCase):
                 self.assertEqual(root.find("{http://www.w3.org/2000/svg}title").text, title)
 
 
+
+    def test_arcana_icons_use_medieval_heater_shields_and_crossed_broadswords(self):
+        samples = (
+            brand.brand_icons.render_svg("Firefox", "web"),
+            brand.brand_icons.render_svg("Documents", "folder"),
+            brand.brand_icons.render_svg("Sword", "sword"),
+            brand.brand_icons.render_application_fallback("Unlisted application", "unlisted-app"),
+        )
+        for rendered in samples:
+            with self.subTest(svg=rendered[:100]):
+                root = ET.fromstring(rendered)
+                self.assertEqual(root.attrib.get("data-theme"), "medieval-heraldic")
+                self.assertEqual(root.attrib.get("data-primary-motif"), "crossed-swords")
+                self.assertIsNotNone(root.find("{http://www.w3.org/2000/svg}desc"))
+                weapons = root.findall(".//*[@data-weapon='sword']")
+                self.assertEqual(len(weapons), 2)
+                self.assertIsNotNone(root.find(".//*[@data-role='semantic-glyph']"))
+                self.assertIn(b"heater shield", rendered)
+
     def test_all_cursor_sources_use_black_and_crimson_and_hand_states_are_swords(self):
         for name in brand.CURSOR_SOURCES:
             content = (ROOT / f"brand/cursors/source/{name}.svg").read_text(encoding="utf-8")
@@ -101,6 +120,13 @@ class BrandThemeTests(unittest.TestCase):
                 self.assertNotIn("#c6cbd5", content)
         self.assertEqual(brand.XCURSOR_MAP["hand2"], ("selection_sword", 32, 3))
         self.assertEqual(brand.XCURSOR_MAP["wait"][0], "busy")
+        self.assertEqual(
+            (ROOT / "brand/cursors/source/selection_sword.svg").read_bytes(),
+            (ROOT / "brand/cursors/source/busy.svg").read_bytes(),
+            "Idle and selection cursor artwork must be byte-for-byte identical.",
+        )
+        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][0], "selection_sword")
+        self.assertEqual(brand.HYPRCURSOR_MAP["wait"][0], "busy")
         self.assertEqual(brand.XCURSOR_MAP["left_ptr"], ("pointer", 5, 3))
         self.assertEqual(brand.XCURSOR_MAP["openhand"], ("grab", 7, 7))
         self.assertEqual(brand.XCURSOR_MAP["closedhand"], ("grabbed", 8, 5))
