@@ -12,6 +12,14 @@ This file is a concise index, not a replacement for the version-specific release
 
 ## Unreleased — Ouroboros Arcana visual identity
 
+- Lock the workstation to one Obsidian Dark appearance across Settings, Waybar, Wallpaper Studio, Control Center, GTK, Qt and Fuzzel; remove Light/System selectors and ship no light Waybar, Qt or Fuzzel theme assets.
+- Make the installer publish one Waybar stylesheet, migrate legacy preferences to Dark, back up and remove obsolete per-user style-light.css/style-dark.css files, and validate the 64px panel geometry.
+- Increase Waybar Arcana artwork to 56px, workspace artwork to 52px, system-tray icons to 52px and the panel floor to 64px while preserving module order and custom CSS.
+- Improve wallpaper accent extraction with higher-resolution sampling and area/chroma-weighted allowed hue families; derive a secondary accent only when it is materially present and use image-derived silver for neutral or prohibited-only images.
+- Keep cursor source artwork colors immutable during wallpaper rotation; cursor artwork no longer inherits the dynamic wallpaper accent.
+- Keep Obsidian Dark GTK base and compatibility stylesheets identical, and retain dark high-contrast accessibility support without a Light mode.
+- Remove the obsolete Light-theme tests and documentation paths; add dark-only migration and palette regressions.
+
 - Keep Arcana Waybar artwork present even when a wallpaper hue is excluded; use neutral silver for yellow/orange/brown palettes and retain contrast-safe accent styling.
 - Reinstall the Arcana icon layer during live wallpaper updates while preserving custom Waybar CSS before and after the managed palette block; refuse malformed or ambiguous block markers without replacing the stylesheet.
 - Enlarge Waybar Arcana module artwork to 48px, workspace symbols to 42px and tray icons to 40px; enforce a 56px minimum panel thickness and migrate older saved layouts without discarding module placement.
