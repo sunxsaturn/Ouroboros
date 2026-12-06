@@ -70,6 +70,10 @@ def _wallpaper_operation_lock(home=None):
     except OSError as exc:
         raise WallpaperError("Could not open the wallpaper operation lock safely.") from exc
     try:
+        lock_info = os.fstat(descriptor)
+        if not stat.S_ISREG(lock_info.st_mode) or lock_info.st_uid != os.getuid():
+            raise WallpaperError("The wallpaper operation lock must be a regular file owned by this user.")
+        os.fchmod(descriptor, 0o600)
         fcntl.flock(descriptor, fcntl.LOCK_EX)
         yield
     except OSError as exc:
@@ -138,22 +142,23 @@ def load_preferences(home=None):
 
 def clear_folder(home=None):
     """Remove the selected source and pause scheduling without changing the current desktop image."""
-    prefs = load_preferences(home)
-    prefs.update({
-        "folder": "",
-        "current": "",
-        "history": [],
-        "active": False,
-        "next_change": 0,
-        "last_error": "",
-    })
-    saved = save_preferences(prefs, home)
-    try:
-        _run(["systemctl", "--user", "disable", "--now", "arch-hyprland-wallpaper.timer"])
-    except WallpaperError:
-        # No active timer is a valid idempotent clear operation.
-        pass
-    return saved
+    with _wallpaper_operation_lock(home):
+        prefs = load_preferences(home)
+        prefs.update({
+            "folder": "",
+            "current": "",
+            "history": [],
+            "active": False,
+            "next_change": 0,
+            "last_error": "",
+        })
+        saved = save_preferences(prefs, home)
+        try:
+            _run(["systemctl", "--user", "disable", "--now", "arch-hyprland-wallpaper.timer"])
+        except WallpaperError:
+            # No active timer is a valid idempotent clear operation.
+            pass
+        return saved
 
 
 def validate_folder(value):
@@ -558,24 +563,28 @@ def restore_current(home=None,runner=None,attempts=40,retry_delay=0.25):
 
 def rotate(direction="next",home=None,now=None,runner=None):
     if direction not in {"next","previous"}: raise WallpaperError("Choose Next or Previous.")
-    prefs=load_preferences(home)
-    if not prefs["folder"]: raise WallpaperError("Choose a wallpaper folder first.")
-    images=scan_folder(prefs["folder"])
-    if not images: raise WallpaperError("The selected folder contains no supported images.")
-    current=prefs["current"]; history=list(prefs["history"])
-    if direction=="previous" and history:
-        target=next((p for p in images if str(p)==history[0]),None)
-        if target:
-            stack=([current]+history[1:])[:50] if current else history[1:]
-            changed=_apply_one(target,{**prefs,"history":history[1:]},home,now,runner)
-            changed["history"]=stack
-            return save_preferences(changed,home)
-    target=choose_next(images,current,prefs["order"])
-    errors=[]
-    for candidate in [target]+[p for p in images if p!=target]:
-        try: return _apply_one(candidate,prefs,home,now,runner)
-        except WallpaperError as exc: errors.append(f"{candidate.name}: {exc}")
-    raise WallpaperError("No image could be applied. "+" | ".join(errors[:3]))
+    # Choose and commit under the same lock so timer and UI rotations cannot
+    # select candidates from stale history or overwrite one another.
+    with _wallpaper_operation_lock(home):
+        prefs=load_preferences(home)
+        if not prefs["folder"]: raise WallpaperError("Choose a folder first.")
+        images=scan_folder(prefs["folder"])
+        if not images: raise WallpaperError("The selected folder contains no supported images.")
+        current=prefs["current"]; history=list(prefs["history"])
+        if direction=="previous" and history:
+            target=next((p for p in images if str(p)==history[0]),None)
+            if target:
+                return _apply_one_locked(
+                    target, {**prefs, "history": history[1:]}, home, now, runner
+                )
+        target=choose_next(images,current,prefs["order"])
+        errors=[]
+        for candidate in [target]+[p for p in images if p!=target]:
+            try:
+                return _apply_one_locked(candidate,prefs,home,now,runner)
+            except WallpaperError as exc:
+                errors.append(f"{candidate.name}: {exc}")
+        raise WallpaperError("No image could be applied. "+" | ".join(errors[:3]))
 
 def default_wallpaper_directories(home=None):
     """Known local wallpaper folders, including stable and desktop-auto-mounted SSD paths."""
