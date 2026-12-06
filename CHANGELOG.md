@@ -2,6 +2,15 @@
 
 This file is a concise index, not a replacement for the version-specific release records.
 
+## Unreleased — Ouroboros Arcana visual identity
+
+- Add the original Gothic heraldic crest, individual application glyphs and coordinated silver dragon-talon cursor theme.
+- Build both Hyprcursor and legacy XCursor assets from the same SVG source files; install with official Arch rendering/generation tools only.
+- Derive application-glyph accent colors from the active wallpaper palette on manual changes, timed rotation and login restoration.
+- Preserve black fields and silver filigree across palette changes; use a restrained silver accent when the wallpaper is neutral.
+- Include theme assets, cursor configuration, cache refresh, Flatpak read-only theme access, deployment rollback and verification in the mandatory installer.
+
+
 ## 1.4.0 — 125% desktop scaling with game-output safeguards
 
 - Set the Hyprland fallback monitor scale to 1.25 while retaining the highest advertised physical display mode and refresh rate.
