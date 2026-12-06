@@ -17,6 +17,107 @@ UPDATE_PREFS_SCHEMA=1
 class UpdateCheckError(RuntimeError):
     """A read-only update check could not be completed safely."""
 
+AUTO_UPDATE_SYSTEM_REPORT = Path("/var/lib/ouroboros/automatic-updates/latest-system.json")
+MAX_AUTO_UPDATE_REPORT_BYTES = 64 * 1024
+
+
+def _read_auto_update_report(
+    path: Path,
+    expected_uid: int,
+    expected_scope: str,
+) -> dict[str, object] | None:
+    """Read one bounded, private update report without following path symlinks."""
+    current = Path(path.anchor)
+    for part in path.parts[1:-1]:
+        current = current / part
+        try:
+            if current.is_symlink():
+                raise UpdateCheckError("A symlink in an automatic-update report path is refused.")
+        except OSError as exc:
+            raise UpdateCheckError("Could not inspect an automatic-update report path.") from exc
+
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    try:
+        descriptor = os.open(path, flags)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise UpdateCheckError("Could not safely open the automatic-update report.") from exc
+    try:
+        info = os.fstat(descriptor)
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != expected_uid
+            or info.st_mode & 0o022
+            or info.st_size <= 0
+            or info.st_size > MAX_AUTO_UPDATE_REPORT_BYTES
+        ):
+            raise UpdateCheckError("The automatic-update report has unsafe ownership, permissions or size.")
+        data = bytearray()
+        while len(data) <= MAX_AUTO_UPDATE_REPORT_BYTES:
+            chunk = os.read(descriptor, min(8192, MAX_AUTO_UPDATE_REPORT_BYTES + 1 - len(data)))
+            if not chunk:
+                break
+            data.extend(chunk)
+        if len(data) > MAX_AUTO_UPDATE_REPORT_BYTES:
+            raise UpdateCheckError("The automatic-update report exceeds the size limit.")
+    finally:
+        os.close(descriptor)
+
+    try:
+        value = json.loads(data.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise UpdateCheckError("The automatic-update report contains invalid JSON.") from exc
+    if (
+        not isinstance(value, dict)
+        or value.get("schema") != 1
+        or value.get("scope") != expected_scope
+        or value.get("status") not in {"completed", "no_updates", "partial", "failed"}
+        or not isinstance(value.get("completed_at"), str)
+        or not isinstance(value.get("results"), dict)
+        or value.get("reboot_required") is not False
+    ):
+        raise UpdateCheckError("The automatic-update report has an unsupported format.")
+    return value
+
+
+def read_auto_update_history(home: Path | None = None) -> dict[str, dict[str, object] | None]:
+    """Read the last scheduled system and user update reports without writing."""
+    system = _read_auto_update_report(
+        AUTO_UPDATE_SYSTEM_REPORT,
+        0,
+        "system",
+    )
+    try:
+        current_home = (Path(home) if home is not None else Path.home()).resolve(strict=True)
+    except OSError as exc:
+        raise UpdateCheckError("The desktop user's home directory is unavailable.") from exc
+
+    state_value = os.environ.get("XDG_STATE_HOME")
+    state_home = Path(state_value) if state_value else current_home / ".local" / "state"
+    if not state_home.is_absolute():
+        raise UpdateCheckError("XDG_STATE_HOME must be absolute.")
+    state_home = Path(os.path.abspath(state_home))
+    if state_home == current_home or current_home not in state_home.parents:
+        raise UpdateCheckError("User automatic-update reports must remain inside the home directory.")
+
+    current = current_home
+    for part in state_home.relative_to(current_home).parts:
+        current = current / part
+        try:
+            if current.is_symlink():
+                raise UpdateCheckError("A symlink in the user update-report path is refused.")
+        except OSError as exc:
+            raise UpdateCheckError("Could not inspect the user update-report path.") from exc
+
+    user = _read_auto_update_report(
+        state_home / "ouroboros" / "automatic-updates" / "latest-user.json",
+        os.getuid(),
+        "user",
+    )
+    return {"system": system, "user": user}
+
+
 def _version_parts(value: str):
     """Parse SemVer including multi-part prerelease identifiers such as alpha.110.5."""
     if not isinstance(value, str):
