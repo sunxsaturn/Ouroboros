@@ -2315,7 +2315,7 @@ class SettingsApplication:
                     for ref in result.get("refs", []):
                         if isinstance(ref, dict) and ref.get("status") == "failed":
                             lines.append(f"  Failed: {ref.get('ref', 'Flatpak ref')} — {ref.get('message', '')}")
-            label.set_text("\\n".join(lines))
+            label.set_text("\n".join(lines))
 
     def _build_sddm_page(self):
         Gtk = self.Gtk
