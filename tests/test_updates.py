@@ -73,17 +73,29 @@ class UpdateChecksTests(unittest.TestCase):
             result=updates.check_arch_updates()
         self.assertEqual(result["status"],"unavailable")
         self.assertIn("not installed",result["message"])
-    def test_flatpak_updates_parse_separately(self):
-        def runner(argv,**kwargs):
-            self.assertEqual(argv[1:],["remote-ls","--updates","--app","--columns=application,version,origin"])
+    def test_flatpak_updates_check_both_user_and_system_installations(self):
+        calls = []
+        def runner(argv, **kwargs):
+            calls.append(list(argv))
             self.assertFalse(kwargs["shell"])
-            return subprocess.CompletedProcess(argv,0,stdout="org.mozilla.firefox\t128.1\tflathub\n",stderr="")
-        with patch.object(updates.shutil,"which",return_value="/usr/bin/flatpak"):
-            result=updates.check_flatpak_updates(runner)
-        self.assertEqual(result["status"],"updates")
-        self.assertEqual(result["items"][0]["application"],"org.mozilla.firefox")
-        self.assertEqual(result["items"][0]["version"],"128.1")
-        self.assertEqual(result["items"][0]["origin"],"flathub")
+            scope = argv[1]
+            output = (
+                "org.mozilla.firefox\t128.1\tflathub\n"
+                if scope == "--user"
+                else "org.freedesktop.Platform\t24.08\tflathub\n"
+            )
+            return subprocess.CompletedProcess(argv, 0, stdout=output, stderr="")
+        with patch.object(updates.shutil, "which", return_value="/usr/bin/flatpak"):
+            result = updates.check_flatpak_updates(runner)
+        self.assertEqual(calls, [
+            ["/usr/bin/flatpak", "--user", "remote-ls", "--updates", "--columns=application,version,origin"],
+            ["/usr/bin/flatpak", "--system", "remote-ls", "--updates", "--columns=application,version,origin"],
+        ])
+        self.assertEqual(result["status"], "updates")
+        self.assertEqual({item["installation"] for item in result["items"]}, {"user", "system"})
+        self.assertEqual({item["application"] for item in result["items"]}, {
+            "org.mozilla.firefox", "org.freedesktop.Platform",
+        })
     def test_combined_report_is_read_only_and_checks_each_source(self):
         release=[{"tag_name":"1.0.0-beta.1","name":"same","body":"",
                   "published_at":"2026-12-01T02:00:00Z",
@@ -129,6 +141,7 @@ class UpdateChecksTests(unittest.TestCase):
         calls = []
         executables = {
             "pkexec": "/usr/bin/pkexec",
+            "bash": "/usr/bin/bash",
             "checkupdates": "/usr/bin/checkupdates",
             "flatpak": "/usr/bin/flatpak",
         }
@@ -148,20 +161,43 @@ class UpdateChecksTests(unittest.TestCase):
         self.assertEqual(report["status"], "downloaded")
         self.assertEqual(len(calls), 3)
         self.assertEqual(calls[0][0], [
-            "/usr/bin/pkexec", "/usr/bin/checkupdates", "--download"
+            "/usr/bin/pkexec", "/usr/bin/bash", "-c",
+            'work="$(mktemp -d /run/ouroboros-checkupdates.XXXXXXXX)" || exit 1\n'
+            'trap \'rm -rf -- "$work"\' EXIT\n'
+            'CHECKUPDATES_DB="$work" "$1" "$2"\n'
+            'status=$?\n'
+            'exit "$status"',
+            "ouroboros-checkupdates", "/usr/bin/checkupdates", "--download",
         ])
+        self.assertIn("mktemp -d /run/", calls[0][0][3])
+        self.assertIn('CHECKUPDATES_DB="$work"', calls[0][0][3])
+        self.assertIn('trap \'rm -rf -- "$work"\' EXIT', calls[0][0][3])
         self.assertEqual(calls[1][0], [
             "/usr/bin/flatpak", "--user", "update", "--no-deploy",
             "--assumeyes", "--noninteractive",
         ])
         self.assertEqual(calls[2][0], [
-            "/usr/bin/flatpak", "--system", "update", "--no-deploy",
+            "/usr/bin/pkexec", "/usr/bin/flatpak", "--system", "update", "--no-deploy",
             "--assumeyes", "--noninteractive",
         ])
         for argv, _kwargs in calls:
             self.assertNotIn("install", argv)
             self.assertNotIn("upgrade", argv)
         self.assertTrue(all("--no-deploy" in argv for argv, _kwargs in calls[1:]))
+
+    def test_flatpak_download_failure_keeps_stdout_and_stderr(self):
+        with patch.object(updates.shutil, "which", return_value="/usr/bin/flatpak"):
+            result = updates._run_download_action(
+                ["flatpak", "--system", "update", "--no-deploy"],
+                runner=lambda command, **kwargs: subprocess.CompletedProcess(
+                    command, 1,
+                    stdout="Updating app/com.heroicgameslauncher.hgl/x86_64/stable",
+                    stderr="error: Permission denied while updating the system installation",
+                ),
+            )
+        self.assertEqual(result["status"], "error")
+        self.assertIn("Updating app/com.heroicgameslauncher.hgl", result["message"])
+        self.assertIn("Permission denied", result["message"])
 
     def test_download_updates_reports_missing_tools_without_falling_back_to_pacman(self):
         with patch.object(updates.shutil, "which", return_value=None):

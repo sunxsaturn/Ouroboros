@@ -1,7 +1,7 @@
 {
   "layer": "top",
   "position": "top",
-  "height": 36,
+  "height": 56,
   "spacing": 5,
   "fixed-center": true,
   "reload_style_on_change": true,
@@ -150,7 +150,7 @@
     "escape": true
   },
   "tray": {
-    "icon-size": 24,
+    "icon-size": 40,
     "spacing": 8,
     "show-passive-items": true
   }

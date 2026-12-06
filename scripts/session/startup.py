@@ -19,6 +19,7 @@ if str(SCRIPTS_ROOT) not in sys.path:
 
 from settings import appearance  # noqa: E402
 from wallpaper import engine  # noqa: E402
+import brand_cursor  # noqa: E402
 
 RUNNER = Callable[..., subprocess.CompletedProcess]
 LAUNCHER = Callable[..., object]
@@ -206,6 +207,8 @@ def run_startup(
             "DBUS_SESSION_BUS_ADDRESS", "XDG_CURRENT_DESKTOP",
             "GDK_BACKEND", "SDL_VIDEO_DRIVER", "SDL_VIDEO_WAYLAND_MODE_EMULATION",
             "SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY", "QT_QPA_PLATFORMTHEME",
+            "XCURSOR_THEME", "XCURSOR_SIZE", "XCURSOR_PATH",
+            "HYPRCURSOR_THEME", "HYPRCURSOR_SIZE",
         ) if os.environ.get(name)
     ]
     if not os.environ.get("WAYLAND_DISPLAY") or not os.environ.get("XDG_RUNTIME_DIR"):
@@ -229,6 +232,17 @@ def run_startup(
         # Wallpaper is optional for a usable session. A daemon/SSD failure must
         # never prevent the panel, launcher or other session applications.
         reports.append(f"ERROR: wallpaper setup failed; continuing without changing the desktop startup: {exc}")
+
+    # Reapply the single 30px theme after Hyprland and the user service manager
+    # are ready. Palette rotations refresh it again through wallpaper/engine.py.
+    if brand_cursor._has_live_cursor_manager():
+        try:
+            if brand_cursor._refresh_cursor_manager(runner):
+                reports.append("Ouroboros broadsword cursor applied to the live Hyprland session.")
+            else:
+                reports.append("WARNING: the live Hyprland cursor manager was unavailable.")
+        except (brand_cursor.CursorPaletteError, OSError, subprocess.SubprocessError) as exc:
+            reports.append(f"WARNING: Ouroboros cursor refresh failed: {exc}")
 
     try:
         state = appearance.ensure_default_mode(root=root)

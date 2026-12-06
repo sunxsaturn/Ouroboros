@@ -23,6 +23,8 @@ pipewire-audio
 pipewire-jack
 pipewire-pulse
 playerctl
+pacman-contrib
+fakeroot
 polkit
 polkit-gnome
 python-gobject

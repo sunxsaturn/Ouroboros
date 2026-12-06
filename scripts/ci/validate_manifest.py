@@ -42,6 +42,10 @@ def validate() -> list[str]:
     packages = read_packages(manifest)
     if "util-linux" not in packages:
         raise ValueError("the base manifest must explicitly install util-linux for lsblk/findmnt storage safety checks")
+    if "pacman-contrib" not in packages:
+        raise ValueError("the base manifest must install pacman-contrib so safe checkupdates checks and downloads are available")
+    if "fakeroot" not in packages:
+        raise ValueError("the base manifest must install fakeroot because checkupdates requires it")
     config = tomllib.loads(config_path.read_text(encoding="utf-8"))
     application_data = install_applications.load_manifest(ROOT / "manifests/applications.toml")
     if set(application_data) != {"workstation", "packages"}:

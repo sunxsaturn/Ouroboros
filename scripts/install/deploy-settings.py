@@ -265,6 +265,22 @@ def _merge_waybar_config(default_data: bytes, existing_data: bytes | None) -> by
             merged.update(result[key])
             result[key] = merged
 
+    # User layout/order remains intact, but small legacy geometry clips the
+    # unified Arcana artwork. Enforce the minimum readable bar and tray sizes.
+    position = result.get("position", "top")
+    dimension = "width" if position in {"left", "right"} else "height"
+    existing_thickness = result.get(dimension, 56)
+    if isinstance(existing_thickness, int) and not isinstance(existing_thickness, bool):
+        result[dimension] = max(56, existing_thickness)
+    else:
+        result[dimension] = 56
+    tray = result.get("tray")
+    if isinstance(tray, dict):
+        tray = dict(tray)
+        tray_size = tray.get("icon-size", 40)
+        tray["icon-size"] = max(40, tray_size) if isinstance(tray_size, int) and not isinstance(tray_size, bool) else 40
+        result["tray"] = tray
+
     # Module geometry and custom properties remain user-owned. The shipped
     # presentation formats are intentionally icon-only, so update only format
     # and format-icons keys while preserving every other module option.

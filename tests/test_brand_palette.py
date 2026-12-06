@@ -149,6 +149,31 @@ class BrandPaletteTests(unittest.TestCase):
             self.assertNotEqual(active.read_bytes(), self.svg)
             self.assertNotIn(b"#c91e3d", active.read_bytes())
 
+    def test_failed_icon_cache_refresh_removes_only_stale_regular_cache(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            theme = Path(temporary) / "Ouroboros-Arcana"
+            theme.mkdir()
+            (theme / "index.theme").write_text(
+                "[Icon Theme]\nName=Ouroboros Arcana\n", encoding="utf-8"
+            )
+            cache = theme / ".icon-theme.cache"
+            cache.write_bytes(b"stale cache")
+            with patch.object(brand_palette.shutil, "which", return_value=None):
+                self.assertFalse(brand_palette._refresh_icon_cache(theme))
+            self.assertFalse(cache.exists())
+
+    def test_icon_cache_refresh_refuses_symlink_cache(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            theme = Path(temporary) / "Ouroboros-Arcana"
+            theme.mkdir()
+            outside = Path(temporary) / "outside-cache"
+            outside.write_bytes(b"do not follow")
+            (theme / ".icon-theme.cache").symlink_to(outside)
+            with patch.object(brand_palette.shutil, "which", return_value=None):
+                with self.assertRaises(brand_palette.BrandPaletteError):
+                    brand_palette._refresh_icon_cache(theme)
+            self.assertEqual(outside.read_bytes(), b"do not follow")
+
     def test_missing_icon_theme_is_a_safe_noop(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / "home"

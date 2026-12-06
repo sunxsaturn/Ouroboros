@@ -59,7 +59,11 @@ def _palette_target(palette: object) -> tuple[float, float, float]:
         raise BrandPaletteError("The wallpaper palette fallback flag is invalid.")
     # A neutral wallpaper produces restrained silver accents, not an arbitrary
     # fallback hue. Chromatic wallpapers supply their own hue and saturation.
-    if fallback or saturation < 0.22:
+    # Avoid the warm yellow/orange/brown band for every shared Arcana asset.
+    # A warm wallpaper therefore yields a restrained silver accent instead of
+    # painting the desktop in hues that the owner has explicitly ruled out.
+    degrees = hue * 360
+    if fallback or saturation < 0.22 or (saturation >= 0.22 and 15 <= degrees < 75):
         saturation = 0.08
     return hue, max(0.0, min(0.95, saturation)), max(0.22, min(0.96, value))
 
@@ -193,24 +197,51 @@ def _theme_roots(home: Path) -> tuple[Path, ...]:
     return tuple(dict.fromkeys(roots))
 
 
-def _refresh_icon_cache(theme: Path) -> None:
+def _refresh_icon_cache(theme: Path) -> bool:
     executable = shutil.which("gtk-update-icon-cache", path="/usr/bin:/bin")
-    if not executable:
-        return
+    refreshed = False
+    if executable:
+        try:
+            result = subprocess.run(
+                [executable, "--force", str(theme)],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=8,
+                check=False,
+                shell=False,
+                env={"PATH": "/usr/bin:/bin"},
+            )
+            refreshed = result.returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            refreshed = False
+    if refreshed:
+        return True
+
+    # A stale binary cache can hide newly published SVG files. Remove only a
+    # regular, non-symlink cache; GTK can scan the SVG hierarchy without it.
+    cache = theme / ".icon-theme.cache"
     try:
-        subprocess.run(
-            [executable, "--force", str(theme)],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=8,
-            check=False,
-            shell=False,
-            env={"PATH": "/usr/bin:/bin"},
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        # Cache regeneration is an optimization; SVG files are already durable.
-        return
+        if cache.is_symlink() or (cache.exists() and not cache.is_file()):
+            raise BrandPaletteError("The Arcana icon cache path is unsafe.")
+        cache.unlink(missing_ok=True)
+    except OSError as exc:
+        raise BrandPaletteError("Could not clear a stale Arcana icon cache.") from exc
+    return False
+
+
+def refresh_icon_cache(theme: Path) -> bool:
+    """Refresh a validated, installed Ouroboros icon theme after deployment."""
+    try:
+        info = theme.lstat()
+    except OSError as exc:
+        raise BrandPaletteError("The installed Arcana icon theme is unavailable.") from exc
+    if not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode):
+        raise BrandPaletteError("Refusing to cache an unsafe icon theme directory.")
+    index = theme / "index.theme"
+    if index.is_symlink() or not index.is_file():
+        raise BrandPaletteError("The installed Arcana icon theme has no safe index.theme.")
+    return _refresh_icon_cache(theme)
 
 
 def sync_sddm_crest(source: Path) -> bool:

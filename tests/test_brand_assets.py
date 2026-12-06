@@ -49,30 +49,30 @@ class BrandThemeTests(unittest.TestCase):
             self.assertIn("<svg", content)
             self.assertIn('viewBox="0 0 360 360"', content)
 
-    def test_primary_pointer_styles_are_selectable_and_recolorable(self):
+    def test_one_fixed_broadsword_pointer_is_recolorable(self):
         import xml.etree.ElementTree as ET
 
-        expected = {
-            "dragon-talon": ("pointer", "Regal Dragon Talon Pointer"),
-            "broadsword": ("pointer_broadsword", "Ouroboros Royal Broadsword Pointer"),
-            "scepter": ("pointer_scepter", "Ouroboros Crowned Scepter Pointer"),
-            "quill": ("pointer_quill", "Ouroboros Scribe Quill Pointer"),
-            "grimoire": ("pointer_grimoire", "Ouroboros Arcane Grimoire Pointer"),
-        }
-        self.assertEqual(set(brand.brand_cursor.POINTER_STYLE_OPTIONS), set(expected))
-        for style, (source_name, title) in expected.items():
-            with self.subTest(style=style):
-                self.assertEqual(brand.brand_cursor.POINTER_STYLE_SOURCES[style], source_name)
-                source = (ROOT / "brand/cursors/source" / f"{source_name}.svg").read_bytes()
-                root = ET.fromstring(source)
-                self.assertEqual(root.find("{http://www.w3.org/2000/svg}title").text, title)
-                recolored = brand.brand_palette.recolor_svg(
-                    source,
-                    {"schema": 1, "accent": "#2864c7", "fallback_used": False},
-                )
-                self.assertNotIn(b"#b51e3a", recolored)
-                self.assertNotIn(b"#70172a", recolored)
-                self.assertIn(b"#0a0b0e", recolored)
+        self.assertEqual(
+            brand.brand_cursor.POINTER_STYLE_OPTIONS,
+            {"broadsword": "Royal broadsword"},
+        )
+        self.assertEqual(
+            brand.brand_cursor.POINTER_STYLE_SOURCES,
+            {"broadsword": "pointer_broadsword"},
+        )
+        source = (ROOT / "brand/cursors/source/pointer_broadsword.svg").read_bytes()
+        root = ET.fromstring(source)
+        self.assertEqual(
+            root.find("{http://www.w3.org/2000/svg}title").text,
+            "Ouroboros Royal Broadsword Pointer",
+        )
+        recolored = brand.brand_palette.recolor_svg(
+            source,
+            {"schema": 1, "accent": "#2864c7", "fallback_used": False},
+        )
+        self.assertNotIn(b"#b51e3a", recolored)
+        self.assertNotIn(b"#70172a", recolored)
+        self.assertIn(b"#0a0b0e", recolored)
 
     def test_selected_pointer_style_builds_both_cursor_formats_from_selected_source(self):
         import xml.etree.ElementTree as ET
@@ -126,26 +126,26 @@ class BrandThemeTests(unittest.TestCase):
                     brand.brand_cursor, "_has_live_cursor_manager", return_value=False
                 ):
                     selected = brand.brand_cursor.set_pointer_style(
-                        "quill", home=home, runner=self.fake_runner(calls)
+                        "broadsword", home=home, runner=self.fake_runner(calls)
                     )
-                self.assertEqual(selected, "quill")
-                self.assertEqual(brand.brand_cursor.load_pointer_style(home), "quill")
+                self.assertEqual(selected, "broadsword")
+                self.assertEqual(brand.brand_cursor.load_pointer_style(home), "broadsword")
                 saved = json.loads(
                     (config / "ouroboros/cursor-style.json").read_text(encoding="utf-8")
                 )
-                self.assertEqual(saved, {"schema": 1, "pointer_style": "quill"})
+                self.assertEqual(saved, {"schema": 1, "pointer_style": "broadsword"})
                 for root in roots:
                     active = ET.fromstring(
                         (root / "hyprcursors/left_ptr/image.svg").read_bytes()
                     )
                     self.assertEqual(
                         active.find("{http://www.w3.org/2000/svg}title").text,
-                        "Ouroboros Scribe Quill Pointer",
+                        "Ouroboros Royal Broadsword Pointer",
                     )
                     self.assertTrue((root / "cursors/left_ptr").is_file())
 
             with patch.dict(os.environ, environment, clear=False):
-                self.assertEqual(brand.brand_cursor.load_pointer_style(home), "quill")
+                self.assertEqual(brand.brand_cursor.load_pointer_style(home), "broadsword")
                 calls.clear()
                 with patch.object(
                     brand.brand_cursor, "_has_live_cursor_manager", return_value=False
@@ -161,8 +161,30 @@ class BrandThemeTests(unittest.TestCase):
                     )
                     self.assertEqual(
                         active.find("{http://www.w3.org/2000/svg}title").text,
-                        "Ouroboros Scribe Quill Pointer",
+                        "Ouroboros Royal Broadsword Pointer",
                     )
+
+    def test_legacy_cursor_preferences_migrate_to_the_single_broadsword_pointer(self):
+        import json
+
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            config = home / ".config" / "ouroboros"
+            config.mkdir(parents=True)
+            state = config / "cursor-style.json"
+            state.write_text(
+                json.dumps({"schema": 1, "pointer_style": "grimoire"}),
+                encoding="utf-8",
+            )
+            with patch.dict(os.environ, {"XDG_CONFIG_HOME": str(home / ".config")}):
+                self.assertEqual(brand.brand_cursor.load_pointer_style(home), "broadsword")
+            self.assertEqual(
+                json.loads(state.read_text(encoding="utf-8")),
+                {"schema": 1, "pointer_style": "broadsword"},
+            )
+            with self.assertRaises(brand.brand_cursor.CursorPaletteError):
+                brand.brand_cursor.set_pointer_style("quill", home=home)
 
     def test_live_hyprland_resolver_recovers_when_systemd_keeps_a_stale_signature(self):
         import socket

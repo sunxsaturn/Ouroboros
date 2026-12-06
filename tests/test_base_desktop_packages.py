@@ -10,6 +10,8 @@ ADDITIONAL_PACKAGES = {
     "awww",
     "alsa-utils",
     "libva-utils",
+    "pacman-contrib",
+    "fakeroot",
 }
 CUSTOMIZATION_PACKAGES = {
     "gsettings-desktop-schemas",
