@@ -18,6 +18,11 @@ CUSTOMIZATION_PACKAGES = {
     "qt5ct",
     "qt6ct",
 }
+ARCHIVE_PACKAGES = {
+    "thunar-archive-plugin",
+    "xarchiver",
+    "unzip",
+}
 
 
 def base_packages() -> set[str]:
@@ -34,6 +39,9 @@ class BaseDesktopPackageTests(unittest.TestCase):
 
     def test_official_appearance_integration_packages_are_in_base_manifest(self):
         self.assertTrue(CUSTOMIZATION_PACKAGES <= base_packages())
+
+    def test_thunar_archive_menu_and_zip_backend_are_in_base_manifest(self):
+        self.assertTrue(ARCHIVE_PACKAGES <= base_packages())
 
     def test_polkit_authentication_agent_is_installed_and_started_in_hyprland(self):
         self.assertIn("polkit", base_packages())
@@ -74,7 +82,7 @@ class BaseDesktopPackageTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PLAN ONLY", result.stdout)
-        for package in ADDITIONAL_PACKAGES | CUSTOMIZATION_PACKAGES:
+        for package in ADDITIONAL_PACKAGES | CUSTOMIZATION_PACKAGES | ARCHIVE_PACKAGES:
             self.assertIn(package, result.stdout)
 
 

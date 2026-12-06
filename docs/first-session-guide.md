@@ -27,6 +27,10 @@ sudo bash scripts/install/install-sddm-helper.sh --apply
 
 This installs a root-owned helper and its Polkit policy; it does not change SDDM configuration or restart the login manager. Theme changes are applied later from Settings → Login Screen.
 
+### Extract ZIP archives in Thunar
+
+Right-click a `.zip` file and choose **Extract Here** to unpack it in the current folder, or **Extract To…** to choose a destination. Both actions are available on fresh installations through the required Thunar archive packages.
+
 ## 2. Choose wallpapers
 
 Open **Wallpapers**, select a local image folder and choose sequential or random rotation. The normal interval is **15 minutes**. On first login the ordered initializer waits briefly for the SSD mount, restores or selects the local library, synchronizes the wallpaper accent palette and launches Waybar only after its final stylesheet is ready. Each manual or timed change extracts a fresh palette from the incoming image and updates supported consumers. The global Light/Dark choice stays selected.
