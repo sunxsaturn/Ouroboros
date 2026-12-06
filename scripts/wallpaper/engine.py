@@ -74,10 +74,11 @@ def _wallpaper_operation_lock(home=None):
         if not stat.S_ISREG(lock_info.st_mode) or lock_info.st_uid != os.getuid():
             raise WallpaperError("The wallpaper operation lock must be a regular file owned by this user.")
         os.fchmod(descriptor, 0o600)
-        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX)
+        except OSError as exc:
+            raise WallpaperError("Could not acquire the wallpaper operation lock.") from exc
         yield
-    except OSError as exc:
-        raise WallpaperError("Could not acquire the wallpaper operation lock.") from exc
     finally:
         try:
             fcntl.flock(descriptor, fcntl.LOCK_UN)
