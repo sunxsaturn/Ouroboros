@@ -121,7 +121,7 @@ def deploy(project_root: Path, home: Path) -> Path:
         "Terminal=false\n"
         "StartupNotify=true\n"
         "Categories=Settings;System;\n"
-        "Icon=preferences-system\n"
+        "Icon=org.archhyprland.ControlCenter\n"
         f"StartupWMClass={APP_ID}\n"
     )
     desktop_path.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
