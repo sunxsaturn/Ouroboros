@@ -67,11 +67,60 @@ HYPRCURSOR_MAP = {
     "not-allowed": ("forbidden", ("not-allowed", "no-drop"), (0.5, 0.5)),
 }
 SOURCE_FILES = (
+    "brand/crest.svg",
     "brand/icons/index.theme",
-    *(f"brand/icons/scalable/apps/{name}" for name in ICON_FILES),
+    "brand/icons/scalable/apps/firefox.svg",
+    "brand/icons/scalable/apps/easyeffects.svg",
+    "brand/icons/scalable/apps/qpwgraph.svg",
+    "brand/icons/scalable/apps/guitarix.svg",
+    "brand/icons/scalable/apps/calf.svg",
+    "brand/icons/scalable/apps/steam.svg",
+    "brand/icons/scalable/apps/prismlauncher.svg",
+    "brand/icons/scalable/apps/org.prismlauncher.PrismLauncher.svg",
+    "brand/icons/scalable/apps/heroic.svg",
+    "brand/icons/scalable/apps/com.heroicgameslauncher.hgl.svg",
+    "brand/icons/scalable/apps/discord.svg",
+    "brand/icons/scalable/apps/com.discordapp.Discord.svg",
+    "brand/icons/scalable/apps/spotify.svg",
+    "brand/icons/scalable/apps/spotify-launcher.svg",
+    "brand/icons/scalable/apps/com.spotify.Client.svg",
+    "brand/icons/scalable/apps/whatsie.svg",
+    "brand/icons/scalable/apps/com.ktechpit.whatsie.svg",
+    "brand/icons/scalable/apps/reaper.svg",
+    "brand/icons/scalable/apps/hyprshot.svg",
+    "brand/icons/scalable/apps/thunar.svg",
+    "brand/icons/scalable/apps/org.xfce.thunar.svg",
+    "brand/icons/scalable/apps/utilities-terminal.svg",
+    "brand/icons/scalable/apps/fuzzel.svg",
+    "brand/icons/scalable/apps/ouroboros-settings.svg",
+    "brand/icons/scalable/apps/org.archhyprland.Settings.svg",
+    "brand/icons/scalable/apps/ouroboros-power.svg",
+    "brand/icons/scalable/apps/org.archhyprland.PowerMenu.svg",
+    "brand/icons/scalable/apps/ouroboros-wallpaper.svg",
+    "brand/icons/scalable/apps/org.archhyprland.Wallpaper.svg",
+    "brand/icons/scalable/apps/ouroboros-image-viewer.svg",
+    "brand/icons/scalable/apps/org.ouroboros.ImageViewer.svg",
+    "brand/icons/scalable/apps/ouroboros-control-center.svg",
+    "brand/icons/scalable/apps/org.archhyprland.ControlCenter.svg",
+    "brand/icons/scalable/apps/ouroboros-crest.svg",
+    "brand/icons/scalable/apps/preferences-system.svg",
+    "brand/icons/scalable/apps/system-shutdown.svg",
+    "brand/icons/scalable/apps/preferences-desktop-wallpaper.svg",
+    "brand/icons/scalable/apps/image-x-generic.svg",
     "brand/cursors/index.theme",
     "brand/cursors/manifest.hl",
-    *(f"brand/cursors/source/{name}.svg" for name in CURSOR_SOURCES),
+    "brand/cursors/source/pointer.svg",
+    "brand/cursors/source/hand.svg",
+    "brand/cursors/source/text.svg",
+    "brand/cursors/source/busy.svg",
+    "brand/cursors/source/crosshair.svg",
+    "brand/cursors/source/move.svg",
+    "brand/cursors/source/grab.svg",
+    "brand/cursors/source/grabbed.svg",
+    "brand/cursors/source/resize_ew.svg",
+    "brand/cursors/source/resize_ns.svg",
+    "brand/cursors/source/resize_diag.svg",
+    "brand/cursors/source/forbidden.svg",
 )
 
 Runner = Callable[..., subprocess.CompletedProcess[str]]
@@ -327,6 +376,8 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
 
     staged: list[tuple[Path, Path]] = []
     backups: dict[str, Path] = {}
+    installed_trees: list[tuple[Path, Path | None]] = []
+    changed_files: list[tuple[Path, Path | None]] = []
     try:
         for name, builder in (
             (ICON_THEME, lambda stage: _build_icon_theme(root, stage)),
@@ -339,6 +390,7 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
 
         for stage, target in staged:
             backup = _replace_tree(stage, target)
+            installed_trees.append((target, backup))
             if backup is not None:
                 backups[target.name] = backup
 
@@ -357,6 +409,7 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
                 existing = path.read_bytes() if path.is_file() else None
                 payload = _merge_ini_setting(existing, "Settings", key, value)
                 backup = _atomic_write(path, payload, home)
+                changed_files.append((path, backup))
                 if backup is not None:
                     backups[f"{gtk_version}/{key}"] = backup
 
@@ -365,21 +418,47 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
             existing = path.read_bytes() if path.is_file() else None
             payload = _merge_ini_setting(existing, "Appearance", "icon_theme", ICON_THEME)
             backup = _atomic_write(path, payload, home)
+            changed_files.append((path, backup))
             if backup is not None:
                 backups[f"{qt_version}.conf"] = backup
 
-        _configure_gsettings(runner)
+        crest_dir = _safe_path(data_home / "ouroboros", home)
+        crest_dir.mkdir(parents=True, exist_ok=True, mode=0o755)
+        crest_path = _safe_path(crest_dir / "crest.svg", home)
+        crest_backup = _atomic_write(crest_path, _source_bytes(root, "brand/crest.svg"), home)
+        changed_files.append((crest_path, crest_backup))
+        if crest_backup is not None:
+            backups["crest.svg"] = crest_backup
+
         flatpak_access = _grant_flatpak_theme_access(icons_root, runner)
+        _configure_gsettings(runner)
         print(f"Installed icon theme: {icons_root / ICON_THEME}")
         print(f"Installed Hyprcursor and XCursor theme: {icons_root / CURSOR_THEME}")
         print("Configured GTK 3/4 and Qt 5/6 icon preferences.")
+        print(f"Installed the master heraldic crest: {crest_path}")
         print("Flatpak themes are exposed read-only." if flatpak_access else "Flatpak was unavailable; no sandbox override was needed.")
         for name, backup in backups.items():
             print(f"Preserved previous {name}: {backup}")
         return {"icons": icons_root / ICON_THEME, "cursor": icons_root / CURSOR_THEME}
     except Exception:
-        # Restore old themes if the second theme could not be built or installed.
-        for stage, target in staged:
+        # Restore changed user config files and both previous theme directories.
+        for path, backup in reversed(changed_files):
+            try:
+                if backup is not None and backup.exists():
+                    os.replace(backup, path)
+                elif path.exists() and path.is_file():
+                    path.unlink()
+            except OSError:
+                pass
+        for target, backup in reversed(installed_trees):
+            try:
+                if target.exists() and target.is_dir() and not target.is_symlink():
+                    shutil.rmtree(target)
+                if backup is not None and backup.exists():
+                    os.replace(backup, target)
+            except OSError:
+                pass
+        for stage, _target in staged:
             if stage.exists():
                 shutil.rmtree(stage, ignore_errors=True)
         raise
