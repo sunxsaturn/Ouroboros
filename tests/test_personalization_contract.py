@@ -53,7 +53,9 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
         family = self.wallpaper.split('def _family(h):',1)[1].split('def palette_from_pixels',1)[0]
         for color in ('red','green','blue','purple'): self.assertIn('return "'+color+'"', family)
         self.assertIn('return None', family)
-        self.assertIn('Hues from 15° to 75° (orange/yellow/brown) are prohibited', self.wallpaper)
+        self.assertIn('excluded yellow/orange/brown hue band', self.wallpaper)
+        self.assertIn('item["weight"] >= ranked[0][1]["weight"] * 0.22', self.wallpaper)
+        self.assertIn('mode = "dark"', self.wallpaper)
         self.assertIn('"interval_seconds":60', self.wallpaper.replace(' ',''))
         self.assertIn('prefs["interval_seconds"] = 60', self.wallpaper)
         self.assertIn('fallback_used', self.wallpaper)
