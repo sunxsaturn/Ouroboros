@@ -1,6 +1,6 @@
 # M5 — Settings, Desktop Customization and Unified Appearance
 
-**Current stable status — Ouroboros 1.0.0: PASS (owner-accepted).** M5 was accepted on the physical workstation: global Light/Dark appearance, seven Waybar themes and module controls, Hyprland Studio, editable keybindings, audio device/profile controls, notification styling, Wi-Fi controls, SDDM theme preview/application, and read-only Updates checks. The documented boundaries remain: advanced monitor/input editors and applying system/project updates are not part of this release. The Alpha/Beta implementation notes below are a historical development record; their earlier open-work statements describe those earlier milestones, not the current 1.0.0 release.
+**Current visual direction — Ouroboros Obsidian Dark.** The desktop has one fixed dark appearance, one Arcana icon family and wallpaper-derived accent tokens. Light/System theme selection and dual Waybar palettes are not supported. Settings retains Waybar module controls, Hyprland Studio, editable keybindings, audio device/profile controls, notification styling, Wi-Fi controls, SDDM theme preview/application and read-only Updates checks. The documented boundaries remain: advanced monitor/input editors and applying system/project updates are not part of this release. The Alpha/Beta implementation notes below are a historical development record; their earlier open-work statements describe those earlier milestones, not the current 1.0.0 release.
 
 ## Product direction
 
@@ -14,11 +14,11 @@ The design should have the completeness and polish of established Hyprland dotfi
 
 ### 1. Appearance
 
-- One global **System / Light / Dark** preference.
-- One source of truth for the color-scheme preference, persisted per user and exposed to applications through the XDG Settings portal.
+- One fixed **Obsidian Dark** preference, persisted per user and exposed to applications through the XDG Settings portal.
+- The Settings UI must not offer System or Light modes. Startup repairs a stale external color-scheme preference to dark.
 - Coherent project-owned GTK, Qt, Electron/Chromium, Flatpak, browser, Waybar, Fuzzel and notification styling wherever each application supports it.
 - A common token system for backgrounds, foregrounds, surfaces, borders, focus, semantic status colors and accents.
-- Wallpaper-derived accent colors are supplied by M6; changing wallpaper must not silently change the selected System/Light/Dark mode.
+- Wallpaper-derived accents are supplied by M6; the active image changes accent hue only, never the dark surface mode.
 - Include a clear compatibility matrix. Applications with independent rendering engines may need their own setting, restart or documented exception.
 - Keep the Control Center read-only. Settings is the user-facing configuration interface.
 
@@ -26,7 +26,7 @@ The design should have the completeness and polish of established Hyprland dotfi
 
 A complete Waybar customization page, not just an audio switcher:
 
-- Selectable panel themes and coordinated light/dark variants.
+- One dark Obsidian panel theme with curated surface treatments; no light stylesheet or alternate theme selector.
 - Multiple panel layouts and placement options, including top/bottom and supported side layouts.
 - Configure height, spacing, module padding, corner treatment and typography.
 - Choose icon styles (for example, Nerd Font symbols, Font Awesome where installed, or text/minimal glyph presentation).
@@ -39,7 +39,7 @@ A complete Waybar customization page, not just an audio switcher:
 - Restore the project default Waybar layout with one explicit action.
 - The audio module remains available and shows the active output and input. Device selection is a supported live WirePlumber operation.
 
-Waybar theme choices, icon styles and font settings must be stored as user preferences and rendered into a validated configuration. Do not overwrite hand-edited files silently.
+Waybar surface treatments, icon styles and font settings must be stored as user preferences and rendered into one validated dark stylesheet. Do not overwrite hand-edited files silently.
 
 ### 3. Hyprland
 
