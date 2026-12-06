@@ -366,7 +366,8 @@ def _eligible_accent(value: object) -> tuple[int, int, int] | None:
         rgb = _hex_rgb(value)
     except AppearanceError:
         return None
-    return rgb if accent_policy.is_allowed_rgb(rgb) else None
+    family = accent_policy.family_for_rgb(rgb)
+    return rgb if family is not None and family != "neutral" else None
 
 
 def _wallpaper_palette_for_mode(value: object, mode: str) -> dict[str, object]:
