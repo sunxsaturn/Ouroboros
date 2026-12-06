@@ -2,9 +2,9 @@
 
 An independent, reliability-first Arch Linux + Hyprland desktop environment. **GitHub is the source of truth.**
 
-**Status: Owner-authorized desktop-scaling update — current product version: `1.4.0`.**
-**Current version: `1.4.0`.**
-**Release policy:** the owner authorized a 125% desktop scaling default with XWayland 1:1 output and retained native SDL display modes. Unrelated feature development remains frozen; the project returns to maintenance mode after this release. See [Maintenance Mode](docs/maintenance-mode.md).
+**Status: Owner-authorized Ouroboros Arcana identity and original icon/cursor themes — current product version: `1.5.0`.**
+**Current version: `1.5.0`.**
+**Release policy:** the owner authorized one original Gothic heraldic icon and cursor identity. Unrelated feature development remains frozen; the project returns to maintenance mode after this release. See [Maintenance Mode](docs/maintenance-mode.md).
 
 Ouroboros provides one fixed Arch workstation installation, Hyprland desktop configuration, Settings, Wallpapers, Image Viewer and a read-only Control Center. The wallpaper system derives desktop accent colors from the active image and synchronizes them across supported desktop surfaces while preserving the selected Light/Dark mode. The installer prioritizes official Arch packages and uses Flathub only for declared fallbacks; AUR is not used.
 
