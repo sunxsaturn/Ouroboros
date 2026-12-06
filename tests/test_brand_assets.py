@@ -185,6 +185,8 @@ class BrandThemeTests(unittest.TestCase):
             self.assertIn("gtk-theme-name=Adwaita", gtk3)
             self.assertIn(f"gtk-icon-theme-name={brand.ICON_THEME}", gtk3)
             self.assertIn(f"gtk-cursor-theme-name={brand.CURSOR_THEME}", gtk4)
+            self.assertIn("gtk-cursor-theme-size=30", gtk3)
+            self.assertIn("gtk-cursor-theme-size=30", gtk4)
             self.assertIn("custom_palette=true", qt6)
             self.assertIn(f"icon_theme={brand.ICON_THEME}", qt6)
             self.assertIn(f"icon_theme={brand.ICON_THEME}", qt5)
