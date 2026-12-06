@@ -621,7 +621,7 @@ def _wallpaper_palette_css(
     if not isinstance(palette, dict) or palette.get("schema") != 1:
         return ""
     theme_mode = theme_mode or str(palette.get("mode", "dark"))
-    if theme_mode not in {"light", "dark"}:
+    if theme_mode != "dark":
         return ""
     fallback_used = palette.get("fallback_used", False)
     if not isinstance(fallback_used, bool):
@@ -753,45 +753,25 @@ def _merge_wallpaper_palette_block(original: bytes, css: str) -> bytes:
 
 
 def apply_wallpaper_palette(palette: object, home: Path | None = None, reload: bool = True) -> bool:
-    """Synchronize Arcana artwork and the active palette in every Waybar stylesheet."""
+    """Update the one active Waybar stylesheet without touching user CSS."""
     current_home = _home_path(home)
-    palette_css = _wallpaper_palette_css(palette, home=current_home)
+    palette_css = _wallpaper_palette_css(palette, "dark", home=current_home)
     if not palette_css:
         raise WaybarSettingsError("The supplied wallpaper palette is invalid.")
     css = _arcana_waybar_icon_css(current_home) + palette_css
     _config, style_path, _state = _paths(current_home)
-    candidates = (
-        style_path,
-        style_path.with_name("style-light.css"),
-        style_path.with_name("style-dark.css"),
-    )
-    existing: list[tuple[Path, bytes]] = []
-    for candidate in candidates:
-        content = _read_regular(candidate)
-        if content is not None:
-            existing.append((candidate, content))
-    # Waybar falls back to style.css when neither appearance-specific file exists.
-    if not existing:
-        existing.append((style_path, b""))
-
-    writes: dict[Path, tuple[bytes, int]] = {}
-    for candidate, original in existing:
-        updated = _merge_wallpaper_palette_block(original, css)
-        if updated == original:
-            continue
-        mode = stat.S_IMODE(candidate.stat().st_mode) if candidate.exists() else 0o644
-        writes[candidate] = (updated, mode)
-    if not writes:
+    original = _read_regular(style_path) or b""
+    updated = _merge_wallpaper_palette_block(original, css)
+    if updated == original:
         return False
-    # Wallpaper changes happen frequently; keep the transaction rollback-safe
-    # without creating a new permanent backup for every rotation tick.
-    _publish(writes, current_home, backup_existing=False)
+    mode = stat.S_IMODE(style_path.stat().st_mode) if style_path.exists() else 0o644
+    _publish({style_path: (updated, mode)}, current_home, backup_existing=False)
     return request_reload() if reload else False
 
 
 def _surface_style_css(surface_style: str, theme_mode: str) -> str:
     """Render neutral Waybar design variants; wallpaper remains the only accent source."""
-    if theme_mode not in {"light", "dark"}:
+    if theme_mode != "dark":
         raise WaybarSettingsError("The resolved Waybar palette must be Light or Dark.")
     if surface_style not in SURFACE_STYLES:
         raise WaybarSettingsError("Choose a supported Waybar surface style.")
@@ -1179,6 +1159,25 @@ def request_reload() -> bool:
     return signaled
 
 
+def _remove_legacy_waybar_styles(style_path: Path, home: Path) -> tuple[Path, ...]:
+    """Remove obsolete appearance-specific styles after preserving exact backups."""
+    backups: list[Path] = []
+    for name in ("style-light.css", "style-dark.css"):
+        path = _safe_path(style_path.with_name(name), home)
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise WaybarSettingsError(f"Refusing to remove an unsafe legacy stylesheet: {name}.")
+        if not path.exists():
+            continue
+        backup = _backup_name(path)
+        shutil.copy2(path, backup)
+        try:
+            path.unlink()
+        except OSError as exc:
+            raise WaybarSettingsError(f"Could not remove the obsolete stylesheet {name}; the backup was retained.") from exc
+        backups.append(backup)
+    return tuple(backups)
+
+
 def apply_surface_style(
     value: object,
     root: Path | None = None,
@@ -1187,35 +1186,27 @@ def apply_surface_style(
     nerd_font: str | None = None,
     reload: bool = True,
 ) -> dict[str, object]:
-    """Change only Waybar stylesheets/preferences; never rewrite its module config."""
+    """Apply the single dark Waybar style without rewriting the module config."""
     if os.geteuid() == 0:
         raise WaybarSettingsError("Run Waybar Studio as the normal desktop user, never as root.")
     current_home = _home_path(home)
     preferences = normalize_preferences(value, fonts, nerd_font)
     project_root = root or Path(__file__).resolve().parents[2]
     _config_path, style_path, state_path = _paths(current_home)
-    style_theme = _resolved_theme(str(preferences["theme"]))
-    style_bytes = render_style(preferences, style_theme, project_root, nerd_font)
-    if preferences["theme"] == "system":
-        light_style_bytes = render_style(preferences, "light", project_root, nerd_font)
-        dark_style_bytes = render_style(preferences, "dark", project_root, nerd_font)
-    else:
-        light_style_bytes = style_bytes
-        dark_style_bytes = style_bytes
-    state = {"schema": 9, **preferences}
+    style_bytes = render_style(preferences, "dark", project_root, nerd_font)
+    state = {"schema": 10, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
-    backups = _publish(
+    backups = list(_publish(
         {
             style_path: (style_bytes, 0o644),
-            style_path.with_name("style-light.css"): (light_style_bytes, 0o644),
-            style_path.with_name("style-dark.css"): (dark_style_bytes, 0o644),
             state_path: (state_bytes, 0o600),
         },
         current_home,
-    )
+    ))
+    backups.extend(_remove_legacy_waybar_styles(style_path, current_home))
     reloaded = request_reload() if reload else False
     return {
-        "theme": style_theme,
+        "theme": "dark",
         "surface_style": preferences["surface_style"],
         "backups": tuple(str(path) for path in backups),
         "reloaded": reloaded,
@@ -1231,6 +1222,7 @@ def apply_settings(
     nerd_font: str | None = None,
     reload: bool = True,
 ) -> dict[str, object]:
+    """Transactionally apply Waybar config and the single Obsidian-dark stylesheet."""
     if os.geteuid() == 0:
         raise WaybarSettingsError("Run Waybar Studio as the normal desktop user, never as root.")
     current_home = _home_path(home)
@@ -1238,7 +1230,6 @@ def apply_settings(
     project_root = root or Path(__file__).resolve().parents[2]
     config_path, style_path, state_path = _paths(current_home)
     config_source = project_root / "config" / "waybar" / "config.jsonc"
-    style_theme = _resolved_theme(str(preferences["theme"]))
     try:
         current_config = _read_regular(config_path)
         config_data = current_config if current_config is not None else config_source.read_bytes()
@@ -1252,34 +1243,23 @@ def apply_settings(
     try:
         rendered_config = _update_config(config, preferences)
         config_bytes = (json.dumps(rendered_config, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-        style_bytes = render_style(preferences, style_theme, project_root, nerd_font)
-        if preferences["theme"] == "system":
-            light_style_bytes = render_style(preferences, "light", project_root, nerd_font)
-            dark_style_bytes = render_style(preferences, "dark", project_root, nerd_font)
-        else:
-            # An explicit Waybar-only theme is applied consistently regardless
-            # of the desktop's global light/dark preference.
-            light_style_bytes = style_bytes
-            dark_style_bytes = style_bytes
+        style_bytes = render_style(preferences, "dark", project_root, nerd_font)
     except (TypeError, ValueError) as exc:
         raise WaybarSettingsError("Waybar settings could not be rendered safely.") from exc
-    style_light_path = style_path.with_name("style-light.css")
-    style_dark_path = style_path.with_name("style-dark.css")
-    state = {"schema": 9, **preferences}
+    state = {"schema": 10, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
-    backups = _publish(
+    backups = list(_publish(
         {
             config_path: (config_bytes, 0o644),
             style_path: (style_bytes, 0o644),
-            style_light_path: (light_style_bytes, 0o644),
-            style_dark_path: (dark_style_bytes, 0o644),
             state_path: (state_bytes, 0o600),
         },
         current_home,
-    )
+    ))
+    backups.extend(_remove_legacy_waybar_styles(style_path, current_home))
     reloaded = request_reload() if reload else False
     return {
-        "theme": style_theme,
+        "theme": "dark",
         "position": preferences["position"],
         "backups": tuple(str(path) for path in backups),
         "reloaded": reloaded,
