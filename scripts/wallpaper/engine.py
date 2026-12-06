@@ -303,9 +303,15 @@ def _restore_file_snapshot(path: Path, original: bytes | None) -> None:
 def _publish_palette_consumers(palette: dict[str, object], home: Path | None) -> list[str]:
     """Update each accent consumer independently; one failure never blocks the others."""
     failures = []
+
+    def apply_appearance() -> None:
+        result = appearance.apply_wallpaper_palette(palette, root=SCRIPT_ROOT.parent)
+        if isinstance(result, dict) and result.get("hyprland_update_error"):
+            raise WallpaperError(str(result["hyprland_update_error"]))
+
     consumers = (
         ("Waybar", lambda: waybar_settings.apply_wallpaper_palette(palette, home=home)),
-        ("desktop appearance", lambda: appearance.apply_wallpaper_palette(palette, root=SCRIPT_ROOT.parent)),
+        ("desktop appearance", apply_appearance),
         ("Arcana icons and crest", lambda: brand_palette.apply_wallpaper_palette(palette, home=home)),
         ("sword cursor", lambda: brand_cursor.apply_wallpaper_palette(palette, home=home)),
     )
