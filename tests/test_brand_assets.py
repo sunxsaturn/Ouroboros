@@ -70,7 +70,7 @@ class BrandThemeTests(unittest.TestCase):
                 Path(output).write_bytes(b"synthetic-png")
             elif command[0] == "xcursorgen":
                 Path(command[-1]).write_bytes(b"synthetic-xcursor")
-            elif command[0] == "flatpak":
+            elif Path(command[0]).name == "flatpak":
                 pass
             else:
                 raise AssertionError(command)
