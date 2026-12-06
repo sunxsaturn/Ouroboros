@@ -245,7 +245,7 @@ def palette_from_pixels(pixels, mode="dark", source=""):
         family = _family(hue * 360)
         # Do not use near-gray, shadow-black, clipped highlights, or the
         # excluded yellow/orange/brown/pink hue ranges as accent candidates.
-        if family is None or saturation < 0.24 or value < 0.22 or value > 0.96:
+        if family is None or saturation < 0.24:
             continue
         angle = hue * 2 * 3.141592653589793
         # Chroma receives a gentle weight, not an overwhelming multiplier:
