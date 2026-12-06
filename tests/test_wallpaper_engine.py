@@ -349,6 +349,49 @@ class WallpaperEngineTests(unittest.TestCase):
         background.assert_called_once_with(image)
         consumers.assert_called_once_with(palette, self.home)
 
+    def test_sddm_background_snapshot_normalizes_to_png_and_is_atomic(self):
+        import binascii
+        import struct
+        import zlib
+        import stat
+        from types import SimpleNamespace
+
+        def chunk(kind, payload):
+            return (
+                struct.pack(">I", len(payload))
+                + kind + payload
+                + struct.pack(">I", binascii.crc32(kind + payload) & 0xffffffff)
+            )
+
+        png = (
+            b"\\x89PNG\\r\\n\\x1a\\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"\\x00\\x80\\x20\\x40"))
+            + chunk(b"IEND", b"")
+        )
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            image = root / "wallpaper.png"
+            image.write_bytes(png)
+            snapshot = root / "sddm"
+            snapshot.mkdir()
+            real_lstat = Path.lstat
+
+            def root_owned_snapshot(path):
+                if path == snapshot:
+                    return SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_uid=0)
+                return real_lstat(path)
+
+            with patch.object(engine, "SDDM_SNAPSHOT_DIR", snapshot):
+                with patch.object(Path, "lstat", root_owned_snapshot):
+                    self.assertTrue(engine._sync_sddm_background(image))
+
+            target = snapshot / "background.png"
+            self.assertEqual(target.read_bytes()[:8], b"\\x89PNG\\r\\n\\x1a\\n")
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o644)
+            self.assertGreater(target.stat().st_size, 32)
+
     def test_sddm_accent_snapshot_uses_only_validated_wallpaper_colors(self):
         import json
         import stat
