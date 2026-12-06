@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>Ouroboros Royal Broadsword Pointer</title>
+<desc>A compact medieval broadsword pointer with an upper-left silver blade tip, obsidian fuller, engraved guard and wallpaper-recolored crimson grip.</desc>
+<path d="M4 4 38 35 34 41 28 39Z" fill="#d9d5d7" stroke="#0a0b0e" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="m7 7 28 29-5 2Z" fill="#ffffff" stroke="#70172a" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="m10 10 25 25-4 3Z" fill="#0a0b0e"/>
+<path d="m29 34 7-7 5 5-7 8Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2" stroke-linejoin="round"/>
+<path d="m25 37 17 17-5 5-17-17Z" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="m31 32 8-7 6 6-8 8Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2" stroke-linejoin="round"/>
+<path d="m41 43 6 6m-9-3 7 7" stroke="#d9d5d7" stroke-width="1.5" stroke-linecap="round"/>
+<path d="m39 51 10-10 5 5-10 10Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2"/>
+<path d="m46 58 5-5 5 5-5 4Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="1.6"/>
+<path d="m17 16 13 13" stroke="#b51e3a" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

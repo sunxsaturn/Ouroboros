@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>Ouroboros Crowned Scepter Pointer</title>
+<desc>A royal diagonal scepter pointer with a pointed crimson crown jewel at upper left and an engraved obsidian shaft.</desc>
+<path d="m5 5 14-2 7 10-8 11L7 17Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="m9 7 8-1 4 7-5 6Z" fill="#d9d5d7" stroke="#70172a" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="m18 20 7-7 36 36-7 7Z" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="2.3" stroke-linejoin="round"/>
+<path d="m25 15 7-2 26 29-6 6Z" fill="#b51e3a" stroke="#70172a" stroke-width="1.4"/>
+<path d="m37 29 7-2 8 9-6 6Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="m43 35 7-9 1-8 6 7 6 1-5 7 1 7Z" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="m51 28 4-7 3 7-3 5Z" fill="#b51e3a" stroke="#70172a" stroke-width="1.2"/>
+<path d="m53 52 7 7-5 5-7-7Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="1.6"/>
+<circle cx="53" cy="36" r="2" fill="#d9d5d7"/>
+</svg>
