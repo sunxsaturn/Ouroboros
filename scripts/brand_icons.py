@@ -341,8 +341,6 @@ def iter_installed_application_icons(roots: tuple[Path, ...] | None = None):
 
 def render_application_fallback(title: str, icon_name: str) -> bytes:
     """Create a unique Arcana shield sigil for an otherwise unthemed installed app."""
-    import hashlib
-
     lowered = icon_name.casefold()
     if any(word in lowered for word in ("audio", "music", "sound", "guitar", "reaper", "pipewire")):
         symbol = "audio"
@@ -364,7 +362,6 @@ def render_application_fallback(title: str, icon_name: str) -> bytes:
         symbol = "crest"
     base = render_svg(title, symbol).decode("utf-8")
     mark = "".join(character for character in icon_name if character.isalnum())[:2].upper() or "A"
-    hashlib.sha256(icon_name.encode("utf-8")).digest()  # validate a deterministic, stable identifier
     glyph = f'<text x="128" y="151" text-anchor="middle" font-family="serif" font-size="34" font-weight="bold" fill="#d9d5d7" stroke="#0a0b0e" stroke-width="1.5">{escape(mark)}</text>'
     anchor = "<path d=\"m113 232 15-9 15 9\""
     # Add the app-specific monogram inside the same Arcana escutcheon.
