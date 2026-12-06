@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from typing import Iterable
 
 from . import appearance
+import accent_policy
 
 THEMES = ("dark",)
 POSITIONS = ("top", "bottom", "left", "right")
@@ -657,27 +658,18 @@ def _wallpaper_palette_css(
 
     accent = rgb(colors["accent"])
     secondary = rgb(colors["secondary"])
-    warm_wallpaper = False
-    primary_hue, primary_saturation, primary_brightness = colorsys.rgb_to_hsv(
-        *(channel / 255 for channel in accent)
+    families = (
+        accent_policy.family_for_rgb(accent),
+        accent_policy.family_for_rgb(secondary),
     )
-    # Keep every permitted wallpaper hue, including very dark or bright colors.
-    # Foreground and focus roles are derived separately for usable contrast.
-    for candidate in (accent, secondary):
-        hue, saturation, _brightness = colorsys.rgb_to_hsv(
-            *(channel / 255 for channel in candidate)
-        )
-        if saturation >= 0.24 and 15 <= hue * 360 < 75:
-            warm_wallpaper = True
-    if warm_wallpaper:
-        # Forbidden yellow/orange/brown wallpapers use a neutral silver palette.
-        # Icons still remain fully styled and readable; no warm accent leaks into
-        # Waybar or causes the icon layer to disappear.
-        accent, secondary = (176, 176, 176), (205, 205, 205)
-        fallback_used = True
-    elif primary_saturation < 0.24 and not fallback_used:
-        return ""
-    if fallback_used and any(max(color) - min(color) > 5 for color in (accent, secondary)):
+    if fallback_used:
+        if any(family != "neutral" for family in families):
+            return ""
+        if any(max(color) - min(color) > 5 for color in (accent, secondary)):
+            return ""
+    elif any(family in {None, "neutral"} for family in families):
+        # Reject stale/prohibited chromatic palettes rather than painting Waybar
+        # with a disallowed hue. The wallpaper engine will publish a safe one.
         return ""
 
     background = (12, 12, 12)
