@@ -7,6 +7,7 @@ from pathlib import Path
 SCRIPT_ROOT=Path(__file__).resolve().parents[1]
 if str(SCRIPT_ROOT) not in sys.path: sys.path.insert(0,str(SCRIPT_ROOT))
 from settings import appearance, waybar as waybar_settings  # noqa: E402
+import brand_palette  # noqa: E402
 EXTENSIONS={".png",".jpg",".jpeg",".webp",".avif",".gif"}
 FIELDS={"folder","interval_seconds","order","active","current","next_change","history","last_error"}
 
@@ -273,6 +274,10 @@ def _restore_palette_consumers(palette: dict[str, object], home: Path | None) ->
         appearance.apply_wallpaper_palette(palette, root=SCRIPT_ROOT.parent)
     except Exception as exc:
         failures.append(f"desktop palette rollback: {exc}")
+    try:
+        brand_palette.apply_wallpaper_palette(palette, home=home)
+    except Exception as exc:
+        failures.append(f"application icon rollback: {exc}")
     return failures
 
 
@@ -360,6 +365,7 @@ def _apply_one(path,prefs,home=None,now=None,runner=None):
         palette_attempted=True
         waybar_settings.apply_wallpaper_palette(palette,home=home)
         appearance.apply_wallpaper_palette(palette, root=SCRIPT_ROOT.parent)
+        brand_palette.apply_wallpaper_palette(palette, home=home)
 
         # Commit state last; a failed state write rolls consumers and wallpaper back.
         _write(palette_path(home),(json.dumps(palette,indent=2,sort_keys=True)+"\n").encode())
@@ -441,6 +447,14 @@ def restore_current(home=None,runner=None,attempts=40,retry_delay=0.25):
         "--resize","crop","--",str(image)
     ])
     _sync_sddm_background(image)
+    saved_palette = load_palette(home)
+    if saved_palette is not None:
+        try:
+            brand_palette.apply_wallpaper_palette(saved_palette, home=home)
+        except Exception as exc:
+            # A cache or icon write issue must not prevent the saved wallpaper
+            # from being restored at login.
+            print(f"Ouroboros: icon accent sync skipped: {exc}", file=sys.stderr)
     return True
 
 
