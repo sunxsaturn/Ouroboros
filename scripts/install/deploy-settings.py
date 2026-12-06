@@ -270,7 +270,7 @@ def _merge_waybar_config(default_data: bytes, existing_data: bytes | None) -> by
     if isinstance(existing_thickness, int) and not isinstance(existing_thickness, bool):
         result[dimension] = max(64, existing_thickness)
     else:
-        result[dimension] = 56
+        result[dimension] = 64
     tray = result.get("tray")
     if isinstance(tray, dict):
         tray = dict(tray)
