@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Sword Reverse Diagonal Resize</title>
-<path d="m59 5-21 1 8 7-33 33 7 7 33-33 7 8Z" fill="#e2e5ec" stroke="#0a0b0e" stroke-width="2.7" stroke-linejoin="round"/>
+<path d="m59 5-21 1 8 7-33 33 7 7 33-33 7 8Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2.7" stroke-linejoin="round"/>
 <path d="M46 13 12 47" stroke="#70172a" stroke-width="4"/>
-<path d="m59 5-21 1 8 7 7 8Z" fill="#b51e3a" stroke="#e2e5ec" stroke-width="1.4"/>
-<path d="m25 45-8-8-7 7 8 8Z" fill="#0a0b0e" stroke="#e2e5ec" stroke-width="2"/>
+<path d="m59 5-21 1 8 7 7 8Z" fill="#b51e3a" stroke="#b51e3a" stroke-width="1.4"/>
+<path d="m25 45-8-8-7 7 8 8Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2"/>
 <path d="m21 46-5 5" stroke="#b51e3a" stroke-width="2"/></svg>
