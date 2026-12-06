@@ -353,6 +353,102 @@ class AppearanceControllerTests(unittest.TestCase):
             with self.assertRaises(appearance.AppearanceError):
                 appearance._config_home()
 
+
+    def test_qt_wallpaper_refresh_preserves_unrelated_user_configuration_changes(self):
+        import hashlib
+
+        qt_root = self.config / "qt5ct"
+        qt_root.mkdir(parents=True)
+        config_file = qt_root / "qt5ct.conf"
+        palette_path = (
+            self.state / "arch-hyprland-desktop" / "generated"
+            / "qt5ct" / "arch-hyprland.conf"
+        )
+        original = (
+            "[Appearance]\n"
+            f"color_scheme_path={palette_path}\n"
+            "custom_palette=true\n"
+            "style=Fusion\n"
+            "\n[Interface]\n"
+            "icon_size=24\n"
+        ).encode("utf-8")
+        config_file.write_bytes(original)
+        # Simulate a user changing Qt style and interface preferences after
+        # Ouroboros configured the generated palette reference.
+        customized = original.replace(b"style=Fusion", b"style=Breeze").replace(
+            b"icon_size=24", b"icon_size=32"
+        )
+        config_file.write_bytes(customized)
+        state = {
+            "files": {
+                "qt5": {
+                    "exists": True,
+                    "content": "",
+                    "mode": 0o600,
+                    "last_written_sha256": hashlib.sha256(original).hexdigest(),
+                    "palette_path": str(palette_path),
+                }
+            }
+        }
+
+        with patch.object(appearance.shutil, "which", return_value="/usr/bin/qt5ct"):
+            updated = appearance._write_qt_palette(
+                "5", "dark", ROOT, "dark", state, self.wallpaper_palette()
+            )
+
+        self.assertTrue(updated)
+        self.assertEqual(config_file.read_bytes(), customized)
+        self.assertEqual(
+            state["files"]["qt5"]["last_written_sha256"],
+            hashlib.sha256(original).hexdigest(),
+        )
+        self.assertEqual(state["files"]["qt5"]["palette_path"], str(palette_path))
+        generated = palette_path.read_text(encoding="utf-8")
+        self.assertIn("#ff285ec7", generated)
+        self.assertIn("icon_size=32", config_file.read_text(encoding="utf-8"))
+
+    def test_qt_wallpaper_refresh_skips_when_user_changes_the_managed_palette_reference(self):
+        import hashlib
+
+        qt_root = self.config / "qt5ct"
+        qt_root.mkdir(parents=True)
+        config_file = qt_root / "qt5ct.conf"
+        palette_path = (
+            self.state / "arch-hyprland-desktop" / "generated"
+            / "qt5ct" / "arch-hyprland.conf"
+        )
+        original = (
+            "[Appearance]\n"
+            f"color_scheme_path={palette_path}\n"
+            "custom_palette=true\n"
+            "style=Fusion\n"
+        ).encode("utf-8")
+        config_file.write_bytes(original)
+        customized = original.replace(
+            str(palette_path).encode("utf-8"),
+            b"/home/test/.config/qt5ct/my-own-palette.conf",
+        )
+        config_file.write_bytes(customized)
+        state = {
+            "files": {
+                "qt5": {
+                    "exists": True,
+                    "content": "",
+                    "mode": 0o600,
+                    "last_written_sha256": hashlib.sha256(original).hexdigest(),
+                    "palette_path": str(palette_path),
+                }
+            }
+        }
+
+        with patch.object(appearance.shutil, "which", return_value="/usr/bin/qt5ct"):
+            updated = appearance._write_qt_palette(
+                "5", "dark", ROOT, "dark", state, self.wallpaper_palette()
+            )
+
+        self.assertFalse(updated)
+        self.assertEqual(config_file.read_bytes(), customized)
+
     def test_qt_configuration_preserves_existing_sections_and_uses_custom_palette(self):
         qt_root = self.config / "qt6ct"
         qt_root.mkdir(parents=True)
