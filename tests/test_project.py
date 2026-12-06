@@ -283,7 +283,7 @@ class ProjectManifestTests(unittest.TestCase):
             '"$current/scripts/settings/audio.py"',
             '"$current/scripts/settings/network.py"',
             '"$current/config/fuzzel/themes/dark.ini"',
-            '"$current/config/qt-colors/light.conf"',
+            '"$current/config/qt-colors/dark.conf"',
             '"/usr/share/sddm/themes/ouroboros-glass/Main.qml"',
         ):
             self.assertIn(asset, installer)
