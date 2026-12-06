@@ -402,7 +402,6 @@ def _sync_sddm_accent_palette(palette: object) -> bool:
         if (
             not stat.S_ISDIR(directory_info.st_mode)
             or directory_info.st_uid != 0
-            or directory_info.st_gid != 0
             or directory_info.st_mode & 0o002
         ):
             raise WallpaperError("SDDM accent snapshot directory is not safely root-owned.")
@@ -466,6 +465,7 @@ def _sync_sddm_background(path):
         if (
             not stat.S_ISDIR(directory_info.st_mode)
             or directory_info.st_uid != 0
+            or directory_info.st_gid != 0
             or directory_info.st_mode & 0o002
         ):
             raise WallpaperError("SDDM snapshot directory is not safely root-owned.")
