@@ -222,6 +222,30 @@ class AppearanceControllerTests(unittest.TestCase):
         self.assertIn("active_border", commands[0][2])
         self.assertNotIn("reload", commands[0])
 
+
+    def test_failed_live_hyprland_update_is_retried_for_the_same_palette(self):
+        palette = self.wallpaper_palette()
+        live_calls = []
+
+        def runner(argv, **kwargs):
+            if argv and argv[0] == "/usr/bin/hyprctl":
+                live_calls.append(argv)
+                if len(live_calls) == 1:
+                    return subprocess.CompletedProcess(argv, 1, stdout="", stderr="temporary socket error")
+                return subprocess.CompletedProcess(argv, 0, stdout="ok", stderr="")
+            return self.runner(argv, **kwargs)
+
+        with patch.dict(os.environ, {"HYPRLAND_INSTANCE_SIGNATURE": "test-instance"}, clear=False):
+            with patch.object(appearance.shutil, "which", return_value="/usr/bin/hyprctl"):
+                first = appearance.apply_wallpaper_palette(palette, runner=runner, root=ROOT)
+                second = appearance.apply_wallpaper_palette(palette, runner=runner, root=ROOT)
+
+        self.assertIn("temporary socket error", first["hyprland_update_error"])
+        self.assertFalse(first["hyprland_updated_live"])
+        self.assertTrue(second["hyprland_updated_live"])
+        self.assertEqual(second["hyprland_update_error"], "")
+        self.assertEqual(len(live_calls), 2)
+
     def test_same_wallpaper_accent_does_not_reload_unchanged_services(self):
         palette = self.wallpaper_palette()
         with patch.object(appearance.shutil, "which", return_value=None):
