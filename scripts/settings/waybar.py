@@ -770,9 +770,9 @@ def apply_wallpaper_palette(palette: object, home: Path | None = None, reload: b
 
 
 def _surface_style_css(surface_style: str, theme_mode: str) -> str:
-    """Render neutral Waybar design variants; wallpaper remains the only accent source."""
+    """Render Obsidian Dark Waybar surface treatments only."""
     if theme_mode != "dark":
-        raise WaybarSettingsError("The resolved Waybar palette must be Light or Dark.")
+        raise WaybarSettingsError("Ouroboros supports only the Dark Waybar theme.")
     if surface_style not in SURFACE_STYLES:
         raise WaybarSettingsError("Choose a supported Waybar surface style.")
     if surface_style == "capsule":
@@ -784,56 +784,48 @@ def _surface_style_css(surface_style: str, theme_mode: str) -> str:
     )
     if surface_style == "minimal":
         return (
-            "\n/* Minimal neutral Waybar surfaces. */\n"
+            "\\n/* Minimal neutral Waybar surfaces. */\\n"
             f"{module_selectors} {{ background: transparent; border-color: transparent; "
-            "box-shadow: none; }\n"
-            "#workspaces button { background: transparent; border-color: transparent; }\n"
-            "#custom-launcher { background: transparent; border-color: transparent; }\n"
+            "box-shadow: none; }\\n"
+            "#workspaces button { background: transparent; border-color: transparent; }\\n"
+            "#custom-launcher { background: transparent; border-color: transparent; }\\n"
         )
     if surface_style == "flat":
-        surface = "rgba(255, 255, 255, 0.075)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.04)"
-        border = "rgba(255, 255, 255, 0.15)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.12)"
-        radius = 4
         return (
-            "\n/* Flat neutral Waybar surfaces. */\n"
-            f"{module_selectors} {{ background: {surface}; border-color: {border}; border-radius: {radius}px; }}\n"
+            "\\n/* Flat neutral Waybar surfaces. */\\n"
+            f"{module_selectors} {{ background: rgba(255, 255, 255, 0.075); "
+            "border-color: rgba(255, 255, 255, 0.15); border-radius: 4px; }\\n"
         )
     if surface_style == "translucent":
-        # Alpha is applied to the panel itself, not through a window opacity property.
-        panel = "rgba(12, 12, 12, 0.48)" if theme_mode == "dark" else "rgba(246, 246, 246, 0.62)"
-        panel_border = "rgba(255, 255, 255, 0.18)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.16)"
-        surface = "rgba(255, 255, 255, 0.16)" if theme_mode == "dark" else "rgba(255, 255, 255, 0.68)"
-        border = "rgba(255, 255, 255, 0.24)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.15)"
         return (
-            "\n/* Translucent neutral Waybar panel and module surfaces. */\n"
+            "\\n/* Translucent neutral Waybar panel and module surfaces. */\\n"
             "window#waybar { background: transparent; "
-            f"background-color: {panel}; border-bottom-color: {panel_border}; }}\n"
-            f"{module_selectors} {{ background: {surface}; border-color: {border}; }}\n"
+            "background-color: rgba(12, 12, 12, 0.48); "
+            "border-bottom-color: rgba(255, 255, 255, 0.18); }\\n"
+            f"{module_selectors} {{ background: rgba(255, 255, 255, 0.16); "
+            "border-color: rgba(255, 255, 255, 0.24); }\\n"
         )
     if surface_style == "islands":
-        # Floating islands: transparent bar canvas with independent, softly raised modules.
-        surface = "rgba(255, 255, 255, 0.12)" if theme_mode == "dark" else "rgba(255, 255, 255, 0.78)"
-        border = "rgba(255, 255, 255, 0.20)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.12)"
         return (
-            "\n/* Islands: separated floating modules on a transparent canvas. */\n"
-            "window#waybar { background: transparent; background-color: transparent; border: none; }\n"
-            f"{module_selectors} {{ background: {surface}; border: 1px solid {border}; "
-            "box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); }\n"
-            "#workspaces button { background: transparent; }\n"
+            "\\n/* Islands: separated floating modules on a transparent canvas. */\\n"
+            "window#waybar { background: transparent; background-color: transparent; border: none; }\\n"
+            f"{module_selectors} {{ background: rgba(255, 255, 255, 0.12); "
+            "border: 1px solid rgba(255, 255, 255, 0.20); "
+            "box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); }\\n"
+            "#workspaces button { background: transparent; }\\n"
         )
     if surface_style == "outline":
-        border = "rgba(255, 255, 255, 0.34)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.24)"
         return (
-            "\n/* Outline: precise borders with transparent module interiors. */\n"
-            f"{module_selectors} {{ background: transparent; border: 1px solid {border}; box-shadow: none; }}\n"
-            "#workspaces button { background: transparent; border-color: transparent; }\n"
+            "\\n/* Outline: precise borders with transparent module interiors. */\\n"
+            f"{module_selectors} {{ background: transparent; border: 1px solid "
+            "rgba(255, 255, 255, 0.34); box-shadow: none; }\\n"
+            "#workspaces button { background: transparent; border-color: transparent; }\\n"
         )
     if surface_style == "compact":
-        surface = "rgba(255, 255, 255, 0.065)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.035)"
-        border = "rgba(255, 255, 255, 0.10)" if theme_mode == "dark" else "rgba(0, 0, 0, 0.10)"
         return (
-            "\n/* Compact neutral modules; the user's position, size and spacing stay unchanged. */\n"
-            f"{module_selectors} {{ background: {surface}; border: 1px solid {border}; box-shadow: none; }}\n"
+            "\\n/* Compact neutral modules with restrained glass surfaces. */\\n"
+            f"{module_selectors} {{ background: rgba(255, 255, 255, 0.065); border: 1px solid "
+            "rgba(255, 255, 255, 0.10); box-shadow: none; }\\n"
         )
     raise WaybarSettingsError("Choose a supported Waybar surface style.")
 
