@@ -150,6 +150,14 @@ class BrandThemeTests(unittest.TestCase):
             self.assertTrue((result["cursor"] / "hyprcursors/hand/meta.hl").is_file())
             self.assertTrue((home / ".icons" / brand.ICON_THEME / "index.theme").is_file())
             self.assertTrue((home / ".icons" / brand.CURSOR_THEME / "cursors/left_ptr").is_file())
+            self.assertIn(
+                f"Inherits={brand.CURSOR_THEME}",
+                (icons / "default/index.theme").read_text(encoding="utf-8"),
+            )
+            self.assertIn(
+                f"Inherits={brand.CURSOR_THEME}",
+                (home / ".icons/default/index.theme").read_text(encoding="utf-8"),
+            )
             self.assertTrue((home / ".local/share/ouroboros/crest.svg").is_file())
 
             gtk3 = (config / "gtk-3.0/settings.ini").read_text(encoding="utf-8")
