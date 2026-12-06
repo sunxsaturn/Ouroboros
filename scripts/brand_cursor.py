@@ -20,28 +20,19 @@ import brand_palette
 CURSOR_THEME = "Ouroboros-Cursor"
 CURSOR_SIZE = 30
 SDDM_SNAPSHOT_DIR = Path("/var/lib/sddm/ouroboros")
-DEFAULT_POINTER_STYLE = "dragon-talon"
+DEFAULT_POINTER_STYLE = "broadsword"
 POINTER_STYLE_OPTIONS = {
-    "dragon-talon": "Dragon talon",
     "broadsword": "Royal broadsword",
-    "scepter": "Crowned scepter",
-    "quill": "Scribe's quill",
-    "grimoire": "Arcane grimoire",
 }
 POINTER_STYLE_SOURCES = {
-    "dragon-talon": "pointer",
     "broadsword": "pointer_broadsword",
-    "scepter": "pointer_scepter",
-    "quill": "pointer_quill",
-    "grimoire": "pointer_grimoire",
 }
 POINTER_STYLE_HOTSPOTS = {
-    "dragon-talon": (5, 3),
     "broadsword": (4, 4),
-    "scepter": (5, 5),
-    "quill": (7, 7),
-    "grimoire": (6, 5),
 }
+LEGACY_POINTER_STYLES = frozenset({
+    "dragon-talon", "scepter", "quill", "grimoire",
+})
 CURSOR_SOURCES = (
     "pointer", "pointer_broadsword", "pointer_scepter", "pointer_quill", "pointer_grimoire",
     "selection_sword", "text", "busy", "crosshair", "move",
@@ -175,9 +166,20 @@ def load_pointer_style(home: Path | None = None) -> str:
         state = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise CursorPaletteError("The saved pointer style preference is invalid.") from exc
-    if not isinstance(state, dict) or state.get("schema") != 1 or state.get("pointer_style") not in POINTER_STYLE_SOURCES:
+    if not isinstance(state, dict) or state.get("schema") != 1 or state.get("pointer_style") not in (*POINTER_STYLE_SOURCES, *LEGACY_POINTER_STYLES):
         raise CursorPaletteError("The saved pointer style preference has an unsupported schema or value.")
-    return str(state["pointer_style"])
+    selected = str(state["pointer_style"])
+    if selected != DEFAULT_POINTER_STYLE:
+        # Earlier builds exposed several pointer variants. The desktop now has
+        # one canonical pointer family; migrate saved choices without leaving
+        # a stale preference that can reappear after the next wallpaper change.
+        payload = (json.dumps(
+            {"schema": 1, "pointer_style": DEFAULT_POINTER_STYLE},
+            sort_keys=True,
+        ) + "\n").encode("utf-8")
+        _atomic_user_write(path, payload)
+        return DEFAULT_POINTER_STYLE
+    return selected
 
 
 def _atomic_user_write(path: Path, payload: bytes, *, mode: int = 0o600) -> None:

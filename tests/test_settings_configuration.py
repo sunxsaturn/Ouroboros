@@ -412,7 +412,7 @@ class SettingsConfigurationTests(unittest.TestCase):
     def test_waybar_studio_initializes_every_numeric_control_it_reads(self):
         app_source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         expected = {
-            "thickness": (24, 80),
+            "thickness": (56, 80),
             "spacing": (0, 32),
             "module_padding": (0, 24),
             "corner_radius": (0, 24),

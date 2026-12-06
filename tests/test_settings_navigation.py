@@ -54,16 +54,16 @@ class SettingsNavigationTests(unittest.TestCase):
         self.assertIn("--no-deploy",updates_page.state_description.lower())
         self.assertIn("automatically download",updates_page.state_description.lower())
 
-    def test_appearance_page_exposes_the_persistent_pointer_style_selector(self):
+    def test_appearance_page_uses_one_unified_broadsword_cursor_theme(self):
         app_source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         cursor_source = (ROOT / "scripts" / "brand_cursor.py").read_text(encoding="utf-8")
-        self.assertIn('"Mouse pointer"', app_source)
-        self.assertIn("brand_cursor.POINTER_STYLE_OPTIONS", app_source)
-        self.assertIn("brand_cursor.set_pointer_style(style)", app_source)
-        self.assertIn('"dragon-talon": "Dragon talon"', cursor_source)
+        self.assertIn('"Ouroboros cursor"', app_source)
+        self.assertIn("Royal broadsword", app_source)
+        self.assertIn("30 px", app_source)
+        self.assertNotIn("cursor_style_dropdown", app_source)
+        self.assertNotIn("apply_cursor_style", app_source)
         self.assertIn('"broadsword": "Royal broadsword"', cursor_source)
-        self.assertIn('"scepter": "Crowned scepter"', cursor_source)
-        self.assertIn("Scribe's quill", cursor_source)
+        self.assertIn('DEFAULT_POINTER_STYLE = "broadsword"', cursor_source)
 
     def test_audio_device_management_uses_qpwgraph_labels_and_hardware_profiles(self):
         app_source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")

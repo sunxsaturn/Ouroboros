@@ -2,6 +2,7 @@
 """Deploy the complete Ouroboros Arcana icon and selectable cursor themes."""
 from __future__ import annotations
 
+import configparser
 import json
 import os
 from pathlib import Path
@@ -262,6 +263,24 @@ def _build_icon_theme(root: Path, stage: Path) -> None:
                 {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
             )
         )
+
+    # Validate the theme index and every declared context before publishing.
+    try:
+        parser = configparser.ConfigParser(interpolation=None)
+        parser.read_string((stage / "index.theme").read_text(encoding="utf-8"))
+        directories = [
+            item.strip()
+            for item in parser["Icon Theme"]["Directories"].split(";")
+            if item.strip()
+        ]
+    except (OSError, UnicodeError, configparser.Error, KeyError) as exc:
+        raise DeploymentError("The Arcana icon theme index is invalid.") from exc
+    if not directories:
+        raise DeploymentError("The Arcana icon theme declares no icon directories.")
+    for directory in directories:
+        path = stage / directory
+        if path.is_symlink() or not path.is_dir() or not any(path.glob("*.svg")):
+            raise DeploymentError(f"The Arcana icon theme context is incomplete: {directory}")
 
 
 def _build_cursor_theme(
@@ -539,6 +558,19 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
             ) from exc
         brand_palette.sync_sddm_crest(crest_path)
         brand_cursor.sync_sddm_xcursor(icons_root / CURSOR_THEME)
+        # Refresh both XDG icon roots immediately after replacing the theme.
+        # If the cache utility is unavailable, GTK can still scan the SVG tree;
+        # if an old cache is stale it is removed by the cache helper.
+        for theme_root in (icons_root / ICON_THEME, legacy_icons_root / ICON_THEME):
+            refreshed = brand_palette.refresh_icon_cache(theme_root)
+            if not refreshed:
+                print(f"WARNING: no GTK icon cache was generated for {theme_root}; uncached SVG lookup remains enabled.")
+        # A live Hyprland session otherwise keeps its previous pointer until
+        # the next login. Refresh only the compositor cursor manager, not the
+        # full Hyprland configuration.
+        if brand_cursor._has_live_cursor_manager():
+            if not brand_cursor._refresh_cursor_manager(runner):
+                raise DeploymentError("Hyprland did not accept the newly installed Ouroboros cursor theme.")
         print(f"Installed icon theme: {icons_root / ICON_THEME}")
         print(f"Installed Hyprcursor and XCursor theme: {icons_root / CURSOR_THEME}")
         print(f"Mirrored the same two themes for legacy clients: {legacy_icons_root}")

@@ -91,7 +91,7 @@ def default_preferences() -> dict[str, object]:
     return {
         "theme": "system",
         "position": "top",
-        "thickness": 36,
+        "thickness": 56,
         "spacing": 6,
         "font_family": "Noto Sans",
         "font_size": 13,
@@ -133,12 +133,12 @@ def apply_layout_preset(name: str, current: object | None = None) -> dict[str, o
         raise WaybarSettingsError("Current Waybar preferences are invalid.")
     presets = {
         "balanced": {
-            "thickness": 36, "spacing": 6, "module_padding": 8, "corner_radius": 8,
+            "thickness": 56, "spacing": 6, "module_padding": 8, "corner_radius": 8,
             "module_order": "project",
             "positions": default_preferences()["module_positions"],
         },
         "compact": {
-            "thickness": 32, "spacing": 3, "module_padding": 5, "corner_radius": 6,
+            "thickness": 56, "spacing": 3, "module_padding": 5, "corner_radius": 6,
             "module_order": "audio_first",
             "positions": {
                 "launcher": "left", "workspaces": "left", "window": "hidden",
@@ -150,7 +150,7 @@ def apply_layout_preset(name: str, current: object | None = None) -> dict[str, o
             },
         },
         "metrics": {
-            "thickness": 40, "spacing": 8, "module_padding": 10, "corner_radius": 10,
+            "thickness": 60, "spacing": 8, "module_padding": 10, "corner_radius": 10,
             "module_order": "metrics_first",
             "positions": {
                 "launcher": "left", "workspaces": "left", "window": "hidden",
@@ -162,7 +162,7 @@ def apply_layout_preset(name: str, current: object | None = None) -> dict[str, o
             },
         },
         "minimal": {
-            "thickness": 32, "spacing": 4, "module_padding": 6, "corner_radius": 6,
+            "thickness": 56, "spacing": 4, "module_padding": 6, "corner_radius": 6,
             "module_order": "audio_first",
             "positions": {
                 "launcher": "left", "workspaces": "left", "window": "hidden",
@@ -303,7 +303,7 @@ def normalize_preferences(
     normalized["module_positions"] = normalized_positions
     normalized["module_sequence"] = list(module_sequence)
     for name, minimum, maximum in (
-        ("thickness", 24, 80),
+        ("thickness", 56, 80),
         ("spacing", 0, 32),
         ("font_size", 9, 24),
         ("module_padding", 0, 24),
@@ -440,7 +440,7 @@ def _preferences_from_existing_config(
         dimension = "width" if position in {"left", "right"} else "height"
         thickness = config.get(dimension)
         if isinstance(thickness, int) and not isinstance(thickness, bool) and 24 <= thickness <= 80:
-            preferences["thickness"] = thickness
+            preferences["thickness"] = max(56, thickness)
     spacing = config.get("spacing")
     if isinstance(spacing, int) and not isinstance(spacing, bool) and 0 <= spacing <= 32:
         preferences["spacing"] = spacing
@@ -481,7 +481,7 @@ def load_preferences(
     fonts: Iterable[str] | None = None,
     nerd_font: str | None = None,
 ) -> dict[str, object]:
-    """Load schema 8 preferences and migrate earlier layouts safely."""
+    """Load schema 9 preferences and migrate earlier layouts safely."""
     current_home = _home_path(home)
     config_path, _style, state_path = _paths(current_home)
     raw = _read_regular(state_path)
@@ -492,11 +492,11 @@ def load_preferences(
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise WaybarSettingsError("Saved Waybar preferences are invalid; no settings were changed.") from exc
-    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3, 4, 5, 6, 7, 8}:
+    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3, 4, 5, 6, 7, 8, 9}:
         raise WaybarSettingsError("Saved Waybar preferences use an unsupported schema.")
     schema = value["schema"]
     payload = {key: item for key, item in value.items() if key != "schema"}
-    if schema == 8:
+    if schema == 9:
         return normalize_preferences(payload, fonts, nerd_font)
 
     migrated = default_preferences()
@@ -516,6 +516,13 @@ def load_preferences(
         migrated["module_positions"]["cpu"] = "right" if payload.get("show_cpu", True) else "hidden"
         migrated["module_positions"]["memory"] = "right" if payload.get("show_memory", True) else "hidden"
         migrated["module_positions"]["tray"] = "right" if payload.get("show_tray", True) else "hidden"
+
+    # Older saved layouts may have a 24–40px panel that clips the Arcana
+    # artwork. Preserve any larger user choice, but raise legacy sizes to the
+    # minimum geometry required by the unified 44px icon layer.
+    old_thickness = payload.get("thickness", migrated["thickness"])
+    if isinstance(old_thickness, int) and not isinstance(old_thickness, bool):
+        migrated["thickness"] = max(56, old_thickness)
 
     old_order = payload.get("module_order", "project")
     if old_order in MODULE_ORDER_PRESETS:
@@ -592,7 +599,7 @@ def _arcana_waybar_icon_css(home: Path | None = None) -> str:
         lines.append(
             f"{selector} {{ background-image: url('{image(filename)}'); "
             "background-repeat: no-repeat; background-position: center; "
-            "background-size: 28px 28px; min-width: 30px; min-height: 28px; margin-top: 2px; margin-bottom: 2px; "
+            "background-size: 48px 48px; min-width: 50px; min-height: 50px; margin-top: 1px; margin-bottom: 1px; "
             "padding-left: 1px; padding-right: 1px; font-size: 0; color: transparent; }\n"
         )
     lines.append(
@@ -603,7 +610,7 @@ def _arcana_waybar_icon_css(home: Path | None = None) -> str:
     lines.append(
         "#workspaces button { background-image: url('" + inactive + "'); "
         "background-repeat: no-repeat; background-position: center; "
-        "background-size: 24px 24px; min-width: 26px; min-height: 26px; margin-left: 1px; margin-right: 1px; "
+        "background-size: 42px 42px; min-width: 44px; min-height: 44px; margin-left: 1px; margin-right: 1px; "
         "font-size: 0; color: transparent; padding-left: 1px; padding-right: 1px; }\n"
     )
     lines.append(
@@ -662,17 +669,26 @@ def _wallpaper_palette_css(
 
     accent = rgb(colors["accent"])
     secondary = rgb(colors["secondary"])
-    for index, candidate in enumerate((accent, secondary)):
-        hue, saturation, brightness = colorsys.rgb_to_hsv(*(channel / 255 for channel in candidate))
-        degrees = hue * 360
-        if index == 0 and (brightness < 0.22 or brightness > 0.96):
-            return ""
-        if saturation >= 0.24 and 15 <= degrees < 75:
-            return ""
-        # Only the primary accent must be chromatic. Neutral secondary tones
-        # are common in real wallpapers and must not block icon refreshes.
-        if index == 0 and saturation < 0.24 and not fallback_used:
-            return ""
+    warm_wallpaper = False
+    primary_hue, primary_saturation, primary_brightness = colorsys.rgb_to_hsv(
+        *(channel / 255 for channel in accent)
+    )
+    if primary_brightness < 0.22 or primary_brightness > 0.96:
+        return ""
+    for candidate in (accent, secondary):
+        hue, saturation, _brightness = colorsys.rgb_to_hsv(
+            *(channel / 255 for channel in candidate)
+        )
+        if saturation >= 0.24 and 15 <= hue * 360 < 75:
+            warm_wallpaper = True
+    if warm_wallpaper:
+        # Forbidden yellow/orange/brown wallpapers use a neutral silver palette.
+        # Icons still remain fully styled and readable; no warm accent leaks into
+        # Waybar or causes the icon layer to disappear.
+        accent, secondary = (176, 176, 176), (205, 205, 205)
+        fallback_used = True
+    elif primary_saturation < 0.24 and not fallback_used:
+        return ""
     if fallback_used and any(max(color) - min(color) > 5 for color in (accent, secondary)):
         return ""
 
@@ -712,7 +728,7 @@ def _wallpaper_palette_css(
         f"#temperature.critical, #custom-audio.audio-warning, #custom-audio.audio-error {{ color: {accent_text}; border-color: {hex_color(border)}; }}\n"
         f"#tray {{ border-color: {hex_color(border)}; }}\n"
         f"tooltip {{ border-color: {hex_color(border)}; }}\n"
-    ) + _arcana_waybar_icon_css(home)
+    )
 
 def load_wallpaper_palette(home: Path | None = None) -> dict[str, object] | None:
     current_home = _home_path(home)
@@ -731,14 +747,33 @@ def load_wallpaper_palette(home: Path | None = None) -> dict[str, object] | None
 
 def apply_wallpaper_palette(palette: object, home: Path | None = None, reload: bool = True) -> bool:
     current_home = _home_path(home)
-    css = _wallpaper_palette_css(palette, home=current_home)
-    if not css:
+    palette_css = _wallpaper_palette_css(palette, home=current_home)
+    if not palette_css:
         raise WaybarSettingsError("The supplied wallpaper palette is invalid.")
+    css = _arcana_waybar_icon_css(current_home) + palette_css
     _config, style_path, _state = _paths(current_home)
     original = _read_regular(style_path) or b""
     marker = b"\n/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */"
-    base = original.split(marker, 1)[0].rstrip()
-    updated = base + marker + b"\n" + css.encode("utf-8") + b"/* END ARCH HYPRLAND WALLPAPER PALETTE */\n"
+    end_marker = b"/* END ARCH HYPRLAND WALLPAPER PALETTE */"
+    start = original.find(marker)
+    if start < 0:
+        base, suffix = original.rstrip(), b"\n"
+    else:
+        end = original.find(end_marker, start + len(marker))
+        if end < 0:
+            raise WaybarSettingsError(
+                "The existing wallpaper palette block is incomplete; the stylesheet was left untouched."
+            )
+        base = original[:start].rstrip()
+        suffix = original[end + len(end_marker):]
+        if marker in suffix or end_marker in suffix:
+            raise WaybarSettingsError(
+                "The existing stylesheet contains ambiguous wallpaper palette markers; it was left untouched."
+            )
+    updated = (
+        base + marker + b"\n" + css.encode("utf-8")
+        + end_marker + suffix
+    )
     if updated == original:
         return False
     mode = stat.S_IMODE(style_path.stat().st_mode) if style_path.exists() else 0o644
@@ -865,11 +900,12 @@ def render_style(
         f"#idle_inhibitor, #custom-launcher, #tray {{ margin: 3px 1px; }}\n"
         f"tooltip {{ border-radius: {corner_radius}px; }}\n"
     )
+    # Arcana artwork is a permanent layer. A wallpaper whose hue is outside
+    # the allowed accent palette must never blank the icons along with its CSS.
+    css += _arcana_waybar_icon_css()
     palette = load_wallpaper_palette()
     if palette is not None:
         css += _wallpaper_palette_css(palette, theme_mode)
-    else:
-        css += _arcana_waybar_icon_css()
     if preferences["icon_style"] == "nerd":
         if not nerd_font:
             raise WaybarSettingsError("Nerd Font icons are unavailable.")
@@ -983,16 +1019,19 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
         raise WaybarSettingsError("The existing Waybar tray module configuration is invalid.")
     if positions["tray"] != "hidden" and not tray:
         tray = {"spacing": 8}
-    result["tray"] = dict(tray)
+    tray = dict(tray)
+    tray_size = tray.get("icon-size", 40)
+    tray["icon-size"] = max(40, tray_size) if isinstance(tray_size, int) and not isinstance(tray_size, bool) else 40
+    result["tray"] = tray
     position = str(preferences["position"])
     result["position"] = position
     result["spacing"] = int(preferences["spacing"])
     result["on-sigusr2"] = "reload"
     if position in {"top", "bottom"}:
-        result["height"] = int(preferences["thickness"])
+        result["height"] = max(56, int(preferences["thickness"]))
         result.pop("width", None)
     else:
-        result["width"] = int(preferences["thickness"])
+        result["width"] = max(56, int(preferences["thickness"]))
         result.pop("height", None)
     return result
 
@@ -1143,7 +1182,7 @@ def apply_surface_style(
     else:
         light_style_bytes = style_bytes
         dark_style_bytes = style_bytes
-    state = {"schema": 8, **preferences}
+    state = {"schema": 9, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups = _publish(
         {
@@ -1206,7 +1245,7 @@ def apply_settings(
         raise WaybarSettingsError("Waybar settings could not be rendered safely.") from exc
     style_light_path = style_path.with_name("style-light.css")
     style_dark_path = style_path.with_name("style-dark.css")
-    state = {"schema": 8, **preferences}
+    state = {"schema": 9, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups = _publish(
         {

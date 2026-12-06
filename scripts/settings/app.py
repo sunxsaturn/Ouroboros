@@ -142,7 +142,6 @@ class SettingsApplication:
         self.audio_hardware_box = None
         self.appearance_dropdown = None
         self.appearance_load_error = ""
-        self.cursor_style_dropdown = None
         self.cursor_style_preview = None
         self.cursor_style_load_error = ""
         self.cursor_style_selected = brand_cursor.DEFAULT_POINTER_STYLE
@@ -324,33 +323,20 @@ class SettingsApplication:
         page.append(card)
 
         cursor_card = self._card(
-            "Mouse pointer",
-            "Choose the pointer artwork used for both idle and clickable states. Dragon talon, royal broadsword, crowned scepter, scribe's quill and arcane grimoire are available.",
-        )
-        self.cursor_style_dropdown = Gtk.DropDown.new_from_strings(
-            [brand_cursor.POINTER_STYLE_OPTIONS[key] for key in brand_cursor.POINTER_STYLE_OPTIONS]
+            "Ouroboros cursor",
+            "One unified cursor theme: a royal broadsword for both the idle pointer and clickable hand, with matching medieval symbols for text, movement, waiting and resizing. The wallpaper accent is applied live at 30 px.",
         )
         try:
             self.cursor_style_selected = brand_cursor.load_pointer_style()
         except brand_cursor.CursorPaletteError as exc:
             self.cursor_style_load_error = str(exc)
             self.cursor_style_selected = brand_cursor.DEFAULT_POINTER_STYLE
-        pointer_styles = tuple(brand_cursor.POINTER_STYLE_OPTIONS)
-        self.cursor_style_dropdown.set_selected(pointer_styles.index(self.cursor_style_selected))
-        self.cursor_style_dropdown.set_sensitive(not bool(self.cursor_style_load_error))
 
-        pointer_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
-        pointer_row.set_hexpand(True)
-        pointer_row.append(self._setting_field("Pointer design", self.cursor_style_dropdown))
         self.cursor_style_preview = Gtk.Picture()
         self.cursor_style_preview.set_size_request(112, 112)
         self.cursor_style_preview.set_can_shrink(True)
-        pointer_row.append(self.cursor_style_preview)
-        cursor_card.append(pointer_row)
+        cursor_card.append(self.cursor_style_preview)
         self._update_cursor_style_preview(self.cursor_style_selected)
-        self._connect_live_control(
-            self.cursor_style_dropdown, "notify::selected", self.apply_cursor_style
-        )
         page.append(cursor_card)
         if self.cursor_style_load_error:
             page.append(self._label(
@@ -359,7 +345,7 @@ class SettingsApplication:
             ))
         else:
             page.append(self._label(
-                "Idle and clickable pointers use the exact same selected artwork. Drag, text, wait and resize roles retain their dedicated symbols. The selected design is rendered at 30 px and 60 px, and its accent follows the wallpaper."
+                "Single theme: Ouroboros-Cursor · Royal broadsword · 30 px. Idle and clickable pointers are byte-identical; role-specific text, drag, wait and resize artwork remains in the same theme."
             ))
 
         page.append(self._label(
@@ -848,7 +834,7 @@ class SettingsApplication:
                 self._setting_field(label, control),
                 field_index % 2, field_index // 2, 1, 1,
             )
-        self.waybar_controls["thickness"] = Gtk.SpinButton.new_with_range(24, 80, 1)
+        self.waybar_controls["thickness"] = Gtk.SpinButton.new_with_range(56, 80, 1)
         self.waybar_controls["spacing"] = Gtk.SpinButton.new_with_range(0, 32, 1)
         self.waybar_controls["module_padding"] = Gtk.SpinButton.new_with_range(0, 24, 1)
         self.waybar_controls["corner_radius"] = Gtk.SpinButton.new_with_range(0, 24, 1)
@@ -2297,7 +2283,7 @@ class SettingsApplication:
         self.updates_checked_label = self._label("Not checked yet.")
         card.append(self.updates_checked_label)
         self.updates_download_status = self._label(
-            "Downloads are opt-in. Arch downloads require administrator authorization; Flatpak uses its normal authorization flow."
+            "Downloads are opt-in. Arch and system Flatpak downloads use a Polkit authorization prompt; nothing is installed."
         )
         card.append(self.updates_download_status)
 
@@ -2320,7 +2306,7 @@ class SettingsApplication:
         for key,title,description in (
             ("project","Project release","Installed version and the latest published GitHub release."),
             ("arch","Arch Linux packages","Pending package updates through pacman-contrib checkupdates."),
-            ("flatpak","Flathub applications","Installed Flatpak application refs with available remote updates."),
+            ("flatpak","Flatpak apps and runtimes","Installed application and runtime refs with updates in the user and system installations."),
         ):
             result_card=self._card(title,description)
             result=self._label("Not checked yet.")
@@ -2440,7 +2426,12 @@ class SettingsApplication:
                 items=source.get("items",[])
                 for item in items[:20]:
                     if key=="arch": lines.append(f"• {item.get('name','package')}: {item.get('versions','')}")
-                    else: lines.append(f"• {item.get('application',item.get('name','application'))} {item.get('version','')} [{item.get('origin','')}]")
+                    else:
+                        installation = item.get("installation", "unknown")
+                        lines.append(
+                            f"• {item.get('application',item.get('name','application'))} "
+                            f"{item.get('version','')} [{item.get('origin','')}; {installation}]"
+                        )
                 if len(items)>20: lines.append(f"…and {len(items)-20} more.")
             self.updates_results[key].set_text("\n".join(lines))
         if report.get("download"):
@@ -2961,30 +2952,6 @@ class SettingsApplication:
         except (brand_cursor.CursorPaletteError, OSError):
             pass
         picture.set_paintable(None)
-
-    def apply_cursor_style(self, *_args):
-        if self.cursor_style_dropdown is None:
-            return
-        styles = tuple(brand_cursor.POINTER_STYLE_OPTIONS)
-        selected = self.cursor_style_dropdown.get_selected()
-        if selected < 0 or selected >= len(styles):
-            return
-        style = styles[selected]
-        if style == self.cursor_style_selected:
-            return
-        previous = self.cursor_style_selected
-        try:
-            brand_cursor.set_pointer_style(style)
-            self.cursor_style_selected = style
-            self._update_cursor_style_preview(style)
-            label = brand_cursor.POINTER_STYLE_OPTIONS[style]
-            self._update_status(
-                f"Mouse pointer changed to {label} at 30 px (60 px high-DPI assets also updated)."
-            )
-        except (brand_cursor.CursorPaletteError, OSError, ValueError) as exc:
-            self.cursor_style_dropdown.set_selected(styles.index(previous))
-            self._update_cursor_style_preview(previous)
-            self._update_status(f"Mouse pointer change failed; the previous cursor was restored: {exc}")
 
     def refresh_audio(self):
         old_output = self._selected_audio_device("output")

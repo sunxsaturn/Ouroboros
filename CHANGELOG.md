@@ -12,6 +12,13 @@ This file is a concise index, not a replacement for the version-specific release
 
 ## Unreleased — Ouroboros Arcana visual identity
 
+- Keep Arcana Waybar artwork present even when a wallpaper hue is excluded; use neutral silver for yellow/orange/brown palettes and retain contrast-safe accent styling.
+- Reinstall the Arcana icon layer during live wallpaper updates while preserving custom Waybar CSS before and after the managed palette block; refuse malformed or ambiguous block markers without replacing the stylesheet.
+- Enlarge Waybar Arcana module artwork to 48px, workspace symbols to 42px and tray icons to 40px; enforce a 56px minimum panel thickness and migrate older saved layouts without discarding module placement.
+- Refresh icon-theme caches after deploy and palette recoloring; remove only a stale, regular cache when cache generation is unavailable so stale lookup data cannot mask new SVG files.
+- Standardize on one Ouroboros-Cursor theme with a Royal Broadsword pointer for both idle and clickable roles; migrate old pointer preferences, propagate cursor variables into systemd/D-Bus activation and refresh Hyprland's live cursor manager at session start.
+- Check Flatpak applications and runtimes in both per-user and system installations; download system refs through Polkit, retain stdout and stderr in failure reports, and keep every Flatpak operation download-only.
+- Install pacman-contrib and its fakeroot requirement in the base manifest; run privileged checkupdates downloads with a root-created temporary database under /run rather than the predictable /tmp/checkup-db-0 path.
 - Accept the installer-managed desktop-user ACL on the root-owned SDDM wallpaper snapshot while continuing to reject world-writable directories; cover both permissions in wallpaper-engine tests.
 - Keep wallpaper-derived Arcana SVG accents legible against dark and light surfaces by enforcing a 3:1 non-text contrast floor while preserving silver and black artwork.
 - Add explicit Arch and Flatpak download-only actions to Settings, plus an opt-in automatic-download-after-manual-check preference; use checkupdates --download and Flatpak --no-deploy without installing or deploying software.

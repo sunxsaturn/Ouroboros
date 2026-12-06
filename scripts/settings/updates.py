@@ -127,7 +127,7 @@ def _run_download_action(
         return {"status": "error", "message": f"{argv[0]} download timed out."}
     except OSError as exc:
         return {"status": "error", "message": f"{argv[0]} could not run: {type(exc).__name__}."}
-    output = " ".join((result.stdout or result.stderr or "").split())[:600]
+    output = " ".join(" ".join(part for part in (result.stdout, result.stderr) if part).split())[:600]
     if result.returncode == 0:
         if output and "nothing to do" not in output.casefold():
             return {"status": "downloaded", "message": output}
@@ -144,7 +144,28 @@ def download_updates(runner: Callable = subprocess.run) -> dict[str, object]:
     checkupdates = shutil.which("checkupdates", path="/usr/bin:/bin")
     pkexec = shutil.which("pkexec", path="/usr/bin:/bin")
     if checkupdates and pkexec:
-        arch = _run_download_action(["pkexec", checkupdates, "--download"], runner)
+        bash = shutil.which("bash", path="/usr/bin:/bin")
+        if not bash:
+            arch = {"status": "unavailable", "message": "Bash is required to create a root-private checkupdates database."}
+        else:
+            # pkexec runs checkupdates as root. Create its temporary database
+            # with mktemp below root-owned /run, then remove it in the same
+            # privileged process. This prevents predictable /tmp symlink attacks
+            # against checkup-db-0 and avoids leaving root-owned DB files behind.
+            wrapper = (
+                'work="$(mktemp -d /run/ouroboros-checkupdates.XXXXXXXX)" || exit 1\n'
+                'trap \'rm -rf -- "$work"\' EXIT\n'
+                'CHECKUPDATES_DB="$work" "$1" "$2"\n'
+                'status=$?\n'
+                'exit "$status"'
+            )
+            arch = _run_download_action(
+                [
+                    "pkexec", bash, "-c", wrapper,
+                    "ouroboros-checkupdates", checkupdates, "--download",
+                ],
+                runner,
+            )
     elif not checkupdates:
         arch = {"status": "unavailable", "message": "pacman-contrib checkupdates is not installed."}
     else:
@@ -156,10 +177,19 @@ def download_updates(runner: Callable = subprocess.run) -> dict[str, object]:
             ["flatpak", "--user", "update", "--no-deploy", "--assumeyes", "--noninteractive"],
             runner,
         )
-        flatpak_system = _run_download_action(
-            ["flatpak", "--system", "update", "--no-deploy", "--assumeyes", "--noninteractive"],
-            runner,
-        )
+        if pkexec:
+            # System installations are privileged. Running through Polkit avoids
+            # a non-interactive Flatpak helper failure and keeps the GUI prompt
+            # attached to the initiating desktop user.
+            flatpak_system = _run_download_action(
+                ["pkexec", flatpak_path, "--system", "update", "--no-deploy", "--assumeyes", "--noninteractive"],
+                runner,
+            )
+        else:
+            flatpak_system = {
+                "status": "unavailable",
+                "message": "pkexec is required to download updates for the system Flatpak installation.",
+            }
     else:
         flatpak_user = {"status": "unavailable", "message": "Flatpak is not installed."}
         flatpak_system = {"status": "unavailable", "message": "Flatpak is not installed."}
@@ -300,20 +330,59 @@ def check_arch_updates(runner: Callable=subprocess.run):
     return {"status":"updates" if items else "none","message":f"{len(items)} Arch package update(s) available." if items else "No Arch package updates are available.","items":items}
 
 def check_flatpak_updates(runner: Callable=subprocess.run):
-    code,output,error=_run_read_only(["flatpak","remote-ls","--updates","--app","--columns=application,version,origin"],runner)
-    if error: return {"status":"unavailable" if "not installed" in error else "error","message":error if "not installed" in error else "Flathub application check failed.","items":[]}
-    if code!=0: return {"status":"error","message":"Flatpak did not complete its update check.","items":[]}
-    items=[]
-    for line in output.splitlines():
-        if not line.strip(): continue
-        cols=[part.strip() for part in line.split("\t")]
-        if len(cols)<2: cols=line.split(None,2)
-        if not cols: continue
-        app_id=cols[0][:160]
-        if not re.fullmatch(r"[A-Za-z0-9_.+-]{2,160}",app_id): continue
-        items.append({"name":app_id,"application":app_id,"version":cols[1][:80] if len(cols)>1 else "","origin":cols[2][:80] if len(cols)>2 else ""})
-        if len(items)>=MAX_ITEMS: break
-    return {"status":"updates" if items else "none","message":f"{len(items)} Flathub application update(s) available." if items else "No Flatpak application updates are available.","items":items}
+    """Check both per-user and system Flatpak installations independently."""
+    items = []
+    errors = []
+    available = 0
+    for scope, installation in (("--user", "user"), ("--system", "system")):
+        code, output, error = _run_read_only(
+            ["flatpak", scope, "remote-ls", "--updates",
+             "--columns=application,version,origin"],
+            runner,
+        )
+        if error:
+            if "not installed" in error:
+                return {"status": "unavailable", "message": error, "items": []}
+            errors.append(f"{installation}: {error}")
+            continue
+        if code != 0:
+            errors.append(f"{installation}: Flatpak update check failed (exit {code}).")
+            continue
+        available += 1
+        for line in output.splitlines():
+            if not line.strip():
+                continue
+            columns = [part.strip() for part in line.split("\t")]
+            if len(columns) < 2:
+                columns = line.split(None, 2)
+            if not columns:
+                continue
+            app_id = columns[0][:160]
+            if not re.fullmatch(r"[A-Za-z0-9_.+-]{2,160}", app_id):
+                continue
+            items.append({
+                "name": app_id,
+                "application": app_id,
+                "version": columns[1][:80] if len(columns) > 1 else "",
+                "origin": columns[2][:80] if len(columns) > 2 else "",
+                "installation": installation,
+            })
+            if len(items) >= MAX_ITEMS:
+                break
+        if len(items) >= MAX_ITEMS:
+            break
+    if items:
+        suffix = f" Some checks failed: {'; '.join(errors)}" if errors else ""
+        return {
+            "status": "updates",
+            "message": f"{len(items)} Flatpak application update(s) available across user/system installations.{suffix}",
+            "items": items,
+        }
+    if errors and available == 0:
+        return {"status": "error", "message": "; ".join(errors), "items": []}
+    if errors:
+        return {"status": "partial", "message": "; ".join(errors), "items": []}
+    return {"status": "none", "message": "No Flatpak application updates are available.", "items": []}
 
 def check_updates(project_root: Path,runner: Callable=subprocess.run,opener: Callable=urlopen):
     report={"checked_at":datetime.now(timezone.utc).isoformat(timespec="seconds"),"read_only":True,"apply_supported":False,"project":{},"arch":{},"flatpak":{}}
@@ -338,7 +407,7 @@ def main(argv=None):
         sources = (report["project"], report["arch"], report["flatpak"])
         pending = any(item.get("status") in {"update_available", "updates"} for item in sources)
         errors = [item.get("message", "check unavailable") for item in sources
-                  if item.get("status") in {"unavailable", "error"}]
+                  if item.get("status") in {"unavailable", "error", "partial"}]
         if pending:
             icon, state = "↑", "updates-available"
             detail = "Updates are available."

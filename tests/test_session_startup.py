@@ -90,6 +90,11 @@ class SessionStartupTests(unittest.TestCase):
                 "SDL_VIDEO_WAYLAND_MODE_EMULATION": "1",
                 "SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY": "1",
                 "QT_QPA_PLATFORMTHEME": "qt5ct:qt6ct",
+                "XCURSOR_THEME": "Ouroboros-Cursor",
+                "XCURSOR_SIZE": "30",
+                "XCURSOR_PATH": "/home/test/.local/share/icons:/home/test/.icons:/usr/share/icons",
+                "HYPRCURSOR_THEME": "Ouroboros-Cursor",
+                "HYPRCURSOR_SIZE": "30",
             }
 
             def fake_optional(command, runner, timeout=12):
@@ -122,6 +127,8 @@ class SessionStartupTests(unittest.TestCase):
             for name in (
                 "GDK_BACKEND", "SDL_VIDEO_DRIVER", "SDL_VIDEO_WAYLAND_MODE_EMULATION",
                 "SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY", "QT_QPA_PLATFORMTHEME",
+                "XCURSOR_THEME", "XCURSOR_SIZE", "XCURSOR_PATH",
+                "HYPRCURSOR_THEME", "HYPRCURSOR_SIZE",
             ):
                 with self.subTest(variable=name):
                     self.assertIn(name, service_import)
