@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Apply the active wallpaper accent to the original Ouroboros SVG icon theme.
+"""Apply an explicitly selected accent to the complete Ouroboros SVG icon theme.
 
-The original SVGs are retained as immutable templates. Only saturated artwork
+The original SVGs are retained as immutable templates across all icon contexts. Only saturated artwork
 colors are hue-shifted; black fields, silver linework and neutral highlights
 remain untouched.
 """
@@ -169,20 +169,25 @@ def apply_wallpaper_palette(palette: object, home: Path | None = None) -> bool:
             continue
         if theme.is_symlink() or not theme.is_dir():
             raise BrandPaletteError(f"Refusing an unsafe icon theme directory: {theme}")
-        template_dir = _safe_user_path(theme / "templates" / "scalable" / "apps", current_home)
-        active_dir = _safe_user_path(theme / "scalable" / "apps", current_home)
+        template_root = _safe_user_path(theme / "templates" / "scalable", current_home)
+        active_root = _safe_user_path(theme / "scalable", current_home)
         # A pre-template theme is left unchanged rather than blocking wallpaper
         # rotation on an installation that has not yet received the theme update.
-        if not template_dir.is_dir() or not active_dir.is_dir():
+        if not template_root.is_dir() or not active_root.is_dir():
             continue
-        for source_path in sorted(template_dir.glob("*.svg"), key=lambda item: item.name):
+        source_paths = sorted(
+            template_root.rglob("*.svg"),
+            key=lambda item: item.relative_to(template_root).as_posix(),
+        )
+        for source_path in source_paths:
             _safe_user_path(source_path, current_home)
             info = source_path.lstat()
             if not stat.S_ISREG(info.st_mode) or info.st_size <= 0 or info.st_size > MAX_SVG_BYTES:
                 raise BrandPaletteError(f"Refusing an unsafe icon template: {source_path.name}")
             source = source_path.read_bytes()
             output = recolor_svg(source, palette)
-            target_path = _safe_user_path(active_dir / source_path.name, current_home)
+            relative = source_path.relative_to(template_root)
+            target_path = _safe_user_path(active_root / relative, current_home)
             original = None
             mode = 0o644
             if target_path.exists():
