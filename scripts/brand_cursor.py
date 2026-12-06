@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+"""Build and safely recolor Ouroboros's Hyprcursor and XCursor sword themes."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+from typing import Callable, Sequence
+
+import brand_palette
+
+CURSOR_THEME = "Ouroboros-Cursor"
+CURSOR_SIZE = 30
+CURSOR_SOURCES = (
+    "pointer", "selection_sword", "text", "busy", "crosshair", "move",
+    "grab", "grabbed", "resize_ew", "resize_ns", "resize_diag", "resize_anti", "forbidden",
+)
+# XCursor shape name -> (source image, hotspot x, hotspot y).
+XCURSOR_MAP = {
+    "left_ptr": ("pointer", 5, 3), "default": ("pointer", 5, 3), "arrow": ("pointer", 5, 3),
+    "hand2": ("selection_sword", 32, 3), "pointer": ("selection_sword", 32, 3), "pointing_hand": ("selection_sword", 32, 3),
+    "text": ("text", 31, 31), "xterm": ("text", 31, 31), "ibeam": ("text", 31, 31),
+    "wait": ("busy", 32, 32), "watch": ("busy", 32, 32), "progress": ("busy", 32, 32),
+    "crosshair": ("crosshair", 32, 32),
+    "move": ("move", 32, 32), "fleur": ("move", 32, 32), "size_all": ("move", 32, 32),
+    "grab": ("grab", 7, 7), "openhand": ("grab", 7, 7),
+    "grabbing": ("grabbed", 8, 5), "closedhand": ("grabbed", 8, 5),
+    "ew-resize": ("resize_ew", 32, 32), "size_hor": ("resize_ew", 32, 32), "col-resize": ("resize_ew", 32, 32),
+    "ns-resize": ("resize_ns", 32, 32), "size_ver": ("resize_ns", 32, 32), "row-resize": ("resize_ns", 32, 32),
+    "nwse-resize": ("resize_diag", 32, 32), "nesw-resize": ("resize_anti", 32, 32),
+    "size_fdiag": ("resize_diag", 32, 32), "size_bdiag": ("resize_anti", 32, 32),
+    "not-allowed": ("forbidden", 32, 32), "no-drop": ("forbidden", 32, 32),
+    "right_ptr": ("pointer", 5, 3), "top_left_arrow": ("pointer", 5, 3),
+    "left_ptr_watch": ("busy", 7, 4),
+    "hand1": ("selection_sword", 32, 3), "help": ("selection_sword", 32, 3), "context-menu": ("selection_sword", 32, 3),
+    "copy": ("selection_sword", 32, 3), "alias": ("selection_sword", 32, 3), "dnd-copy": ("selection_sword", 32, 3),
+    "dnd-link": ("selection_sword", 32, 3), "dnd-ask": ("selection_sword", 32, 3),
+    "dnd-move": ("move", 32, 32), "all-scroll": ("move", 32, 32),
+    "cross": ("crosshair", 32, 32), "cell": ("crosshair", 32, 32),
+    "circle": ("crosshair", 32, 32), "target": ("crosshair", 32, 32),
+    "vertical-text": ("text", 31, 31), "zoom-in": ("crosshair", 32, 32),
+    "zoom-out": ("crosshair", 32, 32),
+    "n-resize": ("resize_ns", 32, 32), "s-resize": ("resize_ns", 32, 32),
+    "top_side": ("resize_ns", 32, 32), "bottom_side": ("resize_ns", 32, 32),
+    "e-resize": ("resize_ew", 32, 32), "w-resize": ("resize_ew", 32, 32),
+    "left_side": ("resize_ew", 32, 32), "right_side": ("resize_ew", 32, 32),
+    "ne-resize": ("resize_anti", 32, 32), "sw-resize": ("resize_anti", 32, 32),
+    "top_right_corner": ("resize_anti", 32, 32), "bottom_left_corner": ("resize_anti", 32, 32),
+    "nw-resize": ("resize_diag", 32, 32), "se-resize": ("resize_diag", 32, 32),
+    "top_left_corner": ("resize_diag", 32, 32), "bottom_right_corner": ("resize_diag", 32, 32),
+}
+# Hyprcursor shape directory -> (source, overridden names, normalized hotspot).
+HYPRCURSOR_MAP = {
+    "left_ptr": ("pointer", ("default", "arrow", "left_ptr", "right_ptr", "top_left_arrow"), (0.0781, 0.0469)),
+    "hand": ("selection_sword", ("pointer", "hand2", "hand1", "pointing_hand", "help", "context-menu", "copy", "alias", "dnd-copy", "dnd-link", "dnd-ask"), (0.5000, 0.0469)),
+    "text": ("text", ("text", "xterm", "ibeam", "vertical-text"), (0.5, 0.5)),
+    "wait": ("busy", ("wait", "watch", "left_ptr_watch"), (0.5, 0.5)),
+    "progress": ("busy", ("progress",), (0.5, 0.5)),
+    "crosshair": ("crosshair", ("crosshair", "cross", "cell", "circle", "target", "zoom-in", "zoom-out"), (0.5, 0.5)),
+    "move": ("move", ("move", "fleur", "size_all", "all-scroll", "dnd-move"), (0.5, 0.5)),
+    "grab": ("grab", ("grab", "openhand"), (0.1094, 0.1094)),
+    "grabbing": ("grabbed", ("grabbing", "closedhand"), (0.1250, 0.0781)),
+    "ew-resize": ("resize_ew", ("ew-resize", "size_hor", "col-resize", "e-resize", "w-resize", "left_side", "right_side"), (0.5, 0.5)),
+    "ns-resize": ("resize_ns", ("ns-resize", "size_ver", "row-resize", "n-resize", "s-resize", "top_side", "bottom_side"), (0.5, 0.5)),
+    "nwse-resize": ("resize_diag", ("nwse-resize", "size_fdiag", "nw-resize", "se-resize", "top_left_corner", "bottom_right_corner"), (0.5, 0.5)),
+    "nesw-resize": ("resize_anti", ("nesw-resize", "size_bdiag", "ne-resize", "sw-resize", "top_right_corner", "bottom_left_corner"), (0.5, 0.5)),
+    "not-allowed": ("forbidden", ("not-allowed", "no-drop"), (0.5, 0.5)),
+}
+
+Runner = Callable[..., subprocess.CompletedProcess[str]]
+
+
+class CursorPaletteError(RuntimeError):
+    """A cursor theme could not be validated or recolored safely."""
+
+
+def _safe_user_path(path: Path, home: Path) -> Path:
+    absolute = Path(os.path.abspath(os.fspath(path)))
+    if absolute == home or home not in absolute.parents:
+        raise CursorPaletteError("A cursor theme path resolves outside the user's home.")
+    current = home
+    for part in absolute.relative_to(home).parts:
+        current = current / part
+        if current.is_symlink():
+            raise CursorPaletteError(f"Refusing a symlink in the cursor theme path: {current}")
+    resolved = absolute.resolve(strict=False)
+    if resolved == home or home not in resolved.parents:
+        raise CursorPaletteError("A cursor theme path resolves outside the user's home.")
+    return absolute
+
+
+def _read_regular(path: Path, *, maximum: int = 1024 * 1024) -> bytes:
+    try:
+        info = path.lstat()
+    except OSError as exc:
+        raise CursorPaletteError(f"Cursor source is unavailable: {path.name}") from exc
+    if not path.is_file() or path.is_symlink() or info.st_size <= 0 or info.st_size > maximum:
+        raise CursorPaletteError(f"Cursor source is not a bounded regular file: {path.name}")
+    try:
+        data = path.read_bytes()
+        data.decode("utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise CursorPaletteError(f"Cursor source is not valid UTF-8: {path.name}") from exc
+    if b"\0" in data:
+        raise CursorPaletteError(f"Cursor source contains binary data: {path.name}")
+    return data
+
+
+def _run(argv: Sequence[str], *, runner: Runner, timeout: float = 12.0, env: dict[str, str] | None = None) -> str:
+    try:
+        result = runner(
+            list(argv), stdin=subprocess.DEVNULL, capture_output=True, text=True,
+            timeout=timeout, check=False, shell=False, env=env,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise CursorPaletteError(f"Could not run {argv[0]}: {exc}") from exc
+    if result.returncode != 0:
+        detail = " ".join((result.stderr or result.stdout or "command failed").split())[:240]
+        raise CursorPaletteError(f"{Path(argv[0]).name} failed: {detail}")
+    return result.stdout or ""
+
+
+def _palette_signature(palette: object) -> dict[str, object]:
+    hue, saturation, _value = brand_palette._palette_target(palette)
+    return {"schema": 1, "hue": round(hue, 8), "saturation": round(saturation, 8)}
+
+
+def _write_palette_signature(stage: Path, signature: dict[str, object]) -> None:
+    path = stage / "templates" / "palette-state.json"
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+    path.write_text(json.dumps(signature, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def build_cursor_theme(
+    source_root: Path,
+    stage: Path,
+    palette: object,
+    *,
+    index_data: bytes | None = None,
+    manifest_data: bytes | None = None,
+    runner: Runner = subprocess.run,
+) -> None:
+    """Build both cursor formats from immutable SVG sources in source_root/source."""
+    source_dir = source_root / "source"
+    if index_data is None:
+        index_data = _read_regular(source_root / "index.theme")
+    if manifest_data is None:
+        manifest_data = _read_regular(source_root / "manifest.hl")
+    if not isinstance(index_data, bytes) or not index_data or not isinstance(manifest_data, bytes) or not manifest_data:
+        raise CursorPaletteError("Cursor theme metadata is missing.")
+    try:
+        index_data.decode("utf-8")
+        manifest_data.decode("utf-8")
+    except UnicodeError as exc:
+        raise CursorPaletteError("Cursor theme metadata is not valid UTF-8.") from exc
+
+    cursor_output = stage / "cursors"
+    hypr_output = stage / "hyprcursors"
+    for target in (cursor_output, hypr_output):
+        if target.is_symlink():
+            raise CursorPaletteError(f"Refusing a symlinked cursor output: {target.name}")
+        if target.exists():
+            if not target.is_dir():
+                raise CursorPaletteError(f"Cursor output is not a directory: {target.name}")
+            shutil.rmtree(target)
+        target.mkdir(parents=True, mode=0o755)
+
+    (stage / "index.theme").write_bytes(index_data)
+    (stage / "manifest.hl").write_bytes(manifest_data)
+    templates = stage / "templates" / "source"
+    templates.mkdir(parents=True, exist_ok=True, mode=0o755)
+
+    source_images: dict[str, bytes] = {}
+    for name in CURSOR_SOURCES:
+        raw = _read_regular(source_dir / f"{name}.svg")
+        (templates / f"{name}.svg").write_bytes(raw)
+        source_images[name] = brand_palette.recolor_svg(raw, palette)
+
+    with tempfile.TemporaryDirectory(prefix="ouroboros-cursor-build-") as temporary:
+        temp = Path(temporary)
+        png_paths: dict[tuple[str, int], Path] = {}
+        for name, data in source_images.items():
+            svg_path = temp / f"{name}.svg"
+            svg_path.write_bytes(data)
+            for size in (CURSOR_SIZE, CURSOR_SIZE * 2):
+                png_path = temp / f"{name}-{size}.png"
+                _run(
+                    ["rsvg-convert", f"--width={size}", f"--height={size}",
+                     f"--output={png_path}", str(svg_path)],
+                    runner=runner,
+                )
+                if not png_path.is_file() or png_path.stat().st_size <= 0:
+                    raise CursorPaletteError(f"Could not render the {name} cursor at {size}px.")
+                png_paths[(name, size)] = png_path
+
+        # Many XCursor aliases share both artwork and hotspot. Render each unique
+        # combination once, then hard-link the immutable binary for its aliases.
+        binaries: dict[tuple[str, int, int], Path] = {}
+        for cursor_name, (source_name, hotspot_x, hotspot_y) in XCURSOR_MAP.items():
+            key = (source_name, hotspot_x, hotspot_y)
+            target = cursor_output / cursor_name
+            cached = binaries.get(key)
+            if cached is None:
+                config = temp / f"{len(binaries)}.conf"
+                entries = []
+                for size in (CURSOR_SIZE, CURSOR_SIZE * 2):
+                    xhot = round(hotspot_x * size / 64)
+                    yhot = round(hotspot_y * size / 64)
+                    if not (0 <= xhot < size and 0 <= yhot < size):
+                        raise CursorPaletteError(f"The {cursor_name} cursor hotspot is outside its image.")
+                    entries.append(f"{size} {xhot} {yhot} {png_paths[(source_name, size)]}")
+                config.write_text("\n".join(entries) + "\n", encoding="utf-8")
+                cached = temp / f"xcursor-{len(binaries)}"
+                _run(["xcursorgen", str(config), str(cached)], runner=runner)
+                if not cached.is_file() or cached.stat().st_size <= 0:
+                    raise CursorPaletteError(f"Could not generate the {cursor_name} XCursor.")
+                binaries[key] = cached
+            try:
+                os.link(cached, target)
+            except OSError:
+                shutil.copy2(cached, target)
+
+    for cursor_name, (source_name, aliases, hotspot) in HYPRCURSOR_MAP.items():
+        directory = hypr_output / cursor_name
+        directory.mkdir(parents=True, mode=0o755)
+        (directory / "image.svg").write_bytes(source_images[source_name])
+        overrides = "\n".join(f"define_override = {name}" for name in aliases)
+        meta = (
+            "resize_algorithm = bilinear\n"
+            f"hotspot_x = {hotspot[0]:.4f}\n"
+            f"hotspot_y = {hotspot[1]:.4f}\n"
+            f"{overrides}\n"
+            "define_size = 64, image.svg\n"
+        )
+        (directory / "meta.hl").write_text(meta, encoding="utf-8")
+
+    _write_palette_signature(stage, _palette_signature(palette))
+
+
+def _theme_roots(home: Path) -> tuple[Path, ...]:
+    configured = os.environ.get("XDG_DATA_HOME")
+    data_home = Path(configured) if configured else home / ".local" / "share"
+    if not data_home.is_absolute():
+        raise CursorPaletteError("XDG_DATA_HOME must be absolute.")
+    return tuple(dict.fromkeys((
+        _safe_user_path(data_home / "icons" / CURSOR_THEME, home),
+        _safe_user_path(home / ".icons" / CURSOR_THEME, home),
+    )))
+
+
+def _signature_matches(theme: Path, expected: dict[str, object]) -> bool:
+    path = theme / "templates" / "palette-state.json"
+    if path.is_symlink() or not path.is_file():
+        return False
+    try:
+        if path.stat().st_size > 4096:
+            return False
+        current = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return False
+    return current == expected
+
+
+def _refresh_cursor_manager(runner: Runner) -> bool:
+    """Reload only Hyprland's cursor manager; never reload the compositor config."""
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return False
+    executable = shutil.which("hyprctl", path="/usr/bin:/bin")
+    if not executable:
+        return False
+    environment = {
+        "PATH": "/usr/bin:/bin",
+        **{key: os.environ[key] for key in (
+            "HOME", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE"
+        ) if key in os.environ},
+    }
+    try:
+        _run([executable, "setcursor", CURSOR_THEME, str(CURSOR_SIZE)],
+             runner=runner, timeout=5.0, env=environment)
+        return True
+    except CursorPaletteError as exc:
+        print(f"Ouroboros: sword cursor files were updated, but Hyprland could not refresh them: {exc}", file=sys.stderr)
+        return False
+
+
+def apply_wallpaper_palette(
+    palette: object,
+    home: Path | None = None,
+    *,
+    runner: Runner = subprocess.run,
+) -> bool:
+    """Atomically publish a wallpaper-derived hue to both cursor formats and mirrors."""
+    try:
+        current_home = (Path(home) if home is not None else Path.home()).resolve(strict=True)
+    except OSError as exc:
+        raise CursorPaletteError("The desktop user's home directory is unavailable.") from exc
+    signature = _palette_signature(palette)
+    prepared: list[tuple[Path, Path]] = []
+    replacements: list[tuple[Path, Path | None]] = []
+    try:
+        for theme in _theme_roots(current_home):
+            if not theme.exists():
+                continue
+            if theme.is_symlink() or not theme.is_dir():
+                raise CursorPaletteError(f"Refusing an unsafe cursor theme directory: {theme}")
+            if _signature_matches(theme, signature):
+                continue
+            template_root = _safe_user_path(theme / "templates", current_home)
+            if not (template_root / "source").is_dir():
+                raise CursorPaletteError(
+                    "The installed cursor theme has no immutable SVG sources; redeploy the latest Arcana assets first."
+                )
+            index_data = _read_regular(theme / "index.theme")
+            manifest_data = _read_regular(theme / "manifest.hl")
+            stage = Path(tempfile.mkdtemp(prefix=f".{CURSOR_THEME}.accent-", dir=theme.parent))
+            prepared.append((stage, theme))
+            shutil.rmtree(stage)
+            shutil.copytree(theme, stage)
+            build_cursor_theme(
+                template_root,
+                stage,
+                palette,
+                index_data=index_data,
+                manifest_data=manifest_data,
+                runner=runner,
+            )
+
+        for stage, theme in prepared:
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            backup = theme.with_name(f".{theme.name}.palette-backup.{stamp}")
+            os.replace(theme, backup)
+            try:
+                os.replace(stage, theme)
+            except OSError:
+                os.replace(backup, theme)
+                raise
+            replacements.append((theme, backup))
+
+        for _theme, backup in replacements:
+            if backup is not None:
+                shutil.rmtree(backup)
+        if replacements:
+            _refresh_cursor_manager(runner)
+            return True
+        return False
+    except Exception:
+        for theme, backup in reversed(replacements):
+            try:
+                if theme.exists() and theme.is_dir() and not theme.is_symlink():
+                    shutil.rmtree(theme)
+                if backup is not None and backup.exists():
+                    os.replace(backup, theme)
+            except OSError:
+                pass
+        raise
+    finally:
+        for stage, _theme in prepared:
+            if stage.exists() and stage.is_dir() and not stage.is_symlink():
+                shutil.rmtree(stage, ignore_errors=True)
