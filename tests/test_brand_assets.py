@@ -76,6 +76,8 @@ class BrandThemeTests(unittest.TestCase):
             "pointer.svg": "Obsidian Crimson Sword Pointer",
             "hand.svg": "Crimson Sword Selection Cursor",
             "busy.svg": "Crimson Sword Idle Cursor",
+            "grab.svg": "Obsidian Crimson Ready Sword",
+            "grabbed.svg": "Obsidian Crimson Crossed Swords",
             "crosshair.svg": "Crossed Sword Rune Target",
             "move.svg": "Crossed Blades Compass Cursor",
             "forbidden.svg": "Crossed Blades Forbidden Sigil",
@@ -98,6 +100,10 @@ class BrandThemeTests(unittest.TestCase):
                 self.assertNotIn("#c6cbd5", content)
         self.assertEqual(brand.XCURSOR_MAP["hand2"], ("hand", 32, 4))
         self.assertEqual(brand.XCURSOR_MAP["wait"][0], "busy")
+        self.assertEqual(brand.XCURSOR_MAP["openhand"][0], "grab")
+        self.assertEqual(brand.XCURSOR_MAP["closedhand"][0], "grabbed")
+        self.assertEqual(brand.HYPRCURSOR_MAP["grab"][0], "grab")
+        self.assertEqual(brand.HYPRCURSOR_MAP["grabbing"][0], "grabbed")
         self.assertEqual(brand.HYPRCURSOR_MAP["hand"][2], (0.5000, 0.0625))
 
     def fake_runner(self, calls):
