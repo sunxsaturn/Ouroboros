@@ -58,8 +58,19 @@ desktop_home="$(getent passwd "$desktop_uid" | cut -d: -f6)"
     echo "Refusing: the desktop user's home directory is unsafe or unavailable." >&2
     exit 6
 }
-install -d -o "$desktop_uid" -g "$(id -g "$desktop_user")" -m 0700 \
+command -v runuser >/dev/null 2>&1 && command -v loginctl >/dev/null 2>&1 || {
+    echo "Refusing: runuser and loginctl are required for unattended user updates." >&2
+    exit 6
+}
+for user_path in "$desktop_home/.local" "$desktop_home/.local/share" "$desktop_home/.local/share/flatpak" "$desktop_home/.local/state"; do
+    [[ ! -L "$user_path" ]] || {
+        echo "Refusing: a user update directory is a symlink: $user_path" >&2
+        exit 6
+    }
+done
+runuser -u "$desktop_user" -- /usr/bin/mkdir -p \
     "$desktop_home/.local/share/flatpak" "$desktop_home/.local/state"
+install -d -o root -g root -m 0700 /root/.cache/flatpak
 loginctl enable-linger "$desktop_user"
 install -o root -g root -m 0755 "$SCRIPT_SOURCE" "$SCRIPT_TARGET"
 install -o root -g root -m 0644 "$SERVICE_SOURCE" "$UNIT_DIR/ouroboros-auto-update.service"
