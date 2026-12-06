@@ -64,7 +64,8 @@ def _palette_target(palette: object) -> tuple[float, float, float]:
     # Apply the same hue rule as the picker and wallpaper extractor.
     # Excluded colors become neutral silver rather than leaking into the icon set.
     if fallback or saturation < accent_policy.NEUTRAL_SATURATION or not accent_policy.is_allowed_rgb(rgb):
-        saturation = 0.08
+        hue = 0.0
+        saturation = 0.04
     return hue, max(0.0, min(0.95, saturation)), max(0.22, min(0.96, value))
 
 
