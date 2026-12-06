@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and safely recolor Ouroboros's Hyprcursor and XCursor sword themes."""
+"""Build and safely recolor Ouroboros's Hyprcursor and XCursor cursor themes."""
 from __future__ import annotations
 
 import json
@@ -279,7 +279,7 @@ def build_cursor_theme(
         raise CursorPaletteError("Choose a supported Ouroboros pointer style.")
     source_dir = source_root / "source"
     if source_dir.is_symlink() or not source_dir.is_dir():
-        raise CursorPaletteError("Immutable sword SVG source directory is missing or unsafe.")
+        raise CursorPaletteError("Immutable cursor SVG source directory is missing or unsafe.")
     if index_data is None:
         index_data = _read_regular(source_root / "index.theme")
     if manifest_data is None:
