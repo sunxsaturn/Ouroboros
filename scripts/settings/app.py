@@ -355,7 +355,7 @@ class SettingsApplication:
             ))
         else:
             page.append(self._label(
-                "Single installed theme: Ouroboros-Cursor · Royal broadsword · 30 px. Idle and clickable pointers share identical artwork; original cursor colors are preserved across wallpaper changes."
+                "Single installed theme: Ouroboros-Cursor · Royal broadsword · 30 px. Idle and clickable pointers share identical artwork; accent details automatically follow the active wallpaper."
             ))
 
         page.append(self._label(
