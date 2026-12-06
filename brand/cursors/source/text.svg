@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 5v54M17 5h30M17 59h30" stroke="#e2e5ec" stroke-width="4" stroke-linecap="round"/><path d="M22 13 32 5l10 8M22 51l10 8 10-8" fill="none" stroke="#b51e3a" stroke-width="3" stroke-linejoin="round"/><path d="M28 21h8v22h-8Z" fill="#70172a" stroke="#0a0b0e" stroke-width="2"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Scribe Blade Text Cursor</title>
+<path d="M32 3 39 15 35 19 35 44 32 58 29 44 29 19 25 15Z" fill="#e2e5ec" stroke="#0a0b0e" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="m32 5 4 10-4 3-4-3Z" fill="#b51e3a" stroke="#70172a" stroke-width="1.5"/>
+<path d="M29 20h6v24l-3 10-3-10Z" fill="#c6cbd5" stroke="#70172a" stroke-width="1.5"/>
+<path d="M18 8h28M18 56h28" stroke="#e2e5ec" stroke-width="3" stroke-linecap="round"/>
+<path d="m21 8 4-4m-4 4 4 4m18-4-4-4m4 4-4 4M21 56l4-4m-4 4 4 4m18-4-4-4m4 4-4 4" stroke="#b51e3a" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
