@@ -55,8 +55,8 @@ class BrandThemeTests(unittest.TestCase):
         self.assertIn("Name=Ouroboros Cursor", index)
         self.assertTrue({"left_ptr", "hand2", "text", "wait", "crosshair", "move",
                          "grab", "grabbing", "ew-resize", "ns-resize",
-                         "nwse-resize", "not-allowed"}.issubset(brand.XCURSOR_MAP))
-        self.assertEqual(len(brand.HYPRCURSOR_MAP), 13)
+                         "nwse-resize", "nesw-resize", "not-allowed"}.issubset(brand.XCURSOR_MAP))
+        self.assertEqual(len(brand.HYPRCURSOR_MAP), 14)
         for name in brand.CURSOR_SOURCES:
             path = ROOT / f"brand/cursors/source/{name}.svg"
             self.assertIn('viewBox="0 0 64 64"', path.read_text(encoding="utf-8"))
