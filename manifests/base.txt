@@ -47,6 +47,7 @@ fuzzel
 qt6ct
 qt5ct
 gsettings-desktop-schemas
+gtk3
 gtk4
 linux
 linux-firmware
