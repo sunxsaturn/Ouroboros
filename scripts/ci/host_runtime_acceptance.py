@@ -55,6 +55,38 @@ def command(argv: list[str], timeout: int = 8) -> subprocess.CompletedProcess[st
     return result
 
 
+def require_update_timers_active() -> None:
+    """Verify the installed system and user automatic-update timers without changing them."""
+    require_active("arch-hyprland-auto-update-user.timer")
+    system_timer = command(["systemctl", "is-active", "--quiet", "ouroboros-auto-update.timer"])
+    require(
+        system_timer.returncode == 0,
+        "Required system automatic-update timer is not active: ouroboros-auto-update.timer",
+    )
+
+
+def h510_profile_diagnostic() -> str:
+    """Report only the H510 hardware row and profile state; never dump other audio streams."""
+    devices = command(["wpctl", "list", "audio", "devices"])
+    if devices.returncode != 0:
+        return "H510 diagnostic: PipeWire could not list audio devices."
+    match = None
+    for line in devices.stdout.splitlines():
+        fields = line.strip().split(maxsplit=1)
+        if len(fields) == 2 and fields[0].isdigit() and "h510" in fields[1].casefold():
+            if match is not None:
+                return "H510 diagnostic: multiple H510 hardware devices are listed; profile selection is ambiguous."
+            match = (fields[0], fields[1][:180])
+    if match is None:
+        return "H510 diagnostic: no H510 hardware row is present in wpctl's audio-device inventory."
+    object_id, name = match
+    profiles = command(["wpctl", "get-profile", object_id])
+    if profiles.returncode != 0:
+        return f"H510 device {object_id} ({name}); profile query failed."
+    profile_text = " ".join(profiles.stdout.split())
+    return f"H510 device {object_id} ({name}); profile state: {profile_text[:900]}"
+
+
 def require_active(unit: str) -> None:
     result = command(["systemctl", "--user", "is-active", "--quiet", unit])
     require(result.returncode == 0, f"Required user service is not active: {unit}")
@@ -74,6 +106,7 @@ def verify_live_session() -> dict[str, object]:
     require_active("arch-hyprland-waybar.service")
     require_active("pipewire.service")
     require_active("wireplumber.service")
+    require_update_timers_active()
 
     waybar_config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "waybar" / "config.jsonc"
     waybar_style = waybar_config.parent / "style.css"
@@ -103,7 +136,10 @@ def verify_live_session() -> dict[str, object]:
     try:
         h510_sink = audio_volume.find_verified_h510_sink()
     except audio_volume.VolumeControlError as exc:
-        raise AcceptanceError(f"H510-PRO audio integration check failed: {exc}") from exc
+        detail = h510_profile_diagnostic()
+        raise AcceptanceError(
+            f"H510-PRO audio integration check failed: {exc}. {detail}"
+        ) from exc
     if h510_sink is not None:
         config_home = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
         deployed_rule = (
