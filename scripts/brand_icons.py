@@ -378,7 +378,13 @@ def render_icon(name: str, glyph: str, context: str) -> bytes:
     """Return one original vector icon in the Arcana illuminated-manuscript style."""
     if context not in ICON_CATALOG or name not in ICON_CATALOG[context]:
         raise ValueError(f"Unknown Arcana icon catalogue entry: {context}/{name}")
-    canonical = GLYPH_ALIASES.get(glyph, glyph)
+    canonical = glyph
+    visited: set[str] = set()
+    while canonical not in GLYPHS and canonical in GLYPH_ALIASES:
+        if canonical in visited:
+            raise ValueError(f"Cyclic Arcana glyph alias: {glyph}")
+        visited.add(canonical)
+        canonical = GLYPH_ALIASES[canonical]
     if ICON_CATALOG[context][name] != glyph or canonical not in GLYPHS:
         raise ValueError(f"Invalid Arcana glyph mapping: {context}/{name}/{glyph}")
     symbol = GLYPHS[canonical]
