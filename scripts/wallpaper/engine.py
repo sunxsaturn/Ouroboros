@@ -870,6 +870,9 @@ def main():
                 raise WallpaperError("The saved wallpaper is unavailable or outside its selected folder.")
             if not _sync_sddm_background(image):
                 raise WallpaperError("SDDM wallpaper snapshot could not be updated.")
+            saved_palette = load_palette()
+            if saved_palette is not None and not _sync_sddm_accent_palette(saved_palette):
+                raise WallpaperError("SDDM wallpaper accent snapshot could not be updated.")
             print(f"SDDM wallpaper snapshot updated: {image.name}")
         elif args.tick: tick()
         elif args.restore:
