@@ -80,7 +80,7 @@ XCURSOR_MAP = {
 # Hyprcursor shape directory -> (source, overridden names, normalized hotspot).
 HYPRCURSOR_MAP = {
     "left_ptr": ("pointer", ("default", "arrow", "left_ptr", "right_ptr", "top_left_arrow"), (0.0781, 0.0469)),
-    "hand": ("selection_sword", ("pointer", "hand2", "hand1", "pointing_hand", "help", "context-menu", "copy", "alias", "dnd-copy", "dnd-link", "dnd-ask"), (0.5000, 0.0625)),
+    "hand": ("selection_sword", ("pointer", "hand2", "hand1", "pointing_hand", "help", "context-menu", "copy", "alias", "dnd-copy", "dnd-link", "dnd-ask"), (0.5000, 0.0469)),
     "text": ("text", ("text", "xterm", "ibeam", "vertical-text"), (0.5, 0.5)),
     "wait": ("busy", ("wait", "watch", "left_ptr_watch"), (0.5, 0.5)),
     "progress": ("busy", ("progress",), (0.5, 0.5)),
