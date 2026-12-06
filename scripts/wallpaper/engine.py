@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Local-folder wallpaper rotation with a stable, wallpaper-independent desktop theme."""
 from __future__ import annotations
-import argparse, colorsys, json, os, random, re, shutil, stat, subprocess, sys, tempfile, time
+import argparse, colorsys, fcntl, json, os, random, re, shutil, stat, subprocess, sys, tempfile, time
+from contextlib import contextmanager
 from pathlib import Path
 
 SCRIPT_ROOT=Path(__file__).resolve().parents[1]
 if str(SCRIPT_ROOT) not in sys.path: sys.path.insert(0,str(SCRIPT_ROOT))
 from settings import appearance, waybar as waybar_settings  # noqa: E402
 import brand_palette  # noqa: E402
+import brand_cursor  # noqa: E402
 EXTENSIONS={".png",".jpg",".jpeg",".webp",".avif",".gif"}
 FIELDS={"folder","interval_seconds","order","active","current","next_change","history","last_error"}
 
@@ -48,6 +50,38 @@ def _config_dir(home=None):
 def preferences_path(home=None): return _config_dir(home)/"wallpaper.json"
 def palette_path(home=None): return _config_dir(home)/"wallpaper-palette.json"
 
+@contextmanager
+def _wallpaper_operation_lock(home=None):
+    """Serialize wallpaper commits and palette publication across timer/UI processes."""
+    state_dir = _config_dir(home)
+    root = _home(home)
+    current = root
+    for part in state_dir.relative_to(root).parts:
+        current = current / part
+        if current.is_symlink():
+            raise WallpaperError("Symlinks in the wallpaper operation lock path are refused.")
+    state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    lock_path = state_dir / "wallpaper-operation.lock"
+    if lock_path.is_symlink():
+        raise WallpaperError("The wallpaper operation lock must be a regular user file.")
+    flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(lock_path, flags, 0o600)
+    except OSError as exc:
+        raise WallpaperError("Could not open the wallpaper operation lock safely.") from exc
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
+    except OSError as exc:
+        raise WallpaperError("Could not acquire the wallpaper operation lock.") from exc
+    finally:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+        finally:
+            os.close(descriptor)
+
+
+
 def _read(path):
     try: info=path.lstat()
     except FileNotFoundError: return None
@@ -56,8 +90,8 @@ def _read(path):
     try: return path.read_bytes()
     except OSError as exc: raise WallpaperError(f"Could not read {path.name}.") from exc
 
-def _write(path,data,mode=0o600):
-    root=_home(); absolute=Path(os.path.abspath(path))
+def _write(path,data,mode=0o600,home=None):
+    root=_home(home); absolute=Path(os.path.abspath(path))
     if absolute==root or root not in absolute.parents: raise WallpaperError("State path is outside the user's home.")
     current=root
     for part in absolute.relative_to(root).parts[:-1]:
@@ -65,6 +99,7 @@ def _write(path,data,mode=0o600):
         if current.is_symlink(): raise WallpaperError("Symlink in wallpaper state path.")
     path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
     if path.is_symlink() or (path.exists() and not path.is_file()): raise WallpaperError("Refusing unsafe state-file replacement.")
+    if path.exists() and path.read_bytes()==data: return
     fd,tmp=tempfile.mkstemp(prefix=f".{path.name}.",dir=path.parent)
     try:
         with os.fdopen(fd,"wb") as stream: stream.write(data); stream.flush(); os.fsync(stream.fileno())
@@ -79,7 +114,7 @@ def _write(path,data,mode=0o600):
 def save_preferences(value,home=None):
     p=normalize(value)
     if p["folder"]: validate_folder(p["folder"])
-    _write(preferences_path(home),(json.dumps(p,indent=2,sort_keys=True)+"\n").encode()); return p
+    _write(preferences_path(home),(json.dumps(p,indent=2,sort_keys=True)+"\n").encode(),home=home); return p
 
 def load_preferences(home=None):
     raw=_read(preferences_path(home))
@@ -97,6 +132,7 @@ def load_preferences(home=None):
             _write(
                 preferences_path(home),
                 (json.dumps(p, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+                home=home,
             )
     return p
 
@@ -264,21 +300,61 @@ def _restore_file_snapshot(path: Path, original: bytes | None) -> None:
         _write(path, original)
 
 
-def _restore_palette_consumers(palette: dict[str, object], home: Path | None) -> list[str]:
+def _publish_palette_consumers(palette: dict[str, object], home: Path | None) -> list[str]:
+    """Update each accent consumer independently; one failure never blocks the others."""
     failures = []
-    try:
-        waybar_settings.apply_wallpaper_palette(palette, home=home)
-    except Exception as exc:
-        failures.append(f"Waybar rollback: {exc}")
-    try:
-        appearance.apply_wallpaper_palette(palette, root=SCRIPT_ROOT.parent)
-    except Exception as exc:
-        failures.append(f"desktop palette rollback: {exc}")
-    try:
-        brand_palette.apply_wallpaper_palette(palette, home=home)
-    except Exception as exc:
-        failures.append(f"application icon rollback: {exc}")
+    consumers = (
+        ("Waybar", lambda: waybar_settings.apply_wallpaper_palette(palette, home=home)),
+        ("desktop appearance", lambda: appearance.apply_wallpaper_palette(palette, root=SCRIPT_ROOT.parent)),
+        ("Arcana icons and crest", lambda: brand_palette.apply_wallpaper_palette(palette, home=home)),
+        ("sword cursor", lambda: brand_cursor.apply_wallpaper_palette(palette, home=home)),
+    )
+    for name, apply in consumers:
+        try:
+            apply()
+        except Exception as exc:
+            failures.append(f"{name}: {exc}")
     return failures
+
+
+# Retain the internal name used by rollback-oriented diagnostics in older builds.
+_restore_palette_consumers = _publish_palette_consumers
+
+
+def _update_wallpaper_palette(image: Path, home: Path | None = None) -> list[str]:
+    """Persist an image-derived palette, then update all consumers best-effort."""
+    try:
+        palette = extract_palette(image)
+    except Exception as exc:
+        return [f"palette extraction: {exc}"]
+    try:
+        payload = (json.dumps(palette, indent=2, sort_keys=True) + "\\n").encode("utf-8")
+        _write(palette_path(home), payload, home=home)
+    except Exception as exc:
+        return [f"palette persistence: {exc}"]
+    return _publish_palette_consumers(palette, home)
+
+
+def refresh_current_palette(home: Path | None = None) -> list[str]:
+    prefs = load_preferences(home)
+    if not prefs["folder"] or not prefs["current"]:
+        raise WallpaperError("No saved local wallpaper is available for accent extraction.")
+    folder = validate_folder(prefs["folder"])
+    image = Path(prefs["current"])
+    if image.is_symlink() or not image.is_file() or image.parent != folder:
+        raise WallpaperError("The saved wallpaper is unavailable or outside its selected folder.")
+    with _wallpaper_operation_lock(home):
+        failures = _update_wallpaper_palette(image, home)
+        if failures:
+            prefs["last_error"] = "Wallpaper accent update incomplete: " + "; ".join(failures[:4])
+            try:
+                save_preferences(prefs, home)
+            except Exception as exc:
+                print(f"Ouroboros: could not save palette diagnostics: {exc}", file=sys.stderr)
+        else:
+            prefs["last_error"] = ""
+            save_preferences(prefs, home)
+        return failures
 
 
 def _sync_sddm_background(path):
@@ -326,13 +402,12 @@ def _sync_sddm_background(path):
             except FileNotFoundError: pass
 
 
-def _apply_one(path,prefs,home=None,now=None,runner=None):
+def _apply_one_locked(path,prefs,home=None,now=None,runner=None):
     folder=validate_folder(prefs["folder"])
     if path.parent!=folder or path.is_symlink() or not path.is_file():
         raise WallpaperError("Image is outside selected folder or unavailable.")
-    # Wallpaper changes only the image and rotation state. Palette consumers are
-    # intentionally not touched here: rewriting CSS/icon caches and reloading
-    # compositors or panels on every rotation caused visible desktop instability.
+    # Palette publication follows the durable wallpaper commit and is best-effort.
+    # The dedicated consumer updates avoid full compositor or panel restarts.
     run=runner or _run
     old_current=str(prefs.get("current",""))
     old_image=Path(old_current) if old_current else None
@@ -364,6 +439,14 @@ def _apply_one(path,prefs,home=None,now=None,runner=None):
         # independent from the selected GTK/Qt/Waybar/Hyprland appearance.
         saved=save_preferences(updated,home)
         _sync_sddm_background(path)
+        palette_failures = _update_wallpaper_palette(path, home)
+        if palette_failures:
+            saved["last_error"] = "Wallpaper accent update incomplete: " + "; ".join(palette_failures[:4])
+            print("Ouroboros: " + saved["last_error"], file=sys.stderr)
+            try:
+                saved = save_preferences(saved, home)
+            except Exception as diagnostic_error:
+                print(f"Ouroboros: could not save palette diagnostics: {diagnostic_error}", file=sys.stderr)
         return saved
     except Exception as exc:
         rollback_failures=[]
@@ -384,6 +467,17 @@ def _apply_one(path,prefs,home=None,now=None,runner=None):
             detail += " Rollback requires attention: " + "; ".join(rollback_failures)
         raise WallpaperError(detail) from exc
 
+def _apply_one(path,prefs,home=None,now=None,runner=None):
+    with _wallpaper_operation_lock(home):
+        latest = load_preferences(home)
+        if latest.get("folder") == prefs.get("folder"):
+            # Preserve a caller's intentional previous-navigation history slice,
+            # but use the newest committed current image and rotation metadata.
+            latest["history"] = list(prefs.get("history", latest["history"]))
+            prefs = latest
+        return _apply_one_locked(path,prefs,home,now,runner)
+
+
 def apply_image(image,home=None,now=None,runner=None):
     """Apply one image chosen from the selected folder's preview gallery."""
     prefs=load_preferences(home)
@@ -403,7 +497,7 @@ def choose_next(images,current,order,rng=None):
     return images[(names.index(current)+1)%len(images)] if current in names else images[0]
 
 def restore_current(home=None,runner=None,attempts=40,retry_delay=0.25):
-    """Restore the exact saved image at session start without advancing rotation state."""
+    """Restore the saved image and synchronize its accents without advancing rotation."""
     prefs=load_preferences(home)
     if not prefs["folder"] or not prefs["current"]:
         return False
@@ -432,6 +526,14 @@ def restore_current(home=None,runner=None,attempts=40,retry_delay=0.25):
         "--resize","crop","--",str(image)
     ])
     _sync_sddm_background(image)
+    palette_failures = _update_wallpaper_palette(image, home)
+    if palette_failures:
+        print("Ouroboros: Wallpaper accent update incomplete: " + "; ".join(palette_failures[:4]), file=sys.stderr)
+        prefs["last_error"] = "Wallpaper accent update incomplete: " + "; ".join(palette_failures[:4])
+        try:
+            save_preferences(prefs, home)
+        except Exception as exc:
+            print(f"Ouroboros: could not save palette diagnostics: {exc}", file=sys.stderr)
     return True
 
 
@@ -568,10 +670,15 @@ def tick(home=None,now=None,runner=None):
 def main():
     parser=argparse.ArgumentParser(description="Local wallpaper rotation")
     group=parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--tick",action="store_true"); group.add_argument("--next",action="store_true"); group.add_argument("--previous",action="store_true"); group.add_argument("--restore",action="store_true"); group.add_argument("--sync-sddm",action="store_true"); group.add_argument("--initialize",action="store_true")
+    group.add_argument("--tick",action="store_true"); group.add_argument("--next",action="store_true"); group.add_argument("--previous",action="store_true"); group.add_argument("--restore",action="store_true"); group.add_argument("--sync-sddm",action="store_true"); group.add_argument("--initialize",action="store_true"); group.add_argument("--refresh-palette",action="store_true")
     args=parser.parse_args()
     try:
-        if args.initialize:
+        if args.refresh_palette:
+            failures = refresh_current_palette()
+            if failures:
+                raise WallpaperError("Wallpaper accent update incomplete: " + "; ".join(failures[:4]))
+            print("Wallpaper-derived accents synchronized across Ouroboros.")
+        elif args.initialize:
             initialized = initialize_default_library()
             print("Default wallpaper library selected and 15-minute rotation enabled." if initialized else "No new default wallpaper library was selected; existing preferences were preserved or no known folder was available.")
         elif args.sync_sddm:
