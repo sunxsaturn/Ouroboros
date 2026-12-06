@@ -124,29 +124,35 @@ class WallpaperEngineTests(unittest.TestCase):
     def test_save_load_round_trip(self):
         engine.save_preferences(dict(engine.defaults(),folder=str(self.folder)),self.home)
         self.assertEqual(engine.load_preferences(self.home)["folder"],str(self.folder))
-    def test_apply_image_from_gallery_publishes_selected_wallpaper_and_palette(self):
+
+    def test_apply_image_from_gallery_keeps_desktop_palette_and_consumers_unchanged(self):
         image = self.folder / "selected.png"
         image.write_bytes(b"selected image")
         engine.save_preferences(dict(engine.defaults(), folder=str(self.folder)), self.home)
-        palette = engine.palette_from_pixels([(30, 80, 220)] * 10, "dark", str(image))
+        import json
+        saved_palette = engine.palette_from_pixels([(30, 80, 220)] * 10, "dark")
+        palette_bytes = (json.dumps(saved_palette, sort_keys=True) + "\\n").encode()
+        engine._write(engine.palette_path(self.home), palette_bytes)
         calls = []
 
         def runner(argv):
             calls.append(argv)
 
-        with patch.object(engine, "extract_palette", return_value=palette):
+        with patch.object(engine, "extract_palette") as extract:
             with patch.object(engine.waybar_settings, "apply_wallpaper_palette") as waybar_apply:
                 with patch.object(engine.appearance, "apply_wallpaper_palette") as appearance_apply:
-                    changed = engine.apply_image(image, self.home, now=1000, runner=runner)
+                    with patch.object(engine.brand_palette, "apply_wallpaper_palette") as icons_apply:
+                        changed = engine.apply_image(image, self.home, now=1000, runner=runner)
 
         self.assertEqual(changed["current"], str(image))
         self.assertEqual(changed["next_change"], 1900)
         self.assertFalse(changed["active"])
-        self.assertEqual(engine.load_palette(self.home)["accent"], palette["accent"])
+        self.assertEqual(engine.palette_path(self.home).read_bytes(), palette_bytes)
         self.assertEqual([call[-1] for call in calls if call[0] == "awww"], [str(image)])
-        waybar_apply.assert_called_once_with(palette, home=self.home)
-        appearance_apply.assert_called_once_with(palette, root=engine.SCRIPT_ROOT.parent)
-
+        extract.assert_not_called()
+        waybar_apply.assert_not_called()
+        appearance_apply.assert_not_called()
+        icons_apply.assert_not_called()
     def test_apply_image_rejects_files_outside_the_selected_folder(self):
         image = self.home / "outside.png"
         image.write_bytes(b"outside image")
@@ -169,7 +175,8 @@ class WallpaperEngineTests(unittest.TestCase):
             with self.assertRaises(engine.WallpaperError): engine._apply_one(image,prefs,self.home,now=1000,runner=runner)
         self.assertEqual(calls[0][:4],["systemctl","--user","start","arch-hyprland-awww.service"])
         self.assertEqual(calls[1][:2],["awww","img"]); self.assertFalse(engine.preferences_path(self.home).exists())
-    def test_due_timer_changes_wallpaper_and_its_accent_palette_together(self):
+
+    def test_due_timer_changes_only_wallpaper_and_preserves_the_existing_accent(self):
         import json
 
         first = self.folder / "01-red.png"
@@ -185,96 +192,98 @@ class WallpaperEngineTests(unittest.TestCase):
             next_change=900,
         )
         engine.save_preferences(preferences, self.home)
-        old_palette = engine.palette_from_pixels([(200, 30, 50)] * 10, "dark", str(first))
-        engine._write(
-            engine.palette_path(self.home),
-            (json.dumps(old_palette, sort_keys=True) + "\n").encode(),
-        )
-        next_palette = engine.palette_from_pixels([(30, 80, 220)] * 10, "dark", str(second))
+        existing_palette = engine.palette_from_pixels([(200, 30, 50)] * 10, "dark", str(first))
+        palette_bytes = (json.dumps(existing_palette, sort_keys=True) + "\\n").encode()
+        engine._write(engine.palette_path(self.home), palette_bytes)
         calls = []
 
         def runner(argv):
             calls.append(argv)
 
-        with patch.object(engine, "extract_palette", return_value=next_palette):
-            with patch.object(engine.waybar_settings, "apply_wallpaper_palette") as apply_palette:
-                with patch.object(engine.appearance, "apply_wallpaper_palette") as apply_project_palette:
-                    changed = engine.tick(self.home, now=900, runner=runner)
+        with patch.object(engine, "extract_palette") as extract:
+            with patch.object(engine.waybar_settings, "apply_wallpaper_palette") as waybar_apply:
+                with patch.object(engine.appearance, "apply_wallpaper_palette") as appearance_apply:
+                    with patch.object(engine.brand_palette, "apply_wallpaper_palette") as icons_apply:
+                        changed = engine.tick(self.home, now=900, runner=runner)
 
         self.assertTrue(changed)
         saved = engine.load_preferences(self.home)
         self.assertEqual(saved["current"], str(second))
         self.assertEqual(saved["next_change"], 1800)
         self.assertEqual(saved["interval_seconds"], 900)
-        saved_palette = engine.load_palette(self.home)
-        self.assertEqual(saved_palette["accent"], next_palette["accent"])
-        self.assertNotEqual(saved_palette["accent"], old_palette["accent"])
-        apply_palette.assert_called_once_with(next_palette, home=self.home)
-        apply_project_palette.assert_called_once_with(next_palette, root=engine.SCRIPT_ROOT.parent)
+        self.assertEqual(engine.palette_path(self.home).read_bytes(), palette_bytes)
         image_calls = [call for call in calls if call[0] == "awww"]
         self.assertEqual(len(image_calls), 1)
         self.assertEqual(image_calls[0][-1], str(second))
+        extract.assert_not_called()
+        waybar_apply.assert_not_called()
+        appearance_apply.assert_not_called()
+        icons_apply.assert_not_called()
 
-    def test_palette_consumer_failure_restores_previous_image_palette_and_rotation_state(self):
+    def test_failed_wallpaper_state_commit_rolls_back_image_without_reloading_theme(self):
         import json
-        first=self.folder/"01-last-known-good.png"
-        second=self.folder/"02-candidate.png"
-        first.write_bytes(b"known good"); second.write_bytes(b"candidate")
-        original=dict(engine.defaults(),folder=str(self.folder),current=str(first),history=[],
-                      active=True,interval_seconds=900,next_change=900)
-        engine.save_preferences(original,self.home)
-        old_palette=engine.palette_from_pixels([(200,30,50)]*10,"dark",str(first))
-        new_palette=engine.palette_from_pixels([(30,80,220)]*10,"dark",str(second))
-        engine._write(engine.palette_path(self.home),(json.dumps(old_palette,sort_keys=True)+"\n").encode())
-        old_preferences_bytes=engine.preferences_path(self.home).read_bytes()
-        calls=[]
-        def runner(argv): calls.append(argv)
-        appearance_calls=[]
-        def appearance_apply(palette,root):
-            appearance_calls.append(palette)
-            if len(appearance_calls)==1:
-                raise engine.appearance.AppearanceError("simulated consumer publication failure")
-            return {}
-        with patch.object(engine,"extract_palette",return_value=new_palette):
-            with patch.object(engine.waybar_settings,"apply_wallpaper_palette") as waybar_apply:
-                with patch.object(engine.appearance,"apply_wallpaper_palette",side_effect=appearance_apply):
-                    with self.assertRaises(engine.WallpaperError):
-                        engine._apply_one(second,original,self.home,now=1800,runner=runner)
-        saved=engine.load_preferences(self.home)
-        self.assertEqual(saved["current"],str(first))
-        self.assertEqual(saved["next_change"],900)
-        self.assertEqual(engine.preferences_path(self.home).read_bytes(),old_preferences_bytes)
-        self.assertEqual(engine.load_palette(self.home)["accent"],old_palette["accent"])
-        self.assertEqual([call[-1] for call in calls if call[0]=="awww"],[str(second),str(first)])
-        self.assertEqual(waybar_apply.call_args_list[0].args[0]["accent"],new_palette["accent"])
-        self.assertEqual(waybar_apply.call_args_list[-1].args[0]["accent"],old_palette["accent"])
-        self.assertEqual(appearance_calls[0]["accent"],new_palette["accent"])
-        self.assertEqual(appearance_calls[-1]["accent"],old_palette["accent"])
-
-    def test_manual_wallpaper_change_recolors_arcana_icons_from_the_published_palette(self):
-        image = self.folder / "accent.png"
-        image.write_bytes(b"candidate")
-        preferences = dict(engine.defaults(), folder=str(self.folder))
-        palette = engine.palette_from_pixels([(30, 80, 220)] * 10)
+        first = self.folder / "01-last-known-good.png"
+        second = self.folder / "02-candidate.png"
+        first.write_bytes(b"known good")
+        second.write_bytes(b"candidate")
+        original = dict(engine.defaults(), folder=str(self.folder), current=str(first),
+                        active=True, interval_seconds=900, next_change=900)
+        engine.save_preferences(original, self.home)
+        saved_palette = engine.palette_from_pixels([(200, 30, 50)] * 10, "dark", str(first))
+        palette_bytes = (json.dumps(saved_palette, sort_keys=True) + "\\n").encode()
+        engine._write(engine.palette_path(self.home), palette_bytes)
+        old_preferences_bytes = engine.preferences_path(self.home).read_bytes()
         calls = []
 
         def runner(argv):
             calls.append(argv)
 
-        with patch.object(engine, "extract_palette", return_value=palette):
-            with patch.object(engine.waybar_settings, "apply_wallpaper_palette"):
-                with patch.object(engine.appearance, "apply_wallpaper_palette"):
+        with patch.object(engine, "save_preferences", side_effect=engine.WallpaperError("simulated state commit failure")):
+            with patch.object(engine.waybar_settings, "apply_wallpaper_palette") as waybar_apply:
+                with patch.object(engine.appearance, "apply_wallpaper_palette") as appearance_apply:
+                    with patch.object(engine.brand_palette, "apply_wallpaper_palette") as icons_apply:
+                        with self.assertRaises(engine.WallpaperError):
+                            engine._apply_one(second, original, self.home, now=1800, runner=runner)
+
+        saved = engine.load_preferences(self.home)
+        self.assertEqual(saved["current"], str(first))
+        self.assertEqual(saved["next_change"], 900)
+        self.assertEqual(engine.preferences_path(self.home).read_bytes(), old_preferences_bytes)
+        self.assertEqual(engine.palette_path(self.home).read_bytes(), palette_bytes)
+        self.assertEqual([call[-1] for call in calls if call[0] == "awww"], [str(second), str(first)])
+        waybar_apply.assert_not_called()
+        appearance_apply.assert_not_called()
+        icons_apply.assert_not_called()
+
+    def test_manual_wallpaper_change_does_not_recolor_icons_or_desktop_components(self):
+        import json
+        image = self.folder / "accent.png"
+        image.write_bytes(b"candidate")
+        preferences = dict(engine.defaults(), folder=str(self.folder))
+        saved_palette = engine.palette_from_pixels([(30, 80, 220)] * 10)
+        palette_bytes = (json.dumps(saved_palette, sort_keys=True) + "\\n").encode()
+        engine._write(engine.palette_path(self.home), palette_bytes)
+        calls = []
+
+        def runner(argv):
+            calls.append(argv)
+
+        with patch.object(engine, "extract_palette") as extract:
+            with patch.object(engine.waybar_settings, "apply_wallpaper_palette") as waybar_apply:
+                with patch.object(engine.appearance, "apply_wallpaper_palette") as appearance_apply:
                     with patch.object(engine.brand_palette, "apply_wallpaper_palette") as icon_apply:
                         with patch.object(engine, "_sync_sddm_background", return_value=True):
-                            result = engine._apply_one(
-                                image, preferences, self.home, now=1000, runner=runner
-                            )
+                            result = engine._apply_one(image, preferences, self.home, now=1000, runner=runner)
 
         self.assertEqual(result["current"], str(image))
-        icon_apply.assert_called_once_with(palette, home=self.home)
+        self.assertEqual(engine.palette_path(self.home).read_bytes(), palette_bytes)
+        extract.assert_not_called()
+        waybar_apply.assert_not_called()
+        appearance_apply.assert_not_called()
+        icon_apply.assert_not_called()
         self.assertEqual([call[0] for call in calls], ["systemctl", "awww"])
 
-    def test_login_wallpaper_restore_reapplies_saved_arcana_icon_accent(self):
+    def test_login_wallpaper_restore_does_not_refresh_icon_or_desktop_theme(self):
         import json
 
         image = self.folder / "saved.png"
@@ -287,40 +296,46 @@ class WallpaperEngineTests(unittest.TestCase):
         )
         engine.save_preferences(preferences, self.home)
         palette = engine.palette_from_pixels([(30, 80, 220)] * 10)
-        engine._write(
-            engine.palette_path(self.home),
-            (json.dumps(palette) + "\n").encode("utf-8"),
-        )
+        palette_bytes = (json.dumps(palette) + "\\n").encode()
+        engine._write(engine.palette_path(self.home), palette_bytes)
         calls = []
 
         def runner(argv):
             calls.append(argv)
 
-        with patch.object(engine, "_sync_sddm_background", return_value=True):
-            with patch.object(engine.brand_palette, "apply_wallpaper_palette") as icon_apply:
-                self.assertTrue(
-                    engine.restore_current(home=self.home, runner=runner, attempts=1)
-                )
+        with patch.object(engine.brand_palette, "apply_wallpaper_palette") as icon_apply:
+            with patch.object(engine.waybar_settings, "apply_wallpaper_palette") as waybar_apply:
+                with patch.object(engine.appearance, "apply_wallpaper_palette") as appearance_apply:
+                    with patch.object(engine, "_sync_sddm_background", return_value=True):
+                        self.assertTrue(engine.restore_current(home=self.home, runner=runner, attempts=1))
 
-        icon_apply.assert_called_once_with(palette, home=self.home)
+        self.assertEqual(engine.palette_path(self.home).read_bytes(), palette_bytes)
+        icon_apply.assert_not_called()
+        waybar_apply.assert_not_called()
+        appearance_apply.assert_not_called()
         self.assertEqual(calls[0], ["systemctl", "--user", "start", "arch-hyprland-awww.service"])
         self.assertEqual(calls[1], ["awww", "query"])
         self.assertEqual(calls[2][-1], str(image))
 
-    def test_first_palette_publication_failure_does_not_commit_candidate_or_write_palette_state(self):
-        image=self.folder/"first.png"; image.write_bytes(b"candidate")
-        preferences=dict(engine.defaults(),folder=str(self.folder)); calls=[]
-        def runner(argv): calls.append(argv)
-        with patch.object(engine,"extract_palette",return_value=engine.palette_from_pixels([(30,80,220)]*10)):
-            with patch.object(engine.waybar_settings,"apply_wallpaper_palette") as waybar_apply:
-                with patch.object(engine.appearance,"apply_wallpaper_palette",side_effect=engine.appearance.AppearanceError("simulated failure")):
-                    with self.assertRaises(engine.WallpaperError):
-                        engine._apply_one(image,preferences,self.home,now=1000,runner=runner)
-        self.assertFalse(engine.preferences_path(self.home).exists())
-        self.assertFalse(engine.palette_path(self.home).exists())
-        self.assertEqual([call[-1] for call in calls if call[0]=="awww"],[str(image)])
-        self.assertGreaterEqual(waybar_apply.call_count,2)
+    def test_wallpaper_change_does_not_depend_on_palette_extraction_or_publication(self):
+        image = self.folder / "first.png"
+        image.write_bytes(b"candidate")
+        preferences = dict(engine.defaults(), folder=str(self.folder))
+        calls = []
 
+        def runner(argv):
+            calls.append(argv)
+
+        with patch.object(engine, "extract_palette", side_effect=AssertionError("palette extraction must not run")):
+            with patch.object(engine.waybar_settings, "apply_wallpaper_palette", side_effect=AssertionError("Waybar must not reload")):
+                with patch.object(engine.appearance, "apply_wallpaper_palette", side_effect=AssertionError("desktop appearance must not reload")):
+                    with patch.object(engine.brand_palette, "apply_wallpaper_palette", side_effect=AssertionError("icon cache must not refresh")):
+                        result = engine._apply_one(image, preferences, self.home, now=1000, runner=runner)
+
+        self.assertEqual(result["current"], str(image))
+        self.assertEqual(engine.load_preferences(self.home)["current"], str(image))
+        self.assertFalse(engine.palette_path(self.home).exists())
+        self.assertEqual([call[-1] for call in calls if call[0] == "awww"], [str(image)])
     def test_unavailable_folder_persistently_pauses_rotation(self):
         preferences = dict(
             engine.defaults(),
