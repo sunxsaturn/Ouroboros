@@ -321,10 +321,12 @@ def _publish_palette_consumers(palette: dict[str, object], home: Path | None) ->
             raise WallpaperError("The wallpaper accent snapshot could not be updated.")
 
     consumers = (
-        ("Waybar", lambda: waybar_settings.apply_wallpaper_palette(palette, home=home)),
-        ("desktop appearance", apply_appearance),
+        # Recolor vector assets before reloading their consumers, otherwise
+        # Waybar can reopen stale icon files and retain the previous palette.
         ("Arcana icons and crest", lambda: brand_palette.apply_wallpaper_palette(palette, home=home)),
         ("cursor theme", lambda: brand_cursor.apply_wallpaper_palette(palette, home=home)),
+        ("desktop appearance", apply_appearance),
+        ("Waybar", lambda: waybar_settings.apply_wallpaper_palette(palette, home=home)),
         ("SDDM login screen", apply_sddm_accent),
     )
     for name, apply in consumers:
@@ -340,17 +342,26 @@ _restore_palette_consumers = _publish_palette_consumers
 
 
 def _update_wallpaper_palette(image: Path, home: Path | None = None) -> list[str]:
-    """Persist an image-derived palette, then update all consumers best-effort."""
+    """Synchronize the boot-safe greeter image and every wallpaper-derived consumer."""
+    failures: list[str] = []
+    # SDDM starts before the user session. Always refresh its local wallpaper
+    # snapshot here so both manual refreshes and timed rotations prepare the
+    # next greeter start without requiring the wallpaper volume at boot.
+    if not _sync_sddm_background(image):
+        failures.append("SDDM wallpaper snapshot could not be synchronized.")
     try:
         palette = extract_palette(image)
     except Exception as exc:
-        return [f"palette extraction: {exc}"]
+        failures.append(f"palette extraction: {exc}")
+        return failures
     try:
         payload = (json.dumps(palette, indent=2, sort_keys=True) + "\n").encode("utf-8")
         _write(palette_path(home), payload, home=home)
     except Exception as exc:
-        return [f"palette persistence: {exc}"]
-    return _publish_palette_consumers(palette, home)
+        failures.append(f"palette persistence: {exc}")
+        return failures
+    failures.extend(_publish_palette_consumers(palette, home))
+    return failures
 
 
 def refresh_current_palette(home: Path | None = None) -> list[str]:
@@ -438,48 +449,108 @@ def _sync_sddm_accent_palette(palette: object) -> bool:
 
 
 def _sync_sddm_background(path):
-    """Best-effort publish of the active wallpaper for the next SDDM greeter."""
-    target_dir=SDDM_SNAPSHOT_DIR
-    target=target_dir/"background.png"
-    temp=None
+    """Decode and publish a bounded PNG snapshot for the next SDDM greeter."""
+    target_dir = SDDM_SNAPSHOT_DIR
+    target = target_dir / "background.png"
+    temporary = None
     try:
-        directory_info=target_dir.lstat()
-        if not stat.S_ISDIR(directory_info.st_mode) or directory_info.st_uid!=0 or directory_info.st_mode&0o002:
+        if not target_dir.exists() and not target_dir.is_symlink():
+            return True
+        directory_info = target_dir.lstat()
+        if (
+            not stat.S_ISDIR(directory_info.st_mode)
+            or directory_info.st_uid != 0
+            or directory_info.st_mode & 0o022
+        ):
             raise WallpaperError("SDDM snapshot directory is not safely root-owned.")
-        source=Path(path)
-        flags=os.O_RDONLY|getattr(os,"O_NOFOLLOW",0)|getattr(os,"O_CLOEXEC",0)
-        fd=os.open(source,flags)
+        source = Path(path)
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+        descriptor = os.open(source, flags)
         try:
-            info=os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_size<16 or info.st_size>20*1024*1024:
+            info = os.fstat(descriptor)
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_uid != os.getuid()
+                or info.st_size < 16
+                or info.st_size > 20 * 1024 * 1024
+            ):
                 raise WallpaperError("Active wallpaper is not an eligible user-owned image (16 bytes–20 MiB).")
-            data=bytearray()
-            while len(data)<=20*1024*1024:
-                chunk=os.read(fd,min(1024*1024,20*1024*1024+1-len(data)))
-                if not chunk: break
+            data = bytearray()
+            while len(data) <= 20 * 1024 * 1024:
+                chunk = os.read(descriptor, min(1024 * 1024, 20 * 1024 * 1024 + 1 - len(data)))
+                if not chunk:
+                    break
                 data.extend(chunk)
-            after=os.fstat(fd)
-            if (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns)!=(after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns):
+            after = os.fstat(descriptor)
+            if (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns) != (
+                after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns
+            ):
                 raise WallpaperError("Active wallpaper changed while being copied.")
         finally:
-            os.close(fd)
-        valid=(data.startswith(b"\x89PNG\r\n\x1a\n") or data.startswith(b"\xff\xd8\xff") or (data.startswith(b"RIFF") and data[8:12]==b"WEBP"))
-        if not valid: raise WallpaperError("Active wallpaper is not a valid PNG, JPEG or WebP file.")
+            os.close(descriptor)
+
+        valid = (
+            data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+            or data.startswith(b"\\xff\\xd8\\xff")
+            or (data.startswith(b"RIFF") and data[8:12] == b"WEBP")
+            or data.startswith((b"GIF87a", b"GIF89a"))
+            or (len(data) >= 12 and data[4:8] == b"ftyp" and data[8:12] in {b"avif", b"avis"})
+        )
+        if not valid:
+            raise WallpaperError("Active wallpaper is not a supported PNG, JPEG, WebP, GIF or AVIF image.")
         if target.is_symlink() or (target.exists() and not target.is_file()):
             raise WallpaperError("Refusing an unsafe SDDM snapshot target.")
-        fd,temp=tempfile.mkstemp(prefix=".background.",dir=target_dir)
-        with os.fdopen(fd,"wb") as stream:
-            stream.write(data); stream.flush(); os.fsync(stream.fileno())
-        os.chmod(temp,0o644)
-        os.replace(temp,target); temp=None
+
+        try:
+            import gi
+            gi.require_version("GdkPixbuf", "2.0")
+            from gi.repository import GdkPixbuf
+            loader = GdkPixbuf.PixbufLoader()
+            loader.write(bytes(data))
+            loader.close()
+            pixbuf = loader.get_pixbuf()
+            if pixbuf is None:
+                raise WallpaperError("The wallpaper decoder returned no image.")
+            width, height = pixbuf.get_width(), pixbuf.get_height()
+            if (
+                width < 1 or height < 1 or width > 16384 or height > 16384
+                or width * height > 50_000_000
+            ):
+                raise WallpaperError("Wallpaper dimensions exceed the SDDM snapshot safety limit.")
+        except WallpaperError:
+            raise
+        except Exception as exc:
+            raise WallpaperError(f"Could not safely decode the SDDM wallpaper: {exc}") from exc
+
+        descriptor, temporary = tempfile.mkstemp(prefix=".background.", dir=target_dir)
+        os.close(descriptor)
+        if not pixbuf.savev(temporary, "png", [], []):
+            raise WallpaperError("Could not encode the greeter wallpaper as PNG.")
+        with open(temporary, "rb") as stream:
+            if stream.read(8) != b"\\x89PNG\\r\\n\\x1a\\n":
+                raise WallpaperError("The greeter background encoder did not produce a PNG.")
+            os.fsync(stream.fileno())
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, target)
+        temporary = None
+        try:
+            directory_fd = os.open(target_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        except OSError:
+            pass
         return True
-    except (OSError,WallpaperError) as exc:
-        print(f"Ouroboros: SDDM wallpaper sync skipped: {exc}",file=sys.stderr)
+    except (OSError, WallpaperError) as exc:
+        print(f"Ouroboros: SDDM wallpaper sync skipped: {exc}", file=sys.stderr)
         return False
     finally:
-        if temp:
-            try: os.unlink(temp)
-            except FileNotFoundError: pass
+        if temporary:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
 
 
 def _apply_one_locked(path,prefs,home=None,now=None,runner=None):
@@ -520,8 +591,6 @@ def _apply_one_locked(path,prefs,home=None,now=None,runner=None):
         # Commit scheduling state first. Accent publication is a separate
         # best-effort phase and can never roll the image back.
         saved=save_preferences(updated,home)
-        if not same_image:
-            _sync_sddm_background(path)
         palette_failures = _update_wallpaper_palette(path, home)
         if palette_failures:
             saved["last_error"] = "Wallpaper accent update incomplete: " + "; ".join(palette_failures[:4])
@@ -608,7 +677,6 @@ def _restore_current_locked(home=None,runner=None,attempts=40,retry_delay=0.25):
         "awww","img","--transition-type","fade","--transition-duration","0.6",
         "--resize","crop","--",str(image)
     ])
-    _sync_sddm_background(image)
     palette_failures = _update_wallpaper_palette(image, home)
     prefs["last_error"] = (
         "Wallpaper accent update incomplete: " + "; ".join(palette_failures[:4])
@@ -868,12 +936,13 @@ def main():
             folder=validate_folder(prefs["folder"]); image=Path(prefs["current"])
             if image.is_symlink() or not image.is_file() or image.parent!=folder:
                 raise WallpaperError("The saved wallpaper is unavailable or outside its selected folder.")
-            if not _sync_sddm_background(image):
-                raise WallpaperError("SDDM wallpaper snapshot could not be updated.")
-            saved_palette = load_palette()
-            if saved_palette is not None and not _sync_sddm_accent_palette(saved_palette):
-                raise WallpaperError("SDDM wallpaper accent snapshot could not be updated.")
-            print(f"SDDM wallpaper snapshot updated: {image.name}")
+            failures = _update_wallpaper_palette(image)
+            if failures:
+                raise WallpaperError(
+                    "SDDM and wallpaper consumers could not be synchronized: "
+                    + "; ".join(failures[:4])
+                )
+            print(f"SDDM wallpaper, accent, crest and cursor snapshots updated: {image.name}")
         elif args.tick: tick()
         elif args.restore:
             if not restore_current():
