@@ -55,16 +55,13 @@ SOURCE_FILES = (
     "config/hyprland/hyprland.lua",
     "config/waybar/config.jsonc",
     "config/waybar/themes/dark.css",
-    "config/waybar/themes/light.css",
     "config/gtk/Ouroboros-Obsidian/index.theme",
     "config/gtk/Ouroboros-Obsidian/gtk-3.0/gtk.css",
     "config/gtk/Ouroboros-Obsidian/gtk-3.0/gtk-dark.css",
     "config/gtk/Ouroboros-Obsidian/gtk-4.0/gtk.css",
     "config/gtk/Ouroboros-Obsidian/gtk-4.0/gtk-dark.css",
     "config/qt-colors/dark.conf",
-    "config/qt-colors/light.conf",
     "config/fuzzel/themes/dark.ini",
-    "config/fuzzel/themes/light.ini",
     "config/zsh/.zshrc",
 )
 APP_ID = "org.archhyprland.Settings"
@@ -977,8 +974,6 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     if not settings_only:
         for name, data in (
             ("style.css", payload["config/waybar/themes/dark.css"]),
-            ("style-dark.css", payload["config/waybar/themes/dark.css"]),
-            ("style-light.css", payload["config/waybar/themes/light.css"]),
         ):
             target = waybar_root / name
             if has_saved_waybar_preferences and (target.exists() or target.is_symlink()):
@@ -987,6 +982,34 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
             backup = _atomic_write(target, data, home)
             if backup:
                 backups[name] = backup
+
+    if not settings_only:
+        # Re-render Waybar from the saved layout through the same validated
+        # dark-only renderer used by Settings. This also backs up and removes
+        # stale style-light.css/style-dark.css files from older installations.
+        scripts_root = str(current / "scripts")
+        if scripts_root not in sys.path:
+            sys.path.insert(0, scripts_root)
+        try:
+            from settings import waybar as waybar_settings
+            installed_fonts = waybar_settings.available_fonts()
+            if not installed_fonts:
+                raise DeploymentError("No supported font is available for the dark Waybar stylesheet.")
+            saved_waybar = waybar_settings.load_preferences(
+                home=home,
+                fonts=installed_fonts,
+                nerd_font=waybar_settings.available_nerd_font(),
+            )
+            waybar_settings.apply_surface_style(
+                saved_waybar,
+                root=project_root,
+                home=home,
+                fonts=installed_fonts,
+                nerd_font=waybar_settings.available_nerd_font(),
+                reload=False,
+            )
+        except (OSError, ValueError, waybar_settings.WaybarSettingsError) as exc:
+            raise DeploymentError(f"Could not enforce the single dark Waybar theme: {exc}") from exc
 
     app_path = current / "scripts/settings/app.py"
     desktop = (
