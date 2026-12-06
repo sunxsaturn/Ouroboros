@@ -17,7 +17,7 @@ SPECIAL_NAMES = {"VERSION", "Makefile", ".ouroboros-managed", ".gitignore", ".ed
 SUPPORTED_SUFFIXES = {
     ".editorconfig", ".gitignore", ".md", ".py", ".sh", ".toml", ".txt",
     ".json", ".jsonc", ".svg", ".policy", ".desktop", ".service", ".timer",
-    ".ini", ".conf", ".css", ".qml", ".lua", ".hl", ".trigger", ".yml", ".yaml",
+    ".ini", ".theme", ".conf", ".css", ".qml", ".lua", ".hl", ".trigger", ".yml", ".yaml",
 }
 SECRET_PATTERNS = {
     "private-key": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
@@ -300,7 +300,7 @@ def audit() -> int:
                 parse_jsonc(source)
             elif suffix in {".svg", ".policy"}:
                 ET.fromstring(source)
-            elif suffix in {".ini", ".desktop", ".service", ".timer"}:
+            elif suffix in {".ini", ".theme", ".desktop", ".service", ".timer"}:
                 parser = configparser.ConfigParser(interpolation=None, strict=False)
                 parser.optionxform = str
                 parser.read_string(source)
