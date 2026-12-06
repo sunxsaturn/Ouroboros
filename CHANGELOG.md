@@ -2,6 +2,14 @@
 
 This file is a concise index, not a replacement for the version-specific release records.
 
+## 1.4.1 — visual synchronization and reliability hardening
+
+- Synchronize the canonical SDDM PNG background, master crest, validated accent and 30px XCursor payload on every wallpaper palette publication.
+- Refresh the live Hyprland cursor manager through a verified user-owned socket, including when the systemd user environment contains an obsolete compositor signature.
+- Add five selectable pointer designs and guarantee that idle and clickable roles share identical rendered artwork.
+- Use original wallpaper-recolored Ouroboros Arcana SVGs for every Waybar module glyph across all surface styles.
+- Sandbox the Waybar, awww and wallpaper user services and audit the service controls, pinned Actions, least-privilege permissions and persistent-runner trust boundary.
+
 ## Unreleased — Ouroboros Arcana visual identity
 
 - Keep user-modified Waybar stylesheets intact without allowing a Waybar ownership conflict to abort or roll back GTK, Qt, Fuzzel and the remaining global appearance update; surface the Waybar-only skip explicitly.
