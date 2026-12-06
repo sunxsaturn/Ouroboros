@@ -209,6 +209,32 @@ class AppearanceControllerTests(unittest.TestCase):
             appearance.hashlib.sha256(customized).hexdigest(),
         )
 
+    def test_gtk_settings_reconciliation_ignores_widget_theme_and_dark_mode_changes(self):
+        appearance.set_mode("dark", runner=self.runner, root=ROOT)
+        paths = (
+            self.config / "gtk-3.0" / "settings.ini",
+            self.config / "gtk-4.0" / "settings.ini",
+        )
+        for path in paths:
+            data = path.read_bytes()
+            data = data.replace(
+                b"gtk-theme-name = Ouroboros-Obsidian",
+                b"gtk-theme-name = User-Selected-Theme",
+            )
+            data = data.replace(
+                b"gtk-application-prefer-dark-theme = true",
+                b"gtk-application-prefer-dark-theme = false",
+            )
+            for key, value in appearance.BRAND_GTK_SETTINGS:
+                data = appearance._merge_gtk_brand_setting(data, key, value)
+            path.write_bytes(data)
+
+        self.assertTrue(appearance.reconcile_managed_gtk_settings())
+        for path in paths:
+            content = path.read_bytes()
+            self.assertIn(b"gtk-theme-name = User-Selected-Theme", content)
+            self.assertIn(b"gtk-application-prefer-dark-theme = false", content)
+
     def test_gtk_settings_reconciliation_still_rejects_conflicting_managed_values(self):
         appearance.set_mode("dark", runner=self.runner, root=ROOT)
         gtk3 = self.config / "gtk-3.0" / "settings.ini"
