@@ -315,9 +315,26 @@ class SettingsApplication:
         card.append(appearance_value)
         page.append(card)
 
+        accent_card = self._card(
+            "Automatic desktop accent",
+            "The current wallpaper is the only accent source. Ouroboros automatically applies its permitted color to the desktop, Arcana icons, cursor, Waybar, applications and login screen. Yellow, orange, brown and pink are excluded.",
+        )
+        try:
+            palette = wallpaper_engine.load_palette()
+            accent = palette.get("accent", "") if isinstance(palette, dict) else ""
+            if not isinstance(accent, str) or len(accent) != 7 or not accent.startswith("#"):
+                raise wallpaper_engine.WallpaperError("No valid wallpaper accent has been published yet.")
+            accent_status = f"Automatic · {accent.upper()}"
+        except wallpaper_engine.WallpaperError as exc:
+            accent_status = f"Waiting for a wallpaper palette · {exc}"
+        accent_label = Gtk.Label(label=accent_status, xalign=0)
+        accent_label.add_css_class("settings-status")
+        accent_card.append(accent_label)
+        page.append(accent_card)
+
         cursor_card = self._card(
             "Ouroboros cursor",
-            "The installed Ouroboros-Cursor uses one royal broadsword pointer for idle and clickable roles, with matching medieval text, movement, waiting and resize symbols. It stays at 30 px and keeps its authored colors; wallpaper changes recolor Arcana icons, not the cursor.",
+            "The installed Ouroboros-Cursor uses one royal broadsword pointer for idle and clickable roles, with matching text, movement, waiting and resize symbols. It stays at 30 px; accent details are automatically synchronized with the current wallpaper while the original shapes and neutral artwork are preserved.",
         )
         try:
             self.cursor_style_selected = brand_cursor.load_pointer_style()
