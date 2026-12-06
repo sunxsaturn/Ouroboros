@@ -142,6 +142,7 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
         self.assertTrue(result["image_decodes"])
         self.assertTrue(result["saved_desktop_palette_available"])
         self.assertTrue(result["accent_hues_allowed"])
+        self.assertFalse(result["consumers"]["SDDM (next boot)"]["required"])
         self.assertTrue(all(
             not item.get("required", True) or item["matches_accent"]
             for item in result["consumers"].values()
