@@ -160,6 +160,37 @@ class AppearanceControllerTests(unittest.TestCase):
                 appearance.hashlib.sha256(path.read_bytes()).hexdigest(),
             )
 
+    def test_legacy_state_without_gtk4_baseline_is_migrated_safely(self):
+        appearance.set_mode("dark", runner=self.runner, root=ROOT)
+        state = appearance._load_state()
+        gtk4 = self.config / "gtk-4.0" / "settings.ini"
+        # Simulate a saved state created by a version that did not track GTK4 settings.ini.
+        state["files"].pop("gtk4")
+        appearance._atomic_write(
+            appearance._state_file(),
+            (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+        )
+        appearance._write_gtk3_settings("dark", "dark", state)
+        baseline = state["files"]["gtk4"]
+        self.assertTrue(baseline["exists"])
+        self.assertIn(
+            "Ouroboros-Obsidian",
+            appearance.base64.b64decode(baseline["content"], validate=True).decode("utf-8"),
+        )
+        appearance._atomic_write(
+            appearance._state_file(),
+            (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+        )
+        for name, path in (
+            ("gtk3", self.config / "gtk-3.0" / "settings.ini"),
+            ("gtk4", gtk4),
+        ):
+            data = path.read_bytes()
+            for key, value in appearance.BRAND_GTK_SETTINGS:
+                data = appearance._merge_gtk_brand_setting(data, key, value)
+            path.write_bytes(data)
+        self.assertTrue(appearance.reconcile_managed_gtk_settings())
+
     def test_gtk_settings_reconciliation_refuses_unrelated_edits(self):
         appearance.set_mode("dark", runner=self.runner, root=ROOT)
         gtk3 = self.config / "gtk-3.0" / "settings.ini"

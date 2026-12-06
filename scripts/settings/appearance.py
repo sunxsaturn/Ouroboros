@@ -798,6 +798,14 @@ def _write_gtk3_settings(mode: str, palette_mode: str, state: dict[str, object])
     """Select the bundled widget theme in both GTK generations, preserving other keys."""
     for name in ("gtk3", "gtk4"):
         path = _safe_user_path(_user_files()[name])
+        files = state.setdefault("files", {})
+        if not isinstance(files, dict):
+            raise AppearanceError("The saved appearance file baseline is invalid.")
+        # Older releases did not track GTK4 settings.ini. Capture its current
+        # pre-migration contents before taking ownership, so rollback and the
+        # strict Arcana-key reconciliation remain exact on existing installs.
+        if name not in files:
+            files[name] = _capture_user_file(path)
         record = _file_record(state, name)
         _ensure_managed_file_unchanged(path, record)
         if path.is_symlink() or (path.exists() and not path.is_file()):
