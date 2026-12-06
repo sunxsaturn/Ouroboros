@@ -171,7 +171,7 @@ class WallpaperEngineTests(unittest.TestCase):
                 changed = engine.apply_image(image, self.home, now=1000, runner=runner)
 
         self.assertEqual(changed["current"], str(image))
-        self.assertEqual(changed["next_change"], 1900)
+        self.assertEqual(changed["next_change"], 1060)
         self.assertFalse(changed["active"])
         self.assertEqual(engine.load_palette(self.home), palette)
         self.assertEqual([call[-1] for call in calls if call[0] == "awww"], [str(image)])

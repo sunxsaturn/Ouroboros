@@ -30,7 +30,7 @@ The Wallpapers application is separate from the central Settings app:
 
 ### Rotation
 
-- Configurable interval, including the one-minute default plus 5, 10, 15, 30 minutes and 1-hour presets, with a custom value from 1 minute to 24 hours.
+- Configurable interval with a one-minute default, plus 5 minutes, 10 minutes, 15 minutes, 30 minutes and 1-hour presets; custom values range from 1 minute to 24 hours.
 - Start, pause and resume controls.
 - Next and previous wallpaper actions.
 - Sequential or random order, with no immediate repeat when more than one image is available.
