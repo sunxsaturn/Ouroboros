@@ -257,7 +257,7 @@ def normalize_preferences(
     # Keep Waybar deployable on rescue/minimal sessions where fontconfig has not
     # started or its database is temporarily unavailable. CSS generic families
     # resolve through the platform's fallback chain without forcing a reboot.
-    installed_fonts = detected_fonts or ("sans-serif",)
+    installed_fonts = detected_fonts or ("Sans",)
     selected_font = value.get("font_family")
     if not isinstance(selected_font, str) or selected_font not in installed_fonts:
         selected_font = installed_fonts[0]
@@ -661,8 +661,8 @@ def _wallpaper_palette_css(
     primary_hue, primary_saturation, primary_brightness = colorsys.rgb_to_hsv(
         *(channel / 255 for channel in accent)
     )
-    if primary_brightness < 0.22 or primary_brightness > 0.96:
-        return ""
+    # Keep every permitted wallpaper hue, including very dark or bright colors.
+    # Foreground and focus roles are derived separately for usable contrast.
     for candidate in (accent, secondary):
         hue, saturation, _brightness = colorsys.rgb_to_hsv(
             *(channel / 255 for channel in candidate)
@@ -836,6 +836,7 @@ def render_style(
     theme_mode: str,
     root: Path | None = None,
     nerd_font: str | None = None,
+    home: Path | None = None,
 ) -> bytes:
     project_root = root or Path(__file__).resolve().parents[2]
     if theme_mode != "dark":
@@ -884,10 +885,10 @@ def render_style(
     )
     # Arcana artwork and wallpaper-derived colors share one managed block in
     # the sole dark stylesheet. Wallpaper updates never replace user CSS.
-    managed_css = _arcana_waybar_icon_css()
-    palette = load_wallpaper_palette()
+    managed_css = _arcana_waybar_icon_css(home)
+    palette = load_wallpaper_palette(home)
     if palette is not None:
-        managed_css += _wallpaper_palette_css(palette, "dark")
+        managed_css += _wallpaper_palette_css(palette, "dark", home=home)
     css += (
         "\n/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */\n"
         + managed_css
@@ -1186,7 +1187,7 @@ def apply_surface_style(
     preferences = normalize_preferences(value, fonts, nerd_font)
     project_root = root or Path(__file__).resolve().parents[2]
     _config_path, style_path, state_path = _paths(current_home)
-    style_bytes = render_style(preferences, "dark", project_root, nerd_font)
+    style_bytes = render_style(preferences, "dark", project_root, nerd_font, current_home)
     state = {"schema": 10, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups = list(_publish(
@@ -1236,7 +1237,7 @@ def apply_settings(
     try:
         rendered_config = _update_config(config, preferences)
         config_bytes = (json.dumps(rendered_config, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-        style_bytes = render_style(preferences, "dark", project_root, nerd_font)
+        style_bytes = render_style(preferences, "dark", project_root, nerd_font, current_home)
     except (TypeError, ValueError) as exc:
         raise WaybarSettingsError("Waybar settings could not be rendered safely.") from exc
     state = {"schema": 10, **preferences}
