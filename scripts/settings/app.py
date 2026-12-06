@@ -135,7 +135,6 @@ class SettingsApplication:
         self.input_dropdown = None
         self.audio_hardware_devices = []
         self.audio_hardware_box = None
-        self.appearance_dropdown = None
         self.appearance_load_error = ""
         self.cursor_style_preview = None
         self.cursor_style_load_error = ""
@@ -308,13 +307,12 @@ class SettingsApplication:
             "Color scheme",
             "The active theme is locked to Obsidian Dark across supported applications.",
         )
-        self.appearance_dropdown = Gtk.DropDown.new_from_strings(["Ouroboros Obsidian · Dark"])
-        self.appearance_dropdown.set_selected(0)
-        self.appearance_dropdown.set_sensitive(False)
+        appearance_value = Gtk.Label(label="Ouroboros Obsidian · Dark", xalign=0)
+        appearance_value.add_css_class("settings-status")
         _current, error = _safe_appearance_mode()
         if error:
             self.appearance_load_error = error
-        card.append(self.appearance_dropdown)
+        card.append(appearance_value)
         page.append(card)
 
         cursor_card = self._card(
