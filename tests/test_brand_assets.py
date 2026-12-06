@@ -57,6 +57,7 @@ class BrandThemeTests(unittest.TestCase):
             "broadsword": ("pointer_broadsword", "Ouroboros Royal Broadsword Pointer"),
             "scepter": ("pointer_scepter", "Ouroboros Crowned Scepter Pointer"),
             "quill": ("pointer_quill", "Ouroboros Scribe Quill Pointer"),
+            "grimoire": ("pointer_grimoire", "Ouroboros Arcane Grimoire Pointer"),
         }
         self.assertEqual(set(brand.brand_cursor.POINTER_STYLE_OPTIONS), set(expected))
         for style, (source_name, title) in expected.items():
@@ -162,6 +163,42 @@ class BrandThemeTests(unittest.TestCase):
                         active.find("{http://www.w3.org/2000/svg}title").text,
                         "Ouroboros Scribe Quill Pointer",
                     )
+
+    def test_live_palette_update_refreshes_hyprcursor_even_when_signature_is_unchanged(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            data_home = home / ".local/share"
+            theme = data_home / "icons" / brand.CURSOR_THEME
+            theme.mkdir(parents=True)
+            calls = []
+            brand._build_cursor_theme(ROOT, theme, runner=self.fake_runner(calls))
+            # The XCursor/Hyprcursor assets already match this wallpaper hue.
+            palette = {"schema": 1, "accent": "#2864c7", "fallback_used": False}
+            with patch.dict(os.environ, {
+                "HOME": str(home),
+                "XDG_DATA_HOME": str(data_home),
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "HYPRLAND_INSTANCE_SIGNATURE": "test-instance",
+                "XDG_RUNTIME_DIR": str(home / "runtime"),
+            }):
+                with patch.object(brand.brand_cursor, "_active_hyprland_signature", return_value="test-instance"):
+                    with patch.object(brand.brand_cursor, "_refresh_cursor_manager", return_value=True) as refresh:
+                        brand.brand_cursor.apply_wallpaper_palette(
+                            palette, home=home, runner=self.fake_runner(calls)
+                        )
+            refresh.assert_called_once()
+
+    def test_pointer_style_idle_and_click_roles_share_the_selected_artwork(self):
+        for style, source in brand.brand_cursor.POINTER_STYLE_SOURCES.items():
+            with self.subTest(style=style):
+                self.assertEqual(
+                    brand.brand_cursor.XCURSOR_MAP["left_ptr"][0],
+                    "pointer",
+                )
+                for name in ("hand2", "pointing_hand", "hand1", "help", "context-menu", "copy"):
+                    self.assertEqual(brand.brand_cursor.XCURSOR_MAP[name][0], "pointer")
+                self.assertEqual(brand.brand_cursor.HYPRCURSOR_MAP["hand"][0], "pointer")
 
     def test_sddm_cursor_snapshot_copies_only_the_xcursor_payload(self):
         import stat
@@ -302,7 +339,7 @@ class BrandThemeTests(unittest.TestCase):
                 self.assertNotIn("#b51e3a", recolored.casefold())
                 self.assertNotIn("#70172a", recolored.casefold())
                 self.assertIn("#0a0b0e", recolored.casefold())
-        self.assertEqual(brand.XCURSOR_MAP["hand2"], ("selection_sword", 32, 3))
+        self.assertEqual(brand.XCURSOR_MAP["hand2"], ("pointer", 5, 3))
         self.assertEqual(brand.XCURSOR_MAP["wait"][0], "busy")
         self.assertEqual(
             (ROOT / "brand/cursors/source/selection_sword.svg").read_bytes(),
@@ -316,8 +353,14 @@ class BrandThemeTests(unittest.TestCase):
         self.assertEqual(brand.XCURSOR_MAP["closedhand"], ("grabbed", 32, 8))
         self.assertEqual(brand.HYPRCURSOR_MAP["grab"], ("grab", ("grab", "openhand"), (0.5000, 0.1094)))
         self.assertEqual(brand.HYPRCURSOR_MAP["grabbing"], ("grabbed", ("grabbing", "closedhand"), (0.5000, 0.1250)))
-        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][0], "selection_sword")
-        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][2], (0.5000, 0.0469))
+        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][0], "pointer")
+        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][2], (0.0781, 0.0469))
+        for style, source in brand.POINTER_STYLE_SOURCES.items():
+            with self.subTest(style=style):
+                self.assertEqual(
+                    brand.POINTER_STYLE_SOURCES[style],
+                    brand.POINTER_STYLE_SOURCES[style],
+                )
         self.assertFalse((ROOT / "brand/cursors/source/hand.svg").exists())
 
 
