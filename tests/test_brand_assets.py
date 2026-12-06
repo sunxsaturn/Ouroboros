@@ -61,21 +61,21 @@ class BrandThemeTests(unittest.TestCase):
             path = ROOT / f"brand/cursors/source/{name}.svg"
             self.assertIn('viewBox="0 0 64 64"', path.read_text(encoding="utf-8"))
 
-    def test_cursor_pointer_uses_the_new_obsidian_crimson_and_silver_design(self):
+    def test_cursor_pointer_uses_the_obsidian_and_crimson_sword_design(self):
         pointer = (ROOT / "brand/cursors/source/pointer.svg").read_text(encoding="utf-8")
         manifest = (ROOT / "brand/cursors/manifest.hl").read_text(encoding="utf-8")
         self.assertIn("#0a0b0e", pointer)
         self.assertIn("#b51e3a", pointer)
-        self.assertIn("#e2e5ec", pointer)
-        self.assertIn("Regal sword, jeweled scepter and illuminated tome cursors", manifest)
+        self.assertNotIn("#e2e5ec", pointer)
+        self.assertIn("Obsidian-black and crimson sword cursors", manifest)
 
-    def test_cursor_artwork_uses_regal_weapons_and_an_arcane_tome(self):
+    def test_cursor_artwork_uses_swords_for_pointer_selection_and_idle(self):
         import xml.etree.ElementTree as ET
 
         expected = {
-            "pointer.svg": "Regal Sword Pointer",
-            "hand.svg": "Royal Scepter Link Cursor",
-            "busy.svg": "Illuminated Arcane Tome",
+            "pointer.svg": "Obsidian Crimson Sword Pointer",
+            "hand.svg": "Crimson Sword Selection Cursor",
+            "busy.svg": "Crimson Sword Idle Cursor",
             "crosshair.svg": "Crossed Sword Rune Target",
             "move.svg": "Crossed Blades Compass Cursor",
             "forbidden.svg": "Crossed Blades Forbidden Sigil",
@@ -86,6 +86,19 @@ class BrandThemeTests(unittest.TestCase):
                 root = ET.fromstring(path.read_text(encoding="utf-8"))
                 self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
                 self.assertEqual(root.find("{http://www.w3.org/2000/svg}title").text, title)
+
+
+    def test_all_cursor_sources_use_black_and_crimson_and_hand_states_are_swords(self):
+        for name in brand.CURSOR_SOURCES:
+            content = (ROOT / f"brand/cursors/source/{name}.svg").read_text(encoding="utf-8")
+            with self.subTest(name=name):
+                self.assertIn("#0a0b0e", content)
+                self.assertIn("#b51e3a", content)
+                self.assertNotIn("#e2e5ec", content)
+                self.assertNotIn("#c6cbd5", content)
+        self.assertEqual(brand.XCURSOR_MAP["hand2"], ("hand", 32, 4))
+        self.assertEqual(brand.XCURSOR_MAP["wait"][0], "busy")
+        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][2], (0.5000, 0.0625))
 
     def fake_runner(self, calls):
         def runner(argv, **kwargs):
