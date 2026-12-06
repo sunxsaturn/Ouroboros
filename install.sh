@@ -369,8 +369,6 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         "$config_home/hypr/hyprland.lua"
         "$config_home/waybar/config.jsonc"
         "$config_home/waybar/style.css"
-        "$config_home/waybar/style-dark.css"
-        "$config_home/waybar/style-light.css"
         "$home/.zshrc"
         "$current/scripts/settings/__init__.py"
         "$current/scripts/settings/app.py"
