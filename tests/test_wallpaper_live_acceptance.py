@@ -230,7 +230,7 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
         ):
             result = session.collect_wallpaper_state(self.home)
         self.assertTrue(result["read_only"])
-        self.assertTrue(result["palette_matches_current_image"])
+        self.assertTrue(result["saved_desktop_palette_available"])
         self.assertTrue(result["accent_hues_allowed"])
         self.assertEqual(result["status"], "ready")
         self.assertTrue(all(item["matches_accent"] for item in result["consumers"].values()))
