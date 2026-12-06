@@ -374,7 +374,7 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn('self.window.set_title("Settings")', settings_app)
         self.assertIn('brand.append(self._label("SETTINGS", css_class="settings-brand"))', settings_app)
         self.assertIn("#090c14", wallpaper_app)
-        self.assertIn("#f5f7fb", wallpaper_app)
+        self.assertIn("engine.load_palette()", wallpaper_app)
         self.assertIn("changed::color-scheme", wallpaper_app)
         self.assertIn("monitor_directory", wallpaper_app)
         self.assertNotIn("Fenrir", wallpaper_app)
