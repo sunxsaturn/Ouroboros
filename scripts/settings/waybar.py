@@ -253,12 +253,14 @@ def normalize_preferences(
     defaults = default_preferences()
     if set(value) != set(defaults):
         raise WaybarSettingsError("Waybar preferences contain missing or unknown fields.")
-    installed_fonts = tuple(available_fonts() if fonts is None else fonts)
+    detected_fonts = tuple(available_fonts() if fonts is None else fonts)
+    # Keep Waybar deployable on rescue/minimal sessions where fontconfig has not
+    # started or its database is temporarily unavailable. CSS generic families
+    # resolve through the platform's fallback chain without forcing a reboot.
+    installed_fonts = detected_fonts or ("sans-serif",)
     selected_font = value.get("font_family")
-    if not installed_fonts:
-        raise WaybarSettingsError("No supported installed font was found by fontconfig.")
     if not isinstance(selected_font, str) or selected_font not in installed_fonts:
-        raise WaybarSettingsError("Choose a font from the installed-font list.")
+        selected_font = installed_fonts[0]
     theme = value.get("theme")
     position = value.get("position")
     icon_style = value.get("icon_style")
