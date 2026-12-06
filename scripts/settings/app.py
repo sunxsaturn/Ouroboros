@@ -52,18 +52,13 @@ def _safe_appearance_mode() -> tuple[str, str | None]:
     try:
         mode = appearance.get_mode()
     except (appearance.AppearanceError, OSError, ValueError) as exc:
-        return "system", str(exc)
-    if mode not in {"system", "light", "dark"}:
-        return "system", "The appearance backend returned an unsupported mode."
-    return mode, None
+        return "dark", str(exc)
+    return "dark", None
 
 
 def _settings_preview_palette(theme: str) -> tuple[str, str, str, str, str]:
     """Use the active wallpaper for chromatic preview tokens; otherwise stay neutral."""
-    if theme == "dark":
-        neutral = ("#0c0c0c", "#f2f2f2", "#242424", "#a0a0a0", "#a8a8a8")
-    else:
-        neutral = ("#f6f6f6", "#121212", "#ececec", "#555555", "#606060")
+    neutral = ("#0c0c0c", "#f2f2f2", "#242424", "#a0a0a0", "#a8a8a8")
     try:
         saved = waybar.load_wallpaper_palette()
         if saved is not None:
@@ -307,19 +302,19 @@ class SettingsApplication:
         Gtk = self.Gtk
         page = self._page_shell(
             "Appearance",
-            "Choose the desktop color scheme. Supported applications follow the preference through their own toolkit or portal integration.",
+            "Ouroboros uses one permanent desktop theme: Obsidian Dark, with wallpaper-derived Arcana accents.",
         )
         card = self._card(
             "Color scheme",
-            "System restores the original desktop preference. Light and Dark request a global color scheme.",
+            "The active theme is locked to Obsidian Dark across supported applications.",
         )
-        self.appearance_dropdown = Gtk.DropDown.new_from_strings(["System", "Light", "Dark"])
-        current, error = _safe_appearance_mode()
+        self.appearance_dropdown = Gtk.DropDown.new_from_strings(["Ouroboros Obsidian · Dark"])
+        self.appearance_dropdown.set_selected(0)
+        self.appearance_dropdown.set_sensitive(False)
+        _current, error = _safe_appearance_mode()
         if error:
             self.appearance_load_error = error
-        self.appearance_dropdown.set_selected({"system": 0, "light": 1, "dark": 2}[current])
         card.append(self.appearance_dropdown)
-        self._connect_live_control(self.appearance_dropdown, "notify::selected", self.apply_appearance)
         page.append(card)
 
         cursor_card = self._card(
@@ -823,7 +818,6 @@ class SettingsApplication:
         grid = Gtk.Grid(column_spacing=16, row_spacing=10)
         grid.set_hexpand(True)
         specs = (
-            ("Theme", "theme", ("Follow system", "Light", "Dark")),
             ("Position", "position", ("Top", "Bottom", "Left", "Right")),
             ("Surface style", "surface_style", ("Capsule", "Minimal", "Flat", "Translucent", "Islands", "Outline", "Compact")),
         )
@@ -834,7 +828,7 @@ class SettingsApplication:
                 self._setting_field(label, control),
                 field_index % 2, field_index // 2, 1, 1,
             )
-        self.waybar_controls["thickness"] = Gtk.SpinButton.new_with_range(56, 80, 1)
+        self.waybar_controls["thickness"] = Gtk.SpinButton.new_with_range(64, 80, 1)
         self.waybar_controls["spacing"] = Gtk.SpinButton.new_with_range(0, 32, 1)
         self.waybar_controls["module_padding"] = Gtk.SpinButton.new_with_range(0, 24, 1)
         self.waybar_controls["corner_radius"] = Gtk.SpinButton.new_with_range(0, 24, 1)
@@ -1023,7 +1017,6 @@ class SettingsApplication:
         try:
             controls = self.waybar_controls
             selections = {
-                "theme": {"system": 0, "light": 1, "dark": 2},
                 "position": {"top": 0, "bottom": 1, "left": 2, "right": 3},
                 "icon_style": {"text": 0, "nerd": 1},
                 "surface_style": {name: index for index, name in enumerate(waybar.SURFACE_STYLES)},
@@ -1059,13 +1052,12 @@ class SettingsApplication:
     def _read_waybar_controls(self):
         controls = self.waybar_controls
         selected = {
-            "theme": ("system", "light", "dark"),
             "position": ("top", "bottom", "left", "right"),
             "icon_style": ("text", "nerd") if self.waybar_nerd_font else ("text",),
             "surface_style": waybar.SURFACE_STYLES,
             "clock_format": ("standard_24", "standard_12", "compact_24", "long_24"),
         }
-        values = {}
+        values = {"theme": "dark"}
         for key, choices in selected.items():
             index = controls[key].get_selected()
             if index >= len(choices):
@@ -2923,8 +2915,7 @@ class SettingsApplication:
         self.window.present()
 
     def apply_appearance(self, *_args):
-        selected = self.appearance_dropdown.get_selected()
-        mode = ("system", "light", "dark")[selected] if selected < 3 else "system"
+        mode = "dark"
         try:
             result = appearance.set_mode(mode)
             portal = result["portal"]
