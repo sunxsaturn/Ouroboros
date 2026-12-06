@@ -22,11 +22,7 @@ from typing import Callable, Sequence
 SCHEMA = "org.gnome.desktop.interface"
 GTK_THEME = "Ouroboros-Obsidian"
 COLOR_KEY = "color-scheme"
-MODE_TO_GSETTINGS = {
-    "system": "default",
-    "light": "prefer-light",
-    "dark": "prefer-dark",
-}
+MODE_TO_GSETTINGS = {"dark": "prefer-dark"}
 RUNNER = Callable[..., subprocess.CompletedProcess[str]]
 MAX_USER_CONFIG_BYTES = 1024 * 1024
 
@@ -231,25 +227,12 @@ def _ensure_state(keys: set[str], runner: RUNNER) -> dict[str, object]:
 
 
 def _apply_gsettings(mode: str, keys: set[str], state: dict[str, object], runner: RUNNER) -> str:
-    baseline = state["original"]
-    assert isinstance(baseline, dict)
-    if mode == "system":
-        desired = {key: str(value) for key, value in baseline.items()}
-        desired.setdefault(COLOR_KEY, "'default'")
-        resolved = _unquote_gvariant(desired[COLOR_KEY])
-        if resolved == "prefer-dark":
-            palette_mode = "dark"
-        elif resolved == "prefer-light":
-            palette_mode = "light"
-        else:
-            original_theme = _unquote_gvariant(desired.get("gtk-theme", ""))
-            palette_mode = "dark" if "dark" in original_theme.lower() else "light"
-    else:
-        desired = {COLOR_KEY: f"'{MODE_TO_GSETTINGS[mode]}'"}
-        palette_mode = mode
+    """Force the one supported desktop preference: Ouroboros Obsidian Dark."""
+    if mode != "dark":
+        raise AppearanceError("Ouroboros supports only the Dark color scheme.")
+    desired = {COLOR_KEY: "'prefer-dark'"}
     if "gtk-theme" in keys:
         desired["gtk-theme"] = f"'{GTK_THEME}'"
-
     old_values: dict[str, str] = {}
     for key in desired:
         if key in keys:
@@ -267,7 +250,7 @@ def _apply_gsettings(mode: str, keys: set[str], state: dict[str, object], runner
             except AppearanceError:
                 pass
         raise
-    return palette_mode
+    return "dark"
 
 
 def _file_record(state: dict[str, object], name: str) -> dict[str, object]:
@@ -386,8 +369,8 @@ def _eligible_accent(value: object) -> tuple[int, int, int] | None:
 
 
 def _wallpaper_palette_for_mode(value: object, mode: str) -> dict[str, object]:
-    if mode not in {"light", "dark"}:
-        raise AppearanceError("Wallpaper accents require a resolved Light or Dark palette.")
+    if mode != "dark":
+        raise AppearanceError("Wallpaper accents use the single Dark Obsidian palette.")
     if not isinstance(value, dict) or value.get("schema") != 1:
         raise AppearanceError("Saved wallpaper palette uses an unsupported format.")
     source = value.get("source", "")
@@ -444,8 +427,8 @@ def _wallpaper_palette_for_mode(value: object, mode: str) -> dict[str, object]:
         secondary = (secondary_shade, secondary_shade, secondary_shade)
         fallback_used = True
 
-    background = (12, 12, 12) if mode == "dark" else (246, 246, 246)
-    foreground = (242, 242, 242) if mode == "dark" else (18, 18, 18)
+    background = (12, 12, 12)
+    foreground = (242, 242, 242)
     surface = _blend(background, accent, 0.14)
     border = _blend(background, accent, 0.56)
     white = (255, 255, 255)
@@ -1208,34 +1191,22 @@ def get_portal_color_scheme(runner: RUNNER = subprocess.run) -> int | None:
 
 
 def get_mode(runner: RUNNER = subprocess.run) -> str:
-    keys = _schema_keys(runner)
-    raw = _unquote_gvariant(_gsettings_get(COLOR_KEY, runner)) if COLOR_KEY in keys else "default"
-    state = _load_state()
-    if state is not None and state.get("mode") in MODE_TO_GSETTINGS:
-        return str(state["mode"])
-    reverse = {value: key for key, value in MODE_TO_GSETTINGS.items()}
-    return reverse.get(raw, "system")
+    """Return the sole supported desktop mode."""
+    # Read the backend schema so an unavailable GSettings installation remains
+    # visible to callers that expect the appearance backend to be reachable.
+    _schema_keys(runner)
+    return "dark"
 
 
 def get_effective_palette_mode(runner: RUNNER = subprocess.run) -> str:
-    """Resolve Light/Dark surfaces without changing System/Light/Dark preference."""
-    selected = get_mode(runner)
-    if selected in {"light", "dark"}:
-        return selected
-    portal = get_portal_color_scheme(runner)
-    if portal == 1:
-        return "dark"
-    if portal == 2:
-        return "light"
-    state = _load_state()
-    original = state.get("original", {}) if isinstance(state, dict) else {}
-    theme = _unquote_gvariant(str(original.get("gtk-theme", ""))).lower() if isinstance(original, dict) else ""
-    return "dark" if "dark" in theme else "light"
+    """The Obsidian theme and all its consumers are permanently dark."""
+    return "dark"
+
 
 
 def set_mode(mode: str, *, runner: RUNNER = subprocess.run, root: Path | None = None) -> dict[str, object]:
-    if mode not in MODE_TO_GSETTINGS:
-        raise ValueError("mode must be system, light or dark")
+    if mode != "dark":
+        raise ValueError("Ouroboros supports only the dark color scheme.")
     keys = _schema_keys(runner)
     state = _ensure_state(keys, runner)
     project_root = root or Path(__file__).resolve().parents[2]
@@ -1316,16 +1287,17 @@ def set_mode(mode: str, *, runner: RUNNER = subprocess.run, root: Path | None = 
 
 
 def ensure_default_mode(*, runner: RUNNER = subprocess.run, root: Path | None = None) -> dict[str, object]:
-    """Apply the dark first-run profile once, without replacing a saved user choice."""
+    """Enforce Dark on first run and repair legacy or externally changed modes."""
+    keys = _schema_keys(runner)
+    current = _unquote_gvariant(_gsettings_get(COLOR_KEY, runner)) if COLOR_KEY in keys else ""
     state = _load_state()
-    if state is not None:
-        mode = state.get("mode")
-        if mode not in MODE_TO_GSETTINGS:
-            raise AppearanceError("The saved appearance preference is invalid.")
-        return {"mode": mode, "changed": False}
+    saved_mode = state.get("mode") if isinstance(state, dict) else None
+    if saved_mode == "dark" and current == "prefer-dark":
+        return {"mode": "dark", "changed": False}
     result = set_mode("dark", runner=runner, root=root)
     result["changed"] = True
     return result
+
 
 
 def _apply_hyprland_palette_live(
