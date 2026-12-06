@@ -1,6 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Royal Scepter Link Cursor</title>
-<path d="M17 37V17q0-6 5-6t5 6v14-22q0-6 6-6t6 6v23-17q0-6 5-6t5 6v20l4-8q3-6 8-3 4 3 1 10l-8 20q-4 10-16 10H26Q14 64 11 52L7 39q-2-7 4-9 4-1 6 7Z" fill="#15151a" stroke="#0a0b0e" stroke-width="3" stroke-linejoin="round"/>
-<path d="M17 37V17q0-6 5-6t5 6v14-22q0-6 6-6t6 6v23-17q0-6 5-6t5 6v20l4-8q3-6 8-3 4 3 1 10l-8 20q-4 10-16 10H26Q14 64 11 52L7 39q-2-7 4-9 4-1 6 7Z" fill="#c6cbd5" opacity=".88" stroke="#e2e5ec" stroke-width="1.1"/>
-<path d="m17 38 8 3 8-5 9 4 10-5" fill="none" stroke="#70172a" stroke-width="3" stroke-linecap="round"/>
-<path d="m24 49 8-5 8 5-8 8Z" fill="#b51e3a" stroke="#e2e5ec" stroke-width="2"/>
-<path d="M31 4v-2m7 4 3-3m-17 4-3-3" stroke="#b51e3a" stroke-width="2" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Crimson Sword Selection Cursor</title>
+<path d="M32 3 41 31 36 39H28L23 31Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="3" stroke-linejoin="round"/>
+<path d="m32 8 3 22-3 6-3-6Z" fill="#0a0b0e"/>
+<path d="m30 10 1 20" stroke="#b51e3a" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M12 39q20-8 40 0l-5 8q-15-5-30 0Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="M28 43h8l4 12-8 7-8-7Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="m32 47 3 7-3 3-3-3Z" fill="#b51e3a"/>
+<circle cx="32" cy="56" r="4" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2"/>
+<path d="m32 16 2 4-2 4-2-4Z" fill="#0a0b0e"/></svg>
