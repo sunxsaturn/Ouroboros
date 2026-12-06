@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 
 SOURCE_FILES = (
     "VERSION",
+    "scripts/accent_policy.py",
     "scripts/settings/__init__.py",
     "scripts/settings/audio.py",
     "scripts/settings/network.py",
