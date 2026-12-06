@@ -139,6 +139,8 @@ class BrandThemeTests(unittest.TestCase):
             self.assertTrue((result["icons"] / "scalable/apps/org.archhyprland.Settings.svg").is_file())
             self.assertTrue((result["cursor"] / "cursors/left_ptr").is_file())
             self.assertTrue((result["cursor"] / "hyprcursors/hand/meta.hl").is_file())
+            self.assertTrue((home / ".icons" / brand.ICON_THEME / "index.theme").is_file())
+            self.assertTrue((home / ".icons" / brand.CURSOR_THEME / "cursors/left_ptr").is_file())
             self.assertTrue((home / ".local/share/ouroboros/crest.svg").is_file())
 
             gtk3 = (config / "gtk-3.0/settings.ini").read_text(encoding="utf-8")
@@ -155,8 +157,9 @@ class BrandThemeTests(unittest.TestCase):
             self.assertTrue(list(icons.glob(f"{brand.CURSOR_THEME}.backup.*")))
             flatpak = next(call for call in calls if call[0] == "flatpak")
             permissions = [part for part in flatpak if part.startswith("--filesystem=")]
-            self.assertEqual(len(permissions), 2)
+            self.assertEqual(len(permissions), 4)
             self.assertTrue(all(part.endswith(":ro") for part in permissions))
+            self.assertTrue(any("/.icons/" + brand.CURSOR_THEME + ":ro" in part for part in permissions))
             self.assertTrue(any((config / "gtk-3.0").glob("settings.ini.backup.*")))
 
     def test_failed_flatpak_integration_restores_previous_themes_and_gtk_settings(self):
@@ -206,6 +209,8 @@ class BrandThemeTests(unittest.TestCase):
             self.assertEqual((old_icon / "marker").read_text(encoding="utf-8"), "old icon")
             self.assertEqual((old_cursor / "marker").read_text(encoding="utf-8"), "old cursor")
             self.assertEqual(settings.read_text(encoding="utf-8"), "[Settings]\nuser-option=keep\n")
+            self.assertFalse((home / ".icons" / brand.ICON_THEME).exists())
+            self.assertFalse((home / ".icons" / brand.CURSOR_THEME).exists())
             self.assertFalse(list(icons.glob(".Ouroboros-*")))
 
 
