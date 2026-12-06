@@ -591,7 +591,7 @@ def _wallpaper_palette_css(palette: object, theme_mode: str | None = None) -> st
     for index, candidate in enumerate((accent, secondary)):
         hue, saturation, brightness = colorsys.rgb_to_hsv(*(channel / 255 for channel in candidate))
         degrees = hue * 360
-        if brightness < 0.22 or brightness > 0.96:
+        if index == 0 and (brightness < 0.22 or brightness > 0.96):
             return ""
         if saturation >= 0.24 and 15 <= degrees < 75:
             return ""

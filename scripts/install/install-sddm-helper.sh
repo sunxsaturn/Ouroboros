@@ -20,11 +20,14 @@ POLICY_TARGET="/usr/share/polkit-1/actions/org.ouroboros.sddm.policy"
 SDDM_CONFIG_SOURCE="$ROOT/config/sddm/90-ouroboros.conf"
 SDDM_CONFIG_DIR="/etc/sddm.conf.d"
 SDDM_CONFIG_TARGET="/etc/sddm.conf.d/90-ouroboros.conf"
+SDDM_CURSOR_DROPIN_SOURCE="$ROOT/config/sddm/sddm.service.d/20-ouroboros-cursor-path.conf"
+SDDM_CURSOR_DROPIN_DIR="/etc/systemd/system/sddm.service.d"
+SDDM_CURSOR_DROPIN_TARGET="$SDDM_CURSOR_DROPIN_DIR/20-ouroboros-cursor-path.conf"
 for source in "$HELPER_SOURCE" "$POLICY_SOURCE" \
   "$THEME_SOURCE" "$THEME_SOURCE/metadata.desktop" \
   "$THEME_SOURCE/theme.conf" "$THEME_SOURCE/Main.qml" \
   "$THEME_SOURCE/arrow-down.svg" "$THEME_SOURCE/.ouroboros-managed" \
-  "$SDDM_CONFIG_SOURCE"; do
+  "$SDDM_CONFIG_SOURCE" "$SDDM_CURSOR_DROPIN_SOURCE"; do
   [[ ! -L "$source" ]] || {
     echo "Refusing a symlinked SDDM installation source: $source" >&2
     exit 3
@@ -35,7 +38,7 @@ done
    -f "$THEME_SOURCE/theme.conf" && -f "$THEME_SOURCE/Main.qml" &&
    -f "$THEME_SOURCE/arrow-down.svg" &&
    -f "$THEME_SOURCE/.ouroboros-managed" &&
-   -f "$SDDM_CONFIG_SOURCE" ]] || {
+   -f "$SDDM_CONFIG_SOURCE" && -f "$SDDM_CURSOR_DROPIN_SOURCE" ]] || {
   echo "Refusing: the SDDM helper, policy or Ouroboros Glass theme source is incomplete." >&2
   exit 3
 }
@@ -44,9 +47,10 @@ if [[ "$MODE" == "--dry-run" ]]; then
   echo "  /usr/libexec/ouroboros-sddm-settings (root:root, 0755)"
   echo "  /usr/share/polkit-1/actions/org.ouroboros.sddm.policy (root:root, 0644)"
   echo "  $THEME_TARGET (root:root, 0755; QML files 0644)"
-  echo "The theme reads the boot-safe wallpaper snapshot from $SNAPSHOT_DIR."
+  echo "The theme reads the boot-safe wallpaper, palette and crest snapshots from $SNAPSHOT_DIR."
+  echo "The greeter uses the wallpaper-tinted Ouroboros cursor at 30 px through XCURSOR_PATH."
   echo "The first install creates the Ouroboros Glass SDDM theme selection only when no Ouroboros drop-in exists."
-  echo "Existing SDDM Settings preferences are preserved except legacy Ouroboros cursor defaults (migrated to 30 px on apply); the greeter service is not restarted."
+  echo "Existing SDDM Settings preferences are preserved; the greeter service is not restarted."
   exit 0
 fi
 [[ $EUID -eq 0 ]] || {
@@ -81,7 +85,7 @@ if [[ -e "$SNAPSHOT_DIR" || -L "$SNAPSHOT_DIR" ]]; then
     exit 6
   }
 fi
-for directory in /usr/share/polkit-1/actions /usr/share/sddm/themes; do
+for directory in /usr/share/polkit-1/actions /usr/share/sddm/themes /etc/systemd/system; do
   [[ -d "$directory" && ! -L "$directory" && -O "$directory" ]] || {
     echo "Refusing an unsafe system installation directory: $directory" >&2
     exit 6
@@ -198,8 +202,85 @@ setfacl -m "u:${desktop_uid}:--x" /var/lib/sddm
 install -d -o root -g root -m 0755 "$SNAPSHOT_DIR"
 setfacl -b "$SNAPSHOT_DIR"
 chmod 0755 "$SNAPSHOT_DIR"
-setfacl -m "u:${desktop_uid}:rwx" "$SNAPSHOT_DIR"
-echo "Installed the restricted Ouroboros SDDM helper, Polkit policy and Ouroboros Glass theme."
+setfacl -m "u:$desktop_uid:rwx" "$SNAPSHOT_DIR"
+
+# Publish a narrowly scoped XCursor lookup path for the SDDM greeter.
+if [[ ! -d "$SDDM_CURSOR_DROPIN_DIR" ]]; then
+  install -d -o root -g root -m 0755 "$SDDM_CURSOR_DROPIN_DIR"
+fi
+if [[ -e "$SDDM_CURSOR_DROPIN_TARGET" || -L "$SDDM_CURSOR_DROPIN_TARGET" ]]; then
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  backup="$SDDM_CURSOR_DROPIN_TARGET.backup.$stamp"
+  suffix=0
+  while [[ -e "$backup" || -L "$backup" ]]; do
+    suffix=$((suffix + 1))
+    backup="$SDDM_CURSOR_DROPIN_TARGET.backup.$stamp.$suffix"
+  done
+  cp -a -- "$SDDM_CURSOR_DROPIN_TARGET" "$backup"
+fi
+install -o root -g root -m 0644 "$SDDM_CURSOR_DROPIN_SOURCE" "$SDDM_CURSOR_DROPIN_TARGET"
+
+# Migrate only legacy Ouroboros greeter defaults; preserve custom user settings.
+python3 - "$SDDM_CONFIG_TARGET" <<'PY'
+import os, stat, sys, tempfile
+from pathlib import Path
+path = Path(sys.argv[1])
+if path.is_file() and not path.is_symlink():
+    original = path.read_bytes()
+    lines = original.decode("utf-8").splitlines()
+    section = None
+    managed = False
+    cursor_seen = False
+    size_seen = False
+    output = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            section = stripped[1:-1].strip().casefold()
+            output.append(line)
+            continue
+        if section == "theme":
+            key, sep, value = line.partition("=")
+            if sep and key.strip().casefold() == "current" and value.strip() == "ouroboros-glass":
+                managed = True
+            elif sep and key.strip().casefold() == "cursortheme":
+                cursor_seen = True
+                if not value.strip():
+                    line = f"{key}=Ouroboros-Cursor"
+            elif sep and key.strip().casefold() == "cursorsize":
+                size_seen = True
+                if value.strip() in {"", "23", "24"}:
+                    line = f"{key}=30"
+        output.append(line)
+    if managed:
+        section_index = next((i for i, value in enumerate(output) if value.strip().casefold() == "[theme]"), None)
+        if section_index is not None:
+            section_end = next((i for i in range(section_index + 1, len(output)) if output[i].lstrip().startswith("[")), len(output))
+            additions = []
+            if not cursor_seen:
+                additions.append("CursorTheme=Ouroboros-Cursor")
+            if not size_seen:
+                additions.append("CursorSize=30")
+            output[section_end:section_end] = additions
+            updated = ("\n".join(output).rstrip() + "\n").encode("utf-8")
+            if updated != original:
+                info = path.stat()
+                fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+                try:
+                    with os.fdopen(fd, "wb") as stream:
+                        stream.write(updated)
+                        stream.flush()
+                        os.fsync(stream.fileno())
+                    os.chmod(temporary, stat.S_IMODE(info.st_mode))
+                    os.chown(temporary, 0, 0)
+                    os.replace(temporary, path)
+                finally:
+                    try: os.unlink(temporary)
+                    except FileNotFoundError: pass
+                print("Migrated Ouroboros Glass cursor defaults to Ouroboros-Cursor (30 px).")
+PY
+systemctl daemon-reload
+echo "Installed the restricted Ouroboros SDDM helper, policy, greeter theme and dynamic cursor path."
 echo "The active desktop wallpaper will be copied to the SDDM snapshot automatically; only the invoking user can update it."
 echo "The first-install greeter selection is configured or existing Login Screen settings are preserved."
 echo "The SDDM service was not restarted; the greeter change takes effect at the next graphical boot."

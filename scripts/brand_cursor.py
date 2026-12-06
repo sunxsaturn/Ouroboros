@@ -489,6 +489,7 @@ def sync_sddm_xcursor(theme: Path) -> bool:
                 raise CursorPaletteError("The SDDM cursor icon directory is unsafe.")
         else:
             icons_root.mkdir(mode=0o755)
+        os.chmod(icons_root, 0o755)
         target = icons_root / CURSOR_THEME
         stage = Path(tempfile.mkdtemp(prefix=f".{CURSOR_THEME}.stage-", dir=icons_root))
         backup = None
@@ -515,8 +516,8 @@ def sync_sddm_xcursor(theme: Path) -> bool:
                 os.chmod(directory, 0o755)
             if target.exists() or target.is_symlink():
                 info = target.lstat()
-                if not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode) or info.st_mode & 0o022 or info.st_uid not in {0, os.getuid()}:
-                    raise CursorPaletteError("The previous SDDM cursor theme is unsafe.")
+                if not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode) or info.st_mode & 0o022 or info.st_uid != os.getuid():
+                    raise CursorPaletteError("The previous SDDM cursor theme is not owned safely by the desktop user.")
                 backup = icons_root / f".{CURSOR_THEME}.previous"
                 if backup.exists() or backup.is_symlink():
                     if backup.is_symlink() or not backup.is_dir():
@@ -613,10 +614,6 @@ def apply_wallpaper_palette(
         themes = [*matched, *(theme for _stage, theme in prepared)]
         # During boot there may be no live compositor. A false marker persists
         # and causes the first later wallpaper update to retry the narrow refresh.
-        # The greeter uses a separate process; keep its cursor copy ready for next login.
-        if themes:
-            sync_sddm_xcursor(themes[0])
-
         if _has_live_cursor_manager():
             needs_refresh = changed or any(
                 not bool((_palette_state(theme) or {}).get("manager_refreshed", False))
@@ -633,6 +630,15 @@ def apply_wallpaper_palette(
                     raise CursorPaletteError("Hyprland cursor-manager refresh was unavailable.")
                 for theme in themes:
                     _set_manager_refreshed(theme, True, current_home)
+
+        # SDDM is outside the Wayland session. Publish the completed XCursor
+        # assets for its next start; a snapshot error never rolls back the live
+        # desktop cursor which Hyprland has already confirmed.
+        if themes:
+            try:
+                sync_sddm_xcursor(themes[0])
+            except CursorPaletteError as exc:
+                print(f"Ouroboros: SDDM cursor snapshot update deferred: {exc}", file=sys.stderr)
 
         # Backups are kept until the running cursor manager confirms the new set.
         for _theme, backup in replacements:
