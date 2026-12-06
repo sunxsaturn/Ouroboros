@@ -1,6 +1,6 @@
 # Ouroboros documentation
 
-This index is the entry point for the supported Ouroboros 1.3.3 product. The README explains the project at a glance; the documents below describe its installation, features, safety boundaries and verification evidence.
+This index is the entry point for the supported Ouroboros 1.4.0 product. The README explains the project at a glance; the documents below describe its installation, features, safety boundaries and verification evidence.
 
 ## Start here
 
@@ -53,6 +53,7 @@ This index is the entry point for the supported Ouroboros 1.3.3 product. The REA
 
 ## Versioned release notes
 
+- [Ouroboros 1.4.0 — 125% desktop scaling with game-output safeguards](releases/1.4.0.md)
 - [Ouroboros 1.3.3 — Image Viewer Trash confirmation fix](releases/1.3.3.md)
 - [Ouroboros 1.3.2 — Recoverable Image Viewer deletion](releases/1.3.2.md)
 - [Ouroboros 1.3.1 — Folder-aware Image Viewer navigation](releases/1.3.1.md)
