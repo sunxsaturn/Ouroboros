@@ -310,10 +310,13 @@ def iter_installed_application_icons(roots: tuple[Path, ...] | None = None):
         "preferences-desktop-wallpaper.svg", "image-x-generic.svg", "kitty.svg",
         "calf-plugins.svg", "com.github.wwmm.easyeffects.svg",
         "org.rncbc.qpwgraph.svg", "spotify-client.svg",
-    )} | set(ICON_ARTWORK["apps"])
+    )} | {Path(name).stem for name in ICON_ARTWORK["apps"]}
     discovered: set[str] = set()
-    for root in roots if roots is not None else _application_icon_roots():
+    search_roots = roots if roots is not None else _application_icon_roots()
+    for root in search_roots:
         try:
+            if root.is_symlink() or not root.is_dir():
+                continue
             entries = sorted(root.glob("*.desktop"), key=lambda item: item.name)
         except OSError:
             continue
