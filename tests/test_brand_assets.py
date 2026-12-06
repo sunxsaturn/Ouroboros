@@ -226,16 +226,16 @@ class BrandThemeTests(unittest.TestCase):
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_CONFIG_HOME": str(config),
             }
-            with patch.dict(os.environ, environment, clear=False), \
-                 patch.object(brand.os, "geteuid", return_value=1000), \
-                     "rsvg-convert": "/usr/bin/rsvg-convert",
-                     "xcursorgen": "/usr/bin/xcursorgen",
-                     "gsettings": None,
-                     "flatpak": "/usr/bin/flatpak",
-                 }.get(name)):
-                result = brand.deploy(ROOT, home, runner=self.fake_runner(calls))
-
-            self.assertEqual(result["icons"], icons / brand.ICON_THEME)
+            with patch.dict(os.environ, environment, clear=False):
+                with patch.object(brand.os, "geteuid", return_value=1000):
+                    with patch.object(brand.shutil, "which", side_effect=lambda name, path=None: {
+                        "rsvg-convert": "/usr/bin/rsvg-convert",
+                        "xcursorgen": "/usr/bin/xcursorgen",
+                        "gsettings": None,
+                        "flatpak": "/usr/bin/flatpak",
+                    }.get(name)):
+                        result = brand.deploy(ROOT, home, runner=self.fake_runner(calls))
+     self.assertEqual(result["icons"], icons / brand.ICON_THEME)
             self.assertEqual(result["cursor"], icons / brand.CURSOR_THEME)
             self.assertTrue((result["icons"] / "scalable/apps/firefox.svg").is_file())
             self.assertTrue((result["icons"] / "templates/scalable/apps/firefox.svg").is_file())
