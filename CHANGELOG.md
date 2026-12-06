@@ -6,6 +6,7 @@ This file is a concise index, not a replacement for the version-specific release
 
 - Introduce the owner-designed Gothic heraldic visual identity: an elegant celestial dragon, crown-like horns, outstretched wings, infinity orb, celestial halo and silver filigree.
 - Add one original scalable icon theme of individual arcane glyphs and one coordinated dragon-talon cursor theme.
+- Make saturated application-glyph accents follow the active wallpaper palette on every wallpaper change, while preserving black fields, silver filigree and the fixed crest/cursor identity; neutral palettes resolve to restrained silver accents.
 - Deploy native Hyprcursor and compiled XCursor formats from shared SVG source assets; configure GTK 3/4, Qt 5/6, Hyprland and Flatpak-compatible theme paths.
 - Preserve previous themes and toolkit preferences as backups, scope Flatpak access read-only to the user icon directory, and verify deployment and rollback through the complete installer.
 - Add `librsvg` and `xorg-xcursorgen` from official Arch repositories; no AUR or external theme pack is used.
