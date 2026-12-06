@@ -179,26 +179,38 @@ class BrandThemeTests(unittest.TestCase):
                 "HOME": str(home),
                 "XDG_DATA_HOME": str(data_home),
                 "XDG_CONFIG_HOME": str(home / ".config"),
-                "HYPRLAND_INSTANCE_SIGNATURE": "test-instance",
-                "XDG_RUNTIME_DIR": str(home / "runtime"),
             }):
-                with patch.object(brand.brand_cursor, "_active_hyprland_signature", return_value="test-instance"):
+                with patch.object(brand.brand_cursor, "_has_live_cursor_manager", return_value=True):
                     with patch.object(brand.brand_cursor, "_refresh_cursor_manager", return_value=True) as refresh:
                         brand.brand_cursor.apply_wallpaper_palette(
                             palette, home=home, runner=self.fake_runner(calls)
                         )
             refresh.assert_called_once()
 
-    def test_pointer_style_idle_and_click_roles_share_the_selected_artwork(self):
+    def test_pointer_style_idle_and_click_roles_share_identical_rendered_artwork(self):
         for style, source in brand.brand_cursor.POINTER_STYLE_SOURCES.items():
-            with self.subTest(style=style):
-                self.assertEqual(
-                    brand.brand_cursor.XCURSOR_MAP["left_ptr"][0],
-                    "pointer",
+            with self.subTest(style=style), tempfile.TemporaryDirectory() as temporary:
+                stage = Path(temporary) / style
+                stage.mkdir()
+                brand._build_cursor_theme(
+                    ROOT, stage, pointer_style=style, runner=self.fake_runner([])
                 )
-                for name in ("hand2", "pointing_hand", "hand1", "help", "context-menu", "copy"):
-                    self.assertEqual(brand.brand_cursor.XCURSOR_MAP[name][0], "pointer")
-                self.assertEqual(brand.brand_cursor.HYPRCURSOR_MAP["hand"][0], "pointer")
+                self.assertEqual(
+                    (stage / "cursors/left_ptr").read_bytes(),
+                    (stage / "cursors/hand2").read_bytes(),
+                )
+                self.assertEqual(
+                    (stage / "hyprcursors/left_ptr/image.svg").read_bytes(),
+                    (stage / "hyprcursors/hand/image.svg").read_bytes(),
+                )
+                expected = (ROOT / "brand/cursors/source" / f"{source}.svg").read_bytes()
+                self.assertEqual(
+                    (stage / "hyprcursors/left_ptr/image.svg").read_bytes(),
+                    brand.brand_palette.recolor_svg(
+                        expected,
+                        {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+                    ),
+                )
 
     def test_sddm_cursor_snapshot_copies_only_the_xcursor_payload(self):
         import stat
