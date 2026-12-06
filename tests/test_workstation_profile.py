@@ -48,6 +48,19 @@ class WorkstationProfileTests(unittest.TestCase):
         self.assertIn('string.format("%q", volumeController) .. " down"', self.lua)
         self.assertIn('string.format("%q", volumeController) .. " mute"', self.lua)
 
+    def test_ouroboros_dragon_talon_cursor_theme_is_configured_for_both_protocols(self):
+        expected = (
+            'hl.env("XCURSOR_THEME", "Ouroboros-Cursor")',
+            'hl.env("HYPRCURSOR_THEME", "Ouroboros-Cursor")',
+            'hl.env("XCURSOR_PATH", dataHome .. "/icons:" .. homePath .. "/.icons:/usr/share/icons")',
+            'hl.env("XCURSOR_SIZE", "24")',
+            'hl.env("HYPRCURSOR_SIZE", "24")',
+        )
+        for declaration in expected:
+            with self.subTest(declaration=declaration):
+                self.assertIn(declaration, self.lua)
+                self.assertEqual(self.lua.count(declaration), 1)
+
     def test_desktop_uses_fractional_125_percent_scale_without_changing_physical_mode(self):
         self.assertIn('mode     = "highrr"', self.lua)
         self.assertIn("scale    = 1.25", self.lua)
