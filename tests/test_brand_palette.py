@@ -73,6 +73,38 @@ class BrandPaletteTests(unittest.TestCase):
                 self.assertNotEqual(active.read_bytes(), self.svg)
                 self.assertNotIn(b"#c91e3d", active.read_bytes())
 
+
+    def test_updates_nested_file_place_device_status_and_action_contexts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            roots = (
+                home / ".local/share/icons" / brand_palette.ICON_THEME,
+                home / ".icons" / brand_palette.ICON_THEME,
+            )
+            contexts = ("apps", "mimetypes", "places", "devices", "status", "actions")
+            for root in roots:
+                for context in contexts:
+                    template = root / "templates/scalable" / context / "theme.svg"
+                    active = root / "scalable" / context / "theme.svg"
+                    template.parent.mkdir(parents=True, exist_ok=True)
+                    active.parent.mkdir(parents=True, exist_ok=True)
+                    template.write_bytes(self.svg)
+                    active.write_bytes(self.svg.replace(b"#c91e3d", b"#a10020"))
+
+            palette = {"schema": 1, "accent": "#b51e3a", "fallback_used": False}
+            with patch.dict(os.environ, {"XDG_DATA_HOME": str(home / ".local/share")}):
+                changed = brand_palette.apply_wallpaper_palette(palette, home=home)
+
+            self.assertTrue(changed)
+            for root in roots:
+                for context in contexts:
+                    template = root / "templates/scalable" / context / "theme.svg"
+                    active = root / "scalable" / context / "theme.svg"
+                    self.assertEqual(template.read_bytes(), self.svg)
+                    self.assertNotEqual(active.read_bytes(), self.svg)
+                    self.assertNotIn(b"#c91e3d", active.read_bytes())
+
     def test_missing_icon_theme_is_a_safe_noop(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / "home"
