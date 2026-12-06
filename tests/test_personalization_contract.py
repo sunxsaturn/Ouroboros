@@ -54,7 +54,7 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
         for family in ('red', 'green', 'cyan', 'blue', 'purple'):
             self.assertIn(f'"{family}"', self.accent_policy)
         self.assertIn('Yellow, orange, brown and pink', self.accent_policy)
-        self.assertIn('hue_family(h * 360.0)', self.accent_policy)
+        self.assertIn('return hue_family(hue * 360.0)', self.accent_policy)
         self.assertIn('def _family(h):', self.wallpaper)
         self.assertIn('return accent_policy.hue_family(h)', self.wallpaper)
         self.assertIn('item["weight"] >= ranked[0][1]["weight"] * 0.22', self.wallpaper)
@@ -78,7 +78,7 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
 
     def test_settings_customization_contract_is_documented(self):
         for token in ('dark','wallpaper-derived','keybinding','waybar','hyprland studio','login screen','opacity'): self.assertIn(token,self.m5)
-        self.assertIn('Yellow, orange and brown remain prohibited', self.m6)
+        self.assertIn('Yellow, orange, brown and pink remain prohibited', self.m6)
         self.assertIn('15 minutes', self.m6)
         self.assertIn('random order', self.m6.lower())
 
