@@ -19,7 +19,7 @@ class AccentPolicyTests(unittest.TestCase):
             "#2864c7": "blue",
             "#7046bb": "purple",
             "#8b3be0": "purple",
-            "#d52b55": "red",
+            "#d52b20": "red",
             "#a0a0a0": "neutral",
             "#f5f5f5": "neutral",
             "#171717": "neutral",
