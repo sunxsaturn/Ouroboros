@@ -157,9 +157,8 @@ class BrandThemeTests(unittest.TestCase):
             self.assertTrue(list(icons.glob(f"{brand.CURSOR_THEME}.backup.*")))
             flatpak = next(call for call in calls if call[0] == "flatpak")
             permissions = [part for part in flatpak if part.startswith("--filesystem=")]
-            self.assertEqual(len(permissions), 4)
-            self.assertTrue(all(part.endswith(":ro") for part in permissions))
-            self.assertTrue(any("/.icons/" + brand.CURSOR_THEME + ":ro" in part for part in permissions))
+            self.assertEqual(len(permissions), 1)
+            self.assertEqual(permissions[0], f"--filesystem={home / '.icons'}:ro")
             self.assertTrue(any((config / "gtk-3.0").glob("settings.ini.backup.*")))
 
     def test_failed_flatpak_integration_restores_previous_themes_and_gtk_settings(self):
