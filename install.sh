@@ -358,7 +358,7 @@ run_phase "Enable supervised Waybar service" systemctl --user enable arch-hyprla
 run_phase "Verify supervised Waybar service is enabled" systemctl --user is-enabled --quiet arch-hyprland-waybar.service
 run_phase "Enable graphical-session wallpaper restoration" systemctl --user enable arch-hyprland-wallpaper-restore.service
 run_phase "Verify graphical-session wallpaper restoration is enabled" systemctl --user is-enabled --quiet arch-hyprland-wallpaper-restore.service
-run_phase "Enable daily user Flatpak updates" systemctl --user enable arch-hyprland-auto-update-user.timer
+run_phase "Enable daily user Flatpak updates" systemctl --user enable --now arch-hyprland-auto-update-user.timer
 run_phase "Verify daily user Flatpak updates are enabled" systemctl --user is-enabled --quiet arch-hyprland-auto-update-user.timer
 for binary in waybar awww-daemon zsh fastfetch firefox steam spotify-launcher flatpak easyeffects python3; do
     if ! command -v "$binary" >/dev/null 2>&1; then
