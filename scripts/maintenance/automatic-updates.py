@@ -45,7 +45,7 @@ def _environment(scope: str) -> dict[str, str]:
     env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
     if scope == "system":
         env["HOME"] = "/root"
-        env["XDG_CACHE_HOME"] = "/root/.cache"
+        env["XDG_CACHE_HOME"] = "/var/cache/flatpak"
     else:
         env["HOME"] = os.environ.get("HOME", str(Path.home()))
         for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"):
