@@ -105,8 +105,8 @@ class BrandThemeTests(unittest.TestCase):
         self.assertEqual(brand.XCURSOR_MAP["closedhand"], ("grabbed", 8, 5))
         self.assertEqual(brand.HYPRCURSOR_MAP["grab"], ("grab", ("grab", "openhand"), (0.1094, 0.1094)))
         self.assertEqual(brand.HYPRCURSOR_MAP["grabbing"], ("grabbed", ("grabbing", "closedhand"), (0.1250, 0.0781)))
-        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][0], "selection_sword"
-        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][2], (0.5000, 0.0469)))
+        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][0], "selection_sword")
+        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][2], (0.5000, 0.0469))
 
 
     def test_arcana_covers_common_freedesktop_icon_contexts_and_missing_apps(self):
