@@ -53,7 +53,7 @@ Item {
 
     Image {
         anchors.fill: parent
-        source: config.background
+        source: "file:///var/lib/sddm/ouroboros/background.png"
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: false
