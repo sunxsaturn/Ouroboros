@@ -350,14 +350,18 @@ def _configure_gsettings(runner: Runner) -> bool:
         return False
 
 
-def _grant_flatpak_theme_access(icons_root: Path, runner: Runner) -> bool:
+def _grant_flatpak_theme_access(icons_root: Path, legacy_icons_root: Path, runner: Runner) -> bool:
     flatpak = shutil.which("flatpak", path="/usr/bin:/bin")
     if not flatpak:
         return False
+    # Flatpak's XDG_DATA_HOME is app-private. Expose only these four exact
+    # theme directories in the host XDG and legacy ~/.icons search roots.
     _run([
         flatpak, "override", "--user",
         f"--filesystem={icons_root / ICON_THEME}:ro",
         f"--filesystem={icons_root / CURSOR_THEME}:ro",
+        f"--filesystem={legacy_icons_root / ICON_THEME}:ro",
+        f"--filesystem={legacy_icons_root / CURSOR_THEME}:ro",
     ], runner=runner)
     return True
 
@@ -372,7 +376,9 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
         raise DeploymentError("XDG_DATA_HOME must be an absolute path.")
     data_home = _safe_path(data_home, home)
     icons_root = _safe_path(data_home / "icons", home)
+    legacy_icons_root = _safe_path(home / ".icons", home)
     icons_root.mkdir(parents=True, exist_ok=True, mode=0o755)
+    legacy_icons_root.mkdir(parents=True, exist_ok=True, mode=0o755)
 
     staged: list[tuple[Path, Path]] = []
     backups: dict[str, Path] = {}
@@ -387,6 +393,14 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
             stage = Path(tempfile.mkdtemp(prefix=f".{name}-", dir=icons_root))
             staged.append((stage, target))
             builder(stage)
+
+            # Mirror the same single theme in the legacy icon search root.
+            # This is required by XCursor and by Flatpak GTK applications.
+            legacy_target = _safe_path(legacy_icons_root / name, home)
+            legacy_stage = Path(tempfile.mkdtemp(prefix=f".{name}-", dir=legacy_icons_root))
+            shutil.rmtree(legacy_stage)
+            shutil.copytree(stage, legacy_stage)
+            staged.append((legacy_stage, legacy_target))
 
         for stage, target in staged:
             backup = _replace_tree(stage, target)
@@ -430,10 +444,11 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
         if crest_backup is not None:
             backups["crest.svg"] = crest_backup
 
-        flatpak_access = _grant_flatpak_theme_access(icons_root, runner)
+        flatpak_access = _grant_flatpak_theme_access(icons_root, legacy_icons_root, runner)
         _configure_gsettings(runner)
         print(f"Installed icon theme: {icons_root / ICON_THEME}")
         print(f"Installed Hyprcursor and XCursor theme: {icons_root / CURSOR_THEME}")
+        print(f"Mirrored the same two themes for legacy clients: {legacy_icons_root}")
         print("Configured GTK 3/4 and Qt 5/6 icon preferences.")
         print(f"Installed the master heraldic crest: {crest_path}")
         print("Flatpak themes are exposed read-only." if flatpak_access else "Flatpak was unavailable; no sandbox override was needed.")
