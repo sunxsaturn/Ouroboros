@@ -10,6 +10,7 @@ class WallpaperEngineTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory(); self.home=Path(self.tmp.name)/"home"; self.home.mkdir()
         self.config=self.home/".config"; self.folder=self.home/"Wallpapers"; self.folder.mkdir()
         self.env=patch.dict(os.environ,{"HOME":str(self.home),"XDG_CONFIG_HOME":str(self.config),
+             "XDG_DATA_HOME":str(self.home/".local"/"share"),
              "WAYLAND_DISPLAY":"wayland-1","XDG_RUNTIME_DIR":str(self.home/"runtime")})
         self.env.start(); self.addCleanup(self.env.stop)
     def tearDown(self): self.tmp.cleanup()
@@ -249,6 +250,62 @@ class WallpaperEngineTests(unittest.TestCase):
         self.assertEqual(waybar_apply.call_args_list[-1].args[0]["accent"],old_palette["accent"])
         self.assertEqual(appearance_calls[0]["accent"],new_palette["accent"])
         self.assertEqual(appearance_calls[-1]["accent"],old_palette["accent"])
+
+    def test_manual_wallpaper_change_recolors_arcana_icons_from_the_published_palette(self):
+        image = self.folder / "accent.png"
+        image.write_bytes(b"candidate")
+        preferences = dict(engine.defaults(), folder=str(self.folder))
+        palette = engine.palette_from_pixels([(30, 80, 220)] * 10)
+        calls = []
+
+        def runner(argv):
+            calls.append(argv)
+
+        with patch.object(engine, "extract_palette", return_value=palette):
+            with patch.object(engine.waybar_settings, "apply_wallpaper_palette"):
+                with patch.object(engine.appearance, "apply_wallpaper_palette"):
+                    with patch.object(engine.brand_palette, "apply_wallpaper_palette") as icon_apply:
+                        with patch.object(engine, "_sync_sddm_background", return_value=True):
+                            result = engine._apply_one(
+                                image, preferences, self.home, now=1000, runner=runner
+                            )
+
+        self.assertEqual(result["current"], str(image))
+        icon_apply.assert_called_once_with(palette, home=self.home)
+        self.assertEqual([call[0] for call in calls], ["systemctl", "awww"])
+
+    def test_login_wallpaper_restore_reapplies_saved_arcana_icon_accent(self):
+        import json
+
+        image = self.folder / "saved.png"
+        image.write_bytes(b"saved")
+        preferences = dict(
+            engine.defaults(),
+            folder=str(self.folder),
+            current=str(image),
+            next_change=123456,
+        )
+        engine.save_preferences(preferences, self.home)
+        palette = engine.palette_from_pixels([(30, 80, 220)] * 10)
+        engine._write(
+            engine.palette_path(self.home),
+            (json.dumps(palette) + "\n").encode("utf-8"),
+        )
+        calls = []
+
+        def runner(argv):
+            calls.append(argv)
+
+        with patch.object(engine, "_sync_sddm_background", return_value=True):
+            with patch.object(engine.brand_palette, "apply_wallpaper_palette") as icon_apply:
+                self.assertTrue(
+                    engine.restore_current(home=self.home, runner=runner, attempts=1)
+                )
+
+        icon_apply.assert_called_once_with(palette, home=self.home)
+        self.assertEqual(calls[0], ["systemctl", "--user", "start", "arch-hyprland-awww.service"])
+        self.assertEqual(calls[1], ["awww", "query"])
+        self.assertEqual(calls[2][-1], str(image))
 
     def test_first_palette_publication_failure_does_not_commit_candidate_or_write_palette_state(self):
         image=self.folder/"first.png"; image.write_bytes(b"candidate")

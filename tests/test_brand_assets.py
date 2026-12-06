@@ -1,0 +1,218 @@
+from __future__ import annotations
+
+import importlib.util
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+DEPLOY = ROOT / "scripts/install/deploy-brand-assets.py"
+
+spec = importlib.util.spec_from_file_location("ouroboros_brand_deployer", DEPLOY)
+brand = importlib.util.module_from_spec(spec)
+assert spec.loader is not None
+spec.loader.exec_module(brand)
+
+
+class BrandThemeTests(unittest.TestCase):
+    def test_source_inventory_is_static_complete_and_matches_installer(self):
+        self.assertEqual(len(brand.SOURCE_FILES), len(set(brand.SOURCE_FILES)))
+        self.assertIn("brand/crest.svg", brand.SOURCE_FILES)
+        self.assertIn("brand/icons/index.theme", brand.SOURCE_FILES)
+        self.assertIn("brand/cursors/manifest.hl", brand.SOURCE_FILES)
+        for relative in brand.SOURCE_FILES:
+            with self.subTest(relative=relative):
+                self.assertTrue((ROOT / relative).is_file(), relative)
+                self.assertFalse((ROOT / relative).is_symlink(), relative)
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        for relative in brand.SOURCE_FILES:
+            self.assertIn(relative, installer)
+
+    def test_single_icon_theme_has_distinct_application_glyphs(self):
+        index = (ROOT / "brand/icons/index.theme").read_text(encoding="utf-8")
+        self.assertIn("Name=Ouroboros Arcana", index)
+        self.assertIn("Inherits=hicolor", index)
+        self.assertIn("Directories=scalable/apps", index)
+        required = {
+            "firefox.svg", "steam.svg", "discord.svg", "spotify.svg",
+            "org.archhyprland.Settings.svg", "org.archhyprland.Wallpaper.svg",
+            "org.archhyprland.ControlCenter.svg", "org.ouroboros.ImageViewer.svg",
+        }
+        available = {Path(item).name for item in brand.ICON_FILES}
+        self.assertTrue(required.issubset(available))
+        for name in required:
+            content = (ROOT / "brand/icons/scalable/apps" / name).read_text(encoding="utf-8")
+            self.assertIn("<svg", content)
+            self.assertIn('viewBox="0 0 360 360"', content)
+
+    def test_cursor_theme_has_both_native_hyprcursor_and_legacy_xcursor_sources(self):
+        manifest = (ROOT / "brand/cursors/manifest.hl").read_text(encoding="utf-8")
+        self.assertIn('cursors_directory = "hyprcursors"', manifest)
+        index = (ROOT / "brand/cursors/index.theme").read_text(encoding="utf-8")
+        self.assertIn("Name=Ouroboros Cursor", index)
+        self.assertTrue({"left_ptr", "hand2", "text", "wait", "crosshair", "move",
+                         "grab", "grabbing", "ew-resize", "ns-resize",
+                         "nwse-resize", "nesw-resize", "not-allowed"}.issubset(brand.XCURSOR_MAP))
+        self.assertEqual(len(brand.HYPRCURSOR_MAP), 14)
+        for name in brand.CURSOR_SOURCES:
+            path = ROOT / f"brand/cursors/source/{name}.svg"
+            self.assertIn('viewBox="0 0 64 64"', path.read_text(encoding="utf-8"))
+
+    def fake_runner(self, calls):
+        def runner(argv, **kwargs):
+            command = list(argv)
+            calls.append(command)
+            if command[0] == "rsvg-convert":
+                output = next(item.split("=", 1)[1] for item in command if item.startswith("--output="))
+                Path(output).write_bytes(b"synthetic-png")
+            elif command[0] == "xcursorgen":
+                Path(command[-1]).write_bytes(b"synthetic-xcursor")
+            elif Path(command[0]).name == "flatpak":
+                pass
+            else:
+                raise AssertionError(command)
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+        return runner
+
+    def test_cursor_build_outputs_hyprcursor_metadata_and_xcursor_binaries(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as temporary:
+            stage = Path(temporary) / "Ouroboros-Cursor"
+            stage.mkdir()
+            brand._build_cursor_theme(ROOT, stage, runner=self.fake_runner(calls))
+            self.assertTrue((stage / "manifest.hl").is_file())
+            self.assertTrue((stage / "index.theme").is_file())
+            self.assertTrue((stage / "cursors/left_ptr").is_file())
+            self.assertTrue((stage / "cursors/hand2").is_file())
+            self.assertTrue((stage / "cursors/not-allowed").is_file())
+            self.assertTrue((stage / "hyprcursors/left_ptr/image.svg").is_file())
+            meta = (stage / "hyprcursors/left_ptr/meta.hl").read_text(encoding="utf-8")
+            self.assertIn("hotspot_x = 0.1094", meta)
+            self.assertIn("define_override = default", meta)
+            self.assertIn("define_size = 64, image.svg", meta)
+            self.assertEqual(sum(c[0] == "xcursorgen" for c in calls), len(brand.XCURSOR_MAP))
+
+    def test_deploy_installs_themes_configures_toolkits_and_limits_flatpak_access(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            icons = home / ".local/share/icons"
+            old_icon = icons / brand.ICON_THEME
+            old_cursor = icons / brand.CURSOR_THEME
+            old_icon.mkdir(parents=True)
+            old_cursor.mkdir(parents=True)
+            (old_icon / "old.txt").write_text("preserve as backup", encoding="utf-8")
+            (old_cursor / "old.txt").write_text("preserve as backup", encoding="utf-8")
+            config = home / ".config"
+            (config / "gtk-3.0").mkdir(parents=True)
+            (config / "gtk-3.0/settings.ini").write_text(
+                "[Settings]\ngtk-theme-name=Adwaita\ngtk-cursor-theme-name=OldCursor\n",
+                encoding="utf-8",
+            )
+            (config / "qt6ct").mkdir()
+            (config / "qt6ct/qt6ct.conf").write_text(
+                "[Appearance]\ncustom_palette=true\nicon_theme=OldTheme\n",
+                encoding="utf-8",
+            )
+            environment = {
+                "HOME": str(home),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "XDG_CONFIG_HOME": str(config),
+            }
+            with patch.dict(os.environ, environment, clear=False), \
+                 patch.object(brand.os, "geteuid", return_value=1000), \
+                 patch.object(brand.shutil, "which", side_effect=lambda name, path=None: {
+                     "rsvg-convert": "/usr/bin/rsvg-convert",
+                     "xcursorgen": "/usr/bin/xcursorgen",
+                     "gsettings": None,
+                     "flatpak": "/usr/bin/flatpak",
+                 }.get(name)):
+                result = brand.deploy(ROOT, home, runner=self.fake_runner(calls))
+
+            self.assertEqual(result["icons"], icons / brand.ICON_THEME)
+            self.assertEqual(result["cursor"], icons / brand.CURSOR_THEME)
+            self.assertTrue((result["icons"] / "scalable/apps/firefox.svg").is_file())
+            self.assertTrue((result["icons"] / "templates/scalable/apps/firefox.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/apps/org.archhyprland.Settings.svg").is_file())
+            self.assertTrue((result["cursor"] / "cursors/left_ptr").is_file())
+            self.assertTrue((result["cursor"] / "hyprcursors/hand/meta.hl").is_file())
+            self.assertTrue((home / ".icons" / brand.ICON_THEME / "index.theme").is_file())
+            self.assertTrue((home / ".icons" / brand.CURSOR_THEME / "cursors/left_ptr").is_file())
+            self.assertTrue((home / ".local/share/ouroboros/crest.svg").is_file())
+
+            gtk3 = (config / "gtk-3.0/settings.ini").read_text(encoding="utf-8")
+            gtk4 = (config / "gtk-4.0/settings.ini").read_text(encoding="utf-8")
+            qt6 = (config / "qt6ct/qt6ct.conf").read_text(encoding="utf-8")
+            qt5 = (config / "qt5ct/qt5ct.conf").read_text(encoding="utf-8")
+            self.assertIn("gtk-theme-name=Adwaita", gtk3)
+            self.assertIn(f"gtk-icon-theme-name={brand.ICON_THEME}", gtk3)
+            self.assertIn(f"gtk-cursor-theme-name={brand.CURSOR_THEME}", gtk4)
+            self.assertIn("custom_palette=true", qt6)
+            self.assertIn(f"icon_theme={brand.ICON_THEME}", qt6)
+            self.assertIn(f"icon_theme={brand.ICON_THEME}", qt5)
+            self.assertTrue(list(icons.glob(f"{brand.ICON_THEME}.backup.*")))
+            self.assertTrue(list(icons.glob(f"{brand.CURSOR_THEME}.backup.*")))
+            flatpak = next(call for call in calls if Path(call[0]).name == "flatpak")
+            permissions = [part for part in flatpak if part.startswith("--filesystem=")]
+            self.assertEqual(len(permissions), 1)
+            self.assertEqual(permissions[0], f"--filesystem={home / '.icons'}:ro")
+            self.assertTrue(any((config / "gtk-3.0").glob("settings.ini.backup.*")))
+
+    def test_failed_flatpak_integration_restores_previous_themes_and_gtk_settings(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            icons = home / ".local/share/icons"
+            icons.mkdir(parents=True)
+            old_icon = icons / brand.ICON_THEME
+            old_cursor = icons / brand.CURSOR_THEME
+            old_icon.mkdir()
+            old_cursor.mkdir()
+            (old_icon / "marker").write_text("old icon", encoding="utf-8")
+            (old_cursor / "marker").write_text("old cursor", encoding="utf-8")
+            config = home / ".config"
+            (config / "gtk-3.0").mkdir(parents=True)
+            settings = config / "gtk-3.0/settings.ini"
+            settings.write_text("[Settings]\nuser-option=keep\n", encoding="utf-8")
+            environment = {
+                "HOME": str(home),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "XDG_CONFIG_HOME": str(config),
+            }
+
+            def failing_runner(argv, **kwargs):
+                command = list(argv)
+                if command[0] == "rsvg-convert":
+                    output = next(item.split("=", 1)[1] for item in command if item.startswith("--output="))
+                    Path(output).write_bytes(b"synthetic-png")
+                    return subprocess.CompletedProcess(command, 0, "", "")
+                if command[0] == "xcursorgen":
+                    Path(command[-1]).write_bytes(b"synthetic-xcursor")
+                    return subprocess.CompletedProcess(command, 0, "", "")
+                return subprocess.CompletedProcess(command, 1, "", "synthetic flatpak failure")
+
+            with patch.dict(os.environ, environment, clear=False), \
+                 patch.object(brand.os, "geteuid", return_value=1000), \
+                 patch.object(brand.shutil, "which", side_effect=lambda name, path=None: {
+                     "rsvg-convert": "/usr/bin/rsvg-convert",
+                     "xcursorgen": "/usr/bin/xcursorgen",
+                     "gsettings": None,
+                     "flatpak": "/usr/bin/flatpak",
+                 }.get(name)):
+                with self.assertRaisesRegex(brand.DeploymentError, "flatpak failed"):
+                    brand.deploy(ROOT, home, runner=failing_runner)
+
+            self.assertEqual((old_icon / "marker").read_text(encoding="utf-8"), "old icon")
+            self.assertEqual((old_cursor / "marker").read_text(encoding="utf-8"), "old cursor")
+            self.assertEqual(settings.read_text(encoding="utf-8"), "[Settings]\nuser-option=keep\n")
+            self.assertFalse((home / ".icons" / brand.ICON_THEME).exists())
+            self.assertFalse((home / ".icons" / brand.CURSOR_THEME).exists())
+            self.assertFalse(list(icons.glob(".Ouroboros-*")))
+
+
+if __name__ == "__main__":
+    unittest.main()

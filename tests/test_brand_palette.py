@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import importlib.util
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULE = ROOT / "scripts" / "brand_palette.py"
+spec = importlib.util.spec_from_file_location("ouroboros_brand_palette", MODULE)
+brand_palette = importlib.util.module_from_spec(spec)
+assert spec.loader is not None
+spec.loader.exec_module(brand_palette)
+
+
+class BrandPaletteTests(unittest.TestCase):
+    def setUp(self):
+        self.svg = (
+            b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+            b'<path fill="#c91e3d" stroke="#e7e8ed" d="M0 0h10v10z"/>'
+            b'<circle fill="#090a0c" cx="5" cy="5" r="2"/>'
+            b"</svg>"
+        )
+
+    def test_recolors_saturated_artwork_and_preserves_silver_and_black(self):
+        palette = {"schema": 1, "accent": "#258bd8", "fallback_used": False}
+        output = brand_palette.recolor_svg(self.svg, palette).decode("utf-8")
+        self.assertIn("#e7e8ed", output)
+        self.assertIn("#090a0c", output)
+        self.assertNotIn("#c91e3d", output)
+        self.assertRegex(output, r'fill="#[0-9a-f]{6}"')
+
+    def test_neutral_wallpaper_uses_silver_toned_accents(self):
+        palette = {"schema": 1, "accent": "#929292", "fallback_used": True}
+        output = brand_palette.recolor_svg(self.svg, palette).decode("utf-8")
+        color = next(
+            token for token in brand_palette.COLOR_TOKEN.findall(output)
+            if token.lower() not in {"#e7e8ed", "#090a0c"}
+        )
+        rgb = tuple(int(color[index:index + 2], 16) for index in (1, 3, 5))
+        import colorsys
+        _hue, saturation, _value = colorsys.rgb_to_hsv(*(channel / 255 for channel in rgb))
+        self.assertLess(saturation, 0.20)
+
+    def test_updates_native_and_legacy_theme_copies_from_immutable_templates(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            data_home = home / ".local" / "share"
+            roots = (
+                data_home / "icons" / brand_palette.ICON_THEME,
+                home / ".icons" / brand_palette.ICON_THEME,
+            )
+            for root in roots:
+                templates = root / "templates" / "scalable" / "apps"
+                active = root / "scalable" / "apps"
+                templates.mkdir(parents=True)
+                active.mkdir(parents=True)
+                (templates / "test.svg").write_bytes(self.svg)
+                (active / "test.svg").write_bytes(self.svg.replace(b"#c91e3d", b"#a10020"))
+
+            palette = {"schema": 1, "accent": "#288bce", "fallback_used": False}
+            with patch.dict(os.environ, {"XDG_DATA_HOME": str(data_home)}):
+                changed = brand_palette.apply_wallpaper_palette(palette, home=home)
+
+            self.assertTrue(changed)
+            for root in roots:
+                templates = root / "templates" / "scalable" / "apps" / "test.svg"
+                active = root / "scalable" / "apps" / "test.svg"
+                self.assertEqual(templates.read_bytes(), self.svg)
+                self.assertNotEqual(active.read_bytes(), self.svg)
+                self.assertNotIn(b"#c91e3d", active.read_bytes())
+
+    def test_missing_icon_theme_is_a_safe_noop(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            with patch.dict(os.environ, {"XDG_DATA_HOME": str(home / ".local/share")}):
+                self.assertFalse(
+                    brand_palette.apply_wallpaper_palette(
+                        {"schema": 1, "accent": "#b9213c", "fallback_used": False},
+                        home=home,
+                    )
+                )
+
+    def test_refuses_a_symlinked_icon_theme(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            outside = Path(temporary) / "outside"
+            home.mkdir()
+            outside.mkdir()
+            icons = home / ".local" / "share" / "icons"
+            icons.mkdir(parents=True)
+            (icons / brand_palette.ICON_THEME).symlink_to(outside, target_is_directory=True)
+            with patch.dict(os.environ, {"XDG_DATA_HOME": str(home / ".local/share")}):
+                with self.assertRaises(brand_palette.BrandPaletteError):
+                    brand_palette.apply_wallpaper_palette(
+                        {"schema": 1, "accent": "#b9213c", "fallback_used": False},
+                        home=home,
+                    )
+
+
+if __name__ == "__main__":
+    unittest.main()

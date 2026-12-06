@@ -13,6 +13,7 @@ hyprland
 hyprlock
 kitty
 libva-utils
+librsvg
 mesa
 networkmanager
 noto-fonts
@@ -34,6 +35,7 @@ vulkan-radeon
 vulkan-tools
 waybar
 wireplumber
+xorg-xcursorgen
 xorg-xwayland
 xdg-desktop-portal
 xdg-desktop-portal-gtk
