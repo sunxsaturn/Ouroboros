@@ -226,75 +226,130 @@ def _family(h):
     if 255<=h<345: return "purple"
     return None
 
-def palette_from_pixels(pixels,mode="dark",source=""):
-    if mode not in {"dark","light"}: mode="dark"
-    hist={}; all_pixels=[]
+def palette_from_pixels(pixels, mode="dark", source=""):
+    """Extract dominant chromatic accents from the actual wallpaper pixels.
+
+    Eligible pixels are grouped by the permitted hue families, then ranked by
+    both population and chroma. This avoids letting a huge low-saturation
+    background or a noisy RGB quantization bin decide the desktop accent.
+    """
+    mode = "dark"
+    groups = {}
+    all_pixels = []
     for pixel in pixels:
-        if len(pixel)!=3: continue
-        rgb=tuple(max(0,min(255,int(c))) for c in pixel)
+        if len(pixel) != 3:
+            continue
+        try:
+            rgb = tuple(max(0, min(255, int(channel))) for channel in pixel)
+        except (TypeError, ValueError, OverflowError):
+            continue
         all_pixels.append(rgb)
-        h,s,v=colorsys.rgb_to_hsv(*(c/255 for c in rgb))
-        # Hues from 15° to 75° (orange/yellow/brown) are prohibited.
-        if s<.24 or v<.22 or v>.96 or _family(h*360) is None: continue
-        key=tuple(round(c/17)*17 for c in rgb); b=hist.setdefault(key,[0,0,0,0])
-        b[0]+=1; b[1]+=rgb[0]; b[2]+=rgb[1]; b[3]+=rgb[2]
-    ranked=sorted(hist.items(),key=lambda pair:(-pair[1][0],pair[0])); colors=[]
-    for _key,b in ranked[:2]: colors.append(tuple(round(b[i]/b[0]) for i in (1,2,3)))
-    fallback=not colors
-    bg=(12,12,12) if mode=="dark" else (246,246,246)
-    fg=(242,242,242) if mode=="dark" else (18,18,18)
-    white=(255,255,255); nearblack=(8,8,8)
-    if colors:
-        accent=colors[0]
-        # A lone eligible wallpaper color supplies both accent roles; no
-        # unrelated theme hue is injected when the image has one accent.
-        secondary=colors[1] if len(colors)>1 else accent
+        hue, saturation, value = colorsys.rgb_to_hsv(*(channel / 255 for channel in rgb))
+        family = _family(hue * 360)
+        # Do not use near-gray, shadow-black, clipped highlights, or the
+        # excluded yellow/orange/brown hue band as chromatic accent candidates.
+        if family is None or saturation < 0.24 or value < 0.22 or value > 0.96:
+            continue
+        angle = hue * 2 * 3.141592653589793
+        # Chroma receives a gentle weight, not an overwhelming multiplier:
+        # a tiny saturated speck must not beat a broad, genuinely dominant hue.
+        weight = (0.72 + 0.28 * saturation) * (0.88 + 0.12 * (1 - abs(value - 0.62)))
+        item = groups.setdefault(
+            family,
+            {"weight": 0.0, "count": 0, "cos": 0.0, "sin": 0.0, "saturation": 0.0, "value": 0.0},
+        )
+        item["weight"] += weight
+        item["count"] += 1
+        item["cos"] += weight * __import__("math").cos(angle)
+        item["sin"] += weight * __import__("math").sin(angle)
+        item["saturation"] += weight * saturation
+        item["value"] += weight * value
+
+    ranked = sorted(
+        groups.items(),
+        key=lambda pair: (-pair[1]["weight"], ("red", "green", "blue", "purple").index(pair[0])),
+    )
+
+    def family_color(item):
+        total = item["weight"]
+        hue = ( __import__("math").atan2(item["sin"], item["cos"]) / (2 * 3.141592653589793)) % 1.0
+        saturation = item["saturation"] / total
+        value = item["value"] / total
+        return tuple(
+            max(0, min(255, round(channel * 255)))
+            for channel in colorsys.hsv_to_rgb(hue, saturation, value)
+        )
+
+    fallback = not ranked
+    if ranked:
+        accent = family_color(ranked[0][1])
+        # Use a second image color only when it has a meaningful share of the
+        # dominant chromatic signal; otherwise keep the theme visually unified.
+        secondary = (
+            family_color(ranked[1][1])
+            if len(ranked) > 1 and ranked[1][1]["weight"] >= ranked[0][1]["weight"] * 0.22
+            else accent
+        )
     else:
-        # When a wallpaper has no eligible chromatic accent, derive a neutral
-        # grayscale accent from that image's own average luminance.
-        mean_luminance=(sum(_lum(pixel) for pixel in all_pixels)/len(all_pixels)) if all_pixels else .5
-        if mode=="dark":
-            shade=round(120+64*mean_luminance)
-            secondary_shade=min(196,shade+8)
-        else:
-            shade=round(72+56*mean_luminance)
-            secondary_shade=max(56,shade-8)
-        accent=(shade,shade,shade)
-        secondary=(secondary_shade,secondary_shade,secondary_shade)
-    text=white if _contrast(accent,white)>=_contrast(accent,nearblack) else nearblack
-    focus=accent if _contrast(accent,bg)>=3 else _blend(accent,fg,.3)
-    return {"schema":1,"source":source,"mode":mode,"accent":_hex(accent),"secondary":_hex(secondary),
-            "surface_tint":_hex(_blend(bg,accent,.12)),"border":_hex(_blend(bg,accent,.48)),
-            "focus":_hex(focus),"foreground":_hex(fg),"accent_foreground":_hex(text),"fallback_used":fallback}
+        mean_luminance = (
+            sum(_lum(pixel) for pixel in all_pixels) / len(all_pixels)
+            if all_pixels else 0.5
+        )
+        shade = round(120 + 64 * mean_luminance)
+        accent = (shade, shade, shade)
+        secondary = (min(196, shade + 8),) * 3
+
+    background = (12, 12, 12)
+    foreground = (242, 242, 242)
+    white = (255, 255, 255)
+    nearblack = (8, 8, 8)
+    text = white if _contrast(accent, white) >= _contrast(accent, nearblack) else nearblack
+    focus = accent if _contrast(accent, background) >= 3 else _blend(accent, foreground, 0.3)
+    return {
+        "schema": 1,
+        "source": source,
+        "mode": "dark",
+        "accent": _hex(accent),
+        "secondary": _hex(secondary),
+        "surface_tint": _hex(_blend(background, accent, 0.12)),
+        "border": _hex(_blend(background, accent, 0.48)),
+        "focus": _hex(focus),
+        "foreground": _hex(foreground),
+        "accent_foreground": _hex(text),
+        "fallback_used": fallback,
+    }
+
 
 def _mode():
-    g=shutil.which("gsettings",path="/usr/bin:/bin")
-    if g:
-        try:
-            r=subprocess.run([g,"get","org.gnome.desktop.interface","color-scheme"],capture_output=True,text=True,timeout=3,check=False,shell=False)
-            if r.returncode==0:
-                if "prefer-light" in r.stdout: return "light"
-                if "prefer-dark" in r.stdout: return "dark"
-        except (OSError,subprocess.TimeoutExpired): pass
-    return appearance.get_effective_palette_mode()
+    """The wallpaper accent pipeline always targets the Obsidian Dark surface."""
+    return "dark"
 
-def extract_palette(path,mode=None):
-    p=Path(path)
-    if p.is_symlink() or not p.is_file(): raise WallpaperError("The selected image is no longer a regular file.")
+
+def extract_palette(path, mode=None):
+    p = Path(path)
+    if p.is_symlink() or not p.is_file():
+        raise WallpaperError("The selected image is no longer a regular file.")
     try:
         import gi
-        gi.require_version("GdkPixbuf","2.0")
+        gi.require_version("GdkPixbuf", "2.0")
         from gi.repository import GdkPixbuf
-        pix=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(p),64,64,True)
-    except Exception as exc: raise WallpaperError(f"Could not decode {p.name} with installed image loaders.") from exc
-    w,h,ch,row=pix.get_width(),pix.get_height(),pix.get_n_channels(),pix.get_rowstride()
-    data=pix.get_pixels(); pixels=[]
-    for y in range(0,h,max(1,h//48)):
-        for x in range(0,w,max(1,w//48)):
-            i=y*row+x*ch
-            if ch>=4 and data[i+3]<128: continue
-            pixels.append((data[i],data[i+1],data[i+2]))
-    return palette_from_pixels(pixels,mode or _mode(),str(p.resolve()))
+        pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(p), 128, 128, True)
+    except Exception as exc:
+        raise WallpaperError(f"Could not decode {p.name} with installed image loaders.") from exc
+    width, height, channels, rowstride = (
+        pix.get_width(), pix.get_height(), pix.get_n_channels(), pix.get_rowstride()
+    )
+    data = pix.get_pixels()
+    step_x = max(1, width // 96)
+    step_y = max(1, height // 96)
+    pixels = []
+    for y in range(0, height, step_y):
+        for x in range(0, width, step_x):
+            offset = y * rowstride + x * channels
+            if channels >= 4 and data[offset + 3] < 128:
+                continue
+            pixels.append((data[offset], data[offset + 1], data[offset + 2]))
+    return palette_from_pixels(pixels, "dark", str(p.resolve()))
 
 def load_palette(home=None):
     raw=_read(palette_path(home))
