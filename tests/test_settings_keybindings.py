@@ -38,9 +38,9 @@ class KeybindingSettingsTests(unittest.TestCase):
         for name in names:
             with self.subTest(name=name):
                 self.assertEqual(definitions.count(name), 1)
-    def test_loads_all_42_default_shortcuts_from_tracked_profile(self):
+    def test_loads_all_45_default_shortcuts_from_tracked_profile(self):
         items = keybindings.load_keybindings(ROOT)
-        self.assertEqual(len(items), 42)
+        self.assertEqual(len(items), 45)
         shortcuts = {item.binding_id: item.shortcut for item in items}
         self.assertEqual(shortcuts["terminal"], "SUPER + Return")
         self.assertEqual(shortcuts["launcher"], "SUPER + D")
@@ -50,6 +50,9 @@ class KeybindingSettingsTests(unittest.TestCase):
         self.assertEqual(shortcuts["volume-up"], "XF86AudioRaiseVolume")
         self.assertEqual(shortcuts["volume-down"], "XF86AudioLowerVolume")
         self.assertEqual(shortcuts["mute"], "XF86AudioMute")
+        self.assertEqual(shortcuts["mic-volume-up"], "SUPER + SHIFT + XF86AudioRaiseVolume")
+        self.assertEqual(shortcuts["mic-volume-down"], "SUPER + SHIFT + XF86AudioLowerVolume")
+        self.assertEqual(shortcuts["mic-mute"], "SUPER + SHIFT + XF86AudioMute")
         self.assertEqual(shortcuts["play-pause"], "XF86AudioPlay")
         self.assertEqual(shortcuts["previous-track"], "XF86AudioPrev")
         self.assertEqual(shortcuts["next-track"], "XF86AudioNext")
@@ -64,7 +67,7 @@ class KeybindingSettingsTests(unittest.TestCase):
     def test_home_lookup_falls_back_to_tracked_defaults_without_writing(self):
         self.config.unlink()
         items = keybindings.load_keybindings(ROOT, home=self.home)
-        self.assertEqual(len(items), 42)
+        self.assertEqual(len(items), 45)
         self.assertFalse(self.config.exists())
 
     def test_reflects_modified_main_modifier_and_application_commands(self):

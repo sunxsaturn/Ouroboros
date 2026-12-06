@@ -57,9 +57,12 @@ SPECS = (
     BindingSpec("screenshot-region", "SUPER + SHIFT + Print", "Select screenshot region", "Screenshots", 'hl.dsp.exec_cmd("hyprshot -m region")'),
     BindingSpec("close-window", "SUPER + Q", "Close active window", "Window management", "hl.dsp.window.close()"),
     BindingSpec("power-menu", "SUPER + SHIFT + X", "Open graphical session and power menu", "Session", 'hl.dsp.exec_cmd("python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/power_menu/app.py")'),
-    BindingSpec("volume-up", "XF86AudioRaiseVolume", "Volume up (H510 final output; default sink otherwise)", "Audio", 'hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " up")', repeating=True, locked=True),
-    BindingSpec("volume-down", "XF86AudioLowerVolume", "Volume down (H510 final output; default sink otherwise)", "Audio", 'hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " down")', repeating=True, locked=True),
-    BindingSpec("mute", "XF86AudioMute", "Mute / unmute (H510 final output; default sink otherwise)", "Audio", 'hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mute")', locked=True),
+    BindingSpec("volume-up", "XF86AudioRaiseVolume", "Volume up (selected default output)", "Audio", 'hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " up")', repeating=True, locked=True),
+    BindingSpec("volume-down", "XF86AudioLowerVolume", "Volume down (selected default output)", "Audio", 'hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " down")', repeating=True, locked=True),
+    BindingSpec("mute", "XF86AudioMute", "Mute / unmute selected playback output", "Audio", 'hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mute")', locked=True),
+    BindingSpec("mic-volume-up", "SUPER + SHIFT + XF86AudioRaiseVolume", "Microphone volume up (selected default input)", "Audio", 'hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mic-up")', repeating=True, locked=True),
+    BindingSpec("mic-volume-down", "SUPER + SHIFT + XF86AudioLowerVolume", "Microphone volume down (selected default input)", "Audio", 'hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mic-down")', repeating=True, locked=True),
+    BindingSpec("mic-mute", "SUPER + SHIFT + XF86AudioMute", "Mute / unmute the selected microphone", "Audio", 'hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mic-mute")', locked=True),
     BindingSpec("play-pause", "XF86AudioPlay", "Pause / resume (Fn + F7)", "Media", 'hl.dsp.exec_cmd("playerctl play-pause")', locked=True),
     BindingSpec("previous-track", "XF86AudioPrev", "Previous track (Fn + F6)", "Media", 'hl.dsp.exec_cmd("playerctl previous")', locked=True),
     BindingSpec("next-track", "XF86AudioNext", "Next track (Fn + F8)", "Media", 'hl.dsp.exec_cmd("playerctl next")', locked=True),
@@ -88,7 +91,7 @@ SPECS = (
     ),
 )
 SPEC_BY_ID = {item.binding_id: item for item in SPECS}
-if len(SPEC_BY_ID) != 42:
+if len(SPEC_BY_ID) != 45:
     raise RuntimeError("The built-in keybinding catalogue is incomplete.")
 
 
@@ -190,7 +193,7 @@ def _managed_shortcuts(source: str) -> dict[str, str] | None:
             raise KeybindingError("The managed keybinding block contains an unknown or duplicated entry.")
         found[binding_id] = _validate_shortcut(shortcut, binding_id)
     if set(found) != set(SPEC_BY_ID):
-        raise KeybindingError("The managed keybinding block does not contain all 42 controls.")
+        raise KeybindingError("The managed keybinding block does not contain all 45 controls.")
     if len({value.casefold() for value in found.values()}) != len(found):
         raise KeybindingError("Two actions use the same shortcut.")
     if block != _render_block(found):
@@ -226,6 +229,9 @@ def _defaults(source: str) -> dict[str, str]:
         r'^hl\.bind\("XF86AudioRaiseVolume", hl\.dsp\.exec_cmd\("/usr/bin/python3 " \.\. string\.format\("%q", volumeController\) \.\. " up"\), \{ repeating = true, locked = true \}\)$',
         r'^hl\.bind\("XF86AudioLowerVolume", hl\.dsp\.exec_cmd\("/usr/bin/python3 " \.\. string\.format\("%q", volumeController\) \.\. " down"\), \{ repeating = true, locked = true \}\)$',
         r'^hl\.bind\("XF86AudioMute", hl\.dsp\.exec_cmd\("/usr/bin/python3 " \.\. string\.format\("%q", volumeController\) \.\. " mute"\), \{ locked = true \}\)$',
+        r'^hl\.bind\(mainMod \.\. " \+ SHIFT \+ XF86AudioRaiseVolume", hl\.dsp\.exec_cmd\("/usr/bin/python3 " \.\. string\.format\("%q", volumeController\) \.\. " mic-up"\), \{ repeating = true, locked = true \}\)$',
+        r'^hl\.bind\(mainMod \.\. " \+ SHIFT \+ XF86AudioLowerVolume", hl\.dsp\.exec_cmd\("/usr/bin/python3 " \.\. string\.format\("%q", volumeController\) \.\. " mic-down"\), \{ repeating = true, locked = true \}\)$',
+        r'^hl\.bind\(mainMod \.\. " \+ SHIFT \+ XF86AudioMute", hl\.dsp\.exec_cmd\("/usr/bin/python3 " \.\. string\.format\("%q", volumeController\) \.\. " mic-mute"\), \{ locked = true \}\)$',
         r'^hl\.bind\("XF86AudioPlay", hl\.dsp\.exec_cmd\("playerctl play-pause"\), \{ locked = true \}\)$',
         r'^hl\.bind\("XF86AudioPrev", hl\.dsp\.exec_cmd\("playerctl previous"\), \{ locked = true \}\)$',
         r'^hl\.bind\("XF86AudioNext", hl\.dsp\.exec_cmd\("playerctl next"\), \{ locked = true \}\)$',
@@ -269,6 +275,9 @@ def _defaults(source: str) -> dict[str, str]:
         'hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " up"), { repeating = true, locked = true })',
         'hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " down"), { repeating = true, locked = true })',
         'hl.bind("XF86AudioMute", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mute"), { locked = true })',
+        'hl.bind(mainMod .. " + SHIFT + XF86AudioRaiseVolume", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mic-up"), { repeating = true, locked = true })',
+        'hl.bind(mainMod .. " + SHIFT + XF86AudioLowerVolume", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mic-down"), { repeating = true, locked = true })',
+        'hl.bind(mainMod .. " + SHIFT + XF86AudioMute", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mic-mute"), { locked = true })',
         'hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })',
         'hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })',
         'hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })',
