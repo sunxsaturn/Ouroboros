@@ -596,7 +596,7 @@ def _arcana_waybar_icon_css(home: Path | None = None) -> str:
             "padding-left: 1px; padding-right: 1px; font-size: 0; color: transparent; }\n"
         )
     lines.append(
-        "#workspaces { margin-top: 2px; margin-bottom: 2px; padding-top: 1px; padding-bottom: 1px; }\\n"
+        "#workspaces { margin-top: 2px; margin-bottom: 2px; padding-top: 1px; padding-bottom: 1px; }\n"
     )
     inactive = image("ouroboros-waybar-workspace-idle.svg")
     active = image("ouroboros-waybar-workspace-active.svg")
