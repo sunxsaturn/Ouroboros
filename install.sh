@@ -169,6 +169,11 @@ for required in \
     brand/icons/scalable/apps/system-shutdown.svg \
     brand/icons/scalable/apps/preferences-desktop-wallpaper.svg \
     brand/icons/scalable/apps/image-x-generic.svg \
+    brand/icons/scalable/apps/kitty.svg \
+    brand/icons/scalable/apps/calf-plugins.svg \
+    brand/icons/scalable/apps/com.github.wwmm.easyeffects.svg \
+    brand/icons/scalable/apps/org.rncbc.qpwgraph.svg \
+    brand/icons/scalable/apps/spotify-client.svg \
     brand/cursors/index.theme \
     brand/cursors/manifest.hl \
     brand/cursors/source/pointer.svg \
@@ -182,6 +187,7 @@ for required in \
     brand/cursors/source/resize_ew.svg \
     brand/cursors/source/resize_ns.svg \
     brand/cursors/source/resize_diag.svg \
+    brand/cursors/source/resize_anti.svg \
     brand/cursors/source/forbidden.svg \
     config/sddm/ouroboros-glass/metadata.desktop \
     config/sddm/ouroboros-glass/theme.conf \
