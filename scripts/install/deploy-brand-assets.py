@@ -2,6 +2,7 @@
 """Deploy the single Ouroboros Arcana icon and dragon-talon cursor themes."""
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -10,6 +11,11 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 from typing import Callable, Sequence
+
+PROJECT_SCRIPTS = Path(__file__).resolve().parents[1]
+if str(PROJECT_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(PROJECT_SCRIPTS))
+import brand_palette  # noqa: E402
 
 ICON_THEME = "Ouroboros-Arcana"
 CURSOR_THEME = "Ouroboros-Cursor"
@@ -229,7 +235,12 @@ def _build_icon_theme(root: Path, stage: Path) -> None:
         # Keep immutable originals outside the theme's indexed directories so
         # wallpaper changes always start from the same vector source.
         (templates / name).write_bytes(source)
-        (active / name).write_bytes(source)
+        (active / name).write_bytes(
+            brand_palette.recolor_svg(
+                source,
+                {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+            )
+        )
 
 
 def _build_cursor_theme(root: Path, stage: Path, *, runner: Runner = subprocess.run) -> None:
@@ -471,6 +482,22 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
         changed_files.append((crest_path, crest_backup))
         if crest_backup is not None:
             backups["crest.svg"] = crest_backup
+
+        # If Wallpaper already has an active saved accent, apply it immediately
+        # rather than waiting for the next rotation or login restoration.
+        saved_palette_path = _safe_path(
+            config_home / "arch-hyprland-desktop" / "wallpaper-palette.json", home
+        )
+        if saved_palette_path.exists() or saved_palette_path.is_symlink():
+            if saved_palette_path.is_symlink() or not saved_palette_path.is_file():
+                raise DeploymentError("The saved wallpaper palette is not a regular user file.")
+            if saved_palette_path.stat().st_size > 64 * 1024:
+                raise DeploymentError("The saved wallpaper palette exceeds its size limit.")
+            try:
+                saved_palette = json.loads(saved_palette_path.read_text(encoding="utf-8"))
+                brand_palette.apply_wallpaper_palette(saved_palette, home=home)
+            except (OSError, UnicodeError, ValueError, brand_palette.BrandPaletteError) as exc:
+                raise DeploymentError(f"Could not apply the saved wallpaper accent to Arcana icons: {exc}") from exc
 
         flatpak_access = _grant_flatpak_theme_access(icons_root, legacy_icons_root, runner)
         _configure_gsettings(runner)
