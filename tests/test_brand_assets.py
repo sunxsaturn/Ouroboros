@@ -349,6 +349,49 @@ class BrandThemeTests(unittest.TestCase):
             self.assertFalse(changed_again)
             self.assertEqual(len(calls), before)
 
+
+    def test_same_cursor_palette_retries_manager_refresh_after_transient_failure(self):
+        import json
+
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            data_home = home / ".local/share"
+            roots = (
+                data_home / "icons" / brand.CURSOR_THEME,
+                home / ".icons" / brand.CURSOR_THEME,
+            )
+            calls = []
+            for root in roots:
+                root.mkdir(parents=True)
+                brand._build_cursor_theme(ROOT, root, runner=self.fake_runner(calls))
+
+            palette = {"schema": 1, "accent": "#b51e3a", "fallback_used": False}
+            environment = {"HOME": str(home), "XDG_DATA_HOME": str(data_home)}
+            with patch.dict(os.environ, environment, clear=False):
+                with patch.object(brand.brand_cursor, "_has_live_cursor_manager", return_value=True):
+                    with patch.object(
+                        brand.brand_cursor, "_refresh_cursor_manager",
+                        side_effect=brand.brand_cursor.CursorPaletteError("temporary socket failure"),
+                    ):
+                        with self.assertRaises(brand.brand_cursor.CursorPaletteError):
+                            brand.brand_cursor.apply_wallpaper_palette(palette, home=home)
+
+            for root in roots:
+                state = json.loads((root / "templates/palette-state.json").read_text())
+                self.assertFalse(state["manager_refreshed"])
+
+            with patch.dict(os.environ, environment, clear=False):
+                with patch.object(brand.brand_cursor, "_has_live_cursor_manager", return_value=True):
+                    with patch.object(brand.brand_cursor, "_refresh_cursor_manager", return_value=True) as refresh:
+                        changed = brand.brand_cursor.apply_wallpaper_palette(palette, home=home)
+
+            self.assertFalse(changed)
+            refresh.assert_called_once()
+            for root in roots:
+                state = json.loads((root / "templates/palette-state.json").read_text())
+                self.assertTrue(state["manager_refreshed"])
+
     def test_failed_flatpak_integration_restores_previous_themes_and_gtk_settings(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / "home"
