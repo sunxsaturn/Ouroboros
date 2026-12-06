@@ -17,6 +17,11 @@ if str(PROJECT_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(PROJECT_SCRIPTS))
 import brand_palette  # noqa: E402
 import brand_icons  # noqa: E402
+import brand_cursor  # noqa: E402
+
+CURSOR_SOURCES = brand_cursor.CURSOR_SOURCES
+XCURSOR_MAP = brand_cursor.XCURSOR_MAP
+HYPRCURSOR_MAP = brand_cursor.HYPRCURSOR_MAP
 
 ICON_THEME = "Ouroboros-Arcana"
 CURSOR_THEME = "Ouroboros-Cursor"
@@ -39,63 +44,9 @@ ICON_FILES = (
     "kitty.svg", "calf-plugins.svg", "com.github.wwmm.easyeffects.svg",
     "org.rncbc.qpwgraph.svg", "spotify-client.svg",
 )
-CURSOR_SOURCES = (
-    "pointer", "selection_sword", "text", "busy", "crosshair", "move",
-    "grab", "grabbed", "resize_ew", "resize_ns", "resize_diag", "resize_anti", "forbidden",
-)
-# XCursor shape name -> (source image, hotspot x, hotspot y).
-XCURSOR_MAP = {
-    "left_ptr": ("pointer", 5, 3), "default": ("pointer", 5, 3), "arrow": ("pointer", 5, 3),
-    "hand2": ("selection_sword", 32, 3), "pointer": ("selection_sword", 32, 3), "pointing_hand": ("selection_sword", 32, 3),
-    "text": ("text", 31, 31), "xterm": ("text", 31, 31), "ibeam": ("text", 31, 31),
-    "wait": ("busy", 32, 32), "watch": ("busy", 32, 32), "progress": ("busy", 32, 32),
-    "crosshair": ("crosshair", 32, 32),
-    "move": ("move", 32, 32), "fleur": ("move", 32, 32), "size_all": ("move", 32, 32),
-    "grab": ("grab", 7, 7), "openhand": ("grab", 7, 7),
-    "grabbing": ("grabbed", 8, 5), "closedhand": ("grabbed", 8, 5),
-    "ew-resize": ("resize_ew", 32, 32), "size_hor": ("resize_ew", 32, 32), "col-resize": ("resize_ew", 32, 32),
-    "ns-resize": ("resize_ns", 32, 32), "size_ver": ("resize_ns", 32, 32), "row-resize": ("resize_ns", 32, 32),
-    "nwse-resize": ("resize_diag", 32, 32), "nesw-resize": ("resize_anti", 32, 32),
-    "size_fdiag": ("resize_diag", 32, 32), "size_bdiag": ("resize_anti", 32, 32),
-    "not-allowed": ("forbidden", 32, 32), "no-drop": ("forbidden", 32, 32),
-    "right_ptr": ("pointer", 5, 3), "top_left_arrow": ("pointer", 5, 3),
-    "left_ptr_watch": ("busy", 7, 4),
-    "hand1": ("selection_sword", 32, 3), "help": ("selection_sword", 32, 3), "context-menu": ("selection_sword", 32, 3),
-    "copy": ("selection_sword", 32, 3), "alias": ("selection_sword", 32, 3), "dnd-copy": ("selection_sword", 32, 3),
-    "dnd-link": ("selection_sword", 32, 3), "dnd-ask": ("selection_sword", 32, 3),
-    "dnd-move": ("move", 32, 32), "all-scroll": ("move", 32, 32),
-    "cross": ("crosshair", 32, 32), "cell": ("crosshair", 32, 32),
-    "circle": ("crosshair", 32, 32), "target": ("crosshair", 32, 32),
-    "vertical-text": ("text", 31, 31), "zoom-in": ("crosshair", 32, 32),
-    "zoom-out": ("crosshair", 32, 32),
-    "n-resize": ("resize_ns", 32, 32), "s-resize": ("resize_ns", 32, 32),
-    "top_side": ("resize_ns", 32, 32), "bottom_side": ("resize_ns", 32, 32),
-    "e-resize": ("resize_ew", 32, 32), "w-resize": ("resize_ew", 32, 32),
-    "left_side": ("resize_ew", 32, 32), "right_side": ("resize_ew", 32, 32),
-    "ne-resize": ("resize_anti", 32, 32), "sw-resize": ("resize_anti", 32, 32),
-    "top_right_corner": ("resize_anti", 32, 32), "bottom_left_corner": ("resize_anti", 32, 32),
-    "nw-resize": ("resize_diag", 32, 32), "se-resize": ("resize_diag", 32, 32),
-    "top_left_corner": ("resize_diag", 32, 32), "bottom_right_corner": ("resize_diag", 32, 32),
-}
-# Hyprcursor shape directory -> (source, overridden names, normalized hotspot).
-HYPRCURSOR_MAP = {
-    "left_ptr": ("pointer", ("default", "arrow", "left_ptr", "right_ptr", "top_left_arrow"), (0.0781, 0.0469)),
-    "hand": ("selection_sword", ("pointer", "hand2", "hand1", "pointing_hand", "help", "context-menu", "copy", "alias", "dnd-copy", "dnd-link", "dnd-ask"), (0.5000, 0.0469)),
-    "text": ("text", ("text", "xterm", "ibeam", "vertical-text"), (0.5, 0.5)),
-    "wait": ("busy", ("wait", "watch", "left_ptr_watch"), (0.5, 0.5)),
-    "progress": ("busy", ("progress",), (0.5, 0.5)),
-    "crosshair": ("crosshair", ("crosshair", "cross", "cell", "circle", "target", "zoom-in", "zoom-out"), (0.5, 0.5)),
-    "move": ("move", ("move", "fleur", "size_all", "all-scroll", "dnd-move"), (0.5, 0.5)),
-    "grab": ("grab", ("grab", "openhand"), (0.1094, 0.1094)),
-    "grabbing": ("grabbed", ("grabbing", "closedhand"), (0.1250, 0.0781)),
-    "ew-resize": ("resize_ew", ("ew-resize", "size_hor", "col-resize", "e-resize", "w-resize", "left_side", "right_side"), (0.5, 0.5)),
-    "ns-resize": ("resize_ns", ("ns-resize", "size_ver", "row-resize", "n-resize", "s-resize", "top_side", "bottom_side"), (0.5, 0.5)),
-    "nwse-resize": ("resize_diag", ("nwse-resize", "size_fdiag", "nw-resize", "se-resize", "top_left_corner", "bottom_right_corner"), (0.5, 0.5)),
-    "nesw-resize": ("resize_anti", ("nesw-resize", "size_bdiag", "ne-resize", "sw-resize", "top_right_corner", "bottom_left_corner"), (0.5, 0.5)),
-    "not-allowed": ("forbidden", ("not-allowed", "no-drop"), (0.5, 0.5)),
-}
 SOURCE_FILES = (
     "scripts/brand_palette.py",
+    "scripts/brand_cursor.py",
     "scripts/brand_icons.py",
     "brand/crest.svg",
     "brand/icons/index.theme",
@@ -306,73 +257,13 @@ def _build_icon_theme(root: Path, stage: Path) -> None:
 
 
 def _build_cursor_theme(root: Path, stage: Path, *, runner: Runner = subprocess.run) -> None:
-    """Build native Hyprcursor SVGs and legacy XCursor binaries from the same originals."""
-    (stage / "cursors").mkdir(parents=True, mode=0o755)
-    (stage / "hyprcursors").mkdir(parents=True, mode=0o755)
-    (stage / "index.theme").write_bytes(_source_bytes(root, "brand/cursors/index.theme"))
-    (stage / "manifest.hl").write_bytes(_source_bytes(root, "brand/cursors/manifest.hl"))
-    source_images = {
-        name: brand_palette.recolor_svg(
-            _source_bytes(root, f"brand/cursors/source/{name}.svg"),
-            {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
-        )
-        for name in CURSOR_SOURCES
-    }
-
-    # Render each source at the configured XCursor size and its 2x variant.
-    # The generator consumes ordinary PNGs and the standard text manifest.
-    with tempfile.TemporaryDirectory(prefix="ouroboros-cursor-build-") as temporary:
-        temp = Path(temporary)
-        png_paths: dict[tuple[str, int], Path] = {}
-        for name, data in source_images.items():
-            svg_path = temp / f"{name}.svg"
-            svg_path.write_bytes(data)
-            for size in (CURSOR_SIZE, CURSOR_SIZE * 2):
-                png_path = temp / f"{name}-{size}.png"
-                _run(
-                    [
-                        "rsvg-convert",
-                        f"--width={size}",
-                        f"--height={size}",
-                        f"--output={png_path}",
-                        str(svg_path),
-                    ],
-                    runner=runner,
-                )
-                if not png_path.is_file() or png_path.stat().st_size <= 0:
-                    raise DeploymentError(f"Could not render the {name} cursor at {size}px.")
-                png_paths[(name, size)] = png_path
-
-        for cursor_name, (source_name, hotspot_x, hotspot_y) in XCURSOR_MAP.items():
-            config = temp / f"{cursor_name}.conf"
-            entries = []
-            for size in (CURSOR_SIZE, CURSOR_SIZE * 2):
-                xhot = round(hotspot_x * size / 64)
-                yhot = round(hotspot_y * size / 64)
-                if not (0 <= xhot < size and 0 <= yhot < size):
-                    raise DeploymentError(f"The {cursor_name} cursor hotspot is outside its image.")
-                entries.append(f"{size} {xhot} {yhot} {png_paths[(source_name, size)]}")
-            config.write_text("\n".join(entries) + "\n", encoding="utf-8")
-            _run(
-                ["xcursorgen", str(config), str(stage / "cursors" / cursor_name)],
-                runner=runner,
-            )
-            if not (stage / "cursors" / cursor_name).is_file():
-                raise DeploymentError(f"Could not generate the {cursor_name} XCursor.")
-
-    for cursor_name, (source_name, aliases, hotspot) in HYPRCURSOR_MAP.items():
-        directory = stage / "hyprcursors" / cursor_name
-        directory.mkdir(parents=True, mode=0o755)
-        (directory / "image.svg").write_bytes(source_images[source_name])
-        overrides = "\n".join(f"define_override = {name}" for name in aliases)
-        meta = (
-            "resize_algorithm = bilinear\n"
-            f"hotspot_x = {hotspot[0]:.4f}\n"
-            f"hotspot_y = {hotspot[1]:.4f}\n"
-            f"{overrides}\n"
-            "define_size = 64, image.svg\n"
-        )
-        (directory / "meta.hl").write_text(meta, encoding="utf-8")
+    """Build Hyprcursor and XCursor outputs while retaining immutable sword SVG sources."""
+    brand_cursor.build_cursor_theme(
+        root / "brand" / "cursors",
+        stage,
+        {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+        runner=runner,
+    )
 
 
 def _merge_ini_setting(existing: bytes | None, section: str, key: str, value: str) -> bytes:
@@ -557,6 +448,15 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
 
         crest_dir = _safe_path(data_home / "ouroboros", home)
         crest_dir.mkdir(parents=True, exist_ok=True, mode=0o755)
+        crest_templates = _safe_path(crest_dir / "templates", home)
+        crest_templates.mkdir(parents=True, exist_ok=True, mode=0o755)
+        crest_template = _safe_path(crest_templates / "crest.svg", home)
+        crest_template_backup = _atomic_write(
+            crest_template, _source_bytes(root, "brand/crest.svg"), home
+        )
+        changed_files.append((crest_template, crest_template_backup))
+        if crest_template_backup is not None:
+            backups["crest-template.svg"] = crest_template_backup
         crest_path = _safe_path(crest_dir / "crest.svg", home)
         crest_backup = _atomic_write(
             crest_path,
@@ -583,6 +483,7 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
             try:
                 saved_palette = json.loads(saved_palette_path.read_text(encoding="utf-8"))
                 brand_palette.apply_wallpaper_palette(saved_palette, home=home)
+                brand_cursor.apply_wallpaper_palette(saved_palette, home=home, runner=runner)
             except (OSError, UnicodeError, ValueError, brand_palette.BrandPaletteError) as exc:
                 raise DeploymentError(f"Could not apply the saved wallpaper accent to Arcana icons: {exc}") from exc
 
