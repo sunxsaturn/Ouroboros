@@ -279,9 +279,9 @@ class SettingsConfigurationTests(unittest.TestCase):
     def test_settings_startup_uses_system_fallback_when_appearance_backend_fails(self):
         error = appearance.AppearanceError("GSettings is unavailable")
         with patch.object(settings_app.appearance, "get_mode", side_effect=error):
-            self.assertEqual(settings_app._safe_appearance_mode(), ("system", "GSettings is unavailable"))
+            self.assertEqual(settings_app._safe_appearance_mode(), ("dark", "GSettings is unavailable"))
         with patch.object(settings_app.appearance, "get_mode", return_value="light"):
-            self.assertEqual(settings_app._safe_appearance_mode(), ("light", None))
+            self.assertEqual(settings_app._safe_appearance_mode(), ("dark", None))
 
     def test_settings_startup_failure_is_logged_privately(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -333,7 +333,7 @@ class SettingsConfigurationTests(unittest.TestCase):
 
     def test_qt_and_fuzzel_base_palettes_are_neutral_until_wallpaper_accents_apply(self):
         for relative in (
-            "config/qt-colors/dark.conf", "config/qt-colors/light.conf",
+            "config/qt-colors/dark.conf",
         ):
             content = (ROOT / relative).read_text(encoding="utf-8")
             colors = re.findall(r"#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})", content)
@@ -341,7 +341,7 @@ class SettingsConfigurationTests(unittest.TestCase):
             for _alpha, red, green, blue in colors:
                 with self.subTest(file=relative, color=(red, green, blue)):
                     self.assertLessEqual(max(int(red, 16), int(green, 16), int(blue, 16)) - min(int(red, 16), int(green, 16), int(blue, 16)), 1)
-        for relative in ("config/fuzzel/themes/dark.ini", "config/fuzzel/themes/light.ini"):
+        for relative in ("config/fuzzel/themes/dark.ini",):
             content = (ROOT / relative).read_text(encoding="utf-8")
             colors = re.findall(r"(?m)^[a-z-]+=([0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?)$", content)
             self.assertTrue(colors, relative)
@@ -350,15 +350,16 @@ class SettingsConfigurationTests(unittest.TestCase):
                 with self.subTest(file=relative, color=color):
                     self.assertLessEqual(max(red, green, blue) - min(red, green, blue), 1)
 
-    def test_waybar_has_light_and_dark_portal_stylesheets(self):
+    def test_waybar_ships_only_the_dark_portal_stylesheet(self):
         themes = ROOT / "config" / "waybar" / "themes"
-        light = (themes / "light.css").read_text(encoding="utf-8").lower()
-        dark = (themes / "dark.css").read_text(encoding="utf-8").lower()
-        for stylesheet in (light, dark):
-            self.assertIn("#waybar", stylesheet)
-            css = re.sub(r"/[*].*?[*]/", "", stylesheet, flags=re.DOTALL)
-            forbidden = {"#ffff00", "#ffa500", "#a52a2a", "yellow", "orange", "brown"}
-            self.assertFalse(forbidden.intersection(css.split()))
+        dark_path = themes / "dark.css"
+        self.assertTrue(dark_path.is_file())
+        self.assertFalse((themes / "light.css").exists())
+        stylesheet = dark_path.read_text(encoding="utf-8").lower()
+        self.assertIn("#waybar", stylesheet)
+        css = re.sub(r"/[*].*?[*]/", "", stylesheet, flags=re.DOTALL)
+        forbidden = {"#ffff00", "#ffa500", "#a52a2a", "yellow", "orange", "brown"}
+        self.assertFalse(forbidden.intersection(css.split()))
 
     def test_hyprland_exports_qt_platform_theme_fallbacks(self):
         config = (ROOT / "config" / "hyprland" / "hyprland.lua").read_text(encoding="utf-8")
@@ -412,7 +413,7 @@ class SettingsConfigurationTests(unittest.TestCase):
     def test_waybar_studio_initializes_every_numeric_control_it_reads(self):
         app_source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         expected = {
-            "thickness": (56, 80),
+            "thickness": (64, 80),
             "spacing": (0, 32),
             "module_padding": (0, 24),
             "corner_radius": (0, 24),
