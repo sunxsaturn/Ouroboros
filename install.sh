@@ -292,6 +292,7 @@ printf '%s\n' \
     "  9. Install the SDDM helper, Polkit policy and Ouroboros Glass greeter theme." \
     " 10. Deploy Settings, editable keybindings, Waybar/Hyprland Studio, Power Menu and Wallpapers." \
     " 11. Install wallpaper restoration/rotation services, wallpaper accent synchronization and Zsh." \
+    " 12. Install the original Arcana icon and dragon-talon cursor themes across GTK, Qt, Hyprcursor, XCursor and Flatpak." \
     "" \
     "It will NOT partition, format or repair disks. Root, boot, EFI, swap, unformatted, locked-encrypted, unsupported and system-owned filesystems are skipped; all eligible supported data filesystems are included regardless of model or mountpoint."
 if [[ ! -r /dev/tty ]]; then
@@ -357,6 +358,9 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         "$icons/Ouroboros-Cursor/cursors/hand2"
         "$icons/Ouroboros-Cursor/hyprcursors/left_ptr/meta.hl"
         "$icons/Ouroboros-Cursor/hyprcursors/left_ptr/image.svg"
+        "$home/.icons/Ouroboros-Arcana/index.theme"
+        "$home/.icons/Ouroboros-Cursor/index.theme"
+        "$home/.icons/Ouroboros-Cursor/cursors/left_ptr"
         "$data_home/ouroboros/crest.svg"
         "$config_home/hypr/hyprland.lua"
         "$config_home/waybar/config.jsonc"
