@@ -521,7 +521,7 @@ def _managed_text_block(path: Path, name: str, content: str, state: dict[str, ob
 def _write_kitty_accent(palette: dict[str, object], state: dict[str, object]) -> None:
     """Publish only Kitty accent roles and preserve its base theme and user options."""
     files = _user_files()
-    palette = _wallpaper_palette_for_mode(palette, str(palette.get("mode", "dark")))
+    palette = _wallpaper_palette_for_mode(palette, "dark")
     accent = str(palette["accent"])
     secondary = str(palette["secondary"])
     foreground = str(palette["foreground"])
@@ -555,7 +555,7 @@ def _write_kitty_accent(palette: dict[str, object], state: dict[str, object]) ->
 
 
 def _gtk_accent_css(palette: dict[str, object]) -> str:
-    palette = _wallpaper_palette_for_mode(palette, str(palette.get("mode", "dark")))
+    palette = _wallpaper_palette_for_mode(palette, "dark")
     accent = str(palette["accent"])
     secondary = str(palette["secondary"])
     surface = str(palette["surface_tint"])
@@ -769,7 +769,7 @@ def _write_waybar_fallback_palette(palette_mode: str, root: Path, state: dict[st
                 nerd_font=waybar_settings.available_nerd_font(),
             )
             selected_theme = str(preferences["theme"])
-            resolved_theme = palette_mode if selected_theme == "system" else selected_theme
+            resolved_theme = "dark"
             data = waybar_settings.render_style(
                 preferences,
                 resolved_theme,
@@ -833,7 +833,7 @@ def _write_gtk3_settings(mode: str, palette_mode: str, state: dict[str, object])
             parser.add_section("Settings")
         parser["Settings"]["gtk-theme-name"] = GTK_THEME
         parser["Settings"]["gtk-application-prefer-dark-theme"] = (
-            "true" if palette_mode == "dark" else "false"
+            "true"
         )
         from io import StringIO
         output = StringIO()
@@ -866,7 +866,7 @@ def _render_gtk_settings_from_baseline(
         parser.add_section("Settings")
     parser["Settings"]["gtk-theme-name"] = theme_name
     parser["Settings"]["gtk-application-prefer-dark-theme"] = (
-        "true" if palette_mode == "dark" else "false"
+        "true"
     )
     from io import StringIO
     output = StringIO()
@@ -939,7 +939,7 @@ def _previous_managed_gtk_candidates(
         if original_theme:
             theme_names.append(original_theme)
         theme_names.append("Adwaita")
-        palette_modes = ["dark", "light"]
+        palette_modes = ["dark"]
     candidates: list[bytes] = []
     seen: set[str] = set()
     for theme_name in theme_names:
