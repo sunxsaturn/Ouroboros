@@ -490,6 +490,7 @@ def _managed_css(path: Path, name: str, css: str, state: dict[str, object]) -> b
     if path.is_symlink() or (path.exists() and not path.is_file()):
         raise AppearanceError(f"Refusing an unsafe managed CSS file: {path.name}")
     original = path.read_bytes() if path.exists() else b""
+    existing = original
     begin = f"/* BEGIN ARCH HYPRLAND {name.upper()} WALLPAPER ACCENTS */".encode("ascii")
     end = f"/* END ARCH HYPRLAND {name.upper()} WALLPAPER ACCENTS */".encode("ascii")
     has_begin, has_end = begin in original, end in original
@@ -501,7 +502,7 @@ def _managed_css(path: Path, name: str, css: str, state: dict[str, object]) -> b
         original = original[:start] + original[finish:]
     block = begin + b"\n" + css.encode("utf-8") + b"\n" + end + b"\n"
     updated = original.rstrip() + b"\n\n" + block
-    if updated == original:
+    if updated == existing:
         record["last_written_sha256"] = hashlib.sha256(updated).hexdigest()
         return False
     mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
