@@ -77,6 +77,39 @@ class H510VolumeTests(unittest.TestCase):
 
         return calls, runner
 
+    def test_physical_acceptance_requires_active_system_and_user_update_timers(self):
+        import importlib.util
+        from unittest.mock import patch
+
+        path = ROOT / "scripts/ci/host_runtime_acceptance.py"
+        spec = importlib.util.spec_from_file_location("ouroboros_runtime_timer_acceptance", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        success = subprocess.CompletedProcess(["systemctl"], 0, stdout="", stderr="")
+        with patch.object(module, "command", side_effect=[success, success]) as run:
+            module.require_update_timers_active()
+        self.assertEqual(
+            [call.args[0] for call in run.call_args_list],
+            [
+                ["systemctl", "--user", "is-active", "--quiet", "arch-hyprland-auto-update-user.timer"],
+                ["systemctl", "is-active", "--quiet", "ouroboros-auto-update.timer"],
+            ],
+        )
+
+    def test_physical_acceptance_fails_when_system_auto_update_timer_is_inactive(self):
+        import importlib.util
+        from unittest.mock import patch
+
+        path = ROOT / "scripts/ci/host_runtime_acceptance.py"
+        spec = importlib.util.spec_from_file_location("ouroboros_runtime_timer_failure", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        success = subprocess.CompletedProcess(["systemctl"], 0, stdout="", stderr="")
+        inactive = subprocess.CompletedProcess(["systemctl"], 3, stdout="", stderr="inactive")
+        with patch.object(module, "command", side_effect=[success, inactive]):
+            with self.assertRaisesRegex(module.AcceptanceError, "system automatic-update timer is not active"):
+                module.require_update_timers_active()
+
     def test_physical_acceptance_diagnostic_reports_only_h510_profile_state(self):
         import importlib.util
         from unittest.mock import patch
