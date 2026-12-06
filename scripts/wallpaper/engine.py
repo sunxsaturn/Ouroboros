@@ -328,7 +328,7 @@ def _update_wallpaper_palette(image: Path, home: Path | None = None) -> list[str
     except Exception as exc:
         return [f"palette extraction: {exc}"]
     try:
-        payload = (json.dumps(palette, indent=2, sort_keys=True) + "\\n").encode("utf-8")
+        payload = (json.dumps(palette, indent=2, sort_keys=True) + "\n").encode("utf-8")
         _write(palette_path(home), payload, home=home)
     except Exception as exc:
         return [f"palette persistence: {exc}"]
@@ -336,24 +336,26 @@ def _update_wallpaper_palette(image: Path, home: Path | None = None) -> list[str
 
 
 def refresh_current_palette(home: Path | None = None) -> list[str]:
-    prefs = load_preferences(home)
-    if not prefs["folder"] or not prefs["current"]:
-        raise WallpaperError("No saved local wallpaper is available for accent extraction.")
-    folder = validate_folder(prefs["folder"])
-    image = Path(prefs["current"])
-    if image.is_symlink() or not image.is_file() or image.parent != folder:
-        raise WallpaperError("The saved wallpaper is unavailable or outside its selected folder.")
     with _wallpaper_operation_lock(home):
+        prefs = load_preferences(home)
+        if not prefs["folder"] or not prefs["current"]:
+            raise WallpaperError("No saved local wallpaper is available for accent extraction.")
+        folder = validate_folder(prefs["folder"])
+        image = Path(prefs["current"])
+        if image.is_symlink() or not image.is_file() or image.parent != folder:
+            raise WallpaperError("The saved wallpaper is unavailable or outside its selected folder.")
         failures = _update_wallpaper_palette(image, home)
-        if failures:
-            prefs["last_error"] = "Wallpaper accent update incomplete: " + "; ".join(failures[:4])
-            try:
-                save_preferences(prefs, home)
-            except Exception as exc:
-                print(f"Ouroboros: could not save palette diagnostics: {exc}", file=sys.stderr)
-        else:
-            prefs["last_error"] = ""
+        prefs["last_error"] = (
+            "Wallpaper accent update incomplete: " + "; ".join(failures[:4])
+            if failures else ""
+        )
+        try:
             save_preferences(prefs, home)
+        except Exception as exc:
+            if not failures:
+                failures.append(f"diagnostics persistence: {exc}")
+            else:
+                failures.append(f"diagnostics persistence: {exc}")
         return failures
 
 
@@ -435,8 +437,8 @@ def _apply_one_locked(path,prefs,home=None,now=None,runner=None):
         wallpaper_attempted=True
         run(["awww","img","--transition-type","fade","--transition-duration","1.0","--resize","crop","--",str(path)])
 
-        # Keep desktop colors and icon caches unchanged. Wallpaper switching is
-        # independent from the selected GTK/Qt/Waybar/Hyprland appearance.
+        # Commit the wallpaper first. Accent publication is a separate
+        # best-effort phase and can never roll the image back.
         saved=save_preferences(updated,home)
         _sync_sddm_background(path)
         palette_failures = _update_wallpaper_palette(path, home)
@@ -475,6 +477,8 @@ def _apply_one(path,prefs,home=None,now=None,runner=None):
             # but use the newest committed current image and rotation metadata.
             latest["history"] = list(prefs.get("history", latest["history"]))
             prefs = latest
+            if prefs.get("current") == str(path):
+                return prefs
         return _apply_one_locked(path,prefs,home,now,runner)
 
 
@@ -496,7 +500,7 @@ def choose_next(images,current,order,rng=None):
     names=[str(p) for p in images]
     return images[(names.index(current)+1)%len(images)] if current in names else images[0]
 
-def restore_current(home=None,runner=None,attempts=40,retry_delay=0.25):
+def _restore_current_locked(home=None,runner=None,attempts=40,retry_delay=0.25):
     """Restore the saved image and synchronize its accents without advancing rotation."""
     prefs=load_preferences(home)
     if not prefs["folder"] or not prefs["current"]:
@@ -535,6 +539,11 @@ def restore_current(home=None,runner=None,attempts=40,retry_delay=0.25):
         except Exception as exc:
             print(f"Ouroboros: could not save palette diagnostics: {exc}", file=sys.stderr)
     return True
+
+def restore_current(home=None,runner=None,attempts=40,retry_delay=0.25):
+    with _wallpaper_operation_lock(home):
+        return _restore_current_locked(home,runner,attempts,retry_delay)
+
 
 
 def rotate(direction="next",home=None,now=None,runner=None):
