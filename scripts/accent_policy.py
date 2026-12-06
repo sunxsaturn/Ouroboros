@@ -10,14 +10,16 @@ import colorsys
 import re
 from typing import Iterable
 
-# Hue ranges are degrees on the HSV wheel. The omitted arcs are intentional:
-# 15°–75° excludes yellow/orange/brown; 285°–360° excludes pink/magenta.
+# Hue ranges are degrees on the HSV wheel. Only the explicitly excluded
+# yellow/orange/brown (15°–75°) and pink/magenta (300°–345°) arcs are omitted.
+# Violet remains purple, while the high-hue red sector is retained.
 HUE_FAMILIES: tuple[tuple[float, float, str], ...] = (
     (0.0, 15.0, "red"),
     (75.0, 165.0, "green"),
     (165.0, 195.0, "cyan"),
     (195.0, 255.0, "blue"),
-    (255.0, 285.0, "purple"),
+    (255.0, 300.0, "purple"),
+    (345.0, 360.0, "red"),
 )
 NEUTRAL_SATURATION = 0.20
 HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
