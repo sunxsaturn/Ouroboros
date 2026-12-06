@@ -639,7 +639,7 @@ def main() -> int:
             raise DeploymentError("XDG_DATA_HOME must be an absolute path.")
         icons_root = _safe_path(data_home / "icons", home)
         if "--dry-run" in args:
-            print("PLAN ONLY — install one Ouroboros Arcana icon theme and one Ouroboros Cursor theme.")
+            print("PLAN ONLY — install the complete Ouroboros Arcana application/file/device icon family and sword-only cursor theme.")
             print(f"Icon destination: {icons_root / ICON_THEME}")
             print(f"Cursor destination: {icons_root / CURSOR_THEME}")
             print("GTK 3/4, Qt 5/6, Hyprcursor, XCursor and Flatpak integration will be configured.")
