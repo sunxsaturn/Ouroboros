@@ -249,7 +249,7 @@ def _waybar_palette_matches(stylesheet: str, palette: dict[str, object]) -> bool
     expected = (
         waybar_settings._arcana_waybar_icon_css()
         + waybar_settings._wallpaper_palette_css(
-            palette, str(palette.get("mode", "dark"))
+            palette, "dark"
         )
     )
     if not expected.strip():
@@ -376,7 +376,7 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
 
     try:
         stored_palette = engine.load_palette(current_home)
-        mode = str(stored_palette.get("mode", "dark")) if stored_palette else "dark"
+        mode = "dark"
         # Decode the active wallpaper for integrity checks, but deliberately do
         # not compare its colors with or replace the saved desktop appearance.
         engine.extract_palette(current, mode)
