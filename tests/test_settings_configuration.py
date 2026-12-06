@@ -127,9 +127,10 @@ class SettingsConfigurationTests(unittest.TestCase):
                 rendered = waybar._update_config(config, preferences)
                 self.assertEqual(rendered["cpu"]["format"], cpu_icon)
                 self.assertEqual(rendered["memory"]["format"], memory_icon)
-        for theme in ("dark.css", "light.css"):
+        for theme in ("dark.css",):
             css = (ROOT / "config" / "waybar" / "themes" / theme).read_text(encoding="utf-8")
             self.assertIn("font-size: 24px", css)
+        self.assertFalse((ROOT / "config" / "waybar" / "themes" / "light.css").exists())
         renderer = (ROOT / "scripts" / "settings" / "waybar.py").read_text(encoding="utf-8")
         self.assertIn("#clock { font-size: 24px; font-weight: 800;", renderer)
         self.assertIn('module["format"] = "◉" if name == "cpu" else "▤"', renderer)
