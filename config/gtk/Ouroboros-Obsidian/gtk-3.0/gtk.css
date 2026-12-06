@@ -31,8 +31,6 @@
 @define-color ouroboros_muted #687486;
 @define-color ouroboros_subtle #566171;
 * {
-  -GtkWidget-focus-line-width: 1;
-  -GtkWidget-focus-padding: 2;
   outline-color: alpha(@accent_color, 0.72);
   -gtk-secondary-caret-color: @accent_color;
 }
