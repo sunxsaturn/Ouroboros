@@ -482,7 +482,7 @@ def _load_wallpaper_palette(mode: str) -> dict[str, object] | None:
     return _wallpaper_palette_for_mode(value, mode)
 
 
-def _managed_css(path: Path, name: str, css: str, state: dict[str, object]) -> None:
+def _managed_css(path: Path, name: str, css: str, state: dict[str, object]) -> bool:
     record = _file_record(state, name)
     _ensure_managed_file_unchanged(path, record)
     if path.is_symlink() or (path.exists() and not path.is_file()):
@@ -499,9 +499,13 @@ def _managed_css(path: Path, name: str, css: str, state: dict[str, object]) -> N
         original = original[:start] + original[finish:]
     block = begin + b"\n" + css.encode("utf-8") + b"\n" + end + b"\n"
     updated = original.rstrip() + b"\n\n" + block
+    if updated == original:
+        record["last_written_sha256"] = hashlib.sha256(updated).hexdigest()
+        return False
     mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
     _atomic_write(path, updated, mode or 0o600)
     record["last_written_sha256"] = hashlib.sha256(updated).hexdigest()
+    return True
 
 
 def _managed_text_block(path: Path, name: str, content: str, state: dict[str, object]) -> None:
@@ -585,11 +589,12 @@ def _gtk_accent_css(palette: dict[str, object]) -> str:
     )
 
 
-def _write_gtk_accent_css(palette: dict[str, object], state: dict[str, object]) -> None:
+def _write_gtk_accent_css(palette: dict[str, object], state: dict[str, object]) -> bool:
     files = _user_files()
     css = _gtk_accent_css(palette)
-    _managed_css(files["gtk3_css"], "gtk3_css", css, state)
-    _managed_css(files["gtk4_css"], "gtk4_css", css, state)
+    changed3 = _managed_css(files["gtk3_css"], "gtk3_css", css, state)
+    changed4 = _managed_css(files["gtk4_css"], "gtk4_css", css, state)
+    return changed3 or changed4
 
 
 def _fuzzel_color(value: object) -> str:
@@ -597,12 +602,12 @@ def _fuzzel_color(value: object) -> str:
     return "".join(f"{channel:02x}" for channel in rgb) + "ff"
 
 
-def _write_swaync_css(palette: dict[str, object], state: dict[str, object]) -> None:
+def _write_swaync_css(palette: dict[str, object], state: dict[str, object]) -> bool:
     # Wallpaper changes must preserve the user's SwayNC Studio layout/typography.
     from settings import notifications as notification_settings
     preferences = notification_settings.load_preferences()
     css = notification_settings.render_css(preferences, palette)
-    _managed_css(_user_files()["swaync"], "swaync", css, state)
+    return _managed_css(_user_files()["swaync"], "swaync", css, state)
 
 
 def _write_hyprland_palette(palette: dict[str, object], state: dict[str, object]) -> None:
@@ -1059,6 +1064,47 @@ def ensure_default_mode(*, runner: RUNNER = subprocess.run, root: Path | None = 
     return result
 
 
+def _apply_hyprland_palette_live(
+    palette: dict[str, object],
+    runner: RUNNER = subprocess.run,
+) -> bool:
+    """Update only live border colors through the Lua provider; never reload Hyprland."""
+    executable = shutil.which("hyprctl", path="/usr/bin:/bin")
+    if not executable or not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return False
+    accent = "".join(f"{channel:02x}" for channel in _hex_rgb(palette["accent"]))
+    secondary = "".join(f"{channel:02x}" for channel in _hex_rgb(palette["secondary"]))
+    inactive = "".join(f"{channel:02x}" for channel in _hex_rgb(palette["border"]))
+    # Ouroboros uses Hyprland's Lua config provider, so 'keyword' is not valid
+    # here. 'eval' merges only the color fields into the live configuration.
+    expression = (
+        "hl.config({ general = { col = { "
+        f'active_border = {{ colors = {{ "rgba({accent}ff)", "rgba({secondary}ff)" }}, angle = 45 }}, '
+        f'inactive_border = "rgba({inactive}cc)" '
+        "} } })"
+    )
+    environment = {
+        "PATH": "/usr/bin:/bin",
+        **{key: os.environ[key] for key in (
+            "HOME", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE"
+        ) if key in os.environ},
+    }
+    try:
+        result = runner(
+            [executable, "eval", expression],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+            shell=False,
+            env=environment,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
 def apply_wallpaper_palette(
     palette: object,
     *,
@@ -1079,18 +1125,22 @@ def apply_wallpaper_palette(
     }
     current_palettes = {version: _capture_user_file(path) for version, path in palette_paths.items()}
     state_before = copy.deepcopy(state)
+    signature = {
+        key: normalized[key]
+        for key in ("mode", "accent", "secondary", "surface_tint", "border", "focus", "foreground", "accent_foreground")
+    }
+    palette_changed = state.get("wallpaper_palette_signature") != signature
     try:
         _write_gtk_accent_css(normalized, state)
         _write_fuzzel_config(palette_mode, project_root, state, normalized)
         qt5 = _write_qt_palette("5", palette_mode, project_root, selected_mode, state, normalized)
         qt6 = _write_qt_palette("6", palette_mode, project_root, selected_mode, state, normalized)
-        _write_swaync_css(normalized, state)
+        swaync_css_changed = _write_swaync_css(normalized, state)
         _write_hyprland_palette(normalized, state)
         _write_kitty_accent(normalized, state)
         state["mode"] = selected_mode
+        state["wallpaper_palette_signature"] = signature
         _atomic_write(_state_file(), (json.dumps(state, indent=2, sort_keys=True) + "\n").encode("utf-8"))
-        hyprland_reloaded = _reload_hyprland()
-        swaync_reloaded = _reload_swaync()
     except Exception:
         for name, path in _user_files().items():
             try:
@@ -1105,13 +1155,19 @@ def apply_wallpaper_palette(
         state.clear()
         state.update(state_before)
         raise
+    # CSS reloads are narrowly scoped and happen only when the generated
+    # SwayNC stylesheet actually changed. Hyprland receives a targeted Lua
+    # config merge; a full compositor reload is deliberately never requested.
+    swaync_reloaded = _reload_swaync() if swaync_css_changed else False
+    hyprland_updated_live = _apply_hyprland_palette_live(normalized, runner) if palette_changed else False
     return {
         "mode": selected_mode,
         "palette": palette_mode,
         "qt5": qt5,
         "qt6": qt6,
         "swaync_reloaded": swaync_reloaded,
-        "hyprland_reloaded": hyprland_reloaded,
+        "hyprland_reloaded": False,
+        "hyprland_updated_live": hyprland_updated_live,
         "restart_gtk_apps": True,
         "restart_qt_apps": True,
         "fuzzel_next_launch": True,
