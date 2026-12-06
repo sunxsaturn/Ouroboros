@@ -1,0 +1,23 @@
+[Unit]
+Description=Ouroboros automatic user Flatpak updates
+Documentation=https://github.com/sunxsaturn/Ouroboros
+Wants=network-online.target
+After=network-online.target
+ConditionPathIsExecutable=%h/.local/lib/arch-hyprland-desktop/settings/current/scripts/maintenance/automatic-updates.py
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/lib/arch-hyprland-desktop/settings/current/scripts/maintenance/automatic-updates.py --user
+TimeoutStartSec=90min
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+PrivateTmp=yes
+ProtectHome=read-only
+ProtectSystem=strict
+ReadWritePaths=%h/.local/share/flatpak %h/.local/state
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
