@@ -273,12 +273,16 @@ def iter_assets():
 def _application_icon_roots() -> tuple[Path, ...]:
     """Return standard XDG and Flatpak application-entry directories."""
     home = Path.home()
-    data_home = Path(os.environ.get("XDG_DATA_HOME", home / ".local/share"))
+    configured_data_home = os.environ.get("XDG_DATA_HOME")
+    data_home = Path(configured_data_home) if configured_data_home else home / ".local/share"
+    if not data_home.is_absolute():
+        data_home = home / ".local/share"
     return tuple(dict.fromkeys((
         Path("/usr/share/applications"),
         Path("/usr/local/share/applications"),
         Path("/var/lib/flatpak/exports/share/applications"),
         home / ".local/share/applications",
+        data_home / "applications",
         data_home / "flatpak/exports/share/applications",
     )))
 
