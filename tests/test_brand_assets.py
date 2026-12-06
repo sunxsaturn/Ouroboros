@@ -254,6 +254,8 @@ class BrandThemeTests(unittest.TestCase):
             self.assertEqual(sum(c[0] == "xcursorgen" for c in calls), len(unique_xcursor_shapes))
 
     def test_deploy_installs_themes_configures_toolkits_and_limits_flatpak_access(self):
+        import xml.etree.ElementTree as ET
+
         calls = []
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / "home"
@@ -299,6 +301,15 @@ class BrandThemeTests(unittest.TestCase):
             )
             self.assertEqual(firefox_theme.attrib["data-theme"], "medieval-heraldic")
             self.assertEqual(len(firefox_theme.findall(".//*[@data-weapon='sword']")), 2)
+            for name in brand.ICON_FILES:
+                with self.subTest(application_icon=name):
+                    icon_root = ET.fromstring(
+                        (result["icons"] / "scalable/apps" / name).read_bytes()
+                    )
+                    self.assertEqual(icon_root.attrib.get("data-theme"), "medieval-heraldic")
+                    self.assertEqual(
+                        len(icon_root.findall(".//*[@data-weapon='sword']")), 2
+                    )
             self.assertTrue((result["icons"] / "scalable/apps/org.archhyprland.Settings.svg").is_file())
             self.assertTrue((result["icons"] / "scalable/apps/libreoffice-calc.svg").is_file())
             self.assertTrue((result["icons"] / "scalable/apps/cockos-reaper.svg").is_file())
