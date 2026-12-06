@@ -1,0 +1,13 @@
+[Unit]
+Description=Daily Ouroboros user Flatpak updates
+
+[Timer]
+OnCalendar=*-*-* 05:30:00
+OnStartupSec=15min
+RandomizedDelaySec=60min
+AccuracySec=10min
+Persistent=true
+Unit=arch-hyprland-auto-update-user.service
+
+[Install]
+WantedBy=timers.target
