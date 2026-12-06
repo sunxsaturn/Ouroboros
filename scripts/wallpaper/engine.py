@@ -652,11 +652,17 @@ def initialize_default_library(home=None, directories=None):
 def set_rotation_active(active,home=None):
     prefs=load_preferences(home)
     if active:
-        if not prefs["folder"] or not scan_folder(prefs["folder"]): raise WallpaperError("Choose a folder containing images before starting rotation.")
-        if not prefs["current"]: rotate("next",home)
-        prefs=load_preferences(home); prefs["active"]=True
-        if not prefs["next_change"]: prefs["next_change"]=int(time.time())+prefs["interval_seconds"]
-        prefs["last_error"]=""; save_preferences(prefs,home)
+        if not prefs["folder"] or not scan_folder(prefs["folder"]):
+            raise WallpaperError("Choose a folder containing images before starting rotation.")
+        if not prefs["current"]:
+            rotate("next",home)
+        with _wallpaper_operation_lock(home):
+            prefs=load_preferences(home)
+            prefs["active"]=True
+            if not prefs["next_change"]:
+                prefs["next_change"]=int(time.time())+prefs["interval_seconds"]
+            prefs["last_error"]=""
+            save_preferences(prefs,home)
         try:
             _run(["systemctl","--user","import-environment","WAYLAND_DISPLAY","XDG_RUNTIME_DIR","HYPRLAND_INSTANCE_SIGNATURE"])
             _run(["systemctl","--user","daemon-reload"])
@@ -665,36 +671,78 @@ def set_rotation_active(active,home=None):
         except WallpaperError as exc:
             # Persist the reason so the next graphical login can distinguish a
             # transient daemon/DBus failure from a deliberate user pause.
-            prefs["active"]=False
-            prefs["last_error"]=f"Rotation paused: {exc}"
-            save_preferences(prefs,home)
+            with _wallpaper_operation_lock(home):
+                prefs=load_preferences(home)
+                prefs["active"]=False
+                prefs["last_error"]=f"Rotation paused: {exc}"
+                save_preferences(prefs,home)
             raise
     else:
-        prefs["active"]=False
-        prefs["next_change"]=0
-        prefs["last_error"]=""
-        save_preferences(prefs,home)
-        _run(["systemctl","--user","disable","--now","arch-hyprland-wallpaper.timer"])
+        with _wallpaper_operation_lock(home):
+            prefs=load_preferences(home)
+            prefs["active"]=False
+            prefs["next_change"]=0
+            prefs["last_error"]=""
+            save_preferences(prefs,home)
+            _run(["systemctl","--user","disable","--now","arch-hyprland-wallpaper.timer"])
     return prefs
 
-def tick(home=None,now=None,runner=None):
+def _rotate_locked(direction="next",home=None,now=None,runner=None):
+    if direction not in {"next","previous"}: raise WallpaperError("Choose Next or Previous.")
     prefs=load_preferences(home)
-    if not prefs["active"]:
-        if str(prefs.get("last_error", "")).startswith("Rotation paused:"):
-            try:
-                _run(["systemctl", "--user", "disable", "--now", "arch-hyprland-wallpaper.timer"])
-            except WallpaperError:
-                pass
-        return False
-    ts=int(time.time() if now is None else now)
-    if ts<int(prefs["next_change"]) or not os.environ.get("WAYLAND_DISPLAY") or not os.environ.get("XDG_RUNTIME_DIR"): return False
-    try:
-        if not prefs["folder"]: raise WallpaperError("No wallpaper folder selected.")
-        rotate("next",home,ts,runner); return True
-    except WallpaperError as exc:
-        prefs["last_error"]=str(exc); prefs["next_change"]=ts+300
-        if not prefs["folder"]: prefs["active"]=False
-        save_preferences(prefs,home); return False
+    if not prefs["folder"]: raise WallpaperError("Choose a folder first.")
+    images=scan_folder(prefs["folder"])
+    if not images: raise WallpaperError("The selected folder contains no supported images.")
+    current=prefs["current"]; history=list(prefs["history"])
+    if direction=="previous" and history:
+        target=next((p for p in images if str(p)==history[0]),None)
+        if target:
+            return _apply_one_locked(
+                target, {**prefs, "history": history[1:]}, home, now, runner
+            )
+    target=choose_next(images,current,prefs["order"])
+    errors=[]
+    for candidate in [target]+[p for p in images if p!=target]:
+        try:
+            return _apply_one_locked(candidate,prefs,home,now,runner)
+        except WallpaperError as exc:
+            errors.append(f"{candidate.name}: {exc}")
+    raise WallpaperError("No image could be applied. "+" | ".join(errors[:3]))
+
+
+def rotate(direction="next",home=None,now=None,runner=None):
+    with _wallpaper_operation_lock(home):
+        return _rotate_locked(direction,home,now,runner)
+
+
+def tick(home=None,now=None,runner=None):
+    with _wallpaper_operation_lock(home):
+        prefs=load_preferences(home)
+        if not prefs["active"]:
+            if str(prefs.get("last_error", "")).startswith("Rotation paused:"):
+                try:
+                    _run(["systemctl", "--user", "disable", "--now", "arch-hyprland-wallpaper.timer"])
+                except WallpaperError:
+                    pass
+            return False
+        ts=int(time.time() if now is None else now)
+        if (
+            ts<int(prefs["next_change"])
+            or not os.environ.get("WAYLAND_DISPLAY")
+            or not os.environ.get("XDG_RUNTIME_DIR")
+        ):
+            return False
+        try:
+            _rotate_locked("next",home,ts,runner)
+            return True
+        except WallpaperError as exc:
+            prefs=load_preferences(home)
+            prefs["last_error"]=str(exc)
+            prefs["next_change"]=ts+300
+            if not prefs["folder"]:
+                prefs["active"]=False
+            save_preferences(prefs,home)
+            return False
 
 def main():
     parser=argparse.ArgumentParser(description="Local wallpaper rotation")
