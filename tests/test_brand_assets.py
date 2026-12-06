@@ -295,7 +295,7 @@ class BrandThemeTests(unittest.TestCase):
                     (stage / "hyprcursors/left_ptr/image.svg").read_bytes(),
                     brand.brand_palette.recolor_svg(
                         expected,
-                        {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+                        {"schema": 1, "accent": "#b52c20", "fallback_used": False},
                     ),
                 )
 
@@ -674,7 +674,7 @@ class BrandThemeTests(unittest.TestCase):
                 home / ".icons" / brand.CURSOR_THEME,
             )
             calls = []
-            base_palette = {"schema": 1, "accent": "#b51e3a", "fallback_used": False}
+            base_palette = {"schema": 1, "accent": "#b52c20", "fallback_used": False}
             target_palette = {"schema": 1, "accent": "#2864c7", "fallback_used": False}
             for root in roots:
                 root.mkdir(parents=True)
@@ -730,7 +730,7 @@ class BrandThemeTests(unittest.TestCase):
                 root.mkdir(parents=True)
                 brand._build_cursor_theme(ROOT, root, runner=self.fake_runner(calls))
 
-            palette = {"schema": 1, "accent": "#b51e3a", "fallback_used": False}
+            palette = {"schema": 1, "accent": "#b52c20", "fallback_used": False}
             environment = {"HOME": str(home), "XDG_DATA_HOME": str(data_home)}
             with patch.dict(os.environ, environment, clear=False):
                 with patch.object(brand.brand_cursor, "_has_live_cursor_manager", return_value=True):
