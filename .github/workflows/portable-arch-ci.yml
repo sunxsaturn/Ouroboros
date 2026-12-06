@@ -36,7 +36,8 @@ jobs:
               if ! pacman-conf --repo-list | grep -qx multilib; then
                 printf "\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n" >> /etc/pacman.conf
               fi
-              pacman -Syu --noconfirm --needed python python-gobject python-pyqt6 gtk3 gtk4 git
+              pacman-key --init
+              pacman -Syu --noconfirm --needed python python-gobject python-pyqt6 gtk3 gtk4 git librsvg xorg-xcursorgen fontconfig ttf-dejavu
               python scripts/ci/validate_manifest.py
               python scripts/ci/compile_python_sources.py
               test_home="$(mktemp -d)"
