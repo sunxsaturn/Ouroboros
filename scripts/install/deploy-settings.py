@@ -56,6 +56,11 @@ SOURCE_FILES = (
     "config/waybar/config.jsonc",
     "config/waybar/themes/dark.css",
     "config/waybar/themes/light.css",
+    "config/gtk/Ouroboros-Obsidian/index.theme",
+    "config/gtk/Ouroboros-Obsidian/gtk-3.0/gtk.css",
+    "config/gtk/Ouroboros-Obsidian/gtk-3.0/gtk-dark.css",
+    "config/gtk/Ouroboros-Obsidian/gtk-4.0/gtk.css",
+    "config/gtk/Ouroboros-Obsidian/gtk-4.0/gtk-dark.css",
     "config/qt-colors/dark.conf",
     "config/qt-colors/light.conf",
     "config/fuzzel/themes/dark.ini",
@@ -63,6 +68,15 @@ SOURCE_FILES = (
     "config/zsh/.zshrc",
 )
 APP_ID = "org.archhyprland.Settings"
+GTK_THEME = "Ouroboros-Obsidian"
+GTK_THEME_SOURCE = Path("config/gtk") / GTK_THEME
+GTK_THEME_FILES = (
+    "index.theme",
+    "gtk-3.0/gtk.css",
+    "gtk-3.0/gtk-dark.css",
+    "gtk-4.0/gtk.css",
+    "gtk-4.0/gtk-dark.css",
+)
 INSTALL_RELATIVE = Path(".local/lib/arch-hyprland-desktop/settings")
 DESKTOP_RELATIVE = Path("applications") / f"{APP_ID}.desktop"
 
@@ -359,6 +373,130 @@ def _atomic_write(path: Path, data: bytes, home: Path, mode: int = 0o644) -> Pat
         except FileNotFoundError:
             pass
     return backup
+
+
+def _gtk_theme_matches(target: Path, payload: dict[str, bytes]) -> bool:
+    if not target.exists():
+        return False
+    if target.is_symlink() or not target.is_dir():
+        raise DeploymentError(f"Refusing an unsafe GTK theme destination: {target}")
+    for relative in GTK_THEME_FILES:
+        path = target / relative
+        try:
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode):
+                return False
+            if path.read_bytes() != payload[f"{GTK_THEME_SOURCE.as_posix()}/{relative}"]:
+                return False
+        except FileNotFoundError:
+            return False
+        except OSError as exc:
+            raise DeploymentError(f"Could not verify the installed GTK theme file: {path.name}") from exc
+    return True
+
+
+def _install_gtk_theme(
+    payload: dict[str, bytes],
+    data_home: Path,
+    home: Path,
+    backups: dict[str, Path],
+) -> tuple[Path, Path]:
+    """Install modern and legacy GTK theme copies with per-root rollback and dated backups."""
+    targets = (
+        _safe_path(data_home / "themes" / GTK_THEME, home),
+        _safe_path(home / ".themes" / GTK_THEME, home),
+    )
+    staged: list[tuple[Path, Path]] = []
+    installed: list[tuple[Path, Path | None]] = []
+    try:
+        for target in targets:
+            parent = target.parent
+            parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+            if target.exists() and (target.is_symlink() or not target.is_dir()):
+                raise DeploymentError(f"Refusing to replace a non-directory GTK theme target: {target}")
+            stage = Path(tempfile.mkdtemp(prefix=f".{GTK_THEME}-", dir=parent))
+            staged.append((stage, target))
+            for relative in GTK_THEME_FILES:
+                key = f"{GTK_THEME_SOURCE.as_posix()}/{relative}"
+                data = payload.get(key)
+                if not isinstance(data, bytes) or not data or b"\\0" in data:
+                    raise DeploymentError(f"A required GTK theme asset is missing or invalid: {key}")
+                destination = stage / relative
+                destination.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+                destination.write_bytes(data)
+                destination.chmod(0o644)
+            for directory in sorted(
+                (path for path in stage.rglob("*") if path.is_dir()),
+                key=lambda path: len(path.parts),
+                reverse=True,
+            ):
+                directory.chmod(0o755)
+            stage.chmod(0o755)
+
+        for stage, target in staged:
+            if _gtk_theme_matches(target, payload):
+                shutil.rmtree(stage)
+                continue
+            backup = None
+            if target.exists():
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+                backup = target.with_name(f"{target.name}.backup.{stamp}")
+                suffix = 0
+                while backup.exists() or backup.is_symlink():
+                    suffix += 1
+                    backup = target.with_name(f"{target.name}.backup.{stamp}.{suffix}")
+                os.replace(target, backup)
+            try:
+                os.replace(stage, target)
+            except OSError:
+                if backup is not None and backup.exists() and not target.exists():
+                    os.replace(backup, target)
+                raise
+            installed.append((target, backup))
+            if backup is not None:
+                backup_key = "gtk-theme-xdg" if target.parent == data_home / "themes" else "gtk-theme-legacy"
+                backups[backup_key] = backup
+        return targets
+    except Exception:
+        for target, backup in reversed(installed):
+            try:
+                if target.exists() and target.is_dir() and not target.is_symlink():
+                    shutil.rmtree(target)
+                if backup is not None and backup.exists():
+                    os.replace(backup, target)
+            except OSError:
+                pass
+        raise
+    finally:
+        for stage, _target in staged:
+            if stage.exists() and stage.is_dir() and not stage.is_symlink():
+                shutil.rmtree(stage, ignore_errors=True)
+
+
+def _refresh_appearance(release: Path) -> bool:
+    """Apply the saved mode from the newly installed, importable Settings package."""
+    command = [sys.executable, "-m", "settings.appearance", "--refresh"]
+    try:
+        result = subprocess.run(
+            command,
+            cwd=release / "scripts",
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=45,
+            check=False,
+            shell=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(f"WARNING: the GTK/Waybar appearance refresh could not run: {exc}")
+        return False
+    if result.stdout.strip():
+        print(result.stdout.strip())
+    if result.returncode != 0:
+        detail = " ".join((result.stderr or "appearance refresh failed").split())[:320]
+        print(f"WARNING: GTK/Waybar appearance refresh did not complete: {detail}")
+        return False
+    return True
 
 
 def _install_h510_wireplumber_rule(
@@ -770,6 +908,9 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
             pass
 
     backups: dict[str, Path] = {}
+    gtk_theme_roots = _install_gtk_theme(payload, data_home, home, backups)
+    print(f"Installed GTK 3/4 Obsidian widget theme: {gtk_theme_roots[0]}")
+    print(f"Legacy GTK theme path: {gtk_theme_roots[1]}")
     wireplumber_changed, wireplumber_backup = _install_h510_wireplumber_rule(
         config_home,
         home,
@@ -897,6 +1038,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         backups["image-viewer-desktop-entry"] = backup
 
     if settings_only:
+        appearance_refreshed = _refresh_appearance(release)
         reload_waybar()
         zsh_backup = _configure_zsh(payload["config/zsh/.zshrc"], home)
         print("Zsh is the default login shell. Open a new terminal or log in again to use it.")
@@ -904,7 +1046,12 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
             print(f"Preserved existing .zshrc: {zsh_backup}")
         print(f"Installed Settings application bundle: {release}")
         print(f"Installed Power Menu launcher: {power_menu_entry}")
-        print("Settings-only deployment updated Waybar config.jsonc and the Image Viewer launcher; existing styles, Wallpaper launcher and rotation services were left untouched.")
+        print(
+            "Settings-only deployment refreshed the Obsidian GTK/Waybar appearance; "
+            "saved Waybar Studio preferences were retained. Wallpaper launcher and rotation services were left untouched."
+        )
+        if not appearance_refreshed:
+            print("WARNING: theme files are installed, but appearance activation may require a manual refresh.")
         return {"release": release, "desktop": desktop_path, "portal": portal_paths["descriptor"]}
 
     wallpaper_app = current / "scripts/wallpaper/app.py"
@@ -953,6 +1100,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
             restore_enabled = False
             waybar_enabled = False
     zsh_backup = _configure_zsh(payload["config/zsh/.zshrc"], home)
+    appearance_refreshed = _refresh_appearance(release)
     print("Zsh is now the default login shell. Open a new terminal or log in again to activate it.")
     if zsh_backup:
         backups["zshrc"] = zsh_backup
@@ -965,7 +1113,10 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     reload_waybar()
     print("Audio switching uses the current PipeWire/WirePlumber session; no audio service is restarted.")
     print("Waybar was asked to reload its own configuration; PipeWire streams were not restarted.")
+    print("Ouroboros Obsidian is selected for GTK 3/4; wallpaper colors supply accent roles while widget surfaces stay neutral.")
     print("Appearance changes are per-user; Waybar follows the XDG portal appearance preference.")
+    if not appearance_refreshed:
+        print("WARNING: theme files are installed, but appearance activation may require a manual refresh.")
     print("Qt applications may need to be restarted after theme changes.")
     if _reload_hyprland_if_active():
         print("Hyprland reloaded with the H510-aware final-output volume bindings.")
@@ -1008,12 +1159,16 @@ def main() -> int:
                 print(f"Portal preference: {config_home / 'xdg-desktop-portal/hyprland-portals.conf'}")
                 print(f"Portal service drop-in: {config_home / 'systemd/user/xdg-desktop-portal.service.d/20-arch-hyprland-accent.conf'}")
                 print(f"Backend user service: {config_home / 'systemd/user/arch-hyprland-accent-portal.service'}")
-                print(f"Waybar config only: {config_home / Path('waybar/config.jsonc')}")
-                print("Existing Waybar layout and styles are preserved; Wallpaper launcher and rotation services will not be changed.")
+                print(f"Waybar config: {config_home / Path('waybar/config.jsonc')}")
+                print(f"GTK theme: {data_home / 'themes' / GTK_THEME}")
+                print(f"Legacy GTK theme: {home / '.themes' / GTK_THEME}")
+                print("Saved Waybar Studio preferences are retained; GTK/Waybar appearance activation is included. Wallpaper services are unchanged.")
             else:
                 print("PLAN ONLY — deploy the Settings and Wallpaper apps, Waybar Studio, local rotation units, early session wallpaper restore and audio selector.")
                 print(f"Application bundle: {home / INSTALL_RELATIVE}")
                 print(f"Waybar files: {config_home / 'waybar'}")
+                print(f"GTK theme: {data_home / 'themes' / GTK_THEME}")
+                print(f"Legacy GTK theme: {home / '.themes' / GTK_THEME}")
                 print(f"Desktop entry: {data_home / DESKTOP_RELATIVE}")
                 print(f"Wallpaper entry: {data_home / 'applications/org.archhyprland.Wallpaper.desktop'}")
                 print(f"User services: {config_home / 'systemd/user'}")
