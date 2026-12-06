@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import stat
 import subprocess
 import sys
@@ -24,28 +25,31 @@ POINTER_STYLE_OPTIONS = {
     "broadsword": "Royal broadsword",
     "scepter": "Crowned scepter",
     "quill": "Scribe's quill",
+    "grimoire": "Arcane grimoire",
 }
 POINTER_STYLE_SOURCES = {
     "dragon-talon": "pointer",
     "broadsword": "pointer_broadsword",
     "scepter": "pointer_scepter",
     "quill": "pointer_quill",
+    "grimoire": "pointer_grimoire",
 }
 POINTER_STYLE_HOTSPOTS = {
     "dragon-talon": (5, 3),
     "broadsword": (4, 4),
     "scepter": (5, 5),
     "quill": (7, 7),
+    "grimoire": (6, 5),
 }
 CURSOR_SOURCES = (
-    "pointer", "pointer_broadsword", "pointer_scepter", "pointer_quill",
+    "pointer", "pointer_broadsword", "pointer_scepter", "pointer_quill", "pointer_grimoire",
     "selection_sword", "text", "busy", "crosshair", "move",
     "grab", "grabbed", "resize_ew", "resize_ns", "resize_diag", "resize_anti", "forbidden",
 )
 # XCursor shape name -> (source image, hotspot x, hotspot y).
 XCURSOR_MAP = {
     "left_ptr": ("pointer", 5, 3), "default": ("pointer", 5, 3), "arrow": ("pointer", 5, 3),
-    "hand2": ("selection_sword", 32, 3), "pointer": ("selection_sword", 32, 3), "pointing_hand": ("selection_sword", 32, 3),
+    "hand2": ("pointer", 5, 3), "pointer": ("pointer", 5, 3), "pointing_hand": ("pointer", 5, 3),
     "text": ("text", 31, 31), "xterm": ("text", 31, 31), "ibeam": ("text", 31, 31),
     "wait": ("busy", 32, 32), "watch": ("busy", 32, 32), "progress": ("busy", 32, 32),
     "crosshair": ("crosshair", 32, 32),
@@ -59,9 +63,9 @@ XCURSOR_MAP = {
     "not-allowed": ("forbidden", 32, 32), "no-drop": ("forbidden", 32, 32),
     "right_ptr": ("pointer", 5, 3), "top_left_arrow": ("pointer", 5, 3),
     "left_ptr_watch": ("busy", 7, 4),
-    "hand1": ("selection_sword", 32, 3), "help": ("selection_sword", 32, 3), "context-menu": ("selection_sword", 32, 3),
-    "copy": ("selection_sword", 32, 3), "alias": ("selection_sword", 32, 3), "dnd-copy": ("selection_sword", 32, 3),
-    "dnd-link": ("selection_sword", 32, 3), "dnd-ask": ("selection_sword", 32, 3),
+    "hand1": ("pointer", 5, 3), "help": ("pointer", 5, 3), "context-menu": ("pointer", 5, 3),
+    "copy": ("pointer", 5, 3), "alias": ("pointer", 5, 3), "dnd-copy": ("pointer", 5, 3),
+    "dnd-link": ("pointer", 5, 3), "dnd-ask": ("pointer", 5, 3),
     "dnd-move": ("move", 32, 32), "all-scroll": ("move", 32, 32),
     "cross": ("crosshair", 32, 32), "cell": ("crosshair", 32, 32),
     "circle": ("crosshair", 32, 32), "target": ("crosshair", 32, 32),
@@ -79,7 +83,7 @@ XCURSOR_MAP = {
 # Hyprcursor shape directory -> (source, overridden names, normalized hotspot).
 HYPRCURSOR_MAP = {
     "left_ptr": ("pointer", ("default", "arrow", "left_ptr", "right_ptr", "top_left_arrow"), (0.0781, 0.0469)),
-    "hand": ("selection_sword", ("pointer", "hand2", "hand1", "pointing_hand", "help", "context-menu", "copy", "alias", "dnd-copy", "dnd-link", "dnd-ask"), (0.5000, 0.0469)),
+    "hand": ("pointer", ("pointer", "hand2", "hand1", "pointing_hand", "help", "context-menu", "copy", "alias", "dnd-copy", "dnd-link", "dnd-ask"), (0.0781, 0.0469)),
     "text": ("text", ("text", "xterm", "ibeam", "vertical-text"), (0.5, 0.5)),
     "wait": ("busy", ("wait", "watch", "left_ptr_watch"), (0.5, 0.5)),
     "progress": ("busy", ("progress",), (0.5, 0.5)),
@@ -438,25 +442,63 @@ def _set_manager_refreshed(theme: Path, refreshed: bool, home: Path) -> None:
             pass
 
 
+def _active_hyprland_signature() -> str | None:
+    """Resolve the live compositor safely, including from a systemd user service."""
+    signature = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "").strip()
+    runtime_value = os.environ.get("XDG_RUNTIME_DIR", "")
+    if signature and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", signature):
+        return signature
+    if not runtime_value:
+        return None
+    runtime = Path(runtime_value)
+    if not runtime.is_absolute() or runtime.is_symlink() or not runtime.is_dir():
+        return None
+    try:
+        runtime_info = runtime.lstat()
+        if runtime_info.st_uid != os.getuid() or not stat.S_ISDIR(runtime_info.st_mode):
+            return None
+        instances_root = runtime / "hypr"
+        if instances_root.is_symlink() or not instances_root.is_dir():
+            return None
+        candidates = []
+        for instance in instances_root.iterdir():
+            if (
+                not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", instance.name)
+                or instance.is_symlink() or not instance.is_dir()
+            ):
+                continue
+            socket_path = instance / ".socket.sock"
+            try:
+                socket_info = socket_path.lstat()
+            except OSError:
+                continue
+            if stat.S_ISSOCK(socket_info.st_mode) and socket_info.st_uid == os.getuid():
+                candidates.append(instance.name)
+        # Multiple compositors without an explicit signature are ambiguous.
+        return candidates[0] if len(candidates) == 1 else None
+    except OSError:
+        return None
+
+
 def _has_live_cursor_manager() -> bool:
     return bool(
-        os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+        _active_hyprland_signature()
         and shutil.which("hyprctl", path="/usr/bin:/bin")
     )
 
 
 def _refresh_cursor_manager(runner: Runner) -> bool:
     """Refresh only Hyprland's cursor manager; never reload the compositor config."""
-    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        return False
+    signature = _active_hyprland_signature()
     executable = shutil.which("hyprctl", path="/usr/bin:/bin")
-    if not executable:
+    if not signature or not executable:
         return False
     environment = {
         "PATH": "/usr/bin:/bin",
         **{key: os.environ[key] for key in (
-            "HOME", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE"
+            "HOME", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY"
         ) if key in os.environ},
+        "HYPRLAND_INSTANCE_SIGNATURE": signature,
     }
     _run(
         [executable, "setcursor", CURSOR_THEME, str(CURSOR_SIZE)],
@@ -615,21 +657,19 @@ def apply_wallpaper_palette(
         # During boot there may be no live compositor. A false marker persists
         # and causes the first later wallpaper update to retry the narrow refresh.
         if _has_live_cursor_manager():
-            needs_refresh = changed or any(
-                not bool((_palette_state(theme) or {}).get("manager_refreshed", False))
-                for theme in themes
-            )
-            if needs_refresh:
-                try:
-                    refreshed = _refresh_cursor_manager(runner)
-                except CursorPaletteError as exc:
-                    raise CursorPaletteError(
-                        f"Cursor assets are staged, but Hyprland could not refresh them: {exc}"
-                    ) from exc
-                if not refreshed:
-                    raise CursorPaletteError("Hyprland cursor-manager refresh was unavailable.")
-                for theme in themes:
-                    _set_manager_refreshed(theme, True, current_home)
+            # A wallpaper service can run with a stale systemd environment. We
+            # resolve the actual Hyprland socket and refresh on every palette
+            # publication, even when the hue signature did not change.
+            try:
+                refreshed = _refresh_cursor_manager(runner)
+            except CursorPaletteError as exc:
+                raise CursorPaletteError(
+                    f"Cursor assets are staged, but Hyprland could not refresh them: {exc}"
+                ) from exc
+            if not refreshed:
+                raise CursorPaletteError("Hyprland cursor-manager refresh was unavailable.")
+            for theme in themes:
+                _set_manager_refreshed(theme, True, current_home)
 
         # SDDM is outside the Wayland session. Publish the completed XCursor
         # assets for its next start; a snapshot error never rolls back the live
