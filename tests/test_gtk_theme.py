@@ -9,7 +9,7 @@ VERSIONS = ("gtk-3.0", "gtk-4.0")
 
 
 class GtkThemeTests(unittest.TestCase):
-    def test_theme_metadata_and_all_variants_are_present(self):
+    def test_theme_metadata_and_dark_entrypoints_are_present(self):
         metadata = (THEME / "index.theme").read_text(encoding="utf-8")
         self.assertIn("Name=Ouroboros Obsidian", metadata)
         self.assertIn("GtkTheme=Ouroboros-Obsidian", metadata)
@@ -26,6 +26,14 @@ class GtkThemeTests(unittest.TestCase):
                 self.assertIn("entry", css)
                 self.assertIn("popover", css)
                 self.assertIn("scrollbar", css)
+
+    def test_every_gtk_entrypoint_uses_the_same_dark_palette(self):
+        for version in VERSIONS:
+            base = (THEME / version / "gtk.css").read_bytes()
+            compatibility = (THEME / version / "gtk-dark.css").read_bytes()
+            self.assertEqual(base, compatibility)
+            self.assertIn(b"window_bg_color #141820", base)
+            self.assertNotIn(b"window_bg_color #f0f2f6", base)
 
     def test_gtk3_and_gtk4_css_parse_without_provider_warnings(self):
         parser = r'''
