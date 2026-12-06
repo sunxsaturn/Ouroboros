@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 
 SOURCE_FILES = (
     "VERSION",
+    "scripts/accent_policy.py",
     "scripts/settings/__init__.py",
     "scripts/settings/audio.py",
     "scripts/settings/network.py",
@@ -33,6 +34,7 @@ SOURCE_FILES = (
     "scripts/settings/monitor_auto.py",
     "scripts/settings/keybindings.py",
     "scripts/settings/accent_portal.py",
+    "scripts/maintenance/automatic-updates.py",
     "scripts/audio/__init__.py",
     "scripts/audio/volume.py",
     "config/wireplumber/51-h510-soft-mixer.conf",
@@ -52,6 +54,8 @@ SOURCE_FILES = (
     "systemd/user/arch-hyprland-wallpaper.service",
     "systemd/user/arch-hyprland-wallpaper.timer",
     "systemd/user/arch-hyprland-wallpaper-restore.service",
+    "systemd/user/arch-hyprland-auto-update-user.service",
+    "systemd/user/arch-hyprland-auto-update-user.timer",
     "config/hyprland/hyprland.lua",
     "config/waybar/config.jsonc",
     "config/waybar/themes/dark.css",
@@ -970,19 +974,6 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     waybar_state = _safe_path(config_home / "arch-hyprland-desktop" / "waybar.json", home)
     if waybar_state.is_symlink() or (waybar_state.exists() and not waybar_state.is_file()):
         raise DeploymentError("The saved Waybar Studio state is not a regular file.")
-    has_saved_waybar_preferences = waybar_state.is_file()
-    if not settings_only:
-        for name, data in (
-            ("style.css", payload["config/waybar/themes/dark.css"]),
-        ):
-            target = waybar_root / name
-            if has_saved_waybar_preferences and (target.exists() or target.is_symlink()):
-                _read_user_regular(target, home)
-                continue
-            backup = _atomic_write(target, data, home)
-            if backup:
-                backups[name] = backup
-
     if not settings_only:
         # Re-render Waybar from the saved layout through the same validated
         # dark-only renderer used by Settings. This also backs up and removes
@@ -992,9 +983,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
             sys.path.insert(0, scripts_root)
         from settings import waybar as waybar_settings
         try:
-            installed_fonts = waybar_settings.available_fonts()
-            if not installed_fonts:
-                raise DeploymentError("No supported font is available for the dark Waybar stylesheet.")
+            installed_fonts = waybar_settings.available_fonts() or ("Sans",)
             saved_waybar = waybar_settings.load_preferences(
                 home=home,
                 fonts=installed_fonts,
@@ -1125,7 +1114,20 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
 
     systemd_root = _safe_path(config_home / "systemd" / "user", home)
     systemd_root.mkdir(parents=True, exist_ok=True, mode=0o700)
-    for name in ("arch-hyprland-awww.service", "arch-hyprland-waybar.service", "arch-hyprland-wallpaper.service", "arch-hyprland-wallpaper.timer", "arch-hyprland-wallpaper-restore.service"):
+    # The per-user Flatpak updater is permitted to write only its Flatpak data
+    # tree and private update state. Create those paths before systemd applies
+    # its ProtectHome/ReadWritePaths sandbox.
+    (_safe_path(home / ".local" / "share" / "flatpak", home)).mkdir(parents=True, exist_ok=True, mode=0o700)
+    (_safe_path(home / ".local" / "state", home)).mkdir(parents=True, exist_ok=True, mode=0o700)
+    for name in (
+        "arch-hyprland-awww.service",
+        "arch-hyprland-waybar.service",
+        "arch-hyprland-wallpaper.service",
+        "arch-hyprland-wallpaper.timer",
+        "arch-hyprland-wallpaper-restore.service",
+        "arch-hyprland-auto-update-user.service",
+        "arch-hyprland-auto-update-user.timer",
+    ):
         unit = payload[f"systemd/user/{name}"].decode("utf-8")
         unit = unit.replace("@PYTHON@", sys.executable).replace("@WALLPAPER_ROOT@", str(current))
         backup = _atomic_write(systemd_root / name, unit.encode("utf-8"), home)
@@ -1134,6 +1136,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     systemctl = shutil.which("systemctl")
     restore_enabled = False
     waybar_enabled = False
+    user_updates_enabled = False
     if systemctl:
         try:
             subprocess.run([systemctl, "--user", "daemon-reload"], stdin=subprocess.DEVNULL,
@@ -1149,9 +1152,15 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
                 stdin=subprocess.DEVNULL, capture_output=True, text=True,
                 timeout=8, check=False, shell=False,
             ).returncode == 0
+            user_updates_enabled = subprocess.run(
+                [systemctl, "--user", "enable", "--now", "arch-hyprland-auto-update-user.timer"],
+                stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                timeout=8, check=False, shell=False,
+            ).returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             restore_enabled = False
             waybar_enabled = False
+            user_updates_enabled = False
     zsh_backup = _configure_zsh(payload["config/zsh/.zshrc"], home)
     appearance_refreshed = _refresh_appearance(release)
     print("Zsh is now the default login shell. Open a new terminal or log in again to activate it.")
@@ -1161,6 +1170,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     print(f"Installed Waybar configuration and theme files: {waybar_root}")
     print("Early wallpaper restoration is enabled for graphical sessions." if restore_enabled else "WARNING: early wallpaper restoration could not be enabled; the unit is installed but not linked into graphical-session.target.")
     print("Waybar is installed as a supervised systemd user service." if waybar_enabled else "WARNING: Waybar service could not be enabled; session startup will attempt a direct fallback.")
+    print("User Flatpak automatic updates are scheduled daily." if user_updates_enabled else "WARNING: user Flatpak automatic-update timer could not be enabled.")
     for name, backup in backups.items():
         print(f"Preserved existing {name}: {backup}")
     reload_waybar()

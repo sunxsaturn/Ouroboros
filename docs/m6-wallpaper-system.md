@@ -1,6 +1,6 @@
 # M6 — Wallpapers, Rotation and Dynamic Desktop Palette
 
-**Status — Obsidian Dark palette pipeline.** Wallpaper changes update accents across Waybar, GTK, Fuzzel, SwayNC, Hyprland, Kitty and Arcana icons without changing the fixed dark surface theme. The current default rotation target is one minute; the earlier 15-minute schema-1 default is migrated on first load. Qt 5/6 and XDG Desktop Portal support was verified at the interface/configuration level, not as separate visual acceptance.
+**Status — Obsidian Dark palette pipeline.** Wallpaper changes update accents across Waybar, GTK, Qt, Fuzzel, SwayNC, Hyprland, Kitty, Arcana icons, XCursor, Hyprcursor and the SDDM accent snapshot without changing the fixed dark surface theme. The current default rotation target is one minute; the earlier 15-minute schema-1 default is migrated on first load.
 
 ## Product direction
 
@@ -69,7 +69,7 @@ Wallpaper colors control chromatic accents and coordinated details only. Obsidia
 
 ### Palette safeguards
 
-- Yellow, orange and brown remain prohibited project accent colors.
+- Yellow, orange, brown and pink remain prohibited project accent colors.
 - Use eligible hues present in the selected wallpaper itself; do not inject a predefined accent palette.
 - If dominant wallpaper colors are prohibited, choose another eligible color from the same image or derive a safe nearby hue.
 - Avoid low-contrast text and focus indicators.
@@ -97,8 +97,8 @@ The GTK4 Wallpapers application is deployed from the same installer bundle as Se
 - Start/pause rotation; apply Next and Previous manually; show the current image, selected folder and image count.
 - A user-level systemd timer checks the persisted due time every 15 seconds (1-second timer accuracy). The one-shot service rotates only when active and when the selected interval has elapsed, so the schedule is not reset by the polling frequency. A due change is applied within at most one timer polling interval under a healthy user session. The awww daemon is a separate user service started when a wallpaper is applied.
 - The engine uses the installed awww CLI with a bounded fade transition and crop scaling. It does not restart Waybar, Hyprland or audio services.
-- Palette extraction uses GdkPixbuf downsampling and deterministic RGB/HSV ranking. Yellow, orange and brown hues are rejected; when no eligible accent exists, a neutral grayscale pair is derived from the selected image's average luminance rather than injecting a fixed chromatic fallback.
-- Every scheduled or manual wallpaper change extracts a new palette from the incoming image and applies it to GTK3/GTK4 accent CSS, Qt 5/6 selection/link roles, Fuzzel prompt/selection/border colors, SwayNC CSS, Hyprland active/inactive window borders and Waybar.
+- Palette extraction uses GdkPixbuf downsampling and deterministic RGB/HSV ranking. Yellow, orange, brown and pink hues are rejected; red, green, cyan, blue and purple remain eligible. When no eligible accent exists, a neutral grayscale pair is derived from the selected image's average luminance rather than injecting a fixed chromatic fallback.
+- Every scheduled or manual wallpaper change extracts a new palette from the incoming image and applies it to GTK3/GTK4 accent CSS, Qt 5/6 selection/link roles, Fuzzel prompt/selection/border colors, SwayNC CSS, Hyprland active/inactive window borders, Kitty, Waybar, Arcana SVGs, XCursor, Hyprcursor and the next-boot SDDM accent snapshot.
 - User-owned GTK/SwayNC CSS outside a clearly marked generated block is preserved. All managed files use symlink/path guards, content hashes and rollback snapshots.
 - SwayNC reloads CSS when running; Hyprland reloads its generated palette module when a compositor session is available. GTK applications read their CSS at startup; Qt applications may need restarting; Fuzzel reads the updated file on next launch.
 - The timer path is integration-tested to verify the next image, its new accent and the shared project appearance bridge are updated together; subsequent Settings/Waybar Apply operations preserve wallpaper-driven accents.

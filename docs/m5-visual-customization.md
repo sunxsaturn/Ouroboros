@@ -216,9 +216,9 @@ Each slice must have a documented preview, a safe apply path, user preference pe
 
 ## Visual system
 
-Project-owned palettes must continue to exclude yellow, orange and brown. Preferred colors are black, white, blue, purple and red; green is allowed where semantically appropriate.
+- Project-owned accents must exclude yellow, orange, brown and pink. Automatic wallpaper accents may use red, green, cyan, blue or purple; neutral grayscale is used when no eligible chromatic color exists.
 
-The system should use shared tokens rather than separately hardcoding each app's palette. M6 wallpaper colors may change the accent tokens, but contrast, foreground readability, focus visibility and the user's chosen light/dark mode remain authoritative. If a selected wallpaper's dominant color is prohibited or fails contrast, select another eligible color or a safe derived alternative.
+- The system should use shared tokens rather than separately hardcoding each app's palette. M6 wallpaper colors are the only accent source and automatically update all supported consumers, including the cursor and Arcana icon artwork. Obsidian Dark, contrast, foreground readability and focus visibility remain authoritative.
 
 ## Acceptance checklist
 

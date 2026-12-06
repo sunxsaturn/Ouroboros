@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Original, deterministic Ouroboros Arcana glyph artwork for missing desktop icons.
 
-All glyphs are native SVG.  The surrounding black escutcheon, crimson inlay,
-and restrained silver detailing keep the complete icon family visually unified.
+All glyphs are native SVG. Obsidian circular medallions, fine silver rings,
+crimson filigree and recognizable app glyphs keep the icon family unified.
 """
 from __future__ import annotations
 
@@ -16,9 +16,8 @@ SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG_NAMESPACE)
 
 
-# Reusable, original vector symbols.  Each one is intentionally simple enough
-# to remain legible at panel and file-list sizes, while the shared escutcheon
-# supplies the illuminated-manuscript / heraldic identity.
+# Reusable, original vector symbols. Each remains legible at panel and file-list
+# sizes; the shared medallion supplies the Arcana identity without a crest or arms.
 SYMBOLS: dict[str, str] = {
     "reaper": """<path d="M48 137q26-62 52 0t52 0 52 0" fill="none" stroke="#b51e3a" stroke-width="13" stroke-linecap="round"/><path d="M54 165h148M75 191h106" stroke="#d9d5d7" stroke-width="7" stroke-linecap="round"/><path d="M128 72v40m-18-18 18-20 18 20" fill="none" stroke="#b51e3a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>""",
     "guitarix": """<rect x="58" y="73" width="140" height="116" rx="17" fill="#090b10" stroke="#b51e3a" stroke-width="9"/><path d="M75 98h106v20H75Z" fill="#70172a"/><circle cx="91" cy="150" r="20" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="6"/><circle cx="153" cy="150" r="20" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="6"/><circle cx="91" cy="150" r="5" fill="#b51e3a"/><circle cx="153" cy="150" r="5" fill="#b51e3a"/><path d="M107 84v12m18-12v12m18-12v12" stroke="#d9d5d7" stroke-width="5"/>""",
@@ -37,9 +36,8 @@ SYMBOLS: dict[str, str] = {
     "video": """<rect x="61" y="62" width="134" height="132" rx="10" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9"/><path d="M91 62v132m74-132v132" stroke="#d9d5d7" stroke-width="7" stroke-dasharray="8 9"/><path d="m111 99 44 29-44 29Z" fill="#b51e3a" stroke="#d9d5d7" stroke-width="5" stroke-linejoin="round"/>""",
     "archive": """<path d="M57 80h142v40H57Z" fill="#70172a" stroke="#b51e3a" stroke-width="8"/><path d="M69 120h118v78H69Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="8"/><path d="M103 120v37h50v-37" fill="none" stroke="#d9d5d7" stroke-width="8"/><path d="M93 72h70" stroke="#d9d5d7" stroke-width="7" stroke-linecap="round"/>""",
     "system": """<circle cx="128" cy="128" r="53" fill="#0a0b0e" stroke="#b51e3a" stroke-width="11"/><circle cx="128" cy="128" r="19" fill="#70172a" stroke="#d9d5d7" stroke-width="7"/><path d="M128 51v24m0 106v24M51 128h24m106 0h24M73 73l17 17m76 76 17 17m0-110-17 17m-76 76-17 17" stroke="#b51e3a" stroke-width="15" stroke-linecap="round"/>""",
-    "crest": """<path d="M128 48 190 68v65c0 42-26 68-62 86-36-18-62-44-62-86V68Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9"/><path d="m128 79 9 35 35 9-35 9-9 35-9-35-35-9 35-9Z" fill="#70172a" stroke="#d9d5d7" stroke-width="5"/><path d="m94 63 34-18 34 18" fill="none" stroke="#b51e3a" stroke-width="7"/>""",
+    "ornament": """<circle cx="128" cy="128" r="68" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9"/><circle cx="128" cy="128" r="48" fill="none" stroke="#d9d5d7" stroke-width="6"/><path d="m128 72 13 38 39 18-39 13-13 39-13-39-39-13 39-18Z" fill="none" stroke="#70172a" stroke-width="7" stroke-linejoin="round"/><circle cx="128" cy="128" r="9" fill="#b51e3a"/>""",
     "game": """<path d="M68 95q8-24 34-24h52q26 0 34 24l13 68q5 27-18 27-15 0-29-24h-52q-14 24-29 24-23 0-18-27Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9"/><path d="M95 112v46m-23-23h46" stroke="#d9d5d7" stroke-width="10" stroke-linecap="round"/><circle cx="165" cy="119" r="8" fill="#b51e3a"/><circle cx="178" cy="146" r="8" fill="#d9d5d7"/>""",
-    "sword": """<path d="M128 28 148 123 128 151 108 123Z" fill="#d9d5d7" stroke="#70172a" stroke-width="7" stroke-linejoin="round"/><path d="M128 42v91" stroke="#b51e3a" stroke-width="5" stroke-linecap="round"/><path d="M84 128q44-17 88 0l-12 18q-32-11-64 0Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="6" stroke-linejoin="round"/><path d="M113 143h30l10 43-25 22-25-22Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="7" stroke-linejoin="round"/><path d="M128 151v47m-9-26h18" stroke="#d9d5d7" stroke-width="4" stroke-linecap="round"/><circle cx="128" cy="211" r="11" fill="#b51e3a" stroke="#d9d5d7" stroke-width="4"/>""",
     "folder": """<path d="M49 88h65l18 18h85v99H49Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9" stroke-linejoin="round"/><path d="M54 119h166l-18 86H49Z" fill="#70172a" stroke="#d9d5d7" stroke-width="6" stroke-linejoin="round"/>""",
     "document": """<path d="M71 50h86l31 31v137H71Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9" stroke-linejoin="round"/><path d="M157 50v34h31" fill="none" stroke="#d9d5d7" stroke-width="7"/><path d="M91 111h75m-75 25h75m-75 25h58" stroke="#b51e3a" stroke-width="7" stroke-linecap="round"/>""",
     "pdf": """<path d="M71 50h86l31 31v137H71Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9" stroke-linejoin="round"/><path d="M157 50v34h31" fill="none" stroke="#d9d5d7" stroke-width="7"/><path d="M91 137h80M107 119l-16 18 16 18m48-36 16 18-16 18" fill="none" stroke="#b51e3a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>""",
@@ -72,7 +70,7 @@ SYMBOLS: dict[str, str] = {
     "logout": """<path d="M60 54h75v28H88v92h47v28H60Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="8"/><path d="M117 128h84m-30-30 30 30-30 30" fill="none" stroke="#d9d5d7" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>""",
     "shutdown": """<path d="M128 52v80" stroke="#d9d5d7" stroke-width="13" stroke-linecap="round"/><path d="M89 82a68 68 0 1 0 78 0" fill="none" stroke="#b51e3a" stroke-width="13" stroke-linecap="round"/>""",
     "category": """<path d="M56 57h56v56H56Zm88 0h56v56h-56ZM56 145h56v56H56Zm88 0h56v56h-56Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="8"/><circle cx="84" cy="85" r="8" fill="#d9d5d7"/><path d="M161 84h27m-27 87h27" stroke="#d9d5d7" stroke-width="6"/>""",
-    "emblem": """<path d="M128 48 193 73v66q0 44-65 77-65-33-65-77V73Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9"/><path d="m128 88 10 29 30 10-30 10-10 29-10-29-30-10 30-10Z" fill="#70172a" stroke="#d9d5d7" stroke-width="5"/>""",
+    "emblem": """<circle cx="128" cy="128" r="70" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9"/><circle cx="128" cy="128" r="50" fill="none" stroke="#d9d5d7" stroke-width="6"/><path d="m128 72 13 38 39 18-39 13-13 39-13-39-39-13 39-18Z" fill="none" stroke="#70172a" stroke-width="7" stroke-linejoin="round"/><circle cx="128" cy="128" r="8" fill="#b51e3a"/>""",
     "terminal": """<rect x="47" y="62" width="162" height="132" rx="12" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9"/><path d="m76 99 30 28-30 28m47 0h46" fill="none" stroke="#d9d5d7" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>""",
     "preferences": """<circle cx="128" cy="128" r="59" fill="none" stroke="#b51e3a" stroke-width="17"/><circle cx="128" cy="128" r="21" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="8"/><path d="M128 47v22m0 118v22M47 128h22m118 0h22" stroke="#b51e3a" stroke-width="12" stroke-linecap="round"/>""",
     "music": """<path d="M105 70v92m0-92 65-16v90" fill="none" stroke="#b51e3a" stroke-width="11" stroke-linecap="round"/><ellipse cx="81" cy="174" rx="25" ry="17" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="8"/><ellipse cx="146" cy="158" rx="25" ry="17" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="8"/>""",
@@ -105,9 +103,9 @@ ICON_ARTWORK: dict[str, dict[str, tuple[str, str]]] = {
         "qvidcap.svg": ("Video Capture Utility", "video"),
         "xarchiver.svg": ("Xarchiver", "archive"),
         "applications-system-symbolic.svg": ("System Applications", "system"),
-        "org.xfce.about.svg": ("About XFCE", "crest"),
+        "org.xfce.about.svg": ("About XFCE", "ornament"),
         "steam_icon_601150.svg": ("Steam Game", "game"),
-        "steam_icon_220440.svg": ("Steam Game", "sword"),
+        "steam_icon_220440.svg": ("Steam Game", "game"),
     },
     "mimetypes": {
         "text-x-generic.svg": ("Text Document", "document"),
@@ -263,75 +261,46 @@ ICON_ARTWORK: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 
-def _render_heraldic_svg(title: str, glyph_markup: str) -> bytes:
-    """Render a medieval Arcana sigil around a trusted, validated centre glyph."""
+def _render_arcana_svg(title: str, glyph_markup: str) -> bytes:
+    """Render an icon as a clean Arcana medallion with no crest or weapon frame."""
     if not title or not glyph_markup:
         raise ValueError("Unknown Arcana icon title or glyph.")
     safe_title = escape(title)
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" data-theme="medieval-heraldic" data-primary-motif="crossed-swords">
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" data-theme="arcana-medallion" data-primary-motif="ornate-rings">
 <title>{safe_title}</title>
-<desc>Obsidian heater shield with engraved silver edging, crossed crimson-and-steel broadswords, and a distinct heraldic centre glyph.</desc>
+<desc>Obsidian circular medallion with fine silver rings, restrained crimson filigree and a distinct application glyph.</desc>
 <defs>
   <radialGradient id="obsidian"><stop stop-color="#241018"/><stop offset=".72" stop-color="#10090d"/><stop offset="1" stop-color="#080b10"/></radialGradient>
   <linearGradient id="crimson" x2="0" y2="1"><stop stop-color="#d13b56"/><stop offset=".5" stop-color="#b51e3a"/><stop offset="1" stop-color="#70172a"/></linearGradient>
   <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0edf1"/><stop offset=".48" stop-color="#aeb4c0"/><stop offset="1" stop-color="#d9d5d7"/></linearGradient>
-  <linearGradient id="blade" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#8e96a5"/><stop offset=".46" stop-color="#f0edf1"/><stop offset="1" stop-color="#aeb4c0"/></linearGradient>
 </defs>
-<!-- Medieval heater shield: the silhouette replaces the old radial star medallion. -->
-<path d="M128 9 216 37v75c0 64-35 105-88 135-53-30-88-71-88-135V37Z" fill="url(#obsidian)" stroke="url(#crimson)" stroke-width="7" stroke-linejoin="round"/>
-<path d="M128 20 204 44v68c0 56-29 93-76 121-47-28-76-65-76-121V44Z" fill="none" stroke="url(#silver)" stroke-width="2.5" opacity=".82"/>
-<path d="M128 29 194 50v61c0 49-25 82-66 108-41-26-66-59-66-108V50Z" fill="none" stroke="#70172a" stroke-width="2" stroke-dasharray="2 7"/>
-<!-- Small crown, rivets and engraved side flourishes. -->
-<path d="m103 37 8-13 17 10 17-10 8 13v10h-50Z" fill="url(#crimson)" stroke="url(#silver)" stroke-width="2" stroke-linejoin="round"/>
-<path d="M111 39v-5m17 1v-7m17 12v-6" stroke="#d9d5d7" stroke-width="2" stroke-linecap="round"/>
-<g fill="#b51e3a" stroke="#d9d5d7" stroke-width="1.5">
-  <circle cx="61" cy="57" r="3.5"/><circle cx="195" cy="57" r="3.5"/>
-  <circle cx="52" cy="112" r="3.5"/><circle cx="204" cy="112" r="3.5"/>
-  <circle cx="128" cy="226" r="3.5"/>
+<circle cx="128" cy="128" r="116" fill="url(#obsidian)" stroke="url(#silver)" stroke-width="3"/>
+<circle cx="128" cy="128" r="108" fill="none" stroke="url(#crimson)" stroke-width="4"/>
+<circle cx="128" cy="128" r="98" fill="none" stroke="url(#silver)" stroke-width="1.8" opacity=".82"/>
+<circle cx="128" cy="128" r="91" fill="none" stroke="#70172a" stroke-width="1.4" stroke-dasharray="2 7"/>
+<g fill="url(#crimson)" stroke="url(#silver)" stroke-width="1.2">
+  <circle cx="128" cy="24" r="4"/><circle cx="128" cy="232" r="4"/>
+  <circle cx="24" cy="128" r="4"/><circle cx="232" cy="128" r="4"/>
 </g>
-<g fill="none" stroke="#b51e3a" stroke-width="2.5" stroke-linecap="round" opacity=".9">
-  <path d="M52 76q12-9 20 2-9 2-10 12m132-14q-12-9-20 2 9 2 10 12"/>
-  <path d="M57 143q13 4 10 18m132-18q-13 4-10 18"/>
+<g fill="none" stroke="#b51e3a" stroke-width="2.2" stroke-linecap="round" opacity=".9">
+  <path d="M64 58q15-10 25 5-11 2-13 13M192 58q-15-10-25 5 11 2 13 13"/>
+  <path d="M58 192q10-15 25-5-2 11-13 13M198 192q-10-15-25-5 2 11 13 13"/>
+  <path d="M97 35q31 13 62 0M97 221q31-13 62 0"/>
 </g>
-<!-- Crossed broadswords are the family motif; each blade is separately tagged for tests. -->
-<g id="heraldic-crossed-broadswords" opacity=".88">
-  <g data-weapon="sword" transform="rotate(-45 128 128)" stroke-linejoin="round">
-    <path d="M128 17 143 100 128 119 113 100Z" fill="url(#blade)" stroke="#70172a" stroke-width="4"/>
-    <path d="M128 28v78" stroke="#b51e3a" stroke-width="2.5" stroke-linecap="round"/>
-    <path d="M91 101q37-14 74 0l-9 15q-28-9-56 0Z" fill="url(#crimson)" stroke="#0a0b0e" stroke-width="4"/>
-    <path d="M118 112h20l9 39-19 17-19-17Z" fill="#10090d" stroke="#b51e3a" stroke-width="4"/>
-    <path d="M128 119v38m-6-20h12" stroke="#d9d5d7" stroke-width="2.5" stroke-linecap="round"/>
-    <circle cx="128" cy="169" r="8" fill="url(#crimson)" stroke="url(#silver)" stroke-width="3"/>
-  </g>
-  <g data-weapon="sword" transform="rotate(45 128 128)" stroke-linejoin="round">
-    <path d="M128 17 143 100 128 119 113 100Z" fill="url(#blade)" stroke="#70172a" stroke-width="4"/>
-    <path d="M128 28v78" stroke="#b51e3a" stroke-width="2.5" stroke-linecap="round"/>
-    <path d="M91 101q37-14 74 0l-9 15q-28-9-56 0Z" fill="url(#crimson)" stroke="#0a0b0e" stroke-width="4"/>
-    <path d="M118 112h20l9 39-19 17-19-17Z" fill="#10090d" stroke="#b51e3a" stroke-width="4"/>
-    <path d="M128 119v38m-6-20h12" stroke="#d9d5d7" stroke-width="2.5" stroke-linecap="round"/>
-    <circle cx="128" cy="169" r="8" fill="url(#crimson)" stroke="url(#silver)" stroke-width="3"/>
-  </g>
-</g>
-<!-- Distinct application/file/device glyphs remain legible above the swords. -->
-<g data-role="semantic-glyph" transform="translate(128 128) scale(.68) translate(-128 -128)">
+<g data-role="semantic-glyph" transform="translate(128 128) scale(.84) translate(-128 -128)">
 {glyph_markup}
 </g>
-<path d="m113 232 15-9 15 9" fill="none" stroke="#b51e3a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="128" cy="128" r="3" fill="#d9d5d7"/>
 </svg>
 """
     return svg.encode("utf-8")
 
 
 def render_svg(title: str, symbol: str) -> bytes:
-    """Render a generated semantic glyph in the medieval crossed-sword frame."""
+    """Render a generated semantic glyph in the shared Arcana medallion."""
     if symbol not in SYMBOLS:
         raise ValueError("Unknown Arcana icon title or symbol.")
-    glyph = (
-        '<g data-role="semantic-glyph" '
-        'transform="translate(128 128) scale(.68) translate(-128 -128)">'
-        f'{SYMBOLS[symbol]}</g>'
-    )
-    return _render_heraldic_svg(title, glyph)
+    return _render_arcana_svg(title, SYMBOLS[symbol])
 
 
 def decorate_existing_svg(title: str, source: bytes) -> bytes:
@@ -408,13 +377,7 @@ def decorate_existing_svg(title: str, source: bytes) -> bytes:
         + "".join(retained)
         + "</svg>"
     )
-    glyph = (
-        '<g data-role="semantic-glyph" '
-        'transform="translate(128 128) scale(.68) translate(-128 -128)">'
-        + nested
-        + "</g>"
-    )
-    return _render_heraldic_svg(title, glyph)
+    return _render_arcana_svg(title, nested)
 
 
 def iter_assets():
@@ -463,7 +426,7 @@ def iter_installed_application_icons(roots: tuple[Path, ...] | None = None):
         "org.archhyprland.PowerMenu.svg", "ouroboros-wallpaper.svg",
         "org.archhyprland.Wallpaper.svg", "ouroboros-image-viewer.svg",
         "org.ouroboros.ImageViewer.svg", "ouroboros-control-center.svg",
-        "org.archhyprland.ControlCenter.svg", "ouroboros-crest.svg",
+        "org.archhyprland.ControlCenter.svg",
         "preferences-system.svg", "system-shutdown.svg",
         "preferences-desktop-wallpaper.svg", "image-x-generic.svg", "kitty.svg",
         "calf-plugins.svg", "com.github.wwmm.easyeffects.svg",
@@ -501,7 +464,7 @@ def iter_installed_application_icons(roots: tuple[Path, ...] | None = None):
 
 
 def render_application_fallback(title: str, icon_name: str) -> bytes:
-    """Create a unique Arcana shield sigil for an otherwise unthemed installed app."""
+    """Create a unique Arcana medallion for an otherwise unthemed installed app."""
     lowered = icon_name.casefold()
     if any(word in lowered for word in ("audio", "music", "sound", "guitar", "reaper", "pipewire")):
         symbol = "audio"
@@ -520,10 +483,11 @@ def render_application_fallback(title: str, icon_name: str) -> bytes:
     elif any(word in lowered for word in ("image", "photo", "picture", "graphics")):
         symbol = "image"
     else:
-        symbol = "crest"
+        symbol = "ornament"
     base = render_svg(title, symbol).decode("utf-8")
     mark = "".join(character for character in icon_name if character.isalnum())[:2].upper() or "A"
-    glyph = f'<text x="128" y="151" text-anchor="middle" font-family="serif" font-size="34" font-weight="bold" fill="#d9d5d7" stroke="#0a0b0e" stroke-width="1.5">{escape(mark)}</text>'
-    anchor = "<path d=\"m113 232 15-9 15 9\""
-    # Add the app-specific monogram inside the same Arcana escutcheon.
-    return base.replace(anchor, glyph + anchor, 1).encode("utf-8")
+    glyph = f'<text x="128" y="149" text-anchor="middle" font-family="serif" font-size="30" font-weight="bold" fill="#d9d5d7" stroke="#0a0b0e" stroke-width="1.5">{escape(mark)}</text>'
+    marker = '</g>\n<circle cx="128" cy="128" r="3" fill="#d9d5d7"/>\n</svg>'
+    if marker not in base:
+        raise ValueError("The Arcana fallback icon has no semantic glyph insertion point.")
+    return base.replace(marker, glyph + '\n</g>\n<circle cx="128" cy="128" r="3" fill="#d9d5d7"/>\n</svg>', 1).encode("utf-8")

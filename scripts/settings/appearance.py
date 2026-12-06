@@ -19,6 +19,12 @@ import sys
 import tempfile
 from typing import Callable, Sequence
 
+SCRIPT_DIR = Path(__file__).resolve().parents[1]
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import accent_policy
+
 SCHEMA = "org.gnome.desktop.interface"
 GTK_THEME = "Ouroboros-Obsidian"
 COLOR_KEY = "color-scheme"
@@ -355,17 +361,13 @@ def _blend(first: tuple[int, int, int], second: tuple[int, int, int], amount: fl
 
 
 def _eligible_accent(value: object) -> tuple[int, int, int] | None:
+    """Accept any neutral or allowed chromatic accent, including very light/dark colors."""
     try:
         rgb = _hex_rgb(value)
     except AppearanceError:
         return None
-    hue, saturation, brightness = colorsys.rgb_to_hsv(*(channel / 255 for channel in rgb))
-    degrees = hue * 360
-    # Red, green, blue and purple are eligible. Yellow, orange and brown
-    # hues (15°–75°) are excluded from every generated desktop accent.
-    if 15 <= degrees < 75 or saturation < 0.24 or brightness < 0.22 or brightness > 0.96:
-        return None
-    return rgb
+    family = accent_policy.family_for_rgb(rgb)
+    return rgb if family is not None and family != "neutral" else None
 
 
 def _wallpaper_palette_for_mode(value: object, mode: str) -> dict[str, object]:
@@ -376,7 +378,9 @@ def _wallpaper_palette_for_mode(value: object, mode: str) -> dict[str, object]:
     source = value.get("source", "")
     if not isinstance(source, str) or len(source) > 4096:
         raise AppearanceError("Wallpaper palette source metadata is invalid.")
-    fallback_used = bool(value.get("fallback_used", False))
+    fallback_used = value.get("fallback_used", False)
+    if not isinstance(fallback_used, bool):
+        raise AppearanceError("Wallpaper palette fallback flag must be a boolean.")
     accent = _eligible_accent(value.get("accent"))
     secondary = _eligible_accent(value.get("secondary"))
 
@@ -385,7 +389,7 @@ def _wallpaper_palette_for_mode(value: object, mode: str) -> dict[str, object]:
             rgb = _hex_rgb(value)
         except AppearanceError:
             return None
-        if max(rgb) - min(rgb) <= 5 and 0.22 <= rgb[0] / 255 <= 0.96:
+        if max(rgb) - min(rgb) <= 5:
             return rgb
         return None
 
@@ -417,12 +421,8 @@ def _wallpaper_palette_for_mode(value: object, mode: str) -> dict[str, object]:
             sum(_luminance(color) for color in source_colors) / len(source_colors)
             if source_colors else 0.5
         )
-        if mode == "dark":
-            shade = round(120 + 64 * mean_luminance)
-            secondary_shade = min(196, shade + 8)
-        else:
-            shade = round(72 + 56 * mean_luminance)
-            secondary_shade = max(56, shade - 8)
+        shade = round(120 + 64 * mean_luminance)
+        secondary_shade = min(196, shade + 8)
         accent = (shade, shade, shade)
         secondary = (secondary_shade, secondary_shade, secondary_shade)
         fallback_used = True

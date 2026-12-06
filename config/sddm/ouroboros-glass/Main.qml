@@ -10,7 +10,7 @@ Item {
 
     function readWallpaperPalette() {
         var fallback = {
-            accent: "#b51e3a",
+            accent: "#b52c20",
             accentForeground: "#ffffff"
         }
         try {

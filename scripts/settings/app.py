@@ -171,19 +171,8 @@ class SettingsApplication:
         self.notification_preview = None
         self.notification_preview_css = None
         self.notification_load_error = ""
-        self.updates_button = None
-        self.updates_download_button = None
-        self.updates_auto_switch = None
-        self.updates_download_status = None
-        self.updates_busy = False
-        self.updates_download_busy = False
+        self.updates_checked_label = None
         self.updates_results = {}
-        try:
-            self.updates_auto_download = updates.get_auto_download_enabled()
-            self.updates_auto_download_error = ""
-        except updates.UpdateCheckError as exc:
-            self.updates_auto_download = False
-            self.updates_auto_download_error = str(exc)
         self.sddm_themes = []
         self.sddm_fonts = []
         self.sddm_cursors = []
@@ -315,9 +304,26 @@ class SettingsApplication:
         card.append(appearance_value)
         page.append(card)
 
+        accent_card = self._card(
+            "Automatic desktop accent",
+            "The current wallpaper is the only accent source. Ouroboros automatically applies its permitted color to the desktop, Arcana icons, cursor, Waybar, applications and login screen. Yellow, orange, brown and pink are excluded.",
+        )
+        try:
+            palette = wallpaper_engine.load_palette()
+            accent = palette.get("accent", "") if isinstance(palette, dict) else ""
+            if not isinstance(accent, str) or len(accent) != 7 or not accent.startswith("#"):
+                raise wallpaper_engine.WallpaperError("No valid wallpaper accent has been published yet.")
+            accent_status = f"Automatic · {accent.upper()}"
+        except wallpaper_engine.WallpaperError as exc:
+            accent_status = f"Waiting for a wallpaper palette · {exc}"
+        accent_label = Gtk.Label(label=accent_status, xalign=0)
+        accent_label.add_css_class("settings-status")
+        accent_card.append(accent_label)
+        page.append(accent_card)
+
         cursor_card = self._card(
             "Ouroboros cursor",
-            "The installed Ouroboros-Cursor uses one royal broadsword pointer for idle and clickable roles, with matching medieval text, movement, waiting and resize symbols. It stays at 30 px and keeps its authored colors; wallpaper changes recolor Arcana icons, not the cursor.",
+            "The installed Ouroboros-Cursor uses one royal broadsword pointer for idle and clickable roles, with matching text, movement, waiting and resize symbols. It stays at 30 px; accent details are automatically synchronized with the current wallpaper while the original shapes and neutral artwork are preserved.",
         )
         try:
             self.cursor_style_selected = brand_cursor.load_pointer_style()
@@ -338,7 +344,7 @@ class SettingsApplication:
             ))
         else:
             page.append(self._label(
-                "Single installed theme: Ouroboros-Cursor · Royal broadsword · 30 px. Idle and clickable pointers share identical artwork; original cursor colors are preserved across wallpaper changes."
+                "Single installed theme: Ouroboros-Cursor · Royal broadsword · 30 px. Idle and clickable pointers share identical artwork; accent details automatically follow the active wallpaper."
             ))
 
         page.append(self._label(
@@ -2255,181 +2261,61 @@ class SettingsApplication:
         self.apply_notifications()
 
     def _build_updates_page(self):
-        Gtk = self.Gtk
         page = self._page_shell(
             "Updates",
-            "Check project releases, Arch packages and Flathub applications. Download package updates without installing them; applying updates remains a separate, deliberate action.",
+            "Ouroboros automatically installs Arch and Flatpak updates on a schedule. There are no download buttons, prompts or manual switches.",
         )
-        card = self._card(
-            "Update status",
-            "Each source is checked independently. Network or source failures are reported without hiding the other results.",
+        schedule = self._card(
+            "Automatic update schedule",
+            "Arch packages and system Flatpak refs run from a root-owned daily timer. User Flatpak refs run from your user-session timer. A failed app or runtime is isolated and retried on the next scheduled run.",
         )
-        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        self.updates_button = self._button("Check for updates", self.check_updates)
-        self.updates_download_button = self._button("Download available updates", self.download_updates)
-        actions.append(self.updates_button)
-        actions.append(self.updates_download_button)
-        card.append(actions)
-        self.updates_checked_label = self._label("Not checked yet.")
-        card.append(self.updates_checked_label)
-        self.updates_download_status = self._label(
-            "Downloads are opt-in. Arch and system Flatpak downloads use a Polkit authorization prompt; nothing is installed."
+        self.updates_checked_label = self._label(
+            "Automatic updates are enabled. System updates start after boot; user Flatpak updates start after login."
         )
-        card.append(self.updates_download_status)
-
-        auto_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
-        auto_label = self._label("Automatically download available updates after each manual check")
-        auto_label.set_hexpand(True)
-        self.updates_auto_switch = Gtk.Switch()
-        self.updates_auto_switch.set_active(self.updates_auto_download)
-        self.updates_auto_switch.connect("notify::active", self._set_updates_auto_download)
-        auto_row.append(auto_label)
-        auto_row.append(self.updates_auto_switch)
-        card.append(auto_row)
-        if self.updates_auto_download_error:
-            card.append(self._label(
-                f"Automatic-download preference could not be loaded: {self.updates_auto_download_error}",
-                css_class="settings-status",
-            ))
-            self.updates_auto_switch.set_sensitive(False)
-        page.append(card)
-        for key,title,description in (
-            ("project","Project release","Installed version and the latest published GitHub release."),
-            ("arch","Arch Linux packages","Pending package updates through pacman-contrib checkupdates."),
-            ("flatpak","Flatpak apps and runtimes","Installed application and runtime refs with updates in the user and system installations."),
-        ):
-            result_card=self._card(title,description)
-            result=self._label("Not checked yet.")
-            result_card.append(result)
-            self.updates_results[key]=result
-            page.append(result_card)
-        page.append(self._label(
-            "Download-only mode never installs, removes or deploys packages. Arch uses checkupdates --download with a separate temporary database; Flatpak uses --no-deploy. No AUR packages are supported. When updates are ready, use the dedicated full-upgrade flow to install them.",
+        schedule.append(self.updates_checked_label)
+        schedule.append(self._label(
+            "Updates never trigger an automatic reboot. A restart is left for a safe point so open work is not interrupted.",
             css_class="settings-status",
         ))
+        page.append(schedule)
+
+        for key, title, description in (
+            ("system", "Arch and system Flatpak", "The last root-owned system update transaction."),
+            ("user", "User Flatpak apps and runtimes", "The last user-session Flatpak update transaction."),
+        ):
+            card = self._card(title, description)
+            result = self._label("Waiting for the first scheduled run.")
+            card.append(result)
+            self.updates_results[key] = result
+            page.append(card)
+        self.refresh_auto_update_history()
         return page
 
-    def _set_updates_auto_download(self, switch, *_args):
-        enabled = bool(switch.get_active())
+    def refresh_auto_update_history(self):
         try:
-            updates.set_auto_download_enabled(enabled)
+            reports = updates.read_auto_update_history()
         except (updates.UpdateCheckError, OSError) as exc:
-            switch.set_active(self.updates_auto_download)
-            self._update_status(f"Automatic-download preference was not saved: {exc}")
+            for label in self.updates_results.values():
+                label.set_text(f"Automatic update status is temporarily unavailable: {exc}")
             return
-        self.updates_auto_download = enabled
-        self._update_status(
-            "Automatic download after manual update checks is enabled. Nothing is installed automatically."
-            if enabled
-            else "Automatic downloads after update checks are disabled."
-        )
-
-    def check_updates(self,*_args):
-        if self.updates_busy or self.updates_download_busy: return
-        self.updates_busy=True
-        self.updates_button.set_sensitive(False)
-        self.updates_download_button.set_sensitive(False)
-        self.updates_checked_label.set_text("Checking GitHub, Arch and Flatpak sources…")
-        if self.updates_auto_download:
-            self.updates_download_status.set_text("Automatic download is enabled; any available package downloads will start after the check.")
-        for label in self.updates_results.values(): label.set_text("Checking…")
-        auto_download = self.updates_auto_download
-        import threading
-        from gi.repository import GLib
-        def worker():
-            try:
-                report=updates.check_updates(ROOT)
-                pending = (
-                    report.get("arch", {}).get("status") == "updates"
-                    or report.get("flatpak", {}).get("status") == "updates"
-                )
-                if auto_download:
-                    report["download"] = (
-                        updates.download_updates()
-                        if pending
-                        else {
-                            "status": "none",
-                            "message": "No Arch or Flatpak package downloads were needed.",
-                            "sources": {},
-                        }
-                    )
-            except Exception as exc:
-                report={
-                    "checked_at":"",
-                    "project":{"status":"error","message":f"Project check failed: {type(exc).__name__}.","items":[]},
-                    "arch":{"status":"error","message":"Arch check did not complete.","items":[]},
-                    "flatpak":{"status":"error","message":"Flatpak check did not complete.","items":[]},
-                }
-            GLib.idle_add(self._render_updates_report,report)
-        threading.Thread(target=worker,name="settings-update-check",daemon=True).start()
-
-    def download_updates(self,*_args):
-        if self.updates_download_busy or self.updates_busy: return
-        self.updates_download_busy=True
-        self.updates_download_button.set_sensitive(False)
-        self.updates_button.set_sensitive(False)
-        self.updates_download_status.set_text("Downloading package updates only. Nothing will be installed…")
-        import threading
-        from gi.repository import GLib
-        def worker():
-            try:
-                result=updates.download_updates()
-            except Exception as exc:
-                result={"status":"error","message":f"Download did not complete: {type(exc).__name__}.","sources":{}}
-            GLib.idle_add(self._render_download_report,result)
-        threading.Thread(target=worker,name="settings-update-download",daemon=True).start()
-
-    def _render_download_report(self,report):
-        self.updates_download_busy=False
-        self.updates_download_button.set_sensitive(True)
-        self.updates_button.set_sensitive(True)
-        lines=[str(report.get("message","Download operation finished."))]
-        for key,title in (
-            ("arch","Arch packages"),
-            ("flatpak_user","Flatpak user installation"),
-            ("flatpak_system","Flatpak system installation"),
-        ):
-            source=report.get("sources",{}).get(key,{})
-            if source:
-                lines.append(f"{title}: {source.get('status','unknown')} — {source.get('message','')}")
-        self.updates_download_status.set_text("\n".join(lines))
-        self._update_status(str(report.get("message","Download operation finished.")))
-        return False
-
-    def _render_updates_report(self,report):
-        self.updates_busy=False
-        self.updates_button.set_sensitive(True)
-        self.updates_download_button.set_sensitive(True)
-        checked=str(report.get("checked_at",""))[:25]
-        self.updates_checked_label.set_text(f"Last checked (UTC): {checked}" if checked else "Check completed with errors.")
-        for key in ("project","arch","flatpak"):
-            source=report.get(key,{})
-            lines=[str(source.get("message",source.get("status","unknown")))]
-            if key=="project":
-                if source.get("current_version"): lines.append(f"Installed: {source['current_version']}")
-                if source.get("latest_version"): lines.append(f"Latest: {source['latest_version']}")
-                if source.get("release_name"): lines.append(str(source["release_name"]))
-                if source.get("url"): lines.append(str(source["url"]))
-                notes=" ".join(str(source.get("release_notes","")).split())
-                if notes: lines.append("Release notes: "+notes[:500])
-            else:
-                items=source.get("items",[])
-                for item in items[:20]:
-                    if key=="arch": lines.append(f"• {item.get('name','package')}: {item.get('versions','')}")
-                    else:
-                        installation = item.get("installation", "unknown")
-                        lines.append(
-                            f"• {item.get('application',item.get('name','application'))} "
-                            f"{item.get('version','')} [{item.get('origin','')}; {installation}]"
-                        )
-                if len(items)>20: lines.append(f"…and {len(items)-20} more.")
-            self.updates_results[key].set_text("\n".join(lines))
-        if report.get("download"):
-            self._render_download_report(report["download"])
-        else:
-            self._update_status("Update checks finished. No software was installed or deployed.")
-        return False
-
+        for scope, label in self.updates_results.items():
+            report = reports.get(scope)
+            if report is None:
+                label.set_text("The timer is installed; its first scheduled run is pending.")
+                continue
+            completed_at = str(report.get("completed_at", "unknown"))
+            state = str(report.get("status", "unknown")).replace("_", " ").title()
+            lines = [f"Last run: {completed_at}", f"Result: {state}"]
+            results = report.get("results", {})
+            if isinstance(results, dict):
+                for name, result in results.items():
+                    if not isinstance(result, dict):
+                        continue
+                    lines.append(f"{name.replace('_', ' ').title()}: {result.get('status', 'unknown')}")
+                    for ref in result.get("refs", []):
+                        if isinstance(ref, dict) and ref.get("status") == "failed":
+                            lines.append(f"  Failed: {ref.get('ref', 'Flatpak ref')} — {ref.get('message', '')}")
+            label.set_text("\n".join(lines))
 
     def _build_sddm_page(self):
         Gtk = self.Gtk

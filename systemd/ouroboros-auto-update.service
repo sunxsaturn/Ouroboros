@@ -1,0 +1,28 @@
+[Unit]
+Description=Ouroboros unattended Arch and system Flatpak updates
+Documentation=https://github.com/sunxsaturn/Ouroboros
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/usr/lib/ouroboros/automatic-updates.py
+StartLimitIntervalSec=8h
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 /usr/lib/ouroboros/automatic-updates.py --system
+TimeoutStartSec=2h
+Restart=on-failure
+RestartSec=30min
+UMask=0022
+StandardOutput=journal
+StandardError=journal
+PrivateTmp=yes
+ProtectHome=read-only
+ProtectSystem=full
+ReadWritePaths=/usr /etc /var/lib/pacman /var/cache/pacman/pkg /var/log/pacman.log /var/lib/flatpak /var/cache/flatpak /var/tmp -/boot -/efi
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK

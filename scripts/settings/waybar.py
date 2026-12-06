@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from typing import Iterable
 
 from . import appearance
+import accent_policy
 
 THEMES = ("dark",)
 POSITIONS = ("top", "bottom", "left", "right")
@@ -253,12 +254,14 @@ def normalize_preferences(
     defaults = default_preferences()
     if set(value) != set(defaults):
         raise WaybarSettingsError("Waybar preferences contain missing or unknown fields.")
-    installed_fonts = tuple(available_fonts() if fonts is None else fonts)
+    detected_fonts = tuple(available_fonts() if fonts is None else fonts)
+    # Keep Waybar deployable on rescue/minimal sessions where fontconfig has not
+    # started or its database is temporarily unavailable. CSS generic families
+    # resolve through the platform's fallback chain without forcing a reboot.
+    installed_fonts = detected_fonts or ("Sans",)
     selected_font = value.get("font_family")
-    if not installed_fonts:
-        raise WaybarSettingsError("No supported installed font was found by fontconfig.")
     if not isinstance(selected_font, str) or selected_font not in installed_fonts:
-        raise WaybarSettingsError("Choose a font from the installed-font list.")
+        selected_font = installed_fonts[0]
     theme = value.get("theme")
     position = value.get("position")
     icon_style = value.get("icon_style")
@@ -655,28 +658,27 @@ def _wallpaper_palette_css(
 
     accent = rgb(colors["accent"])
     secondary = rgb(colors["secondary"])
-    warm_wallpaper = False
-    primary_hue, primary_saturation, primary_brightness = colorsys.rgb_to_hsv(
-        *(channel / 255 for channel in accent)
-    )
-    if primary_brightness < 0.22 or primary_brightness > 0.96:
-        return ""
-    for candidate in (accent, secondary):
-        hue, saturation, _brightness = colorsys.rgb_to_hsv(
-            *(channel / 255 for channel in candidate)
-        )
-        if saturation >= 0.24 and 15 <= hue * 360 < 75:
-            warm_wallpaper = True
-    if warm_wallpaper:
-        # Forbidden yellow/orange/brown wallpapers use a neutral silver palette.
-        # Icons still remain fully styled and readable; no warm accent leaks into
-        # Waybar or causes the icon layer to disappear.
+    accent_family = accent_policy.family_for_rgb(accent)
+    secondary_family = accent_policy.family_for_rgb(secondary)
+    if fallback_used:
+        # Grayscale is the only valid fallback output; do not allow a stale
+        # chromatic value to bypass the wallpaper's hue policy.
+        if accent_family != "neutral" or secondary_family != "neutral":
+            return ""
+        if any(max(color) - min(color) > 5 for color in (accent, secondary)):
+            return ""
+    elif accent_family is None:
+        # A prohibited wallpaper primary becomes silver, not an empty CSS
+        # block. This keeps every Arcana icon visible during warm/pink images.
         accent, secondary = (176, 176, 176), (205, 205, 205)
         fallback_used = True
-    elif primary_saturation < 0.24 and not fallback_used:
+    elif accent_family == "neutral":
+        # A neutral primary is valid only when the extractor explicitly
+        # identified the image as having no permitted chromatic candidates.
         return ""
-    if fallback_used and any(max(color) - min(color) > 5 for color in (accent, secondary)):
-        return ""
+    elif secondary_family is None:
+        # Never let a prohibited secondary hue leak into a valid primary.
+        secondary = accent
 
     background = (12, 12, 12)
     foreground = (242, 242, 242)
@@ -834,6 +836,7 @@ def render_style(
     theme_mode: str,
     root: Path | None = None,
     nerd_font: str | None = None,
+    home: Path | None = None,
 ) -> bytes:
     project_root = root or Path(__file__).resolve().parents[2]
     if theme_mode != "dark":
@@ -882,10 +885,10 @@ def render_style(
     )
     # Arcana artwork and wallpaper-derived colors share one managed block in
     # the sole dark stylesheet. Wallpaper updates never replace user CSS.
-    managed_css = _arcana_waybar_icon_css()
-    palette = load_wallpaper_palette()
+    managed_css = _arcana_waybar_icon_css(home)
+    palette = load_wallpaper_palette(home)
     if palette is not None:
-        managed_css += _wallpaper_palette_css(palette, "dark")
+        managed_css += _wallpaper_palette_css(palette, "dark", home=home)
     css += (
         "\n/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */\n"
         + managed_css
@@ -1184,7 +1187,7 @@ def apply_surface_style(
     preferences = normalize_preferences(value, fonts, nerd_font)
     project_root = root or Path(__file__).resolve().parents[2]
     _config_path, style_path, state_path = _paths(current_home)
-    style_bytes = render_style(preferences, "dark", project_root, nerd_font)
+    style_bytes = render_style(preferences, "dark", project_root, nerd_font, current_home)
     state = {"schema": 10, **preferences}
     state_bytes = (json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
     backups = list(_publish(
@@ -1234,7 +1237,7 @@ def apply_settings(
     try:
         rendered_config = _update_config(config, preferences)
         config_bytes = (json.dumps(rendered_config, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-        style_bytes = render_style(preferences, "dark", project_root, nerd_font)
+        style_bytes = render_style(preferences, "dark", project_root, nerd_font, current_home)
     except (TypeError, ValueError) as exc:
         raise WaybarSettingsError("Waybar settings could not be rendered safely.") from exc
     state = {"schema": 10, **preferences}

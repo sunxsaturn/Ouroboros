@@ -134,7 +134,10 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
         self.assertTrue(result["image_decodes"])
         self.assertTrue(result["saved_desktop_palette_available"])
         self.assertTrue(result["accent_hues_allowed"])
-        self.assertTrue(all(item["matches_accent"] for item in result["consumers"].values()))
+        self.assertTrue(all(
+            not item.get("required", True) or item["matches_accent"]
+            for item in result["consumers"].values()
+        ))
         self.assertEqual(prefs_path.read_bytes(), prefs_before)
         self.assertEqual(palette_path.read_bytes(), palette_before)
         self.assertEqual(self.image.stat().st_mtime_ns, self.image_time)
@@ -171,7 +174,10 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
         self.assertTrue(result["accent_hues_allowed"])
         self.assertNotIn("palette_matches_current_image", result)
         self.assertEqual(result["status"], "ready")
-        self.assertTrue(all(item["matches_accent"] for item in result["consumers"].values()))
+        self.assertTrue(all(
+            not item.get("required", True) or item["matches_accent"]
+            for item in result["consumers"].values()
+        ))
 
     def test_portal_acceptance_verifies_user_backend_and_live_saved_desktop_accent(self):
         accent = self._palette()["accent"]
@@ -233,7 +239,10 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
         self.assertTrue(result["saved_desktop_palette_available"])
         self.assertTrue(result["accent_hues_allowed"])
         self.assertEqual(result["status"], "ready")
-        self.assertTrue(all(item["matches_accent"] for item in result["consumers"].values()))
+        self.assertTrue(all(
+            not item.get("required", True) or item["matches_accent"]
+            for item in result["consumers"].values()
+        ))
 
     def test_prohibited_palette_is_reported_and_not_accepted(self):
         palette = self._palette()

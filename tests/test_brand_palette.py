@@ -32,19 +32,19 @@ class BrandPaletteTests(unittest.TestCase):
         self.assertNotIn("#c91e3d", output)
         self.assertRegex(output, r'fill="#[0-9a-f]{6}"')
 
-    def test_wallpaper_accent_icons_keep_non_text_contrast_in_dark_and_light_modes(self):
+    def test_wallpaper_accent_icons_keep_dark_contrast_and_reject_pink(self):
         cases = (
             (
-                {"schema": 1, "accent": "#17204b", "surface_tint": "#0d111d", "mode": "dark", "fallback_used": False},
-                "dark",
+                {"schema": 1, "accent": "#2864c7", "surface_tint": "#101a33", "mode": "dark", "fallback_used": False},
+                True,
             ),
             (
-                {"schema": 1, "accent": "#f16b86", "surface_tint": "#f8e9ed", "mode": "light", "fallback_used": False},
-                "light",
+                {"schema": 1, "accent": "#d9349b", "surface_tint": "#1a0e16", "mode": "dark", "fallback_used": False},
+                False,
             ),
         )
-        for palette, mode in cases:
-            with self.subTest(mode=mode):
+        for palette, allowed in cases:
+            with self.subTest(accent=palette["accent"]):
                 output = brand_palette.recolor_svg(self.svg, palette).decode("utf-8")
                 color = next(
                     token for token in brand_palette.COLOR_TOKEN.findall(output)
@@ -53,6 +53,12 @@ class BrandPaletteTests(unittest.TestCase):
                 foreground = brand_palette._hex_rgb(color)
                 surface = brand_palette._hex_rgb(palette["surface_tint"])
                 self.assertGreaterEqual(brand_palette._contrast_ratio(foreground, surface), 3.0)
+                import colorsys
+                _hue, saturation, _value = colorsys.rgb_to_hsv(*(channel / 255 for channel in foreground))
+                if allowed:
+                    self.assertGreater(saturation, 0.20)
+                else:
+                    self.assertLess(saturation, 0.06)
 
     def test_neutral_wallpaper_uses_silver_toned_accents(self):
         palette = {"schema": 1, "accent": "#929292", "fallback_used": True}

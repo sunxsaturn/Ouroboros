@@ -127,7 +127,7 @@ class WallpaperEngineTests(unittest.TestCase):
         with self.assertRaises(engine.WallpaperError):
             engine.normalize(dict(engine.defaults(),shell_command="touch /tmp/no"))
     def test_prohibited_hues_use_image_derived_neutral_fallback(self):
-        pixels=[(255,220,0),(255,110,0),(139,69,19)]*20
+        pixels=[(255,220,0),(255,110,0),(139,69,19),(217,52,155)]*20
         palette=engine.palette_from_pixels(pixels,"dark")
         self.assertEqual(palette,engine.palette_from_pixels(pixels,"dark"))
         self.assertTrue(palette["fallback_used"])
@@ -175,14 +175,42 @@ class WallpaperEngineTests(unittest.TestCase):
         self.assertEqual(weak["accent"], weak["secondary"])
 
     def test_single_eligible_wallpaper_color_is_not_paired_with_a_fixed_hue(self):
-        palette=engine.palette_from_pixels([(200,30,50)]*20,"dark")
+        palette=engine.palette_from_pixels([(213,43,32)]*20,"dark")
         self.assertFalse(palette["fallback_used"])
         self.assertEqual(palette["accent"],palette["secondary"])
     def test_eligible_hues_produce_readable_foreground(self):
-        for color in ((200,30,50),(30,80,220),(120,60,190),(30,170,80)):
+        for color in ((213,43,32),(30,80,220),(120,60,190),(30,170,80),(32,174,181)):
             with self.subTest(color=color):
                 p=engine.palette_from_pixels([color]*10,"dark"); self.assertFalse(p["fallback_used"])
                 self.assertGreaterEqual(engine._contrast(engine._rgb(p["accent"]),engine._rgb(p["accent_foreground"])),4.5)
+    def test_saturated_allowed_hues_remain_eligible_at_extreme_brightness(self):
+        import colorsys
+
+        samples = (
+            ((255, 0, 0), "red"),
+            ((0, 255, 0), "green"),
+            ((0, 255, 255), "cyan"),
+            ((0, 0, 255), "blue"),
+            ((100, 0, 255), "purple"),
+            ((24, 12, 80), "blue"),
+        )
+        for color, family in samples:
+            with self.subTest(color=color):
+                palette = engine.palette_from_pixels([color] * 20, "dark")
+                self.assertFalse(palette["fallback_used"])
+                rgb = engine._rgb(palette["accent"])
+                hue = colorsys.rgb_to_hsv(*(channel / 255 for channel in rgb))[0] * 360
+                self.assertEqual(engine._family(hue), family)
+
+    def test_wallpaper_is_the_only_automatic_accent_source(self):
+        self.assertFalse(hasattr(engine, "set_accent_color"))
+        self.assertFalse(hasattr(engine, "clear_accent_color"))
+        self.assertFalse(hasattr(engine, "accent_override_path"))
+        self.assertFalse(hasattr(engine, "load_accent_override"))
+        source = (ROOT / "scripts/wallpaper/engine.py").read_text(encoding="utf-8")
+        self.assertNotIn("accent_override", source)
+        self.assertIn("palette = extract_palette(image)", source)
+
     def test_save_load_round_trip(self):
         engine.save_preferences(dict(engine.defaults(),folder=str(self.folder)),self.home)
         self.assertEqual(engine.load_preferences(self.home)["folder"],str(self.folder))
@@ -486,6 +514,7 @@ class WallpaperEngineTests(unittest.TestCase):
                 "accent": "#2864C7",
                 "accent_foreground": "#ffffff",
                 "secondary": "#7556b5",
+                "fallback_used": False,
             }
             with patch.object(engine, "SDDM_SNAPSHOT_DIR", snapshot):
                 with patch.object(Path, "lstat", root_owned_directory):

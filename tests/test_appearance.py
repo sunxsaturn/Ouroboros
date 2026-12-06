@@ -468,10 +468,10 @@ class AppearanceControllerTests(unittest.TestCase):
         first = path.read_text(encoding="utf-8")
         self.assertIn("/* hand-written rule */", first)
         self.assertIn("padding: 4px", first)
-        replacement = dict(palette, accent="#b52b50")
+        replacement = dict(palette, accent="#b52c20")
         appearance._managed_css(path, "gtk4_css", appearance._gtk_accent_css(replacement), state)
         second = path.read_text(encoding="utf-8")
-        self.assertIn("#b52b50", second)
+        self.assertIn("#b52c20", second)
         self.assertNotIn("#285ec7", second)
         self.assertEqual(second.count("BEGIN ARCH HYPRLAND GTK4_CSS WALLPAPER ACCENTS"), 1)
 
@@ -504,12 +504,12 @@ class AppearanceControllerTests(unittest.TestCase):
         self.assertIn("font_size 13", first)
         self.assertIn("background #101010", first)
         self.assertEqual(first.count("include ./arch-hyprland-accent.conf"), 1)
-        replacement = dict(palette, accent="#b52b50")
+        replacement = dict(palette, accent="#b52c20")
         appearance._write_kitty_accent(replacement, state)
         second = path.read_text(encoding="utf-8")
         self.assertEqual(second.count("include ./arch-hyprland-accent.conf"), 1)
         generated = (self.config / "kitty" / "arch-hyprland-accent.conf").read_text(encoding="utf-8")
-        self.assertIn("cursor #b52b50", generated)
+        self.assertIn("cursor #b52c20", generated)
         self.assertNotIn("cursor #285ec7", generated)
 
     def test_appearance_state_is_private(self):

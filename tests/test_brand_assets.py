@@ -295,7 +295,7 @@ class BrandThemeTests(unittest.TestCase):
                     (stage / "hyprcursors/left_ptr/image.svg").read_bytes(),
                     brand.brand_palette.recolor_svg(
                         expected,
-                        {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+                        {"schema": 1, "accent": "#b52c20", "fallback_used": False},
                     ),
                 )
 
@@ -388,36 +388,36 @@ class BrandThemeTests(unittest.TestCase):
             self.assertNotIn(b"#b51e3a", active, name)
             self.assertNotIn(b"#70172a", active, name)
 
-    def test_arcana_icons_use_medieval_heater_shields_and_crossed_broadswords(self):
+    def test_arcana_icons_use_obisidian_medallions_without_crests_or_weapons(self):
         import xml.etree.ElementTree as ET
 
         samples = (
             brand.brand_icons.render_svg("Firefox", "web"),
             brand.brand_icons.render_svg("Documents", "folder"),
-            brand.brand_icons.render_svg("Sword", "sword"),
+            brand.brand_icons.render_svg("Ornament", "ornament"),
+            brand.brand_icons.render_svg("Emblem", "emblem"),
             brand.brand_icons.render_application_fallback("Unlisted application", "unlisted-app"),
         )
         for rendered in samples:
             with self.subTest(svg=rendered[:100]):
                 root = ET.fromstring(rendered)
-                self.assertEqual(root.attrib.get("data-theme"), "medieval-heraldic")
-                self.assertEqual(root.attrib.get("data-primary-motif"), "crossed-swords")
+                self.assertEqual(root.attrib.get("data-theme"), "arcana-medallion")
+                self.assertEqual(root.attrib.get("data-primary-motif"), "ornate-rings")
                 self.assertIsNotNone(root.find("{http://www.w3.org/2000/svg}desc"))
-                weapons = root.findall(".//*[@data-weapon='sword']")
-                self.assertEqual(len(weapons), 2)
                 self.assertIsNotNone(root.find(".//*[@data-role='semantic-glyph']"))
-                self.assertIn(b"heater shield", rendered)
+                self.assertNotIn(b"shield", rendered.lower())
+                self.assertNotIn(b"sword", rendered.lower())
+                self.assertNotIn(b"crossed", rendered.lower())
 
-
-    def test_curated_application_marks_are_preserved_inside_medieval_sword_shields(self):
+    def test_curated_application_marks_are_preserved_inside_arcana_medallions(self):
         import xml.etree.ElementTree as ET
 
         source = (ROOT / "brand/icons/scalable/apps/firefox.svg").read_bytes()
         decorated = brand.brand_icons.decorate_existing_svg("Firefox Browser", source)
         root = ET.fromstring(decorated)
-        self.assertEqual(root.attrib["data-theme"], "medieval-heraldic")
-        self.assertEqual(root.attrib["data-primary-motif"], "crossed-swords")
-        self.assertEqual(len(root.findall(".//*[@data-weapon='sword']")), 2)
+        self.assertEqual(root.attrib["data-theme"], "arcana-medallion")
+        self.assertEqual(root.attrib["data-primary-motif"], "ornate-rings")
+        self.assertFalse(root.findall(".//*[@data-weapon]"))
         rendered = decorated.decode("utf-8")
         self.assertIn("M111 159q-15-35", rendered)
         self.assertNotIn("M180 14 215 30", rendered)
@@ -482,9 +482,9 @@ class BrandThemeTests(unittest.TestCase):
                 root = ET.fromstring(rendered)
                 self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
                 self.assertIsNotNone(root.find("{http://www.w3.org/2000/svg}title"))
-                self.assertEqual(root.attrib.get("data-theme"), "medieval-heraldic")
-                self.assertEqual(root.attrib.get("data-primary-motif"), "crossed-swords")
-                self.assertEqual(len(root.findall(".//*[@data-weapon='sword']")), 2)
+                self.assertEqual(root.attrib.get("data-theme"), "arcana-medallion")
+                self.assertEqual(root.attrib.get("data-primary-motif"), "ornate-rings")
+                self.assertFalse(root.findall(".//*[@data-weapon]"))
 
 
     def test_installed_app_icon_inventory_adds_arcana_sigils_for_unknown_apps(self):
@@ -603,18 +603,17 @@ class BrandThemeTests(unittest.TestCase):
             firefox_theme = ET.fromstring(
                 (result["icons"] / "scalable/apps/firefox.svg").read_bytes()
             )
-            self.assertEqual(firefox_theme.attrib["data-theme"], "medieval-heraldic")
-            self.assertEqual(len(firefox_theme.findall(".//*[@data-weapon='sword']")), 2)
+            self.assertEqual(firefox_theme.attrib["data-theme"], "arcana-medallion")
+            self.assertFalse(firefox_theme.findall(".//*[@data-weapon]"))
             for name in brand.ICON_FILES:
                 with self.subTest(application_icon=name):
                     icon_root = ET.fromstring(
                         (result["icons"] / "scalable/apps" / name).read_bytes()
                     )
-                    self.assertEqual(icon_root.attrib.get("data-theme"), "medieval-heraldic")
-                    self.assertEqual(
-                        len(icon_root.findall(".//*[@data-weapon='sword']")), 2
-                    )
+                    self.assertEqual(icon_root.attrib.get("data-theme"), "arcana-medallion")
+                    self.assertFalse(icon_root.findall(".//*[@data-weapon]"))
             self.assertTrue((result["icons"] / "scalable/apps/org.archhyprland.Settings.svg").is_file())
+            self.assertFalse((result["icons"] / "scalable/apps/ouroboros-crest.svg").exists())
             self.assertTrue((result["icons"] / "scalable/apps/libreoffice-calc.svg").is_file())
             self.assertTrue((result["icons"] / "scalable/apps/cockos-reaper.svg").is_file())
             self.assertTrue((result["icons"] / "scalable/mimetypes/application-pdf.svg").is_file())
@@ -676,7 +675,7 @@ class BrandThemeTests(unittest.TestCase):
                 home / ".icons" / brand.CURSOR_THEME,
             )
             calls = []
-            base_palette = {"schema": 1, "accent": "#b51e3a", "fallback_used": False}
+            base_palette = {"schema": 1, "accent": "#b52c20", "fallback_used": False}
             target_palette = {"schema": 1, "accent": "#2864c7", "fallback_used": False}
             for root in roots:
                 root.mkdir(parents=True)
@@ -703,9 +702,9 @@ class BrandThemeTests(unittest.TestCase):
                     original_source,
                 )
                 signature = json.loads((root / "templates/palette-state.json").read_text())
-                self.assertEqual(signature["schema"], 1)
-            # A second pass with the same hue/saturation is a no-op: no rendering,
-            # filesystem swap, or cursor-manager refresh is needed.
+                self.assertEqual(signature["schema"], 2)
+                self.assertEqual(signature["artwork"], "accent-tinted-immutable-source")
+            # A second pass with the same normalized accent is a true no-op.
             before = len(calls)
             with patch.dict(os.environ, environment, clear=False):
                 with patch.object(brand.brand_cursor, "_has_live_cursor_manager", return_value=False):
@@ -732,7 +731,7 @@ class BrandThemeTests(unittest.TestCase):
                 root.mkdir(parents=True)
                 brand._build_cursor_theme(ROOT, root, runner=self.fake_runner(calls))
 
-            palette = {"schema": 1, "accent": "#b51e3a", "fallback_used": False}
+            palette = {"schema": 1, "accent": "#b52c20", "fallback_used": False}
             environment = {"HOME": str(home), "XDG_DATA_HOME": str(data_home)}
             with patch.dict(os.environ, environment, clear=False):
                 with patch.object(brand.brand_cursor, "_has_live_cursor_manager", return_value=True):
@@ -752,7 +751,7 @@ class BrandThemeTests(unittest.TestCase):
                     with patch.object(brand.brand_cursor, "_refresh_cursor_manager", return_value=True) as refresh:
                         changed = brand.brand_cursor.apply_wallpaper_palette(palette, home=home)
 
-            self.assertFalse(changed)
+            self.assertTrue(changed)
             refresh.assert_called_once()
             for root in roots:
                 state = json.loads((root / "templates/palette-state.json").read_text())

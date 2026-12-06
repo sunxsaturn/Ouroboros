@@ -10,6 +10,7 @@ if str(SCRIPT_ROOT) not in sys.path: sys.path.insert(0,str(SCRIPT_ROOT))
 from settings import appearance, waybar as waybar_settings  # noqa: E402
 import brand_palette  # noqa: E402
 import brand_cursor  # noqa: E402
+import accent_policy  # noqa: E402
 EXTENSIONS={".png",".jpg",".jpeg",".webp",".avif",".gif"}
 SDDM_SNAPSHOT_DIR = Path("/var/lib/sddm/ouroboros")
 FIELDS={"folder","interval_seconds","order","active","current","next_change","history","last_error"}
@@ -56,7 +57,6 @@ def _config_dir(home=None):
 
 def preferences_path(home=None): return _config_dir(home)/"wallpaper.json"
 def palette_path(home=None): return _config_dir(home)/"wallpaper-palette.json"
-
 @contextmanager
 def _wallpaper_operation_lock(home=None):
     """Serialize wallpaper commits and palette publication across timer/UI processes."""
@@ -220,11 +220,8 @@ def _contrast(a,b):
     hi,lo=sorted((_lum(a),_lum(b)),reverse=True); return (hi+.05)/(lo+.05)
 def _blend(a,b,t): return tuple(round(x*(1-t)+y*t) for x,y in zip(a,b))
 def _family(h):
-    if h<15 or h>=345: return "red"
-    if 75<=h<170: return "green"
-    if 170<=h<255: return "blue"
-    if 255<=h<345: return "purple"
-    return None
+    """Map accepted hues to stable buckets; yellow/orange/brown and pink are excluded."""
+    return accent_policy.hue_family(h)
 
 def palette_from_pixels(pixels, mode="dark", source=""):
     """Extract dominant chromatic accents from the actual wallpaper pixels.
@@ -247,8 +244,8 @@ def palette_from_pixels(pixels, mode="dark", source=""):
         hue, saturation, value = colorsys.rgb_to_hsv(*(channel / 255 for channel in rgb))
         family = _family(hue * 360)
         # Do not use near-gray, shadow-black, clipped highlights, or the
-        # excluded yellow/orange/brown hue band as chromatic accent candidates.
-        if family is None or saturation < 0.24 or value < 0.22 or value > 0.96:
+        # excluded yellow/orange/brown/pink hue ranges as accent candidates.
+        if family is None or saturation < 0.24:
             continue
         angle = hue * 2 * 3.141592653589793
         # Chroma receives a gentle weight, not an overwhelming multiplier:
@@ -267,7 +264,7 @@ def palette_from_pixels(pixels, mode="dark", source=""):
 
     ranked = sorted(
         groups.items(),
-        key=lambda pair: (-pair[1]["weight"], ("red", "green", "blue", "purple").index(pair[0])),
+        key=lambda pair: (-pair[1]["weight"], ("red", "green", "cyan", "blue", "purple").index(pair[0])),
     )
 
     def family_color(item):
@@ -424,6 +421,8 @@ def _update_wallpaper_palette(image: Path, home: Path | None = None) -> list[str
     if not _sync_sddm_background(image):
         failures.append("SDDM wallpaper snapshot could not be synchronized.")
     try:
+        # Wallpaper pixels are the only accent source. No manual override or
+        # saved user-selected color can supersede the active image.
         palette = extract_palette(image)
     except Exception as exc:
         failures.append(f"palette extraction: {exc}")
@@ -488,8 +487,19 @@ def _sync_sddm_accent_palette(palette: object) -> bool:
             or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent)
             or not isinstance(accent_foreground, str)
             or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent_foreground)
+            or not isinstance(palette.get("fallback_used"), bool)
         ):
             raise WallpaperError("The wallpaper accent contains an invalid color token.")
+        try:
+            accent_rgb = accent_policy.parse_hex(accent)
+        except accent_policy.AccentColorError as exc:
+            raise WallpaperError(str(exc)) from exc
+        family = accent_policy.family_for_rgb(accent_rgb)
+        if family is None or (family == "neutral" and palette.get("fallback_used") is not True):
+            raise WallpaperError("The wallpaper accent is outside the approved color policy.")
+        foreground_rgb = accent_policy.parse_hex(accent_foreground)
+        if _contrast(accent_rgb, foreground_rgb) < 4.5:
+            raise WallpaperError("The SDDM accent foreground does not meet the contrast requirement.")
         payload = (
             json.dumps(
                 {

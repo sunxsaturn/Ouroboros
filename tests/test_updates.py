@@ -1,5 +1,5 @@
 from pathlib import Path
-import json, subprocess, sys, tempfile, unittest
+import json, os, subprocess, sys, tempfile, unittest
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
@@ -111,110 +111,56 @@ class UpdateChecksTests(unittest.TestCase):
         self.assertEqual(report["arch"]["status"],"none")
         self.assertEqual(report["flatpak"]["status"],"none")
 
-    def test_auto_download_preference_defaults_off_and_persists(self):
-        home = self.root / "home"
-        home.mkdir()
-        with patch.object(Path, "home", return_value=home), patch.dict(
-            updates.os.environ, {"XDG_CONFIG_HOME": str(home / ".config")}
-        ):
-            self.assertFalse(updates.get_auto_download_enabled())
-            self.assertTrue(updates.set_auto_download_enabled(True))
-            self.assertTrue(updates.get_auto_download_enabled())
-            self.assertFalse(updates.set_auto_download_enabled(False))
-            self.assertFalse(updates.get_auto_download_enabled())
+    def test_user_automatic_update_report_is_read_with_owner_and_schema_checks(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            state = home / ".local" / "state"
+            reports = state / "ouroboros" / "automatic-updates"
+            reports.mkdir(parents=True)
+            payload = {
+                "schema": 1,
+                "scope": "user",
+                "completed_at": "2026-12-06T12:00:00+00:00",
+                "status": "partial",
+                "results": {
+                    "flatpak_user": {
+                        "status": "partial",
+                        "message": "One ref failed.",
+                        "refs": [{"ref": "app/org.example.App/x86_64/stable", "status": "failed", "message": "offline"}],
+                    }
+                },
+                "reboot_required": False,
+            }
+            report = reports / "latest-user.json"
+            report.write_text(json.dumps(payload), encoding="utf-8")
+            report.chmod(0o600)
+            with patch.dict(os.environ, {"XDG_STATE_HOME": str(state)}, clear=False):
+                history = updates.read_auto_update_history(home)
+            self.assertIsNone(history["system"])
+            self.assertEqual(history["user"]["status"], "partial")
+            self.assertEqual(history["user"]["results"]["flatpak_user"]["refs"][0]["status"], "failed")
 
-    def test_auto_download_preference_rejects_a_symlink(self):
-        home = self.root / "home"
-        home.mkdir()
-        config = home / ".config" / "arch-hyprland-desktop"
-        config.mkdir(parents=True)
-        outside = self.root / "outside.json"
-        outside.write_text('{"schema": 1, "auto_download": true}', encoding="utf-8")
-        (config / "updates.json").symlink_to(outside)
-        with patch.object(Path, "home", return_value=home), patch.dict(
-            updates.os.environ, {"XDG_CONFIG_HOME": str(home / ".config")}
-        ):
+    def test_automatic_update_report_reader_rejects_symlinks_and_unsafe_modes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            report = root / "latest-user.json"
+            valid = {
+                "schema": 1, "scope": "user", "completed_at": "2026-12-06T12:00:00+00:00",
+                "status": "no_updates", "results": {}, "reboot_required": False,
+            }
+            report.write_text(json.dumps(valid), encoding="utf-8")
+            report.chmod(0o666)
             with self.assertRaises(updates.UpdateCheckError):
-                updates.get_auto_download_enabled()
-
-    def test_download_updates_uses_only_download_or_no_deploy_commands(self):
-        calls = []
-        executables = {
-            "pkexec": "/usr/bin/pkexec",
-            "bash": "/usr/bin/bash",
-            "checkupdates": "/usr/bin/checkupdates",
-            "flatpak": "/usr/bin/flatpak",
-        }
-
-        def which(name, path=None):
-            return executables.get(name)
-
-        def runner(argv, **kwargs):
-            calls.append((list(argv), kwargs))
-            self.assertFalse(kwargs["shell"])
-            self.assertEqual(kwargs["stdin"], subprocess.DEVNULL)
-            return subprocess.CompletedProcess(argv, 0, stdout="downloaded objects", stderr="")
-
-        with patch.object(updates.shutil, "which", side_effect=which):
-            report = updates.download_updates(runner)
-
-        self.assertEqual(report["status"], "downloaded")
-        self.assertEqual(len(calls), 3)
-        self.assertEqual(calls[0][0], [
-            "/usr/bin/pkexec", "/usr/bin/bash", "-c",
-            'work="$(mktemp -d /run/ouroboros-checkupdates.XXXXXXXX)" || exit 1\n'
-            'trap \'rm -rf -- "$work"\' EXIT\n'
-            'CHECKUPDATES_DB="$work" "$1" "$2"\n'
-            'status=$?\n'
-            'exit "$status"',
-            "ouroboros-checkupdates", "/usr/bin/checkupdates", "--download",
-        ])
-        self.assertIn("mktemp -d /run/", calls[0][0][3])
-        self.assertIn('CHECKUPDATES_DB="$work"', calls[0][0][3])
-        self.assertIn('trap \'rm -rf -- "$work"\' EXIT', calls[0][0][3])
-        self.assertEqual(calls[1][0], [
-            "/usr/bin/flatpak", "--user", "update", "--no-deploy",
-            "--assumeyes", "--noninteractive",
-        ])
-        self.assertEqual(calls[2][0], [
-            "/usr/bin/pkexec", "/usr/bin/flatpak", "--system", "update", "--no-deploy",
-            "--assumeyes", "--noninteractive",
-        ])
-        for argv, _kwargs in calls:
-            self.assertNotIn("install", argv)
-            self.assertNotIn("upgrade", argv)
-        self.assertTrue(all("--no-deploy" in argv for argv, _kwargs in calls[1:]))
-
-    def test_flatpak_download_failure_keeps_stdout_and_stderr(self):
-        with patch.object(updates.shutil, "which", return_value="/usr/bin/flatpak"):
-            result = updates._run_download_action(
-                ["flatpak", "--system", "update", "--no-deploy"],
-                runner=lambda command, **kwargs: subprocess.CompletedProcess(
-                    command, 1,
-                    stdout="Updating app/com.heroicgameslauncher.hgl/x86_64/stable",
-                    stderr="error: Permission denied while updating the system installation",
-                ),
-            )
-        self.assertEqual(result["status"], "error")
-        self.assertIn("Updating app/com.heroicgameslauncher.hgl", result["message"])
-        self.assertIn("Permission denied", result["message"])
-
-    def test_download_updates_reports_missing_tools_without_falling_back_to_pacman(self):
-        with patch.object(updates.shutil, "which", return_value=None):
-            report = updates.download_updates()
-        self.assertEqual(report["status"], "partial")
-        self.assertEqual(report["sources"]["arch"]["status"], "unavailable")
-        self.assertEqual(report["sources"]["flatpak_user"]["status"], "unavailable")
-        self.assertEqual(report["sources"]["flatpak_system"]["status"], "unavailable")
-
-    def test_checkupdates_download_exit_two_means_no_packages_to_download(self):
-        argv = ["/usr/bin/checkupdates", "--download"]
-        with patch.object(updates.shutil, "which", return_value="/usr/bin/checkupdates"):
-            result = updates._run_download_action(
-                ["checkupdates", "--download"],
-                runner=lambda command, **kwargs: subprocess.CompletedProcess(command, 2, stdout="", stderr=""),
-            )
-        self.assertEqual(result["status"], "none")
+                updates._read_auto_update_report(report, os.getuid(), "user")
+            report.chmod(0o600)
+            self.assertEqual(updates._read_auto_update_report(report, os.getuid(), "user")["status"], "no_updates")
+            outside = root / "outside.json"
+            outside.write_text(json.dumps(valid), encoding="utf-8")
+            outside.chmod(0o600)
+            report.unlink()
+            report.symlink_to(outside)
+            with self.assertRaises(updates.UpdateCheckError):
+                updates._read_auto_update_report(report, os.getuid(), "user")
 
     def test_waybar_indicator_is_icon_only_and_reports_updates(self):
         from io import StringIO

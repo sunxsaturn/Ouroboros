@@ -241,9 +241,21 @@ def set_pointer_style(style: str, home: Path | None = None, *, runner: Runner = 
 
 
 def _palette_signature(palette: object, pointer_style: str = DEFAULT_POINTER_STYLE) -> dict[str, object]:
+    """Fingerprint the exact accent transformation without mutating source artwork."""
     if pointer_style not in POINTER_STYLE_SOURCES:
         raise CursorPaletteError("Choose a supported Ouroboros pointer style.")
-    return {"schema": 1, "artwork": "immutable-source-colors", "pointer_style": pointer_style}
+    try:
+        hue, saturation, value = brand_palette._palette_target(palette)
+    except brand_palette.BrandPaletteError as exc:
+        raise CursorPaletteError(str(exc)) from exc
+    return {
+        "schema": 2,
+        "artwork": "accent-tinted-immutable-source",
+        "pointer_style": pointer_style,
+        "hue": round(hue, 6),
+        "saturation": round(saturation, 6),
+        "value": round(value, 6),
+    }
 
 
 def _write_palette_signature(
@@ -286,6 +298,9 @@ def build_cursor_theme(
     if pointer_style not in POINTER_STYLE_SOURCES:
         raise CursorPaletteError("Choose a supported Ouroboros pointer style.")
     source_dir = source_root / "source"
+    if not source_dir.is_dir() and not source_dir.is_symlink():
+        # Installed themes keep their immutable inputs under templates/source.
+        source_dir = source_root / "templates" / "source"
     if source_dir.is_symlink() or not source_dir.is_dir():
         raise CursorPaletteError("Immutable cursor SVG source directory is missing or unsafe.")
     if index_data is None:
@@ -319,8 +334,13 @@ def build_cursor_theme(
     source_images: dict[str, bytes] = {}
     for name in CURSOR_SOURCES:
         raw = _read_regular(source_dir / f"{name}.svg")
+        # Keep immutable source artwork pristine; only the generated outputs
+        # receive the shared, contrast-checked desktop accent.
         (templates / f"{name}.svg").write_bytes(raw)
-        source_images[name] = raw
+        try:
+            source_images[name] = brand_palette.recolor_svg(raw, palette)
+        except brand_palette.BrandPaletteError as exc:
+            raise CursorPaletteError(f"Could not accent-tint the {name} cursor: {exc}") from exc
 
     with tempfile.TemporaryDirectory(prefix="ouroboros-cursor-build-") as temporary:
         temp = Path(temporary)
@@ -417,9 +437,18 @@ def _palette_state(theme: Path) -> dict[str, object] | None:
     return current if isinstance(current, dict) else None
 
 
-def _signature_matches(theme: Path, expected: dict[str, object]) -> bool:
+def _signature_matches(
+    theme: Path,
+    expected: dict[str, object],
+    *,
+    require_manager_refresh: bool = False,
+) -> bool:
     current = _palette_state(theme)
-    return current is not None and all(current.get(key) == value for key, value in expected.items())
+    return (
+        current is not None
+        and all(current.get(key) == value for key, value in expected.items())
+        and (not require_manager_refresh or current.get("manager_refreshed") is True)
+    )
 
 
 def _set_manager_refreshed(theme: Path, refreshed: bool, home: Path) -> None:
@@ -618,5 +647,99 @@ def apply_wallpaper_palette(
     *,
     runner: Runner = subprocess.run,
 ) -> bool:
-    """Cursor artwork is immutable; wallpaper accent changes never recolor it."""
-    return False
+    """Rebuild both cursor formats from pristine sources using the shared accent."""
+    try:
+        current_home = (Path(home) if home is not None else Path.home()).resolve(strict=True)
+    except OSError as exc:
+        raise CursorPaletteError("The desktop user's home directory is unavailable.") from exc
+
+    pointer_style = load_pointer_style(current_home)
+    expected = _palette_signature(palette, pointer_style)
+    targets: list[Path] = []
+    for theme in _theme_roots(current_home):
+        if not theme.exists() and not theme.is_symlink():
+            continue
+        info = theme.lstat()
+        if not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode):
+            raise CursorPaletteError(f"Refusing an unsafe cursor theme directory: {theme}")
+        source = _safe_user_path(theme / "templates" / "source", current_home)
+        if source.is_symlink() or not source.is_dir():
+            # Old installs without immutable source snapshots are upgraded by
+            # the normal brand installer, not guessed or recolored in place.
+            continue
+        for name in CURSOR_SOURCES:
+            _read_regular(source / f"{name}.svg")
+        targets.append(theme)
+
+    if not targets:
+        return False
+
+    staged: list[tuple[Path, Path]] = []
+    backups: list[tuple[Path, Path]] = []
+    changed = False
+    manager_available = _has_live_cursor_manager()
+    try:
+        for theme in targets:
+            if _signature_matches(
+                theme, expected, require_manager_refresh=manager_available
+            ):
+                continue
+            stage = Path(tempfile.mkdtemp(prefix=f".{CURSOR_THEME}.stage-", dir=theme.parent))
+            try:
+                build_cursor_theme(theme, stage, palette, pointer_style=pointer_style, runner=runner)
+            except Exception:
+                shutil.rmtree(stage, ignore_errors=True)
+                raise
+            staged.append((theme, stage))
+
+        # Publish both XCursor and Hyprcursor mirrors as one recoverable update.
+        for theme, stage in staged:
+            backup = theme.parent / f".{CURSOR_THEME}.backup-{os.getpid()}-{len(backups)}"
+            if backup.exists() or backup.is_symlink():
+                raise CursorPaletteError("A cursor recovery path already exists; refusing to overwrite it.")
+            os.replace(theme, backup)
+            try:
+                os.replace(stage, theme)
+            except OSError:
+                os.replace(backup, theme)
+                raise
+            backups.append((theme, backup))
+            changed = True
+
+        for theme in targets:
+            if theme.is_dir() and not theme.is_symlink():
+                sync_sddm_xcursor(theme)
+
+        if manager_available:
+            _refresh_cursor_manager(runner)
+        for theme in targets:
+            if theme.is_dir() and not theme.is_symlink():
+                _set_manager_refreshed(theme, manager_available, current_home)
+
+        for _theme, backup in backups:
+            shutil.rmtree(backup)
+        backups.clear()
+        return changed
+    except Exception:
+        # Restore every already-published mirror if a later publish/sync fails.
+        for theme, backup in reversed(backups):
+            try:
+                if theme.exists() and theme.is_dir() and not theme.is_symlink():
+                    shutil.rmtree(theme)
+                if backup.exists() and backup.is_dir() and not backup.is_symlink():
+                    os.replace(backup, theme)
+            except OSError:
+                # Keep an unrecovered backup on disk; never delete the only copy.
+                continue
+        if manager_available:
+            for theme in targets:
+                try:
+                    if theme.is_dir() and not theme.is_symlink():
+                        _set_manager_refreshed(theme, False, current_home)
+                except (OSError, CursorPaletteError):
+                    pass
+        raise
+    finally:
+        for _theme, stage in staged:
+            if stage.exists() and stage.is_dir() and not stage.is_symlink():
+                shutil.rmtree(stage, ignore_errors=True)

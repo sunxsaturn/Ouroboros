@@ -130,17 +130,20 @@ class SettingsNavigationTests(unittest.TestCase):
                 self.assertIn(f"self.{builder}()", source)
         self.assertNotIn("_build_placeholder_page", source)
 
-    def test_updates_page_exposes_download_only_and_opt_in_automatic_download(self):
+    def test_updates_page_exposes_only_unattended_update_status(self):
         app_source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
         update_source = (ROOT / "scripts" / "settings" / "updates.py").read_text(encoding="utf-8")
-        self.assertIn("Download available updates", app_source)
-        self.assertIn("Automatically download available updates after each manual check", app_source)
-        self.assertIn("updates.set_auto_download_enabled(enabled)", app_source)
-        self.assertIn("updates.download_updates()", app_source)
-        self.assertIn("Nothing is installed automatically", app_source)
-        self.assertIn("--download", update_source)
-        self.assertIn("--no-deploy", update_source)
-        self.assertIn("shell=False", update_source)
+        updater_source = (ROOT / "scripts" / "maintenance" / "automatic-updates.py").read_text(encoding="utf-8")
+        self.assertIn("automatically installs Arch and Flatpak updates", app_source)
+        self.assertIn("refresh_auto_update_history", app_source)
+        self.assertIn("read_auto_update_history", update_source)
+        self.assertNotIn("Download available updates", app_source)
+        self.assertNotIn("updates.download_updates()", app_source)
+        self.assertNotIn("--download", update_source)
+        self.assertIn('[pacman, "-Syu", "--noconfirm"]', updater_source)
+        self.assertIn('update_flatpak_scope("--system"', updater_source)
+        self.assertIn('update_flatpak_scope("--user"', updater_source)
+        self.assertIn('"reboot_required": False', updater_source)
 
     def test_settings_application_source_compiles(self):
         source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")

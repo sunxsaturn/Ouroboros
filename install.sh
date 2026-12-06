@@ -102,13 +102,17 @@ for required in \
     scripts/install/discover-data-disks.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh \
     scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh \
     scripts/install/deploy-control-center.py scripts/install/deploy-settings.py \
-    scripts/install/deploy-brand-assets.py \
+    scripts/install/deploy-brand-assets.py scripts/install/install-auto-updates.sh \
+    scripts/maintenance/automatic-updates.py \
+    systemd/ouroboros-auto-update.service systemd/ouroboros-auto-update.timer \
+    systemd/user/arch-hyprland-auto-update-user.service \
+    systemd/user/arch-hyprland-auto-update-user.timer \
     config/gtk/Ouroboros-Obsidian/index.theme \
     config/gtk/Ouroboros-Obsidian/gtk-3.0/gtk.css \
     config/gtk/Ouroboros-Obsidian/gtk-3.0/gtk-dark.css \
     config/gtk/Ouroboros-Obsidian/gtk-4.0/gtk.css \
     config/gtk/Ouroboros-Obsidian/gtk-4.0/gtk-dark.css \
-    scripts/brand_palette.py \
+    scripts/accent_policy.py scripts/brand_palette.py \
     scripts/brand_cursor.py \
     scripts/brand_icons.py \
     brand/crest.svg \
@@ -146,7 +150,6 @@ for required in \
     brand/icons/scalable/apps/org.ouroboros.ImageViewer.svg \
     brand/icons/scalable/apps/ouroboros-control-center.svg \
     brand/icons/scalable/apps/org.archhyprland.ControlCenter.svg \
-    brand/icons/scalable/apps/ouroboros-crest.svg \
     brand/icons/scalable/apps/preferences-system.svg \
     brand/icons/scalable/apps/system-shutdown.svg \
     brand/icons/scalable/apps/preferences-desktop-wallpaper.svg \
@@ -276,6 +279,7 @@ run_complete_preflight() {
     run_phase "Preflight Settings, Waybar and wallpaper deployment" python "$ROOT/scripts/install/deploy-settings.py" --dry-run
     run_phase "Preflight original Arcana icon and cursor themes" python "$ROOT/scripts/install/deploy-brand-assets.py" --dry-run
     run_phase "Preflight SDDM helper and theme" bash "$ROOT/scripts/install/install-sddm-helper.sh" --dry-run
+    run_phase "Preflight unattended Arch and Flatpak updates" bash "$ROOT/scripts/install/install-auto-updates.sh" --dry-run
     run_phase "Preflight Wake-on-LAN configuration" bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
     run_phase "Preflight core services" bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
     run_phase "Preflight safe data-volume mounting" bash "$ROOT/scripts/install/mount-data-disks.sh" --dry-run
@@ -311,7 +315,7 @@ printf '%s\n' \
     "  9. Install the SDDM helper, Polkit policy and Ouroboros Glass greeter theme." \
     " 10. Deploy Settings, editable keybindings, Waybar/Hyprland Studio, Power Menu and Wallpapers." \
     " 11. Install wallpaper restoration/rotation services, wallpaper accent synchronization and Zsh." \
-    " 12. Install complete Arcana application, file, folder, device, status, action, category and emblem icons plus sword-only black/crimson cursors." \
+    " 12. Install complete Arcana icon families and wallpaper-synchronized cursor artwork." \
     "" \
     "It will NOT partition, format or repair disks. Root, boot, EFI, swap, unformatted, locked-encrypted, unsupported and system-owned filesystems are skipped; all eligible supported data filesystems are included regardless of model or mountpoint."
 if [[ ! -r /dev/tty ]]; then
@@ -332,6 +336,7 @@ fi
 run_phase "Apply journaled package, application, Wake-on-LAN, storage and core-service stages" python "$ROOT/scripts/maintenance/project-update-transaction.py" --apply
 run_phase "Verify every declared base package and all 15 workstation applications" python "$ROOT/scripts/ci/host_m1_complete_acceptance.py"
 run_phase "Install restricted SDDM helper, policy and greeter theme" sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
+run_phase "Install unattended Arch and system Flatpak updates" sudo bash "$ROOT/scripts/install/install-auto-updates.sh" --apply
 run_phase "Deploy read-only Control Center" python "$ROOT/scripts/install/deploy-control-center.py"
 run_phase "Deploy Settings, Waybar, Wallpapers and Zsh" python "$ROOT/scripts/install/deploy-settings.py"
 run_phase "Deploy complete Ouroboros Arcana icon families and sword-only cursor glyphs" python "$ROOT/scripts/install/deploy-brand-assets.py"
@@ -353,6 +358,8 @@ run_phase "Enable supervised Waybar service" systemctl --user enable arch-hyprla
 run_phase "Verify supervised Waybar service is enabled" systemctl --user is-enabled --quiet arch-hyprland-waybar.service
 run_phase "Enable graphical-session wallpaper restoration" systemctl --user enable arch-hyprland-wallpaper-restore.service
 run_phase "Verify graphical-session wallpaper restoration is enabled" systemctl --user is-enabled --quiet arch-hyprland-wallpaper-restore.service
+run_phase "Enable daily user Flatpak updates" systemctl --user enable --now arch-hyprland-auto-update-user.timer
+run_phase "Verify daily user Flatpak updates are enabled" systemctl --user is-enabled --quiet arch-hyprland-auto-update-user.timer
 for binary in waybar awww-daemon zsh fastfetch firefox steam spotify-launcher flatpak easyeffects python3; do
     if ! command -v "$binary" >/dev/null 2>&1; then
         echo "Installation incomplete: required desktop executable is missing: $binary" >&2
@@ -370,8 +377,6 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         "$config_home/hypr/hyprland.lua"
         "$config_home/waybar/config.jsonc"
         "$config_home/waybar/style.css"
-        "$config_home/waybar/style-dark.css"
-        "$config_home/waybar/style-light.css"
         "$home/.zshrc"
         "$current/scripts/settings/__init__.py"
         "$current/scripts/settings/app.py"
@@ -391,6 +396,7 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         "$current/scripts/settings/notifications.py"
         "$current/scripts/settings/sddm.py"
         "$current/scripts/settings/updates.py"
+        "$current/scripts/maintenance/automatic-updates.py"
         "$current/scripts/power_menu/app.py"
         "$current/scripts/wallpaper/app.py"
         "$current/scripts/wallpaper/engine.py"
@@ -409,7 +415,10 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         "$config_home/systemd/user/arch-hyprland-wallpaper.service"
         "$config_home/systemd/user/arch-hyprland-wallpaper.timer"
         "$config_home/systemd/user/arch-hyprland-wallpaper-restore.service"
+        "$config_home/systemd/user/arch-hyprland-auto-update-user.service"
+        "$config_home/systemd/user/arch-hyprland-auto-update-user.timer"
         "$config_home/systemd/user/arch-hyprland-accent-portal.service"
+        "/usr/lib/ouroboros/automatic-updates.py"
         "$current/config/zsh/.zshrc"
         "/usr/share/sddm/themes/ouroboros-glass/metadata.desktop"
         "/usr/share/sddm/themes/ouroboros-glass/theme.conf"
@@ -450,12 +459,16 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         echo "Installation incomplete: Zsh is not the configured login shell." >&2
         exit 1
     fi
-    for unit in arch-hyprland-waybar.service arch-hyprland-wallpaper-restore.service arch-hyprland-accent-portal.service; do
+    for unit in arch-hyprland-waybar.service arch-hyprland-wallpaper-restore.service arch-hyprland-auto-update-user.timer arch-hyprland-accent-portal.service; do
         systemctl --user is-enabled --quiet "$unit" || {
             echo "Installation incomplete: required user service is not enabled: $unit" >&2
             exit 1
         }
     done
+    systemctl is-enabled --quiet ouroboros-auto-update.timer || {
+        echo "Installation incomplete: unattended system update timer is not enabled." >&2
+        exit 1
+    }
     for unit in NetworkManager.service bluetooth.service sddm.service; do
         systemctl is-enabled --quiet "$unit" || {
             echo "Installation incomplete: required system service is not enabled: $unit" >&2
