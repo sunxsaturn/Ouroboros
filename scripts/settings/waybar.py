@@ -930,7 +930,7 @@ def render_style(
     if palette is not None:
         managed_css += _wallpaper_palette_css(palette, theme_mode)
     css += (
-        "\\n/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */\\n"
+        "\n/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */\n"
         + managed_css
         + "/* END ARCH HYPRLAND WALLPAPER PALETTE */\\n"
     )
@@ -1047,13 +1047,6 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
         raise WaybarSettingsError("The existing Waybar tray module configuration is invalid.")
     if positions["tray"] != "hidden" and not tray:
         tray = {"spacing": 8}
-    tray = dict(tray)
-    tray_size = tray.get("icon-size", 40)
-    tray["icon-size"] = max(40, tray_size) if isinstance(tray_size, int) and not isinstance(tray_size, bool) else 40
-    result["tray"] = tray
-    tray = result.get("tray")
-    if not isinstance(tray, dict):
-        raise WaybarSettingsError("The existing Waybar tray configuration is invalid.")
     tray = dict(tray)
     tray_size = tray.get("icon-size", 48)
     tray["icon-size"] = max(48, tray_size) if isinstance(tray_size, int) and not isinstance(tray_size, bool) else 48
