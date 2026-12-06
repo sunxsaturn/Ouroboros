@@ -386,7 +386,7 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
         return result
     result["image_decodes"] = True
     if not isinstance(stored_palette, dict):
-        blockers.append("No saved desktop appearance palette exists. Choose an accent in Settings before checking integrations.")
+        blockers.append("No automatic wallpaper-derived accent palette has been published yet. Restore the current wallpaper to regenerate it.")
         result["status"] = "palette_missing"
         return result
     result["saved_desktop_palette_available"] = True
