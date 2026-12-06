@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Illuminated Arcane Tome</title>
-<path d="M7 16q12-7 25 1v38q-13-8-25-1Zm50 0q-12-7-25 1v38q13-8 25-1Z" fill="#111116" stroke="#e2e5ec" stroke-width="2.7" stroke-linejoin="round"/>
-<path d="M9 20q10-4 20 1v28q-10-5-20-1Zm46 0q-10-4-20 1v28q10-5 20-1Z" fill="#70172a" stroke="#b51e3a" stroke-width="1.5"/>
-<path d="M32 17v38" stroke="#e2e5ec" stroke-width="2.5"/>
-<path d="m32 25 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="#e2e5ec" stroke="#0a0b0e" stroke-width="1.3" stroke-linejoin="round"/>
-<circle cx="32" cy="35" r="3" fill="#b51e3a"/>
-<path d="M13 22h11m-11 5h9m20-5h9m-9 5h9" stroke="#c6cbd5" stroke-width="1.5" stroke-linecap="round"/>
-<path d="M4 9 8 5m48 4 4-4M4 56l4 4m48-4 4 4" stroke="#b51e3a" stroke-width="2" stroke-linecap="round"/>
-<path d="m32 3 2 5-2 3-2-3Z" fill="#e2e5ec"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Crimson Sword Idle Cursor</title>
+<circle cx="32" cy="32" r="27" fill="none" stroke="#b51e3a" stroke-width="2" stroke-dasharray="3 5" opacity=".95"/>
+<path d="M32 5 41 31 36 39H28L23 31Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="3" stroke-linejoin="round"/>
+<path d="m32 10 3 21-3 5-3-5Z" fill="#b51e3a"/>
+<path d="M12 39q20-8 40 0l-5 8q-15-5-30 0Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="M28 43h8l4 12-8 7-8-7Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="m32 47 3 7-3 3-3-3Z" fill="#b51e3a"/>
+<circle cx="32" cy="56" r="4" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2"/>
+<path d="m8 22 6 2m36 16 6 2M10 44l6-2m32-22 6-2" stroke="#b51e3a" stroke-width="2.5" stroke-linecap="round"/></svg>
