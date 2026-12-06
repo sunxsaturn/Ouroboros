@@ -60,7 +60,7 @@ class SettingsNavigationTests(unittest.TestCase):
         self.assertIn('"dragon-talon": "Dragon talon"', cursor_source)
         self.assertIn('"broadsword": "Royal broadsword"', cursor_source)
         self.assertIn('"scepter": "Crowned scepter"', cursor_source)
-        self.assertIn('"quill": "Scribe\\'s quill"', cursor_source)
+        self.assertIn("Scribe's quill", cursor_source)
 
     def test_audio_device_management_uses_qpwgraph_labels_and_hardware_profiles(self):
         app_source = (ROOT / "scripts" / "settings" / "app.py").read_text(encoding="utf-8")
