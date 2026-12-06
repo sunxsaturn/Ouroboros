@@ -1,4 +1,4 @@
-# Clean Reinstall Rehearsal — Ouroboros 1.3.3
+# Clean Reinstall Rehearsal — Ouroboros 1.4.0
 
 ## Purpose and authorization boundary
 
@@ -67,7 +67,7 @@ curl --fail --location --show-error --connect-timeout 10 --max-time 60 https://r
 
 The installer repeats all preflight checks, displays the complete change plan and proceeds automatically without an additional confirmation prompt. There is no yes/no installation approval step; executing the apply command starts the unattended transaction. Sudo may still request the account password for privileged operations. Do not interrupt a running package transaction. Keep the machine connected to reliable power and the internet.
 
-Ouroboros 1.3.3 upgrades Arch and installs the fixed desktop baseline and all 15 declared application records (12 official native packages and 3 Flathub fallbacks), configures the declared services and `graphical.target`, selects Ouroboros Glass on first install (while preserving existing Login Screen settings on reinstalls), and deploys the project-managed Hyprland configuration. It does not partition, format, repair or resize disks. It automatically mounts every eligible supported data filesystem, including all Kingston SA400 variants, to a stable label- or UUID-based path below `/mnt`.
+Ouroboros 1.4.0 upgrades Arch and installs the fixed desktop baseline and all 15 declared application records (12 official native packages and 3 Flathub fallbacks), configures the declared services and `graphical.target`, selects Ouroboros Glass on first install (while preserving existing Login Screen settings on reinstalls), and deploys the project-managed Hyprland configuration. It does not partition, format, repair or resize disks. It automatically mounts every eligible supported data filesystem, including all Kingston SA400 variants, to a stable label- or UUID-based path below `/mnt`.
 
 Do not run the apply command on the old installation to simulate a fresh install. Run it only after Stage A has completed successfully.
 
@@ -143,7 +143,7 @@ It verifies the live Hyprland session, supervised Waybar, monitor visibility, Pi
 
 Complete the application-by-application checklist in [M1/M1.1 Complete-Install Acceptance](m1-complete-install-acceptance.md). Open each application in the graphical session and record the result and date. Do not place passwords, QR codes, tokens, account identifiers or private library paths in the evidence.
 
-Also reconfirm the physical workstation essentials after the OS reinstall: Hyprland session, 2560×1440 at 155 Hz on the intended display, US International dead keys, H510-PRO playback and microphone capture, PipeWire/WirePlumber, Ethernet, AMD Vulkan/VA-API and manual `hyprlock`. Automatic idle locking/screen blanking remains excluded; do not install or enable `hypridle`.
+Also reconfirm the physical workstation essentials after the OS reinstall: Hyprland session, 2560×1440 at 155 Hz with the default 1.25 desktop scale (2048×1152 logical workspace) on the intended display, XWayland 1:1 scaling, US International dead keys, H510-PRO playback and microphone capture, PipeWire/WirePlumber, Ethernet, AMD Vulkan/VA-API and manual `hyprlock`. Automatic idle locking/screen blanking remains excluded; do not install or enable `hypridle`.
 
 The external-device Wake-on-LAN test and dedicated OpenGL renderer report are still separate M2 gates. Do not trigger a shutdown or sleep transition as part of this rehearsal.
 
