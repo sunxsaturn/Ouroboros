@@ -4,6 +4,8 @@ This guide is also available offline in **Control Center → Quick Start**.
 
 ## 1. Personalize the desktop
 
+The default Hyprland desktop scale is **125%**. On the validated 2560×1440 display this gives a 2048×1152 logical workspace while retaining the physical 2560×1440 / 155 Hz output mode. A saved per-monitor Hyprland Studio profile takes precedence. XWayland clients stay at 1:1 compositor scale to avoid fractional upscaling; older XWayland desktop apps may appear smaller. Compatible SDL Wayland games retain native-mode emulation, although Windows/Proton and non-SDL games are not guaranteed to honor those SDL hints.
+
 Open **Settings** from the application menu.
 
 - **Appearance** controls the global System, Light or Dark preference and applies selection immediately.

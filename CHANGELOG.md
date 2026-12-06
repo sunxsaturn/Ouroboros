@@ -2,6 +2,15 @@
 
 This file is a concise index, not a replacement for the version-specific release records.
 
+## 1.4.0 — 125% desktop scaling with game-output safeguards
+
+- Set the Hyprland fallback monitor scale to 1.25 while retaining the highest advertised physical display mode and refresh rate.
+- Keep XWayland clients at 1:1 compositor scale to avoid fractional upscaling; legacy XWayland desktop applications may appear smaller.
+- Preserve SDL Wayland mode emulation and scale-to-display hints so compatible games can request physical display modes.
+- Keep saved Hyprland Studio monitor profiles authoritative and unchanged.
+- Add regression coverage for the desktop scale, unchanged high-refresh selection, XWayland 1:1 setting and SDL physical-mode hints.
+
+
 ## 1.3.3 — Fix Image Viewer Trash confirmation
 
 - Fix the confirmation dialog by constructing `Gtk.AlertDialog` through the PyGObject-supported GObject constructor and setting its message explicitly; the C varargs `.new()` constructor is not exposed to Python bindings.

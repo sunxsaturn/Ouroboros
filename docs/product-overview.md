@@ -51,7 +51,8 @@ The Steam 32-bit runtime records are separate dependencies; the manifest contain
 
 | Area | Included behavior |
 |---|---|
-| Compositor | Hyprland with one managed Lua configuration and validated deployment |
+| Compositor | Hyprland with one managed Lua configuration, 125% desktop scaling and validated deployment |
+| Display compatibility | Highest advertised physical mode/refresh; XWayland 1:1 output and SDL physical-mode hints for compatible games |
 | Login | SDDM with Ouroboros Glass; selected on first install |
 | Panel | Waybar with seven presentation styles, wallpaper-aware styling and tooltips |
 | Launcher | Fuzzel |

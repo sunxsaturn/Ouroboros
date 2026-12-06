@@ -48,7 +48,18 @@ class WorkstationProfileTests(unittest.TestCase):
         self.assertIn('string.format("%q", volumeController) .. " down"', self.lua)
         self.assertIn('string.format("%q", volumeController) .. " mute"', self.lua)
 
-    def test_gtk_prefers_wayland_with_x11_fallback_without_forcing_scale(self):
+    def test_desktop_uses_fractional_125_percent_scale_without_changing_physical_mode(self):
+        self.assertIn('mode     = "highrr"', self.lua)
+        self.assertIn("scale    = 1.25", self.lua)
+        self.assertIn("force_zero_scaling = true", self.lua)
+
+    def test_xwayland_clients_are_not_compositor_upscaled_on_fractional_desktop(self):
+        self.assertIn("xwayland = {", self.lua)
+        self.assertIn("force_zero_scaling = true", self.lua)
+        self.assertIn('hl.env("SDL_VIDEO_WAYLAND_MODE_EMULATION", "1")', self.lua)
+        self.assertIn('hl.env("SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY", "1")', self.lua)
+
+    def test_gtk_prefers_wayland_with_x11_fallback_without_forcing_toolkit_scale(self):
         self.assertIn('hl.env("GDK_BACKEND", "wayland,x11")', self.lua)
         self.assertNotIn('hl.env("GDK_SCALE"', self.lua)
         self.assertNotIn('hl.env("GDK_DPI_SCALE"', self.lua)
