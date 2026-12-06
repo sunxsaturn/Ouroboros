@@ -35,6 +35,7 @@ class BrandThemeTests(unittest.TestCase):
         index = (ROOT / "brand/icons/index.theme").read_text(encoding="utf-8")
         self.assertIn("Name=Ouroboros Arcana", index)
         self.assertIn("Inherits=hicolor", index)
+        self.assertIn("Directories=scalable/apps;scalable/mimetypes;scalable/places;scalable/devices;scalable/status;scalable/actions;scalable/categories;scalable/emblems;", index)
         self.assertIn("Directories=scalable/apps", index)
         required = {
             "firefox.svg", "steam.svg", "discord.svg", "spotify.svg",
@@ -254,6 +255,7 @@ class BrandThemeTests(unittest.TestCase):
             self.assertTrue((result["icons"] / "scalable/status/dialog-error.svg").is_file())
             self.assertTrue((result["icons"] / "scalable/actions/edit-copy.svg").is_file())
             self.assertTrue((result["icons"] / "scalable/categories/applications-office.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/emblems/emblem-default.svg").is_file())
             self.assertTrue((result["icons"] / "templates/scalable/mimetypes/application-pdf.svg").is_file())
             self.assertTrue((result["cursor"] / "cursors/left_ptr").is_file())
             self.assertTrue((result["cursor"] / "hyprcursors/hand/meta.hl").is_file())
