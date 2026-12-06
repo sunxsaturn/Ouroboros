@@ -243,10 +243,16 @@ def _waybar_palette_matches(stylesheet: str, palette: dict[str, object]) -> bool
     finish = stylesheet.index(end)
     if finish <= start:
         return False
-    expected = waybar_settings._wallpaper_palette_css(
-        palette, str(palette.get("mode", "dark"))
+    # The managed block now contains both the SVG artwork layer and the
+    # derived palette CSS. Validate the complete block so live readiness checks
+    # do not mistake correctly installed Arcana icons for a stale palette.
+    expected = (
+        waybar_settings._arcana_waybar_icon_css()
+        + waybar_settings._wallpaper_palette_css(
+            palette, str(palette.get("mode", "dark"))
+        )
     )
-    if not expected:
+    if not expected.strip():
         return False
     return stylesheet[start:finish].strip() == expected.strip()
 

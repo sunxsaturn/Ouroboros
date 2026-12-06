@@ -546,7 +546,7 @@ class BrandThemeTests(unittest.TestCase):
             self.assertTrue((stage / "hyprcursors/left_ptr/image.svg").is_file())
             self.assertTrue((stage / "templates/source/pointer.svg").is_file())
             meta = (stage / "hyprcursors/left_ptr/meta.hl").read_text(encoding="utf-8")
-            self.assertIn("hotspot_x = 0.0781", meta)
+            self.assertIn("hotspot_x = 0.0625", meta)
             self.assertIn("define_override = default", meta)
             self.assertIn("define_size = 64, image.svg", meta)
             unique_xcursor_shapes = {
