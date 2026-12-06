@@ -1,4 +1,4 @@
 name = "Ouroboros Cursor"
-description = "Regal sword, jeweled scepter and illuminated tome cursors in obsidian, crimson and silver"
-version = 1.2
+description = "Obsidian-black and crimson sword cursors for pointer, selection, idle and drag states"
+version = 1.4
 cursors_directory = "hyprcursors"

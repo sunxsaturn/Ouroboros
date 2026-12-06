@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Twin Sword Vertical Resize</title>
-<path d="m32 3 12 17-9-3v30l9-3-12 17-12-17 9 3V17l-9 3Z" fill="#e2e5ec" stroke="#0a0b0e" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="m32 3 12 17-9-3v30l9-3-12 17-12-17 9 3V17l-9 3Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2.8" stroke-linejoin="round"/>
 <path d="M29 18h6v28h-6Z" fill="#70172a"/>
-<path d="m32 3 12 17-9-4V3Zm0 58L20 44l9 4v13Z" fill="#b51e3a" stroke="#e2e5ec" stroke-width="1"/>
-<path d="M26 26h12v12H26Z" fill="#0a0b0e" stroke="#e2e5ec" stroke-width="1.8"/>
+<path d="m32 3 12 17-9-4V3Zm0 58L20 44l9 4v13Z" fill="#b51e3a" stroke="#b51e3a" stroke-width="1"/>
+<path d="M26 26h12v12H26Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="1.8"/>
 <path d="m32 27 3 5-3 5-3-5Z" fill="#b51e3a"/></svg>

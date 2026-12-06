@@ -35,6 +35,7 @@ class BrandThemeTests(unittest.TestCase):
         index = (ROOT / "brand/icons/index.theme").read_text(encoding="utf-8")
         self.assertIn("Name=Ouroboros Arcana", index)
         self.assertIn("Inherits=hicolor", index)
+        self.assertIn("Directories=scalable/apps;scalable/mimetypes;scalable/places;scalable/devices;scalable/status;scalable/actions;scalable/categories;scalable/emblems;", index)
         self.assertIn("Directories=scalable/apps", index)
         required = {
             "firefox.svg", "steam.svg", "discord.svg", "spotify.svg",
@@ -61,21 +62,23 @@ class BrandThemeTests(unittest.TestCase):
             path = ROOT / f"brand/cursors/source/{name}.svg"
             self.assertIn('viewBox="0 0 64 64"', path.read_text(encoding="utf-8"))
 
-    def test_cursor_pointer_uses_the_new_obsidian_crimson_and_silver_design(self):
+    def test_cursor_pointer_uses_the_obsidian_and_crimson_sword_design(self):
         pointer = (ROOT / "brand/cursors/source/pointer.svg").read_text(encoding="utf-8")
         manifest = (ROOT / "brand/cursors/manifest.hl").read_text(encoding="utf-8")
         self.assertIn("#0a0b0e", pointer)
         self.assertIn("#b51e3a", pointer)
-        self.assertIn("#e2e5ec", pointer)
-        self.assertIn("Regal sword, jeweled scepter and illuminated tome cursors", manifest)
+        self.assertNotIn("#e2e5ec", pointer)
+        self.assertIn("Obsidian-black and crimson sword cursors", manifest)
 
-    def test_cursor_artwork_uses_regal_weapons_and_an_arcane_tome(self):
+    def test_cursor_artwork_uses_swords_for_pointer_selection_and_idle(self):
         import xml.etree.ElementTree as ET
 
         expected = {
-            "pointer.svg": "Regal Sword Pointer",
-            "hand.svg": "Royal Scepter Link Cursor",
-            "busy.svg": "Illuminated Arcane Tome",
+            "pointer.svg": "Obsidian Crimson Sword Pointer",
+            "selection_sword.svg": "Crimson Sword Selection Cursor",
+            "busy.svg": "Crimson Sword Idle Cursor",
+            "grab.svg": "Obsidian Crimson Ready Sword",
+            "grabbed.svg": "Obsidian Crimson Crossed Swords",
             "crosshair.svg": "Crossed Sword Rune Target",
             "move.svg": "Crossed Blades Compass Cursor",
             "forbidden.svg": "Crossed Blades Forbidden Sigil",
@@ -86,6 +89,82 @@ class BrandThemeTests(unittest.TestCase):
                 root = ET.fromstring(path.read_text(encoding="utf-8"))
                 self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
                 self.assertEqual(root.find("{http://www.w3.org/2000/svg}title").text, title)
+
+
+    def test_all_cursor_sources_use_black_and_crimson_and_hand_states_are_swords(self):
+        for name in brand.CURSOR_SOURCES:
+            content = (ROOT / f"brand/cursors/source/{name}.svg").read_text(encoding="utf-8")
+            with self.subTest(name=name):
+                self.assertIn("#0a0b0e", content)
+                self.assertIn("#b51e3a", content)
+                self.assertNotIn("#e2e5ec", content)
+                self.assertNotIn("#c6cbd5", content)
+        self.assertEqual(brand.XCURSOR_MAP["hand2"], ("selection_sword", 32, 3))
+        self.assertEqual(brand.XCURSOR_MAP["wait"][0], "busy")
+        self.assertEqual(brand.XCURSOR_MAP["left_ptr"], ("pointer", 5, 3))
+        self.assertEqual(brand.XCURSOR_MAP["openhand"], ("grab", 7, 7))
+        self.assertEqual(brand.XCURSOR_MAP["closedhand"], ("grabbed", 8, 5))
+        self.assertEqual(brand.HYPRCURSOR_MAP["grab"], ("grab", ("grab", "openhand"), (0.1094, 0.1094)))
+        self.assertEqual(brand.HYPRCURSOR_MAP["grabbing"], ("grabbed", ("grabbing", "closedhand"), (0.1250, 0.0781)))
+        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][0], "selection_sword")
+        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][2], (0.5000, 0.0469))
+        self.assertFalse((ROOT / "brand/cursors/source/hand.svg").exists())
+        for filename in ("pointer.svg", "selection_sword.svg", "busy.svg", "grab.svg", "grabbed.svg"):
+            content = (ROOT / "brand/cursors/source" / filename).read_text(encoding="utf-8").casefold()
+            self.assertNotIn("tome", content)
+            self.assertNotIn("scepter", content)
+            self.assertNotIn("gauntlet", content)
+
+
+    def test_arcana_covers_common_freedesktop_icon_contexts_and_missing_apps(self):
+        index = (ROOT / "brand/icons/index.theme").read_text(encoding="utf-8")
+        for context in ("apps", "mimetypes", "places", "devices", "status",
+                        "actions", "categories", "emblems"):
+            with self.subTest(context=context):
+                self.assertIn(f"scalable/{context}", index)
+                self.assertTrue(brand.brand_icons.ICON_ARTWORK[context])
+        required_apps = {
+            "cockos-reaper.svg", "gx_head.svg", "map-globe.svg",
+            "libreoffice-calc.svg", "libreoffice-writer.svg",
+            "libreoffice-draw.svg", "libreoffice-impress.svg",
+            "libreoffice-base.svg", "libreoffice-math.svg",
+            "libreoffice-startcenter.svg", "hwloc.svg", "pinentry.svg",
+            "preferences-desktop-theme.svg", "qv4l2.svg", "qvidcap.svg",
+            "xarchiver.svg", "applications-system-symbolic.svg",
+            "org.xfce.about.svg", "steam_icon_601150.svg", "steam_icon_220440.svg",
+        }
+        self.assertTrue(required_apps.issubset(brand.brand_icons.ICON_ARTWORK["apps"]))
+        import xml.etree.ElementTree as ET
+        for context, filename, title, symbol in brand.brand_icons.iter_assets():
+            with self.subTest(context=context, filename=filename):
+                root = ET.fromstring(brand.brand_icons.render_svg(title, symbol))
+                self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+                self.assertIsNotNone(root.find("{http://www.w3.org/2000/svg}title"))
+
+
+    def test_installed_app_icon_inventory_adds_arcana_sigils_for_unknown_apps(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            applications = Path(temporary) / "applications"
+            applications.mkdir()
+            (applications / "sample.desktop").write_text(
+                "[Desktop Entry]\nName=Sample App\nIcon=sample-arcana-app\n",
+                encoding="utf-8",
+            )
+            (applications / "known.desktop").write_text(
+                "[Desktop Entry]\nName=Firefox\nIcon=firefox\n",
+                encoding="utf-8",
+            )
+            (applications / "absolute.desktop").write_text(
+                "[Desktop Entry]\nName=Absolute Icon\nIcon=/usr/share/pixmaps/custom.png\n",
+                encoding="utf-8",
+            )
+            discovered = list(brand.brand_icons.iter_installed_application_icons((applications,)))
+            self.assertEqual(discovered, [("sample-arcana-app.svg", "sample-arcana-app")])
+            import xml.etree.ElementTree as ET
+            fallback = brand.brand_icons.render_application_fallback("Sample App", "sample-arcana-app")
+            root = ET.fromstring(fallback)
+            self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+            self.assertIn(b"SA", fallback)
 
     def fake_runner(self, calls):
         def runner(argv, **kwargs):
@@ -121,7 +200,7 @@ class BrandThemeTests(unittest.TestCase):
             self.assertTrue((stage / "cursors/not-allowed").is_file())
             self.assertTrue((stage / "hyprcursors/left_ptr/image.svg").is_file())
             meta = (stage / "hyprcursors/left_ptr/meta.hl").read_text(encoding="utf-8")
-            self.assertIn("hotspot_x = 0.1094", meta)
+            self.assertIn("hotspot_x = 0.0781", meta)
             self.assertIn("define_override = default", meta)
             self.assertIn("define_size = 64, image.svg", meta)
             self.assertEqual(sum(c[0] == "xcursorgen" for c in calls), len(brand.XCURSOR_MAP))
@@ -154,21 +233,30 @@ class BrandThemeTests(unittest.TestCase):
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_CONFIG_HOME": str(config),
             }
-            with patch.dict(os.environ, environment, clear=False), \
-                 patch.object(brand.os, "geteuid", return_value=1000), \
-                 patch.object(brand.shutil, "which", side_effect=lambda name, path=None: {
-                     "rsvg-convert": "/usr/bin/rsvg-convert",
-                     "xcursorgen": "/usr/bin/xcursorgen",
-                     "gsettings": None,
-                     "flatpak": "/usr/bin/flatpak",
-                 }.get(name)):
-                result = brand.deploy(ROOT, home, runner=self.fake_runner(calls))
-
+            with patch.dict(os.environ, environment, clear=False):
+                with patch.object(brand.os, "geteuid", return_value=1000):
+                    with patch.object(brand.shutil, "which", side_effect=lambda name, path=None: {
+                        "rsvg-convert": "/usr/bin/rsvg-convert",
+                        "xcursorgen": "/usr/bin/xcursorgen",
+                        "gsettings": None,
+                        "flatpak": "/usr/bin/flatpak",
+                    }.get(name)):
+                        result = brand.deploy(ROOT, home, runner=self.fake_runner(calls))
             self.assertEqual(result["icons"], icons / brand.ICON_THEME)
             self.assertEqual(result["cursor"], icons / brand.CURSOR_THEME)
             self.assertTrue((result["icons"] / "scalable/apps/firefox.svg").is_file())
             self.assertTrue((result["icons"] / "templates/scalable/apps/firefox.svg").is_file())
             self.assertTrue((result["icons"] / "scalable/apps/org.archhyprland.Settings.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/apps/libreoffice-calc.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/apps/cockos-reaper.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/mimetypes/application-pdf.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/places/folder.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/devices/drive-harddisk.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/status/dialog-error.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/actions/edit-copy.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/categories/applications-office.svg").is_file())
+            self.assertTrue((result["icons"] / "scalable/emblems/emblem-default.svg").is_file())
+            self.assertTrue((result["icons"] / "templates/scalable/mimetypes/application-pdf.svg").is_file())
             self.assertTrue((result["cursor"] / "cursors/left_ptr").is_file())
             self.assertTrue((result["cursor"] / "hyprcursors/hand/meta.hl").is_file())
             self.assertTrue((home / ".icons" / brand.ICON_THEME / "index.theme").is_file())

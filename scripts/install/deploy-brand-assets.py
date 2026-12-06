@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy the single Ouroboros Arcana icon and regal arcane cursor themes."""
+"""Deploy the complete Ouroboros Arcana icon and sword cursor themes."""
 from __future__ import annotations
 
 import json
@@ -16,6 +16,7 @@ PROJECT_SCRIPTS = Path(__file__).resolve().parents[1]
 if str(PROJECT_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(PROJECT_SCRIPTS))
 import brand_palette  # noqa: E402
+import brand_icons  # noqa: E402
 
 ICON_THEME = "Ouroboros-Arcana"
 CURSOR_THEME = "Ouroboros-Cursor"
@@ -39,29 +40,29 @@ ICON_FILES = (
     "org.rncbc.qpwgraph.svg", "spotify-client.svg",
 )
 CURSOR_SOURCES = (
-    "pointer", "hand", "text", "busy", "crosshair", "move",
+    "pointer", "selection_sword", "text", "busy", "crosshair", "move",
     "grab", "grabbed", "resize_ew", "resize_ns", "resize_diag", "resize_anti", "forbidden",
 )
 # XCursor shape name -> (source image, hotspot x, hotspot y).
 XCURSOR_MAP = {
-    "left_ptr": ("pointer", 7, 4), "default": ("pointer", 7, 4), "arrow": ("pointer", 7, 4),
-    "hand2": ("hand", 29, 10), "pointer": ("hand", 29, 10), "pointing_hand": ("hand", 29, 10),
+    "left_ptr": ("pointer", 5, 3), "default": ("pointer", 5, 3), "arrow": ("pointer", 5, 3),
+    "hand2": ("selection_sword", 32, 3), "pointer": ("selection_sword", 32, 3), "pointing_hand": ("selection_sword", 32, 3),
     "text": ("text", 31, 31), "xterm": ("text", 31, 31), "ibeam": ("text", 31, 31),
     "wait": ("busy", 32, 32), "watch": ("busy", 32, 32), "progress": ("busy", 32, 32),
     "crosshair": ("crosshair", 32, 32),
     "move": ("move", 32, 32), "fleur": ("move", 32, 32), "size_all": ("move", 32, 32),
-    "grab": ("grab", 30, 27), "openhand": ("grab", 30, 27),
-    "grabbing": ("grabbed", 30, 27), "closedhand": ("grabbed", 30, 27),
+    "grab": ("grab", 7, 7), "openhand": ("grab", 7, 7),
+    "grabbing": ("grabbed", 8, 5), "closedhand": ("grabbed", 8, 5),
     "ew-resize": ("resize_ew", 32, 32), "size_hor": ("resize_ew", 32, 32), "col-resize": ("resize_ew", 32, 32),
     "ns-resize": ("resize_ns", 32, 32), "size_ver": ("resize_ns", 32, 32), "row-resize": ("resize_ns", 32, 32),
     "nwse-resize": ("resize_diag", 32, 32), "nesw-resize": ("resize_anti", 32, 32),
     "size_fdiag": ("resize_diag", 32, 32), "size_bdiag": ("resize_anti", 32, 32),
     "not-allowed": ("forbidden", 32, 32), "no-drop": ("forbidden", 32, 32),
-    "right_ptr": ("pointer", 7, 4), "top_left_arrow": ("pointer", 7, 4),
+    "right_ptr": ("pointer", 5, 3), "top_left_arrow": ("pointer", 5, 3),
     "left_ptr_watch": ("busy", 7, 4),
-    "hand1": ("hand", 29, 10), "help": ("hand", 29, 10), "context-menu": ("hand", 29, 10),
-    "copy": ("hand", 29, 10), "alias": ("hand", 29, 10), "dnd-copy": ("hand", 29, 10),
-    "dnd-link": ("hand", 29, 10), "dnd-ask": ("hand", 29, 10),
+    "hand1": ("selection_sword", 32, 3), "help": ("selection_sword", 32, 3), "context-menu": ("selection_sword", 32, 3),
+    "copy": ("selection_sword", 32, 3), "alias": ("selection_sword", 32, 3), "dnd-copy": ("selection_sword", 32, 3),
+    "dnd-link": ("selection_sword", 32, 3), "dnd-ask": ("selection_sword", 32, 3),
     "dnd-move": ("move", 32, 32), "all-scroll": ("move", 32, 32),
     "cross": ("crosshair", 32, 32), "cell": ("crosshair", 32, 32),
     "circle": ("crosshair", 32, 32), "target": ("crosshair", 32, 32),
@@ -78,15 +79,15 @@ XCURSOR_MAP = {
 }
 # Hyprcursor shape directory -> (source, overridden names, normalized hotspot).
 HYPRCURSOR_MAP = {
-    "left_ptr": ("pointer", ("default", "arrow", "left_ptr", "right_ptr", "top_left_arrow"), (0.1094, 0.0625)),
-    "hand": ("hand", ("pointer", "hand2", "hand1", "pointing_hand", "help", "context-menu", "copy", "alias", "dnd-copy", "dnd-link", "dnd-ask"), (0.4531, 0.1563)),
+    "left_ptr": ("pointer", ("default", "arrow", "left_ptr", "right_ptr", "top_left_arrow"), (0.0781, 0.0469)),
+    "hand": ("selection_sword", ("pointer", "hand2", "hand1", "pointing_hand", "help", "context-menu", "copy", "alias", "dnd-copy", "dnd-link", "dnd-ask"), (0.5000, 0.0469)),
     "text": ("text", ("text", "xterm", "ibeam", "vertical-text"), (0.5, 0.5)),
     "wait": ("busy", ("wait", "watch", "left_ptr_watch"), (0.5, 0.5)),
     "progress": ("busy", ("progress",), (0.5, 0.5)),
     "crosshair": ("crosshair", ("crosshair", "cross", "cell", "circle", "target", "zoom-in", "zoom-out"), (0.5, 0.5)),
     "move": ("move", ("move", "fleur", "size_all", "all-scroll", "dnd-move"), (0.5, 0.5)),
-    "grab": ("grab", ("grab", "openhand"), (0.4688, 0.4219)),
-    "grabbing": ("grabbed", ("grabbing", "closedhand"), (0.4688, 0.4219)),
+    "grab": ("grab", ("grab", "openhand"), (0.1094, 0.1094)),
+    "grabbing": ("grabbed", ("grabbing", "closedhand"), (0.1250, 0.0781)),
     "ew-resize": ("resize_ew", ("ew-resize", "size_hor", "col-resize", "e-resize", "w-resize", "left_side", "right_side"), (0.5, 0.5)),
     "ns-resize": ("resize_ns", ("ns-resize", "size_ver", "row-resize", "n-resize", "s-resize", "top_side", "bottom_side"), (0.5, 0.5)),
     "nwse-resize": ("resize_diag", ("nwse-resize", "size_fdiag", "nw-resize", "se-resize", "top_left_corner", "bottom_right_corner"), (0.5, 0.5)),
@@ -95,6 +96,7 @@ HYPRCURSOR_MAP = {
 }
 SOURCE_FILES = (
     "scripts/brand_palette.py",
+    "scripts/brand_icons.py",
     "brand/crest.svg",
     "brand/icons/index.theme",
     "brand/icons/scalable/apps/firefox.svg",
@@ -143,7 +145,7 @@ SOURCE_FILES = (
     "brand/cursors/index.theme",
     "brand/cursors/manifest.hl",
     "brand/cursors/source/pointer.svg",
-    "brand/cursors/source/hand.svg",
+    "brand/cursors/source/selection_sword.svg",
     "brand/cursors/source/text.svg",
     "brand/cursors/source/busy.svg",
     "brand/cursors/source/crosshair.svg",
@@ -244,17 +246,58 @@ def _replace_tree(staging: Path, target: Path) -> Path | None:
 
 
 def _build_icon_theme(root: Path, stage: Path) -> None:
-    active = stage / "scalable" / "apps"
-    templates = stage / "templates" / "scalable" / "apps"
-    active.mkdir(parents=True, mode=0o755)
-    templates.mkdir(parents=True, mode=0o755)
+    active_root = stage / "scalable"
+    templates_root = stage / "templates" / "scalable"
+    active_root.mkdir(parents=True, mode=0o755)
+    templates_root.mkdir(parents=True, mode=0o755)
     (stage / "index.theme").write_bytes(_source_bytes(root, "brand/icons/index.theme"))
+
+    # Hand-authored application icons remain source SVGs in the repository.
+    # Store immutable originals for deterministic accent updates.
     for name in ICON_FILES:
-        source = _source_bytes(root, f"brand/icons/scalable/apps/{name}")
-        # Keep immutable originals outside the theme's indexed directories so
-        # wallpaper changes always start from the same vector source.
-        (templates / name).write_bytes(source)
-        (active / name).write_bytes(
+        relative = Path("apps") / name
+        source = _source_bytes(root, f"brand/icons/scalable/{relative.as_posix()}")
+        template = templates_root / relative
+        active = active_root / relative
+        template.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        active.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        template.write_bytes(source)
+        active.write_bytes(
+            brand_palette.recolor_svg(
+                source,
+                {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+            )
+        )
+
+    # Fill the Freedesktop icon contexts with consistent original vector glyphs.
+    # The source module is deterministic and generates assets locally at install
+    # time, so the streamed installer only needs to fetch one canonical source.
+    for context, name, title, symbol in brand_icons.iter_assets():
+        relative = Path(context) / name
+        source = brand_icons.render_svg(title, symbol)
+        template = templates_root / relative
+        active = active_root / relative
+        template.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        active.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        template.write_bytes(source)
+        active.write_bytes(
+            brand_palette.recolor_svg(
+                source,
+                {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+            )
+        )
+
+    # Add a themed glyph for every installed desktop entry not already covered
+    # by a hand-authored app icon or the curated common-app alias inventory.
+    for filename, title in brand_icons.iter_installed_application_icons():
+        relative = Path("apps") / filename
+        template = templates_root / relative
+        active = active_root / relative
+        template.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        active.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        source = brand_icons.render_application_fallback(title, Path(filename).stem)
+        template.write_bytes(source)
+        active.write_bytes(
             brand_palette.recolor_svg(
                 source,
                 {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
@@ -596,7 +639,7 @@ def main() -> int:
             raise DeploymentError("XDG_DATA_HOME must be an absolute path.")
         icons_root = _safe_path(data_home / "icons", home)
         if "--dry-run" in args:
-            print("PLAN ONLY — install one Ouroboros Arcana icon theme and one Ouroboros Cursor theme.")
+            print("PLAN ONLY — install the complete Ouroboros Arcana application/file/device icon family and sword-only cursor theme.")
             print(f"Icon destination: {icons_root / ICON_THEME}")
             print(f"Cursor destination: {icons_root / CURSOR_THEME}")
             print("GTK 3/4, Qt 5/6, Hyprcursor, XCursor and Flatpak integration will be configured.")

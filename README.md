@@ -13,6 +13,12 @@ Ouroboros provides one fixed Arch workstation installation, Hyprland desktop con
 **Ouroboros naming:** the product and GitHub repository are both named Ouroboros. Some installed app IDs, systemd unit names and user-data paths retain historical `arch-hyprland-desktop` identifiers for compatibility; changing those requires a tested migration rather than a global text replacement.
 
 Start with the [documentation index](docs/README.md) for the complete product guide, installation, feature inventory, hardware/storage boundaries, QA evidence, maintenance policy and release history.
+## Ouroboros Arcana visual identity
+
+Ouroboros Arcana is the single icon family for the desktop: custom application glyphs plus Freedesktop MIME/file, folder/place, device, status, action, category and emblem icons. The deployer also scans installed desktop entries and generates matching Arcana fallback sigils for application icon names not in the curated set. Every icon uses the shared obsidian escutcheon, crimson detailing and restrained silver ornament; original SVG templates are retained so an explicit appearance-accent update can be applied consistently without wallpaper-driven visual churn.
+
+The Ouroboros Cursor theme is sword-only: the pointer and selection roles use individual swords, idle/wait uses a sword, and drag states use a sword or crossed swords. The selection/link protocol aliases still resolve to the sword artwork; no hand, gauntlet, tome or scepter artwork is used. Both Hyprcursor and legacy XCursor assets are generated from the same original SVG sources at 30px and 60px.
+
 ## Installation
 
 On a clean Arch installation, run this one command from an interactive terminal as your normal desktop user:
