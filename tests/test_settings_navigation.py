@@ -49,7 +49,7 @@ class SettingsNavigationTests(unittest.TestCase):
         self.assertIn("authentication", sddm_page.state_description.lower())
         updates_page=page_by_key("updates")
         self.assertEqual(updates_page.state_title,"Download-only updates available")
-        self.assertIn("does not install",updates_page.state_description.lower())
+        self.assertIn("neither action installs",updates_page.state_description.lower())
         self.assertIn("checkupdates --download",updates_page.state_description.lower())
         self.assertIn("--no-deploy",updates_page.state_description.lower())
         self.assertIn("automatically download",updates_page.state_description.lower())
