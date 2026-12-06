@@ -1,5 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Royal Gauntlet Grasping Tome</title>
-<path d="M10 34q-1-8 8-9l6 3-1-11q0-7 7-8 7-1 8 7l1 10 6-7q5-5 10 0 4 4-1 10l-4 6 5 2q8 4 3 12l-8 10q-7 8-18 3L20 56q-9-6-10-16Z" fill="#18171d" stroke="#0a0b0e" stroke-width="3" stroke-linejoin="round"/>
-<path d="M17 36 30 40l8-5 12 5 9-3" fill="none" stroke="#b51e3a" stroke-width="3"/>
-<path d="M25 47q7-6 14 0l-7 10Z" fill="#70172a" stroke="#b51e3a" stroke-width="2"/>
-<path d="m32 47 4 4-4 4-4-4Z" fill="#b51e3a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Obsidian Crimson Crossed Swords</title>
+<path d="M8 5 29 29 25 33Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="m56 5-21 24 4 4Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="m22 24 9 9-5 5-9-9Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2"/>
+<path d="m42 24-9 9 5 5 9-9Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2"/>
+<path d="m25 34-8 8-4-4 8-8Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2"/>
+<path d="m39 34 8 8 4-4-8-8Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2"/>
+<path d="m21 42-8 8 5 5 8-8Zm22 0 8 8-5 5-8-8Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2"/>
+<circle cx="32" cy="32" r="5" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2.5"/>
+<path d="m32 29 2 3-2 3-2-3Z" fill="#b51e3a"/></svg>
