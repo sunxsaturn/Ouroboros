@@ -1,8 +1,8 @@
 [Icon Theme]
 Name=Ouroboros Arcana
-Comment=Original heraldic arcane glyphs for Ouroboros
-Inherits=hicolor
-Directories=scalable/apps
+Comment=Illuminated-manuscript iconography with black enamel, silver filigree and wallpaper-reactive arcane accents
+Inherits=Adwaita,hicolor
+Directories=scalable/apps,scalable/mimetypes,scalable/places,scalable/devices,scalable/actions,scalable/status,scalable/categories,scalable/emblems
 
 [scalable/apps]
 Size=256
@@ -10,3 +10,52 @@ Type=Scalable
 MinSize=16
 MaxSize=512
 Context=Applications
+
+[scalable/mimetypes]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=MimeTypes
+
+[scalable/places]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=FileSystems
+
+[scalable/devices]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Devices
+
+[scalable/actions]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Actions
+
+[scalable/status]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Status
+
+[scalable/categories]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Categories
+
+[scalable/emblems]
+Size=256
+Type=Scalable
+MinSize=16
+MaxSize=512
+Context=Emblems
