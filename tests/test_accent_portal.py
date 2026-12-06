@@ -176,9 +176,10 @@ class AccentPortalTests(unittest.TestCase):
         self.assertEqual(signal[1], accent_portal.OBJECT_PATH)
         self.assertEqual(signal[2], accent_portal.INTERFACE)
         self.assertEqual(signal[3], "SettingChanged")
-        self.assertEqual(signal[4][1], "org.freedesktop.appearance")
-        self.assertEqual(signal[4][2], "accent-color")
-        self.assertEqual(signal[4][3], ("(ddd)", updated))
+        payload = signal[4][1]
+        self.assertEqual(payload[0], "org.freedesktop.appearance")
+        self.assertEqual(payload[1], "accent-color")
+        self.assertEqual(payload[2], ("(ddd)", updated))
 
     def test_namespace_matching_supports_exact_and_glob_patterns(self):
         self.assertTrue(accent_portal.namespace_matches("org.freedesktop.appearance", []))
