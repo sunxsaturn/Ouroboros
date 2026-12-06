@@ -96,6 +96,9 @@ SOURCE_FILES = (
     "brand/cursors/index.theme",
     "brand/cursors/manifest.hl",
     "brand/cursors/source/pointer.svg",
+    "brand/cursors/source/pointer_broadsword.svg",
+    "brand/cursors/source/pointer_scepter.svg",
+    "brand/cursors/source/pointer_quill.svg",
     "brand/cursors/source/selection_sword.svg",
     "brand/cursors/source/text.svg",
     "brand/cursors/source/busy.svg",
@@ -259,12 +262,19 @@ def _build_icon_theme(root: Path, stage: Path) -> None:
         )
 
 
-def _build_cursor_theme(root: Path, stage: Path, *, runner: Runner = subprocess.run) -> None:
-    """Build Hyprcursor and XCursor outputs while retaining immutable sword SVG sources."""
+def _build_cursor_theme(
+    root: Path,
+    stage: Path,
+    *,
+    pointer_style: str = brand_cursor.DEFAULT_POINTER_STYLE,
+    runner: Runner = subprocess.run,
+) -> None:
+    """Build Hyprcursor and XCursor outputs while retaining immutable SVG sources."""
     brand_cursor.build_cursor_theme(
         root / "brand" / "cursors",
         stage,
         {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+        pointer_style=pointer_style,
         runner=runner,
     )
 
@@ -383,9 +393,12 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
     installed_trees: list[tuple[Path, Path | None]] = []
     changed_files: list[tuple[Path, Path | None]] = []
     try:
+        pointer_style = brand_cursor.load_pointer_style(home)
         for name, builder in (
             (ICON_THEME, lambda stage: _build_icon_theme(root, stage)),
-            (CURSOR_THEME, lambda stage: _build_cursor_theme(root, stage, runner=runner)),
+            (CURSOR_THEME, lambda stage: _build_cursor_theme(
+                root, stage, pointer_style=pointer_style, runner=runner
+            )),
         ):
             target = _safe_path(icons_root / name, home)
             stage = Path(tempfile.mkdtemp(prefix=f".{name}-", dir=icons_root))
