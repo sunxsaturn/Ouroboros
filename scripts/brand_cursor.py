@@ -437,9 +437,18 @@ def _palette_state(theme: Path) -> dict[str, object] | None:
     return current if isinstance(current, dict) else None
 
 
-def _signature_matches(theme: Path, expected: dict[str, object]) -> bool:
+def _signature_matches(
+    theme: Path,
+    expected: dict[str, object],
+    *,
+    require_manager_refresh: bool = False,
+) -> bool:
     current = _palette_state(theme)
-    return current is not None and all(current.get(key) == value for key, value in expected.items())
+    return (
+        current is not None
+        and all(current.get(key) == value for key, value in expected.items())
+        and (not require_manager_refresh or current.get("manager_refreshed") is True)
+    )
 
 
 def _set_manager_refreshed(theme: Path, refreshed: bool, home: Path) -> None:
@@ -668,10 +677,12 @@ def apply_wallpaper_palette(
     staged: list[tuple[Path, Path]] = []
     backups: list[tuple[Path, Path]] = []
     changed = False
-    manager_available = False
+    manager_available = _has_live_cursor_manager()
     try:
         for theme in targets:
-            if _signature_matches(theme, expected):
+            if _signature_matches(
+                theme, expected, require_manager_refresh=manager_available
+            ):
                 continue
             stage = Path(tempfile.mkdtemp(prefix=f".{CURSOR_THEME}.stage-", dir=theme.parent))
             try:
@@ -699,7 +710,6 @@ def apply_wallpaper_palette(
             if theme.is_dir() and not theme.is_symlink():
                 sync_sddm_xcursor(theme)
 
-        manager_available = _has_live_cursor_manager()
         if manager_available:
             _refresh_cursor_manager(runner)
         for theme in targets:
