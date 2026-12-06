@@ -1,6 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Crossed Blades Forbidden Sigil</title>
-<circle cx="32" cy="32" r="25" fill="#0a0b0e" stroke="#b51e3a" stroke-width="3"/>
-<path d="M15 15 49 49M49 15 15 49" stroke="#0a0b0e" stroke-width="7" stroke-linecap="round"/>
-<path d="m14 13 10 2-7 8Zm36 38-10-2 7-8Zm0-38-10 2 7 8ZM14 51l10-2-7-8Z" fill="#b51e3a" stroke="#b51e3a" stroke-width="1"/>
-<circle cx="32" cy="32" r="5" fill="#70172a" stroke="#b51e3a" stroke-width="2"/>
-<path d="M9 32h46" stroke="#b51e3a" stroke-width="1.2" opacity=".8"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>Heraldic Sword Prohibition Sigil</title>
+<desc>A silver-edged obsidian heater shield bears two crossed crimson broadswords to mark a forbidden action.</desc>
+<path d="M32 4 57 13v20q0 19-25 28Q7 52 7 33V13Z" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="2.7" stroke-linejoin="round"/>
+<path d="M32 10 51 17v16q0 15-19 22Q13 48 13 33V17Z" fill="none" stroke="#b51e3a" stroke-width="1.8"/>
+<path d="M18 18 46 46M46 18 18 46" stroke="#d9d5d7" stroke-width="5" stroke-linecap="round"/>
+<path d="m15 13 11 4-8 8Zm34 38-11-4 8-8Zm0-38-11 4 8 8ZM15 51l11-4-8-8Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="1.4"/>
+<circle cx="32" cy="32" r="5" fill="#b51e3a" stroke="#0a0b0e" stroke-width="1.8"/>
+</svg>

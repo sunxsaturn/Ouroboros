@@ -409,6 +409,62 @@ class WallpaperEngineTests(unittest.TestCase):
         self.assertEqual(cleared["history"], [])
         run.assert_called_once_with(["systemctl", "--user", "disable", "--now", "arch-hyprland-wallpaper.timer"])
 
+    def test_tick_retries_pending_accent_consumers_before_rotation_is_due(self):
+        image = self.folder / "current.png"
+        image.write_bytes(b"committed wallpaper")
+        original = dict(
+            engine.defaults(),
+            folder=str(self.folder),
+            active=True,
+            current=str(image),
+            next_change=1800,
+            history=[str(self.folder / "previous.png")],
+            last_error="Wallpaper accent update incomplete: Waybar: temporary reload failure",
+        )
+        engine.save_preferences(original, self.home)
+
+        with patch.object(engine, "_update_wallpaper_palette", return_value=[]) as retry:
+            with patch.object(engine, "_rotate_locked") as rotate:
+                changed = engine.tick(self.home, now=900)
+
+        self.assertFalse(changed)
+        retry.assert_called_once_with(image.resolve(), self.home)
+        rotate.assert_not_called()
+        saved = engine.load_preferences(self.home)
+        self.assertEqual(saved["current"], str(image))
+        self.assertEqual(saved["next_change"], 1800)
+        self.assertEqual(saved["history"], original["history"])
+        self.assertEqual(saved["last_error"], "")
+
+    def test_tick_keeps_failed_accent_retry_visible_without_advancing_schedule(self):
+        image = self.folder / "current.png"
+        image.write_bytes(b"committed wallpaper")
+        original = dict(
+            engine.defaults(),
+            folder=str(self.folder),
+            active=True,
+            current=str(image),
+            next_change=1800,
+            last_error="Wallpaper accent update incomplete: cursor manager unavailable",
+        )
+        engine.save_preferences(original, self.home)
+
+        with patch.object(
+            engine, "_update_wallpaper_palette",
+            return_value=["Waybar: temporary reload failure", "cursor: socket unavailable"],
+        ) as retry:
+            with patch.object(engine, "_rotate_locked") as rotate:
+                changed = engine.tick(self.home, now=900)
+
+        self.assertFalse(changed)
+        retry.assert_called_once_with(image.resolve(), self.home)
+        rotate.assert_not_called()
+        saved = engine.load_preferences(self.home)
+        self.assertEqual(saved["current"], str(image))
+        self.assertEqual(saved["next_change"], 1800)
+        self.assertIn("Waybar: temporary reload failure", saved["last_error"])
+        self.assertIn("cursor: socket unavailable", saved["last_error"])
+
     def test_paused_or_not_due_timer_is_noop(self):
         prefs=dict(engine.defaults(),folder=str(self.folder),active=False,next_change=100)
         engine.save_preferences(prefs,self.home); self.assertFalse(engine.tick(self.home,now=200))

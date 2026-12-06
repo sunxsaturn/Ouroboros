@@ -62,35 +62,55 @@ class BrandThemeTests(unittest.TestCase):
             path = ROOT / f"brand/cursors/source/{name}.svg"
             self.assertIn('viewBox="0 0 64 64"', path.read_text(encoding="utf-8"))
 
-    def test_cursor_pointer_uses_the_obsidian_and_crimson_sword_design(self):
+    def test_cursor_pointer_uses_the_recolorable_regal_dragon_talon_design(self):
+        import xml.etree.ElementTree as ET
+
         pointer = (ROOT / "brand/cursors/source/pointer.svg").read_text(encoding="utf-8")
         manifest = (ROOT / "brand/cursors/manifest.hl").read_text(encoding="utf-8")
+        root = ET.fromstring(pointer)
+        self.assertEqual(root.find("{http://www.w3.org/2000/svg}title").text, "Regal Dragon Talon Pointer")
         self.assertIn("#0a0b0e", pointer)
         self.assertIn("#b51e3a", pointer)
-        self.assertNotIn("#e2e5ec", pointer)
-        self.assertIn("Obsidian-black and crimson sword cursors", manifest)
+        self.assertIn("wallpaper-recolored", root.find("{http://www.w3.org/2000/svg}desc").text)
+        self.assertIn("wallpaper accents", manifest.casefold())
 
-    def test_cursor_artwork_uses_swords_for_pointer_selection_and_idle(self):
+
+    def test_cursor_artwork_uses_a_regal_medieval_symbol_for_each_pointer_role(self):
         import xml.etree.ElementTree as ET
 
         expected = {
-            "pointer.svg": "Obsidian Crimson Sword Pointer",
-            "selection_sword.svg": "Crimson Sword Cursor",
-            "busy.svg": "Crimson Sword Cursor",
-            "grab.svg": "Obsidian Crimson Ready Sword",
-            "grabbed.svg": "Obsidian Crimson Crossed Swords",
-            "crosshair.svg": "Crossed Sword Rune Target",
-            "move.svg": "Crossed Blades Compass Cursor",
-            "forbidden.svg": "Crossed Blades Forbidden Sigil",
+            "pointer.svg": "Regal Dragon Talon Pointer",
+            "selection_sword.svg": "Crowned Crimson Scepter Cursor",
+            "busy.svg": "Crowned Crimson Scepter Cursor",
+            "text.svg": "Scribe's Quill Text Cursor",
+            "crosshair.svg": "Celestial Grimoire Compass Cursor",
+            "move.svg": "Twin Broadsword Compass Cursor",
+            "grab.svg": "Open Royal Gauntlet Cursor",
+            "grabbed.svg": "Closed Royal Gauntlet Cursor",
+            "resize_ew.svg": "Silver Broadsword Horizontal Resize",
+            "resize_ns.svg": "Silver Broadsword Vertical Resize",
+            "resize_diag.svg": "Ornate Sword Diagonal Resize",
+            "resize_anti.svg": "Ornate Reverse Sword Diagonal Resize",
+            "forbidden.svg": "Heraldic Sword Prohibition Sigil",
         }
         for filename, title in expected.items():
             with self.subTest(filename=filename):
                 path = ROOT / "brand/cursors/source" / filename
                 root = ET.fromstring(path.read_text(encoding="utf-8"))
                 self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+                self.assertEqual(root.attrib["viewBox"], "0 0 64 64")
                 self.assertEqual(root.find("{http://www.w3.org/2000/svg}title").text, title)
 
 
+    def test_pointer_and_cursor_family_publish_the_current_wallpaper_hue(self):
+        palette = {"schema": 1, "accent": "#2864c7", "fallback_used": False}
+        for name in brand.CURSOR_SOURCES:
+            source = (ROOT / "brand/cursors/source" / f"{name}.svg").read_bytes()
+            active = brand.brand_palette.recolor_svg(source, palette)
+            self.assertNotEqual(active, source, name)
+            self.assertIn(b"#0a0b0e", active, name)
+            self.assertNotIn(b"#b51e3a", active, name)
+            self.assertNotIn(b"#70172a", active, name)
 
     def test_arcana_icons_use_medieval_heater_shields_and_crossed_broadswords(self):
         import xml.etree.ElementTree as ET
@@ -127,7 +147,7 @@ class BrandThemeTests(unittest.TestCase):
         self.assertNotIn("M180 14 215 30", rendered)
         self.assertIn('viewBox="40 30 280 300"', rendered)
 
-    def test_all_cursor_sources_use_black_and_crimson_and_hand_states_are_swords(self):
+    def test_all_cursor_sources_are_recolorable_and_idle_selection_share_artwork(self):
         for name in brand.CURSOR_SOURCES:
             content = (ROOT / f"brand/cursors/source/{name}.svg").read_text(encoding="utf-8")
             with self.subTest(name=name):
@@ -135,6 +155,13 @@ class BrandThemeTests(unittest.TestCase):
                 self.assertIn("#b51e3a", content)
                 self.assertNotIn("#e2e5ec", content)
                 self.assertNotIn("#c6cbd5", content)
+                recolored = brand.brand_palette.recolor_svg(
+                    content.encode("utf-8"),
+                    {"schema": 1, "accent": "#2864c7", "fallback_used": False},
+                ).decode("utf-8")
+                self.assertNotIn("#b51e3a", recolored.casefold())
+                self.assertNotIn("#70172a", recolored.casefold())
+                self.assertIn("#0a0b0e", recolored.casefold())
         self.assertEqual(brand.XCURSOR_MAP["hand2"], ("selection_sword", 32, 3))
         self.assertEqual(brand.XCURSOR_MAP["wait"][0], "busy")
         self.assertEqual(
@@ -152,11 +179,6 @@ class BrandThemeTests(unittest.TestCase):
         self.assertEqual(brand.HYPRCURSOR_MAP["hand"][0], "selection_sword")
         self.assertEqual(brand.HYPRCURSOR_MAP["hand"][2], (0.5000, 0.0469))
         self.assertFalse((ROOT / "brand/cursors/source/hand.svg").exists())
-        for filename in ("pointer.svg", "selection_sword.svg", "busy.svg", "grab.svg", "grabbed.svg"):
-            content = (ROOT / "brand/cursors/source" / filename).read_text(encoding="utf-8").casefold()
-            self.assertNotIn("tome", content)
-            self.assertNotIn("scepter", content)
-            self.assertNotIn("gauntlet", content)
 
 
     def test_arcana_covers_common_freedesktop_icon_contexts_and_missing_apps(self):

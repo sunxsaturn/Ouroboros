@@ -1,9 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Crimson Sword Cursor</title>
-<path d="M32 3 41 31 36 39H28L23 31Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="3" stroke-linejoin="round"/>
-<path d="m32 8 3 22-3 6-3-6Z" fill="#0a0b0e"/>
-<path d="m30 10 1 20" stroke="#b51e3a" stroke-width="1.8" stroke-linecap="round"/>
-<path d="M12 39q20-8 40 0l-5 8q-15-5-30 0Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2.8" stroke-linejoin="round"/>
-<path d="M28 43h8l4 12-8 7-8-7Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2.8" stroke-linejoin="round"/>
-<path d="m32 47 3 7-3 3-3-3Z" fill="#b51e3a"/>
-<circle cx="32" cy="56" r="4" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2"/>
-<path d="m32 16 2 4-2 4-2-4Z" fill="#0a0b0e"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>Crowned Crimson Scepter Cursor</title>
+<desc>A royal scepter with a silver crown, crimson gemstone and obsidian shaft; the same art is used for selection and idle states.</desc>
+<path d="M31 18h2l4 36-5 7-5-7Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M32 24v29" stroke="#d9d5d7" stroke-width="1.6" stroke-linecap="round"/>
+<path d="m22 23 3-13 7 6 7-6 3 13-10 5Z" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="2" stroke-linejoin="round"/>
+<path d="m25 18 4 2 3-6 3 6 4-2-2 8H27Z" fill="#b51e3a" stroke="#70172a" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="32" cy="10" r="6" fill="#b51e3a" stroke="#d9d5d7" stroke-width="2"/>
+<path d="m20 28 12-5 12 5-5 5H25Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2"/>
+<path d="m24 32 8-3 8 3-4 5h-8Z" fill="#d9d5d7" stroke="#70172a" stroke-width="1.5"/>
+<path d="m24 46 8 4 8-4m-9 10 1 4m-12-28-5 4m25-4 5 4" fill="none" stroke="#b51e3a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="m26 58 6-3 6 3-6 4Z" fill="#b51e3a" stroke="#d9d5d7" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
