@@ -163,6 +163,32 @@ class BrandThemeTests(unittest.TestCase):
                         "Ouroboros Scribe Quill Pointer",
                     )
 
+    def test_sddm_cursor_snapshot_copies_only_the_xcursor_payload(self):
+        import stat
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            home = root / "home"
+            home.mkdir()
+            theme = home / ".local/share/icons/Ouroboros-Cursor"
+            (theme / "cursors").mkdir(parents=True)
+            (theme / "index.theme").write_text("[Icon Theme]\nName=Ouroboros Cursor\n", encoding="utf-8")
+            (theme / "cursors/left_ptr").write_bytes(b"xcursor")
+            snapshot = root / "sddm"
+            snapshot.mkdir()
+            real_lstat = Path.lstat
+            def fake_lstat(path):
+                if path == snapshot:
+                    return SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_uid=0)
+                return real_lstat(path)
+            with patch.object(brand.brand_cursor, "SDDM_SNAPSHOT_DIR", snapshot), patch.object(Path, "lstat", fake_lstat):
+                self.assertTrue(brand.brand_cursor.sync_sddm_xcursor(theme))
+            mirrored = snapshot / "icons/Ouroboros-Cursor"
+            self.assertEqual((mirrored / "cursors/left_ptr").read_bytes(), b"xcursor")
+            self.assertEqual((mirrored / "index.theme").read_text(encoding="utf-8"), "[Icon Theme]\nName=Ouroboros Cursor\n")
+            self.assertEqual(stat.S_IMODE(mirrored.stat().st_mode), 0o755)
+
     def test_cursor_theme_has_both_native_hyprcursor_and_legacy_xcursor_sources(self):
         manifest = (ROOT / "brand/cursors/manifest.hl").read_text(encoding="utf-8")
         self.assertIn('cursors_directory = "hyprcursors"', manifest)

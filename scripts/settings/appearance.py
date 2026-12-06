@@ -707,6 +707,11 @@ def _write_fuzzel_config(palette_mode: str, root: Path, state: dict[str, object]
         for key, value in defaults.items():
             parser["main"].setdefault(key, value)
 
+    if not parser.has_section("main"):
+        parser.add_section("main")
+    parser["main"]["icons-enabled"] = "yes"
+    parser["main"]["icon-theme"] = "Ouroboros-Arcana"
+
     theme = configparser.ConfigParser(interpolation=None)
     theme.optionxform = str
     try:

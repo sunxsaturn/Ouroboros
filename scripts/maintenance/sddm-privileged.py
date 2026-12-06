@@ -23,6 +23,7 @@ import tempfile
 
 THEME_ROOT = Path("/usr/share/sddm/themes")
 CURSOR_ROOT = Path("/usr/share/icons")
+SDDM_CURSOR_ROOT = Path("/var/lib/sddm/ouroboros/icons")
 FONT_LIST = Path("/usr/bin/fc-list")
 CONF_PATH = Path("/etc/sddm.conf.d/90-ouroboros.conf")
 BACKGROUND_ROOT = Path("/var/lib/sddm/ouroboros")
@@ -166,21 +167,32 @@ def _validate_font(font: object) -> str:
     return font
 
 
-def _validate_cursor(cursor: object) -> str:
+def _validate_cursor(cursor: object, uid: int) -> str:
     if not isinstance(cursor, str) or (cursor and not NAME_RE.fullmatch(cursor)):
         fail("The selected cursor theme is invalid.")
     if not cursor:
         return ""
-    path = CURSOR_ROOT / cursor
+    if cursor == "Ouroboros-Cursor":
+        path = SDDM_CURSOR_ROOT / cursor
+        if path.is_symlink() or not path.is_dir():
+            fail("The wallpaper-synchronized Ouroboros cursor snapshot is not installed.")
+        info = path.stat()
+        if info.st_uid != uid or info.st_mode & 0o022:
+            fail("The greeter cursor snapshot is not owned by the invoking desktop user.")
+    else:
+        path = CURSOR_ROOT / cursor
+        if path.is_symlink() or not path.is_dir():
+            fail("The selected cursor theme is not installed.")
+        info = path.stat()
+        if info.st_uid != 0 or info.st_mode & 0o022:
+            fail("The selected cursor theme directory is not protected by root ownership.")
     _safe_system_parent(path / "index.theme")
-    if path.is_symlink() or not path.is_dir():
-        fail("The selected cursor theme is not installed.")
-    cursor_info = path.stat()
-    if cursor_info.st_uid != 0 or cursor_info.st_mode & 0o022:
-        fail("The selected cursor theme directory is not protected by root ownership.")
     index = path / "index.theme"
+    cursor_dir = path / "cursors"
     if index.is_symlink() or not index.is_file():
         fail("The selected cursor theme has no index.theme.")
+    if cursor_dir.is_symlink() or not cursor_dir.is_dir():
+        fail("The selected cursor theme has no regular XCursor payload.")
     return cursor
 
 
@@ -375,7 +387,7 @@ def apply(settings: dict, uid: int) -> str:
     theme_name = settings["theme"]
     theme_dir, config_name, theme_config = _safe_theme(theme_name)
     font = _validate_font(settings["font"])
-    cursor = _validate_cursor(settings["cursor_theme"])
+    cursor = _validate_cursor(settings["cursor_theme"], uid)
     size = settings["cursor_size"]
     if isinstance(size, bool) or not isinstance(size, int) or not 16 <= size <= 64:
         fail("Cursor size must be between 16 and 64.")

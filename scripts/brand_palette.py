@@ -151,6 +151,43 @@ def _refresh_icon_cache(theme: Path) -> None:
         return
 
 
+def sync_sddm_crest(source: Path) -> bool:
+    """Publish the validated recolored crest for the next SDDM greeter."""
+    target_dir = Path("/var/lib/sddm/ouroboros")
+    if not target_dir.exists() and not target_dir.is_symlink():
+        return False
+    temporary = None
+    try:
+        directory_info = target_dir.lstat()
+        if not stat.S_ISDIR(directory_info.st_mode) or stat.S_ISLNK(directory_info.st_mode) or directory_info.st_uid != 0 or directory_info.st_mode & 0o002:
+            raise BrandPaletteError("SDDM crest snapshot directory is not safely root-owned.")
+        source_info = source.lstat()
+        if not stat.S_ISREG(source_info.st_mode) or stat.S_ISLNK(source_info.st_mode) or not 0 < source_info.st_size <= MAX_SVG_BYTES:
+            raise BrandPaletteError("The recolored crest is not a safe regular SVG.")
+        data = source.read_bytes()
+        ET.fromstring(data)
+        target = target_dir / "crest.svg"
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise BrandPaletteError("The SDDM crest snapshot target is unsafe.")
+        descriptor, temporary = tempfile.mkstemp(prefix=".crest.", dir=target_dir)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, target)
+        temporary = None
+        return True
+    except (OSError, ET.ParseError) as exc:
+        raise BrandPaletteError(f"Could not publish the SDDM heraldic crest: {exc}") from exc
+    finally:
+        if temporary:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
+
 def apply_wallpaper_palette(palette: object, home: Path | None = None) -> bool:
     """Update both native and legacy copies of the icon theme atomically.
 
@@ -229,6 +266,8 @@ def apply_wallpaper_palette(palette: object, home: Path | None = None) -> bool:
             pending.append((crest_target, output, original, mode))
 
     if not pending:
+        if crest_template.is_file():
+            sync_sddm_crest(crest_target)
         return False
 
     written: list[tuple[Path, bytes | None, int]] = []
@@ -250,4 +289,6 @@ def apply_wallpaper_palette(palette: object, home: Path | None = None) -> bool:
 
     for theme in themes:
         _refresh_icon_cache(theme)
+    if crest_template.is_file():
+        sync_sddm_crest(crest_target)
     return True

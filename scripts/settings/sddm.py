@@ -17,6 +17,7 @@ THEME_ROOT = Path("/usr/share/sddm/themes")
 SYSTEM_CONFIG = Path("/etc/sddm.conf")
 SYSTEM_CONFIG_DIR = Path("/etc/sddm.conf.d")
 CURSOR_ROOT = Path("/usr/share/icons")
+SDDM_CURSOR_ROOT = Path("/var/lib/sddm/ouroboros/icons")
 HELPER = Path("/usr/libexec/ouroboros-sddm-settings")
 MAX_CONFIG_BYTES = 256 * 1024
 THEME_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
@@ -143,21 +144,21 @@ def available_fonts() -> list[str]:
 
 
 def available_cursor_themes() -> list[str]:
-    if CURSOR_ROOT.is_symlink() or not CURSOR_ROOT.is_dir():
-        return []
-    try:
-        return sorted(
-            (
-                path.name for path in CURSOR_ROOT.iterdir()
+    names: set[str] = set()
+    for root in (SDDM_CURSOR_ROOT, CURSOR_ROOT):
+        if root.is_symlink() or not root.is_dir():
+            continue
+        try:
+            names.update(
+                path.name for path in root.iterdir()
                 if THEME_NAME_RE.fullmatch(path.name)
                 and not path.is_symlink() and path.is_dir()
                 and (path / "index.theme").is_file()
                 and not (path / "index.theme").is_symlink()
-            ),
-            key=str.casefold,
-        )
-    except OSError:
-        return []
+            )
+        except OSError:
+            continue
+    return sorted(names, key=str.casefold)
 
 
 def current_settings() -> dict[str, str]:

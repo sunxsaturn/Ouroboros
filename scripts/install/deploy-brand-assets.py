@@ -536,6 +536,8 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
             raise DeploymentError(
                 f"Could not reconcile managed GTK settings after icon/cursor deployment: {exc}"
             ) from exc
+        brand_palette.sync_sddm_crest(crest_path)
+        brand_cursor.sync_sddm_xcursor(icons_root / CURSOR_THEME)
         print(f"Installed icon theme: {icons_root / ICON_THEME}")
         print(f"Installed Hyprcursor and XCursor theme: {icons_root / CURSOR_THEME}")
         print(f"Mirrored the same two themes for legacy clients: {legacy_icons_root}")

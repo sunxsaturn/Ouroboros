@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,7 @@ import brand_palette
 
 CURSOR_THEME = "Ouroboros-Cursor"
 CURSOR_SIZE = 30
+SDDM_SNAPSHOT_DIR = Path("/var/lib/sddm/ouroboros")
 DEFAULT_POINTER_STYLE = "dragon-talon"
 POINTER_STYLE_OPTIONS = {
     "dragon-talon": "Dragon talon",
@@ -465,6 +467,81 @@ def _refresh_cursor_manager(runner: Runner) -> bool:
     return True
 
 
+def sync_sddm_xcursor(theme: Path) -> bool:
+    """Mirror XCursor assets into SDDM's restricted snapshot for the next greeter."""
+    snapshot = SDDM_SNAPSHOT_DIR
+    if not snapshot.exists() and not snapshot.is_symlink():
+        return False
+    try:
+        directory_info = snapshot.lstat()
+        if not stat.S_ISDIR(directory_info.st_mode) or stat.S_ISLNK(directory_info.st_mode) or directory_info.st_uid != 0 or directory_info.st_mode & 0o002:
+            raise CursorPaletteError("SDDM cursor snapshot directory is not safely root-owned.")
+        if theme.is_symlink() or not theme.is_dir():
+            raise CursorPaletteError("The active Ouroboros cursor theme is missing or unsafe.")
+        index_data = _read_regular(theme / "index.theme")
+        source_cursors = theme / "cursors"
+        if source_cursors.is_symlink() or not source_cursors.is_dir():
+            raise CursorPaletteError("The active XCursor payload is missing or unsafe.")
+        icons_root = snapshot / "icons"
+        if icons_root.exists() or icons_root.is_symlink():
+            info = icons_root.lstat()
+            if not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode) or info.st_mode & 0o022 or info.st_uid not in {0, os.getuid()}:
+                raise CursorPaletteError("The SDDM cursor icon directory is unsafe.")
+        else:
+            icons_root.mkdir(mode=0o755)
+        os.chmod(icons_root, 0o755)
+        target = icons_root / CURSOR_THEME
+        stage = Path(tempfile.mkdtemp(prefix=f".{CURSOR_THEME}.stage-", dir=icons_root))
+        backup = None
+        try:
+            out = stage / "cursors"
+            out.mkdir(mode=0o755)
+            (stage / "index.theme").write_bytes(index_data)
+            os.chmod(stage / "index.theme", 0o644)
+            for item in sorted(source_cursors.rglob("*")):
+                info = item.lstat()
+                if stat.S_ISLNK(info.st_mode):
+                    raise CursorPaletteError(f"Refusing a symlink in the SDDM cursor payload: {item.name}")
+                relative = item.relative_to(source_cursors)
+                destination = out / relative
+                if stat.S_ISDIR(info.st_mode):
+                    destination.mkdir(parents=True, exist_ok=True, mode=0o755)
+                elif stat.S_ISREG(info.st_mode) and 0 < info.st_size <= 4 * 1024 * 1024:
+                    destination.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+                    shutil.copyfile(item, destination)
+                    os.chmod(destination, 0o644)
+                else:
+                    raise CursorPaletteError(f"Refusing an unsupported SDDM cursor asset: {item.name}")
+            for directory in (stage, out, *(item for item in out.rglob("*") if item.is_dir())):
+                os.chmod(directory, 0o755)
+            if target.exists() or target.is_symlink():
+                info = target.lstat()
+                if not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode) or info.st_mode & 0o022 or info.st_uid != os.getuid():
+                    raise CursorPaletteError("The previous SDDM cursor theme is not owned safely by the desktop user.")
+                backup = icons_root / f".{CURSOR_THEME}.previous"
+                if backup.exists() or backup.is_symlink():
+                    if backup.is_symlink() or not backup.is_dir():
+                        raise CursorPaletteError("The SDDM cursor recovery path is unsafe.")
+                    shutil.rmtree(backup)
+                os.replace(target, backup)
+            try:
+                os.replace(stage, target)
+            except OSError:
+                if backup is not None and backup.exists() and not target.exists():
+                    os.replace(backup, target)
+                raise
+            if backup is not None and backup.exists():
+                shutil.rmtree(backup)
+            return True
+        finally:
+            if stage.exists() and stage.is_dir() and not stage.is_symlink():
+                shutil.rmtree(stage, ignore_errors=True)
+    except (OSError, CursorPaletteError) as exc:
+        if isinstance(exc, CursorPaletteError):
+            raise
+        raise CursorPaletteError(f"Could not publish the SDDM cursor: {exc}") from exc
+
+
 def apply_wallpaper_palette(
     palette: object,
     home: Path | None = None,
@@ -553,6 +630,15 @@ def apply_wallpaper_palette(
                     raise CursorPaletteError("Hyprland cursor-manager refresh was unavailable.")
                 for theme in themes:
                     _set_manager_refreshed(theme, True, current_home)
+
+        # SDDM is outside the Wayland session. Publish the completed XCursor
+        # assets for its next start; a snapshot error never rolls back the live
+        # desktop cursor which Hyprland has already confirmed.
+        if themes:
+            try:
+                sync_sddm_xcursor(themes[0])
+            except CursorPaletteError as exc:
+                print(f"Ouroboros: SDDM cursor snapshot update deferred: {exc}", file=sys.stderr)
 
         # Backups are kept until the running cursor manager confirms the new set.
         for _theme, backup in replacements:
