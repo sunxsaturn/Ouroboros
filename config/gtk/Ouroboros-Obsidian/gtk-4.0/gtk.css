@@ -1,21 +1,21 @@
-/* Ouroboros Obsidian — GTK 4 light.
+/* Ouroboros Obsidian — GTK 4 dark.
    Wallpaper providers override only named accent roles. */
 @define-color accent_bg_color #b51e3a;
 @define-color accent_fg_color #ffffff;
 @define-color accent_color #b51e3a;
-@define-color window_bg_color #f0f2f6;
-@define-color window_fg_color #202733;
-@define-color view_bg_color #ffffff;
-@define-color view_fg_color #202733;
-@define-color headerbar_bg_color #e4e8ef;
-@define-color headerbar_fg_color #202733;
-@define-color card_bg_color #f0f2f6;
-@define-color popover_bg_color #ffffff;
-@define-color popover_fg_color #202733;
-@define-color dialog_bg_color #f0f2f6;
-@define-color dialog_fg_color #202733;
-@define-color sidebar_bg_color #e9edf3;
-@define-color sidebar_fg_color #202733;
+@define-color window_bg_color #141820;
+@define-color window_fg_color #edf1f7;
+@define-color view_bg_color #0e1117;
+@define-color view_fg_color #e8edf5;
+@define-color headerbar_bg_color #1a202a;
+@define-color headerbar_fg_color #f1f4f8;
+@define-color card_bg_color #141820;
+@define-color popover_bg_color #1d2430;
+@define-color popover_fg_color #edf1f7;
+@define-color dialog_bg_color #141820;
+@define-color dialog_fg_color #edf1f7;
+@define-color sidebar_bg_color #171d26;
+@define-color sidebar_fg_color #edf1f7;
 @define-color theme_bg_color @window_bg_color;
 @define-color theme_fg_color @window_fg_color;
 @define-color theme_base_color @view_bg_color;
@@ -24,12 +24,12 @@
 @define-color theme_selected_fg_color @accent_fg_color;
 @define-color selected_bg_color @accent_bg_color;
 @define-color selected_fg_color @accent_fg_color;
-@define-color borders #cbd2dd;
-@define-color insensitive_fg_color #8e99a8;
-@define-color ouroboros_surface #f8f9fc;
-@define-color ouroboros_surface_hover #e9edf3;
-@define-color ouroboros_muted #687486;
-@define-color ouroboros_subtle #566171;
+@define-color borders #3b4554;
+@define-color insensitive_fg_color #747e8c;
+@define-color ouroboros_surface #252c38;
+@define-color ouroboros_surface_hover #303949;
+@define-color ouroboros_muted #7f8a9a;
+@define-color ouroboros_subtle #aab4c2;
 * {
   outline-color: alpha(@accent_color, 0.72);
   -gtk-secondary-caret-color: @accent_color;
@@ -70,7 +70,7 @@ switch { background-color: alpha(@window_fg_color, 0.18); border: 1px solid @bor
 switch:checked { background-color: @accent_bg_color; border-color: @accent_bg_color; }
 switch slider {
   background-color: #ffffff; border: 1px solid alpha(@window_fg_color, 0.24); border-radius: 999px;
-  box-shadow: 0 1px 3px rgba(18, 25, 36, 0.18);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
 }
 scale trough, progressbar trough {
   background-color: alpha(@window_fg_color, 0.12); border: 1px solid @borders; border-radius: 999px; min-height: 6px;
@@ -78,17 +78,17 @@ scale trough, progressbar trough {
 scale highlight, progressbar progress { background-color: @accent_bg_color; border-radius: 999px; }
 scale slider {
   background-color: @accent_bg_color; border: 2px solid @window_bg_color; border-radius: 999px;
-  min-width: 14px; min-height: 14px; box-shadow: 0 1px 3px rgba(18, 25, 36, 0.18);
+  min-width: 14px; min-height: 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
 }
 popover, popover.background, menu, .menu, .context-menu {
   color: @popover_fg_color; background-color: @popover_bg_color; border: 1px solid @borders;
-  border-radius: 10px; box-shadow: 0 6px 24px rgba(18, 25, 36, 0.18);
+  border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.38);
 }
 popover contents { padding: 6px; }
 menuitem { padding: 7px 10px; border-radius: 6px; }
 menuitem:hover, modelbutton:hover { background-color: alpha(@accent_color, 0.16); color: @window_fg_color; }
 tooltip {
-  color: #ffffff; background-color: #202733; border: 1px solid @borders;
+  color: #edf1f7; background-color: #0a0d12; border: 1px solid @borders;
   border-radius: 7px; padding: 6px 9px;
 }
 scrollbar trough { background-color: transparent; }
