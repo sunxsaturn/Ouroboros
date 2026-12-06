@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ouroboros GTK4 Wallpapers app with local previews and dynamic palette rotation."""
+"""Ouroboros GTK4 Wallpapers app with local previews and a stable desktop palette."""
 from __future__ import annotations
 import re
 import sys
@@ -271,7 +271,7 @@ button.wallpaper-primary {{
         hero.append(heading)
         tagline = self.label(
             "Your collection, your rhythm. Choose a local folder, preview every image, "
-            "and let the desktop palette follow the wallpaper."
+            "while keeping the saved desktop appearance unchanged."
         )
         tagline.add_css_class("wallpaper-muted")
         hero.append(tagline)
@@ -296,7 +296,7 @@ button.wallpaper-primary {{
 
         preview = self.section(
             "Now on your desktop",
-            "The active wallpaper and its extracted accent palette are shown here.",
+            "The active wallpaper and saved desktop appearance palette are shown here.",
         )
         self.preview_picture = Gtk.Picture()
         self.preview_picture.set_can_shrink(True)
@@ -307,13 +307,13 @@ button.wallpaper-primary {{
         self.preview_caption.add_css_class("wallpaper-muted")
         preview.append(self.preview_picture)
         preview.append(self.preview_caption)
-        self.palette_label = self.label("Wallpaper palette: not generated yet.")
+        self.palette_label = self.label("Saved desktop palette: not configured yet.")
         preview.append(self.palette_label)
         root.append(preview)
 
         gallery_card = self.section(
             "Browse your wallpapers",
-            "Select a thumbnail to apply it immediately and synchronize the desktop accent colors.",
+            "Select a thumbnail to apply it immediately without changing the desktop appearance.",
         )
         self.gallery = Gtk.FlowBox()
         self.gallery.set_selection_mode(Gtk.SelectionMode.NONE)
@@ -336,7 +336,7 @@ button.wallpaper-primary {{
 
         rotation = self.section(
             "Automatic rotation",
-            "Choose how often the wallpaper changes. The desktop accents update with every new image.",
+            "Choose how often the wallpaper changes. The desktop appearance stays unchanged.",
         )
         self.interval = Gtk.DropDown.new_from_strings(
             ["5 minutes", "10 minutes", "15 minutes", "30 minutes", "1 hour", "Custom"]
@@ -498,7 +498,7 @@ button.wallpaper-primary {{
             self.count_label.set_text("Choose a folder to show image previews.")
             self._set_picture(None)
             self.preview_caption.set_text("No image selected.")
-            self.palette_label.set_text("Wallpaper palette: not generated yet.")
+            self.palette_label.set_text("Saved desktop palette: not configured yet.")
             self.render_gallery()
             self.update_schedule_label()
             return
@@ -517,8 +517,8 @@ button.wallpaper-primary {{
                 self.preview_caption.set_text("No supported images were found in this folder.")
             palette = engine.load_palette()
             self.palette_label.set_text(
-                f"Accent {palette['accent']} · Secondary {palette['secondary']} · {palette['mode'].title()}"
-                if palette else "Wallpaper palette: not generated yet."
+                f"Saved accent {palette['accent']} · Secondary {palette['secondary']} · {palette['mode'].title()}"
+                if palette else "Saved desktop palette: not configured yet."
             )
             self.render_gallery()
             self.update_schedule_label()
@@ -540,8 +540,8 @@ button.wallpaper-primary {{
                 f"Wallpaper state: {wallpaper['status']}",
                 f"Image files: {wallpaper['image_count']}",
                 f"Current image decoded: {'yes' if wallpaper['image_decodes'] else 'no'}",
-                f"Palette matches current image: {'yes' if wallpaper['palette_matches_current_image'] else 'no'}",
-                f"Accent hues allowed: {'yes' if wallpaper['accent_hues_allowed'] else 'no'}",
+                f"Saved desktop palette available: {'yes' if wallpaper['saved_desktop_palette_available'] else 'no'}",
+                f"Saved accent hues allowed: {'yes' if wallpaper['accent_hues_allowed'] else 'no'}",
             ]
             for name, state in wallpaper.get("consumers", {}).items():
                 if isinstance(state, dict):
@@ -554,7 +554,7 @@ button.wallpaper-primary {{
             for blocker in wallpaper.get("blockers", []):
                 lines.append(f"Wallpaper blocker: {blocker}")
             if live["status"] == "ready_for_manual_visual_acceptance" and wallpaper["status"] == "ready":
-                lines.insert(0, "READY — live interfaces and saved wallpaper palette are consistent.")
+                lines.insert(0, "READY — wallpaper changes are isolated and the saved desktop appearance is consistent.")
             else:
                 lines.insert(0, "NOT READY — resolve the items below before visual acceptance.")
             self.live_check_label.set_text("\n".join(lines))
@@ -658,7 +658,7 @@ button.wallpaper-primary {{
         try:
             self.prefs = engine.rotate(direction)
             self.refresh()
-            self.status_text("Wallpaper changed; its safe accent palette was synchronized.")
+            self.status_text("Wallpaper changed; the saved desktop appearance stayed unchanged.")
         except (engine.WallpaperError, OSError) as exc:
             self.status_text(str(exc))
 
@@ -666,7 +666,7 @@ button.wallpaper-primary {{
         try:
             self.prefs = engine.apply_image(path)
             self.refresh()
-            self.status_text(f"Applied {path.name}; desktop accents now follow this wallpaper.")
+            self.status_text(f"Applied {path.name}; saved desktop colors remained unchanged.")
         except (engine.WallpaperError, OSError) as exc:
             self.status_text(f"Could not apply {path.name}: {exc}")
 

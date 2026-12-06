@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy the single Ouroboros Arcana icon and dragon-talon cursor themes."""
+"""Deploy the single Ouroboros Arcana icon and regal arcane cursor themes."""
 from __future__ import annotations
 
 import json

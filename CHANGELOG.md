@@ -4,11 +4,11 @@ This file is a concise index, not a replacement for the version-specific release
 
 ## Unreleased — Ouroboros Arcana visual identity
 
-- Add the original Gothic heraldic crest, individual application glyphs and coordinated silver dragon-talon cursor theme.
+- Add the original Gothic heraldic crest, individual application glyphs and regal sword, scepter and illuminated-tome cursor theme.
 - Build both Hyprcursor and legacy XCursor assets from the same SVG source files; install with official Arch rendering/generation tools only.
 - Keep wallpaper rotation visually isolated: changing wallpapers no longer rewrites appearance files, reloads Waybar/SwayNC/Hyprland, recolors SVGs or refreshes icon caches.
 - Preserve the saved desktop accent palette across manual changes, timed rotation and login restoration.
-- Redesign the cursor artwork in obsidian black, crimson and silver while retaining the Ouroboros dragon-talon identity.
+- Redesign the cursor artwork in obsidian black, crimson and silver while retaining the Ouroboros arcane heraldic identity.
 - Include theme assets, cursor configuration, cache refresh, Flatpak read-only theme access, deployment rollback and verification in the mandatory installer.
 
 

@@ -99,10 +99,10 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
         self.assertFalse(stale["consumers"]["Waybar"]["matches_accent"])
         self.assertEqual(stale["status"], "needs_attention")
         self.assertIn(
-            "Waybar does not have the current wallpaper accent in its managed configuration.",
+            "Waybar does not match the saved desktop accent in its managed configuration.",
             stale["blockers"],
         )
-    def test_live_state_check_is_read_only_and_checks_image_palette_and_consumers(self):
+    def test_live_state_check_is_read_only_and_checks_image_and_saved_palette_consumers(self):
         palette = self._palette()
         self.image_time = self.image.stat().st_mtime_ns
         preferences = dict(
@@ -132,14 +132,48 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["image_count"], 1)
         self.assertTrue(result["current_image_available"])
         self.assertTrue(result["image_decodes"])
-        self.assertTrue(result["palette_matches_current_image"])
+        self.assertTrue(result["saved_desktop_palette_available"])
         self.assertTrue(result["accent_hues_allowed"])
         self.assertTrue(all(item["matches_accent"] for item in result["consumers"].values()))
         self.assertEqual(prefs_path.read_bytes(), prefs_before)
         self.assertEqual(palette_path.read_bytes(), palette_before)
         self.assertEqual(self.image.stat().st_mtime_ns, self.image_time)
 
-    def test_portal_acceptance_verifies_user_backend_and_live_wallpaper_accent(self):
+    def test_saved_palette_remains_valid_when_the_current_wallpaper_changes(self):
+        saved_palette = self._palette()
+        next_image = self.folder / "rotated.png"
+        next_image.write_bytes(b"different wallpaper")
+        preferences = dict(
+            engine.defaults(),
+            folder=str(self.folder),
+            current=str(next_image),
+            active=False,
+            next_change=0,
+        )
+        engine.save_preferences(preferences, self.home)
+        engine._write(
+            engine.palette_path(self.home),
+            (json.dumps(saved_palette, sort_keys=True) + "\n").encode("utf-8"),
+        )
+        self._write_consumers(saved_palette)
+        next_palette = engine.palette_from_pixels(
+            [(185, 35, 65)] * 20, "dark", str(next_image.resolve())
+        )
+        self.assertNotEqual(next_palette["accent"], saved_palette["accent"])
+
+        with patch.object(engine, "extract_palette", return_value=next_palette), patch.object(
+            session, "_portal_accent_matches", return_value=True
+        ):
+            result = session.collect_wallpaper_state(self.home)
+
+        self.assertTrue(result["image_decodes"])
+        self.assertTrue(result["saved_desktop_palette_available"])
+        self.assertTrue(result["accent_hues_allowed"])
+        self.assertNotIn("palette_matches_current_image", result)
+        self.assertEqual(result["status"], "ready")
+        self.assertTrue(all(item["matches_accent"] for item in result["consumers"].values()))
+
+    def test_portal_acceptance_verifies_user_backend_and_live_saved_desktop_accent(self):
         accent = self._palette()["accent"]
         data_home = self.home / ".local/share"
         config_home = self.config
@@ -181,7 +215,7 @@ class WallpaperLiveAcceptanceTests(unittest.TestCase):
         self.assertEqual(state_path.read_bytes(), before)
 
 
-    def test_neutral_image_derived_fallback_is_accepted_by_read_only_live_check(self):
+    def test_neutral_saved_palette_fallback_is_accepted_by_read_only_live_check(self):
         palette = engine.palette_from_pixels([(255, 220, 0)] * 20, "dark", str(self.image.resolve()))
         self.assertTrue(palette["fallback_used"])
         preferences = dict(engine.defaults(), folder=str(self.folder), current=str(self.image))

@@ -913,7 +913,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         "Version=1.0\n"
         "Type=Application\n"
         "Name=Wallpapers\n"
-        "Comment=Preview local images, rotate wallpapers and sync desktop accents\n"
+        "Comment=Preview and rotate local wallpapers while keeping desktop colors stable\n"
         f"Exec={_desktop_quote(sys.executable)} {_desktop_quote(str(wallpaper_app))}\n"
         "Terminal=false\nStartupNotify=true\nCategories=Settings;DesktopSettings;\n"
         "Icon=preferences-desktop-wallpaper\nStartupWMClass=org.archhyprland.Wallpaper\n"

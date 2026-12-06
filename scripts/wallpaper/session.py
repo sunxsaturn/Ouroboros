@@ -223,7 +223,7 @@ def _eligible_color(value: object) -> bool:
 
 
 def _neutral_fallback_color(value: object) -> bool:
-    """Accept image-derived grayscale only when the palette marks fallback use."""
+    """Accept grayscale only when the saved palette marks explicit fallback use."""
     if not isinstance(value, str) or len(value) != 7 or not value.startswith("#"):
         return False
     try:
@@ -318,7 +318,7 @@ def _portal_accent_matches(accent: str, home: Path) -> bool:
 
 
 def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
-    """Inspect saved wallpaper, image decoding and accent consumers without writes."""
+    """Inspect the current wallpaper and saved desktop appearance without writes."""
     current_home = engine._home(home)
     result: dict[str, object] = {
         "read_only": True,
@@ -327,7 +327,7 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
         "image_count": 0,
         "current_image_available": False,
         "image_decodes": False,
-        "palette_matches_current_image": False,
+        "saved_desktop_palette_available": False,
         "accent_hues_allowed": False,
         "consumers": {},
         "blockers": [],
@@ -358,7 +358,7 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
     result["image_count"] = len(images)
     current_value = str(preferences["current"])
     if not current_value:
-        blockers.append("Apply one image with Next so Wallpaper has a current image and palette to verify.")
+        blockers.append("Apply one image with Next so Wallpaper has a current image to verify.")
         result["status"] = "no_current_image"
         return result
     current = Path(current_value)
@@ -371,22 +371,19 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
     try:
         stored_palette = engine.load_palette(current_home)
         mode = str(stored_palette.get("mode", "dark")) if stored_palette else "dark"
-        extracted = engine.extract_palette(current, mode)
+        # Decode the active wallpaper for integrity checks, but deliberately do
+        # not compare its colors with or replace the saved desktop appearance.
+        engine.extract_palette(current, mode)
     except Exception as exc:
-        blockers.append(f"The current image could not be decoded or its palette read: {exc}")
+        blockers.append(f"The current image could not be decoded or the saved desktop palette read: {exc}")
         result["status"] = "image_decode_failed"
         return result
     result["image_decodes"] = True
     if not isinstance(stored_palette, dict):
-        blockers.append("No saved wallpaper palette exists for the current image.")
+        blockers.append("No saved desktop appearance palette exists. Choose an accent in Settings before checking integrations.")
         result["status"] = "palette_missing"
         return result
-    palette_source_matches = stored_palette.get("source") == str(current.resolve())
-    accent_matches = (
-        stored_palette.get("accent") == extracted.get("accent")
-        and stored_palette.get("secondary") == extracted.get("secondary")
-    )
-    result["palette_matches_current_image"] = bool(palette_source_matches and accent_matches)
+    result["saved_desktop_palette_available"] = True
     fallback_used = stored_palette.get("fallback_used") is True
     result["accent_hues_allowed"] = (
         (_eligible_color(stored_palette.get("accent"))
@@ -397,10 +394,8 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
             and _neutral_fallback_color(stored_palette.get("secondary"))
         )
     )
-    if not result["palette_matches_current_image"]:
-        blockers.append("Saved accent tokens do not match a fresh extraction from the current wallpaper.")
     if not result["accent_hues_allowed"]:
-        blockers.append("Saved wallpaper accents include a prohibited or unsuitable hue.")
+        blockers.append("The saved desktop appearance palette includes a prohibited or unsuitable hue.")
 
     accent = str(stored_palette.get("accent", "")).lower()
     files: dict[str, Path] = {}
@@ -454,7 +449,7 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
             else:
                 consumers[name] = {"installed": True, "configured": present, "matches_accent": bool(matches), "required": True}
                 if not matches:
-                    blockers.append(f"{name} does not have the current wallpaper accent in its managed configuration.")
+                    blockers.append(f"{name} does not match the saved desktop accent in its managed configuration.")
         except Exception as exc:
             consumers[name] = {"installed": not optional.get(name, False), "configured": False, "matches_accent": False, "required": not optional.get(name, False), "error": str(exc)}
             if not optional.get(name, False):
@@ -467,7 +462,7 @@ def collect_wallpaper_state(home: Path | None = None) -> dict[str, object]:
         "required": True,
     }
     if not portal_matches:
-        blockers.append("XDG Desktop Portal is not publishing the current wallpaper accent.")
+        blockers.append("XDG Desktop Portal is not publishing the saved desktop accent.")
     result["consumers"] = consumers
     result["status"] = "ready" if not blockers else "needs_attention"
     return result
