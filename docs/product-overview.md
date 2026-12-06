@@ -20,6 +20,7 @@ The installation includes:
 - The managed Hyprland Lua profile, default keybindings, shell configuration and user-session startup.
 - Waybar, Fuzzel, Kitty, Zsh, Power Menu and application autostart.
 - Settings, Wallpapers, the built-in Image Viewer, Control Center and Ouroboros Glass SDDM theme.
+- One original Ouroboros Arcana icon theme and one coordinated Hyprcursor/XCursor theme, configured across GTK, Qt, Hyprland and supported Flatpak apps.
 - Wallpaper rotation and wallpaper-derived accent synchronization.
 - Supported data-volume discovery and UUID-based persistent mounts.
 
@@ -58,6 +59,7 @@ The Steam 32-bit runtime records are separate dependencies; the manifest contain
 | Launcher | Fuzzel |
 | Terminal | Kitty |
 | Shell | Zsh with a managed Git-aware prompt and Fastfetch |
+| Visual identity | Ouroboros Arcana heraldic icon glyphs and silver dragon-talon cursor; one fixed theme across supported toolkits |
 | Power | Native GTK4 Power Menu with confirmation for session-ending actions |
 | Screenshots | Hyprshot monitor, window and region capture shortcuts |
 | Autostart | Declared desktop apps start in their assigned workspaces without stealing initial focus |
