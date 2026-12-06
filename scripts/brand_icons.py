@@ -8,7 +8,12 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
+import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
+
+SVG_NAMESPACE = "http://www.w3.org/2000/svg"
+ET.register_namespace("", SVG_NAMESPACE)
 
 
 # Reusable, original vector symbols.  Each one is intentionally simple enough
@@ -241,10 +246,10 @@ ICON_ARTWORK: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 
-def render_svg(title: str, symbol: str) -> bytes:
-    """Render a medieval Arcana sigil: semantic glyph on an ornate crossed-sword shield."""
-    if not title or symbol not in SYMBOLS:
-        raise ValueError("Unknown Arcana icon title or symbol.")
+def _render_heraldic_svg(title: str, glyph_markup: str) -> bytes:
+    """Render a medieval Arcana sigil around a trusted, validated centre glyph."""
+    if not title or not glyph_markup:
+        raise ValueError("Unknown Arcana icon title or glyph.")
     safe_title = escape(title)
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" data-theme="medieval-heraldic" data-primary-motif="crossed-swords">
 <title>{safe_title}</title>
@@ -292,12 +297,107 @@ def render_svg(title: str, symbol: str) -> bytes:
 </g>
 <!-- Distinct application/file/device glyphs remain legible above the swords. -->
 <g data-role="semantic-glyph" transform="translate(128 128) scale(.68) translate(-128 -128)">
-{SYMBOLS[symbol]}
+{glyph_markup}
 </g>
 <path d="m113 232 15-9 15 9" fill="none" stroke="#b51e3a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 """
     return svg.encode("utf-8")
+
+
+def render_svg(title: str, symbol: str) -> bytes:
+    """Render a generated semantic glyph in the medieval crossed-sword frame."""
+    if symbol not in SYMBOLS:
+        raise ValueError("Unknown Arcana icon title or symbol.")
+    glyph = (
+        '<g data-role="semantic-glyph" '
+        'transform="translate(128 128) scale(.68) translate(-128 -128)">'
+        f'{SYMBOLS[symbol]}</g>'
+    )
+    return _render_heraldic_svg(title, glyph)
+
+
+def decorate_existing_svg(title: str, source: bytes) -> bytes:
+    """Retain a curated app's original central glyph inside the medieval sword shield.
+
+    The old shared starburst/ring background is removed, but app-specific paths,
+    shapes and gradients remain. Only a small, explicit SVG vocabulary is accepted.
+    """
+    if not title or not source or len(source) > 2 * 1024 * 1024:
+        raise ValueError("The curated application icon is empty or oversized.")
+    try:
+        root = ET.fromstring(source)
+    except (UnicodeError, ET.ParseError) as exc:
+        raise ValueError("The curated application icon is not valid SVG XML.") from exc
+    if root.tag != f"{{{SVG_NAMESPACE}}}svg":
+        raise ValueError("The curated application icon does not have an SVG root.")
+    view_box = root.get("viewBox", "")
+    parts = [part for part in re.split(r"[ ,]+", view_box.strip()) if part]
+    try:
+        values = [float(part) for part in parts]
+    except ValueError as exc:
+        raise ValueError("The curated application icon has an invalid viewBox.") from exc
+    if len(values) != 4 or values[2] <= 0 or values[3] <= 0:
+        raise ValueError("The curated application icon has an invalid viewBox.")
+
+    allowed = {
+        "defs", "linearGradient", "radialGradient", "stop", "path", "circle",
+        "ellipse", "rect", "g", "polygon", "polyline", "line", "clipPath",
+    }
+    for node in root.iter():
+        local = node.tag.rsplit("}", 1)[-1]
+        if local not in allowed and node is not root:
+            raise ValueError(f"Unsupported element in curated application SVG: {local}")
+        for key, value in node.attrib.items():
+            if key.casefold().startswith("on"):
+                raise ValueError("Event handlers are not accepted in curated application SVGs.")
+            if key.rsplit("}", 1)[-1] == "href" and not value.startswith("#"):
+                raise ValueError("External SVG references are not accepted.")
+
+    def shared_background(node: ET.Element) -> bool:
+        local = node.tag.rsplit("}", 1)[-1]
+        if local == "path":
+            return (
+                node.get("fill") == "url(#f)"
+                and node.get("stroke") == "url(#s)"
+            ) or node.get("d", "").startswith("M180 14 215 30")
+        if local == "circle":
+            return (
+                node.get("cx") == "180"
+                and node.get("cy") == "180"
+                and float(node.get("r", "0")) >= 100
+            )
+        if local == "g":
+            return any(
+                child.tag.rsplit("}", 1)[-1] == "path"
+                and child.get("d", "").startswith("m180 45")
+                for child in node
+            )
+        return False
+
+    retained = [
+        ET.tostring(child, encoding="unicode")
+        for child in root
+        if not shared_background(child)
+    ]
+    if not any("<path" in item or "<circle" in item or "<rect" in item for item in retained):
+        raise ValueError("The curated application icon contains no retained central glyph.")
+
+    # The known Arcana app assets share a 360-unit viewBox. The cropped nested
+    # viewport removes residual empty margins while preserving each brand mark.
+    nested = (
+        '<svg x="32" y="34" width="192" height="188" '
+        'viewBox="40 30 280 300" preserveAspectRatio="xMidYMid meet">'
+        + "".join(retained)
+        + "</svg>"
+    )
+    glyph = (
+        '<g data-role="semantic-glyph" '
+        'transform="translate(128 128) scale(.68) translate(-128 -128)">'
+        + nested
+        + "</g>"
+    )
+    return _render_heraldic_svg(title, glyph)
 
 
 def iter_assets():
