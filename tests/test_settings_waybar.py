@@ -90,6 +90,7 @@ class WaybarSettingsTests(unittest.TestCase):
         listed = set(config["modules-left"] + config["modules-center"] + config["modules-right"])
         self.assertTrue(set(waybar.MODULE_IDS.values()).issubset(listed))
         self.assertEqual(config["disk"]["path"], "/")
+        self.assertEqual(config["tray"]["icon-size"], 24)
         self.assertNotIn("/mnt/storage", json.dumps(config))
 
     def test_rejects_arbitrary_values_and_out_of_range_numbers(self):
