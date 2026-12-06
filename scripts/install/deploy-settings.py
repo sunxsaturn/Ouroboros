@@ -380,6 +380,17 @@ def _gtk_theme_matches(target: Path, payload: dict[str, bytes]) -> bool:
         return False
     if target.is_symlink() or not target.is_dir():
         raise DeploymentError(f"Refusing an unsafe GTK theme destination: {target}")
+    for directory_name in ("gtk-3.0", "gtk-4.0"):
+        directory = target / directory_name
+        try:
+            info = directory.lstat()
+        except FileNotFoundError:
+            return False
+        except OSError as exc:
+            raise DeploymentError(f"Could not inspect installed GTK theme directory: {directory.name}") from exc
+        if not stat.S_ISDIR(info.st_mode):
+            # Never follow a nested symlink while checking an existing theme.
+            return False
     for relative in GTK_THEME_FILES:
         path = target / relative
         try:
@@ -941,7 +952,8 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
     # A real Waybar Studio preferences file means the user has chosen a
     # deliberate theme. Otherwise install the shipped Obsidian Glass defaults
     # even when an older/default style.css is already present; _atomic_write
-    # keeps a dated backup before replacing it. Settings-only never changes CSS.
+    # keeps a dated backup before replacing it. Settings-only retains this CSS
+    # only until its saved preference is reapplied by the appearance controller.
     waybar_state = _safe_path(config_home / "arch-hyprland-desktop" / "waybar.json", home)
     if waybar_state.is_symlink() or (waybar_state.exists() and not waybar_state.is_file()):
         raise DeploymentError("The saved Waybar Studio state is not a regular file.")

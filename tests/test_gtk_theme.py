@@ -40,9 +40,8 @@ from gi.repository import Gtk
 provider = Gtk.CssProvider()
 errors = []
 
-def on_parsing_error(_provider, section, error):
-    location = section.get_start_location()
-    errors.append(f"{location.get_lines() + 1}:{location.get_line_chars() + 1}: {error}")
+def on_parsing_error(_provider, _section, error):
+    errors.append(str(error))
 
 provider.connect("parsing-error", on_parsing_error)
 for path in paths:

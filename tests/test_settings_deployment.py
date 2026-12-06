@@ -143,6 +143,36 @@ class SettingsDeploymentTests(unittest.TestCase):
             self.assertTrue(link.is_symlink())
             self.assertTrue(outside.is_dir())
 
+    def test_gtk_theme_replacement_does_not_follow_nested_symlinks(self):
+        import importlib.util
+        from unittest.mock import patch
+
+        spec = importlib.util.spec_from_file_location("deploy_settings_gtk_nested_symlink", DEPLOY)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            outside = Path(temporary) / "outside"
+            outside.mkdir()
+            protected = outside / "gtk.css"
+            protected.write_text("external theme must remain untouched\n", encoding="utf-8")
+            theme_root = home / ".themes" / "Ouroboros-Obsidian"
+            (theme_root / "gtk-4.0").mkdir(parents=True)
+            (theme_root / "gtk-3.0").symlink_to(outside, target_is_directory=True)
+            payload = {
+                relative: module._source_bytes(ROOT, relative)
+                for relative in module.SOURCE_FILES
+            }
+            with patch.object(module.os, "geteuid", return_value=1000):
+                module._install_gtk_theme(payload, home / ".local/share", home, {})
+            self.assertFalse((theme_root / "gtk-3.0").is_symlink())
+            self.assertTrue((theme_root / "gtk-3.0/gtk.css").is_file())
+            self.assertEqual(protected.read_text(encoding="utf-8"), "external theme must remain untouched\n")
+            backups = list(theme_root.parent.glob("Ouroboros-Obsidian.backup.*"))
+            self.assertEqual(len(backups), 1)
+            self.assertTrue((backups[0] / "gtk-3.0").is_symlink())
+
     def test_settings_only_apply_preserves_waybar_wallpaper_and_services(self):
         import importlib.util
         import json
