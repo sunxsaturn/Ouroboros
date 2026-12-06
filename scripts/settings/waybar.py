@@ -784,48 +784,48 @@ def _surface_style_css(surface_style: str, theme_mode: str) -> str:
     )
     if surface_style == "minimal":
         return (
-            "\\n/* Minimal neutral Waybar surfaces. */\\n"
+            "\n/* Minimal neutral Waybar surfaces. */\n"
             f"{module_selectors} {{ background: transparent; border-color: transparent; "
-            "box-shadow: none; }\\n"
-            "#workspaces button { background: transparent; border-color: transparent; }\\n"
-            "#custom-launcher { background: transparent; border-color: transparent; }\\n"
+            "box-shadow: none; }\n"
+            "#workspaces button { background: transparent; border-color: transparent; }\n"
+            "#custom-launcher { background: transparent; border-color: transparent; }\n"
         )
     if surface_style == "flat":
         return (
-            "\\n/* Flat neutral Waybar surfaces. */\\n"
+            "\n/* Flat neutral Waybar surfaces. */\n"
             f"{module_selectors} {{ background: rgba(255, 255, 255, 0.075); "
-            "border-color: rgba(255, 255, 255, 0.15); border-radius: 4px; }\\n"
+            "border-color: rgba(255, 255, 255, 0.15); border-radius: 4px; }\n"
         )
     if surface_style == "translucent":
         return (
-            "\\n/* Translucent neutral Waybar panel and module surfaces. */\\n"
+            "\n/* Translucent neutral Waybar panel and module surfaces. */\n"
             "window#waybar { background: transparent; "
             "background-color: rgba(12, 12, 12, 0.48); "
-            "border-bottom-color: rgba(255, 255, 255, 0.18); }\\n"
+            "border-bottom-color: rgba(255, 255, 255, 0.18); }\n"
             f"{module_selectors} {{ background: rgba(255, 255, 255, 0.16); "
-            "border-color: rgba(255, 255, 255, 0.24); }\\n"
+            "border-color: rgba(255, 255, 255, 0.24); }\n"
         )
     if surface_style == "islands":
         return (
-            "\\n/* Islands: separated floating modules on a transparent canvas. */\\n"
-            "window#waybar { background: transparent; background-color: transparent; border: none; }\\n"
+            "\n/* Islands: separated floating modules on a transparent canvas. */\n"
+            "window#waybar { background: transparent; background-color: transparent; border: none; }\n"
             f"{module_selectors} {{ background: rgba(255, 255, 255, 0.12); "
             "border: 1px solid rgba(255, 255, 255, 0.20); "
-            "box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); }\\n"
-            "#workspaces button { background: transparent; }\\n"
+            "box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); }\n"
+            "#workspaces button { background: transparent; }\n"
         )
     if surface_style == "outline":
         return (
-            "\\n/* Outline: precise borders with transparent module interiors. */\\n"
+            "\n/* Outline: precise borders with transparent module interiors. */\n"
             f"{module_selectors} {{ background: transparent; border: 1px solid "
-            "rgba(255, 255, 255, 0.34); box-shadow: none; }\\n"
-            "#workspaces button { background: transparent; border-color: transparent; }\\n"
+            "rgba(255, 255, 255, 0.34); box-shadow: none; }\n"
+            "#workspaces button { background: transparent; border-color: transparent; }\n"
         )
     if surface_style == "compact":
         return (
-            "\\n/* Compact neutral modules with restrained glass surfaces. */\\n"
+            "\n/* Compact neutral modules with restrained glass surfaces. */\n"
             f"{module_selectors} {{ background: rgba(255, 255, 255, 0.065); border: 1px solid "
-            "rgba(255, 255, 255, 0.10); box-shadow: none; }\\n"
+            "rgba(255, 255, 255, 0.10); box-shadow: none; }\n"
         )
     raise WaybarSettingsError("Choose a supported Waybar surface style.")
 
@@ -880,9 +880,8 @@ def render_style(
         f"#idle_inhibitor, #custom-launcher, #tray {{ margin: 3px 1px; }}\n"
         f"tooltip {{ border-radius: {corner_radius}px; }}\n"
     )
-    # Arcana artwork and wallpaper-derived colors are one managed layer in
-    # every appearance-specific stylesheet. Wallpaper updates can replace this
-    # block without touching the user's surrounding CSS.
+    # Arcana artwork and wallpaper-derived colors share one managed block in
+    # the sole dark stylesheet. Wallpaper updates never replace user CSS.
     managed_css = _arcana_waybar_icon_css()
     palette = load_wallpaper_palette()
     if palette is not None:
