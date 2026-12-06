@@ -2,6 +2,14 @@
 
 This file is a concise index, not a replacement for the version-specific release records.
 
+## 1.5.0 — Ouroboros Arcana heraldic identity
+
+- Introduce the owner-designed Gothic heraldic visual identity: an elegant celestial dragon, crown-like horns, outstretched wings, infinity orb, celestial halo and silver filigree.
+- Add one original scalable icon theme of individual arcane glyphs and one coordinated dragon-talon cursor theme.
+- Deploy native Hyprcursor and compiled XCursor formats from shared SVG source assets; configure GTK 3/4, Qt 5/6, Hyprland and Flatpak-compatible theme paths.
+- Preserve previous themes and toolkit preferences as backups, scope Flatpak access read-only to the user icon directory, and verify deployment and rollback through the complete installer.
+- Add `librsvg` and `xorg-xcursorgen` from official Arch repositories; no AUR or external theme pack is used.
+
 ## 1.4.0 — 125% desktop scaling with game-output safeguards
 
 - Set the Hyprland fallback monitor scale to 1.25 while retaining the highest advertised physical display mode and refresh rate.
