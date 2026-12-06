@@ -484,8 +484,16 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
                 saved_palette = json.loads(saved_palette_path.read_text(encoding="utf-8"))
                 brand_palette.apply_wallpaper_palette(saved_palette, home=home)
                 brand_cursor.apply_wallpaper_palette(saved_palette, home=home, runner=runner)
-            except (OSError, UnicodeError, ValueError, brand_palette.BrandPaletteError) as exc:
-                raise DeploymentError(f"Could not apply the saved wallpaper accent to Arcana icons: {exc}") from exc
+            except (
+                OSError,
+                UnicodeError,
+                ValueError,
+                brand_palette.BrandPaletteError,
+                brand_cursor.CursorPaletteError,
+            ) as exc:
+                raise DeploymentError(
+                    f"Could not apply the saved wallpaper accent to Arcana assets: {exc}"
+                ) from exc
 
         flatpak_access = _grant_flatpak_theme_access(icons_root, legacy_icons_root, runner)
         _configure_gsettings(runner)
