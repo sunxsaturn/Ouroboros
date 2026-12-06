@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 4 23 15h6v12H17v-6L6 32l11 11v-6h12v12h-6l9 11 9-11h-6V37h12v6l11-11-11-11v6H35V15h6Z" fill="#dfe3ff" stroke="#171c3d" stroke-width="3" stroke-linejoin="round"/><path d="m32 4 9 11h-6v12H29V15h-6Z" fill="#8e3b71"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Crossed Blades Compass Cursor</title>
+<circle cx="32" cy="32" r="25" fill="#0a0b0e" stroke="#e2e5ec" stroke-width="2.5"/>
+<path d="M32 5 38 20 32 27 26 20Z" fill="#e2e5ec" stroke="#70172a" stroke-width="1.5"/>
+<path d="M32 59 26 44 32 37 38 44Z" fill="#e2e5ec" stroke="#70172a" stroke-width="1.5"/>
+<path d="M5 32 20 26 27 32 20 38Z" fill="#e2e5ec" stroke="#70172a" stroke-width="1.5"/>
+<path d="M59 32 44 38 37 32 44 26Z" fill="#e2e5ec" stroke="#70172a" stroke-width="1.5"/>
+<path d="M20 20 44 44M44 20 20 44" stroke="#b51e3a" stroke-width="5" stroke-linecap="round"/>
+<circle cx="32" cy="32" r="6" fill="#e2e5ec" stroke="#0a0b0e" stroke-width="2"/>
+<path d="m32 26 3 6-3 6-3-6Z" fill="#b51e3a"/></svg>

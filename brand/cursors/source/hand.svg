@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M17 34V15q0-6 5-6t5 6v14-20q0-6 5-6t5 6v20-17q0-6 5-6t5 6v20l3-9q2-6 7-4t2 9l-7 23q-4 12-17 12H25Q12 59 10 48l-3-12q-1-7 5-8 4-1 5 6Z" fill="#d9defa" stroke="#171c3d" stroke-width="3" stroke-linejoin="round"/><path d="m17 34 8 4 7-5 8 4 8-4" fill="none" stroke="#754d9f" stroke-width="3"/><path d="m7 36 4 16 10-4" fill="none" stroke="#8d2856" stroke-width="3"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Royal Scepter Link Cursor</title>
+<path d="M17 37V17q0-6 5-6t5 6v14-22q0-6 6-6t6 6v23-17q0-6 5-6t5 6v20l4-8q3-6 8-3 4 3 1 10l-8 20q-4 10-16 10H26Q14 64 11 52L7 39q-2-7 4-9 4-1 6 7Z" fill="#15151a" stroke="#0a0b0e" stroke-width="3" stroke-linejoin="round"/>
+<path d="M17 37V17q0-6 5-6t5 6v14-22q0-6 6-6t6 6v23-17q0-6 5-6t5 6v20l4-8q3-6 8-3 4 3 1 10l-8 20q-4 10-16 10H26Q14 64 11 52L7 39q-2-7 4-9 4-1 6 7Z" fill="#c6cbd5" opacity=".88" stroke="#e2e5ec" stroke-width="1.1"/>
+<path d="m17 38 8 3 8-5 9 4 10-5" fill="none" stroke="#70172a" stroke-width="3" stroke-linecap="round"/>
+<path d="m24 49 8-5 8 5-8 8Z" fill="#b51e3a" stroke="#e2e5ec" stroke-width="2"/>
+<path d="M31 4v-2m7 4 3-3m-17 4-3-3" stroke="#b51e3a" stroke-width="2" stroke-linecap="round"/></svg>

@@ -61,6 +61,32 @@ class BrandThemeTests(unittest.TestCase):
             path = ROOT / f"brand/cursors/source/{name}.svg"
             self.assertIn('viewBox="0 0 64 64"', path.read_text(encoding="utf-8"))
 
+    def test_cursor_pointer_uses_the_new_obsidian_crimson_and_silver_design(self):
+        pointer = (ROOT / "brand/cursors/source/pointer.svg").read_text(encoding="utf-8")
+        manifest = (ROOT / "brand/cursors/manifest.hl").read_text(encoding="utf-8")
+        self.assertIn("#0a0b0e", pointer)
+        self.assertIn("#b51e3a", pointer)
+        self.assertIn("#e2e5ec", pointer)
+        self.assertIn("Regal sword, jeweled scepter and illuminated tome cursors", manifest)
+
+    def test_cursor_artwork_uses_regal_weapons_and_an_arcane_tome(self):
+        import xml.etree.ElementTree as ET
+
+        expected = {
+            "pointer.svg": "Regal Sword Pointer",
+            "hand.svg": "Royal Scepter Link Cursor",
+            "busy.svg": "Illuminated Arcane Tome",
+            "crosshair.svg": "Crossed Sword Rune Target",
+            "move.svg": "Crossed Blades Compass Cursor",
+            "forbidden.svg": "Crossed Blades Forbidden Sigil",
+        }
+        for filename, title in expected.items():
+            with self.subTest(filename=filename):
+                path = ROOT / "brand/cursors/source" / filename
+                root = ET.fromstring(path.read_text(encoding="utf-8"))
+                self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+                self.assertEqual(root.find("{http://www.w3.org/2000/svg}title").text, title)
+
     def fake_runner(self, calls):
         def runner(argv, **kwargs):
             command = list(argv)
@@ -83,6 +109,11 @@ class BrandThemeTests(unittest.TestCase):
             stage = Path(temporary) / "Ouroboros-Cursor"
             stage.mkdir()
             brand._build_cursor_theme(ROOT, stage, runner=self.fake_runner(calls))
+            render_sizes = {
+                part for command in calls if command[0] == "rsvg-convert"
+                for part in command if part.startswith("--width=")
+            }
+            self.assertEqual(render_sizes, {"--width=30", "--width=60"})
             self.assertTrue((stage / "manifest.hl").is_file())
             self.assertTrue((stage / "index.theme").is_file())
             self.assertTrue((stage / "cursors/left_ptr").is_file())
@@ -142,6 +173,14 @@ class BrandThemeTests(unittest.TestCase):
             self.assertTrue((result["cursor"] / "hyprcursors/hand/meta.hl").is_file())
             self.assertTrue((home / ".icons" / brand.ICON_THEME / "index.theme").is_file())
             self.assertTrue((home / ".icons" / brand.CURSOR_THEME / "cursors/left_ptr").is_file())
+            self.assertIn(
+                f"Inherits={brand.CURSOR_THEME}",
+                (icons / "default/index.theme").read_text(encoding="utf-8"),
+            )
+            self.assertIn(
+                f"Inherits={brand.CURSOR_THEME}",
+                (home / ".icons/default/index.theme").read_text(encoding="utf-8"),
+            )
             self.assertTrue((home / ".local/share/ouroboros/crest.svg").is_file())
 
             gtk3 = (config / "gtk-3.0/settings.ini").read_text(encoding="utf-8")
@@ -151,6 +190,8 @@ class BrandThemeTests(unittest.TestCase):
             self.assertIn("gtk-theme-name=Adwaita", gtk3)
             self.assertIn(f"gtk-icon-theme-name={brand.ICON_THEME}", gtk3)
             self.assertIn(f"gtk-cursor-theme-name={brand.CURSOR_THEME}", gtk4)
+            self.assertIn("gtk-cursor-theme-size=30", gtk3)
+            self.assertIn("gtk-cursor-theme-size=30", gtk4)
             self.assertIn("custom_palette=true", qt6)
             self.assertIn(f"icon_theme={brand.ICON_THEME}", qt6)
             self.assertIn(f"icon_theme={brand.ICON_THEME}", qt5)

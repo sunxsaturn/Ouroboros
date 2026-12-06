@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="m4 32 13-12v7h30v-7l13 12-13 12v-7H17v7Z" fill="#dfe3ff" stroke="#171c3d" stroke-width="3" stroke-linejoin="round"/><path d="M17 27h30v10H17Z" fill="#7653ad"/><path d="m4 32 13-12v7H4Zm56 0L47 20v7h13Z" fill="#8b315d"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Twin Sword Horizontal Resize</title>
+<path d="m3 32 17-12-3 9h30l-3-9 17 12-17 12 3-9H17l3 9Z" fill="#e2e5ec" stroke="#0a0b0e" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="M18 29h28v6H18Z" fill="#70172a"/>
+<path d="m3 32 17-12-4 9H3Zm58 0L44 20l4 9h13Z" fill="#b51e3a" stroke="#e2e5ec" stroke-width="1"/>
+<path d="M26 26h12v12H26Z" fill="#0a0b0e" stroke="#e2e5ec" stroke-width="1.8"/>
+<path d="m32 27 3 5-3 5-3-5Z" fill="#b51e3a"/></svg>

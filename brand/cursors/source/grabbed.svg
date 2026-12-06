@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M11 36q4-12 14-8l-4-11q-2-7 4-9 6-2 9 6l4 10 5-8q5-6 10-1 4 5-1 11l-4 6q10-4 13 5 2 8-7 12L40 60q-11 6-22-2-10-7-7-22Z" fill="#cdd4f4" stroke="#171c3d" stroke-width="3"/><path d="m23 29 10 9 11-12" fill="none" stroke="#8c315e" stroke-width="4" stroke-linecap="round"/><path d="m37 8 12-5-6 12Z" fill="#8e67cc"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Royal Gauntlet Grasping Tome</title>
+<path d="M10 34q-1-8 8-9l6 3-1-11q0-7 7-8 7-1 8 7l1 10 6-7q5-5 10 0 4 4-1 10l-4 6 5 2q8 4 3 12l-8 10q-7 8-18 3L20 56q-9-6-10-16Z" fill="#18171d" stroke="#0a0b0e" stroke-width="3" stroke-linejoin="round"/>
+<path d="M17 36 30 40l8-5 12 5 9-3" fill="none" stroke="#b51e3a" stroke-width="3"/>
+<path d="M25 47q7-6 14 0l-7 10Z" fill="#70172a" stroke="#e2e5ec" stroke-width="2"/>
+<path d="m32 47 4 4-4 4-4-4Z" fill="#b51e3a"/></svg>

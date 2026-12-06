@@ -6,8 +6,9 @@ This file is a concise index, not a replacement for the version-specific release
 
 - Add the original Gothic heraldic crest, individual application glyphs and coordinated silver dragon-talon cursor theme.
 - Build both Hyprcursor and legacy XCursor assets from the same SVG source files; install with official Arch rendering/generation tools only.
-- Derive application-glyph accent colors from the active wallpaper palette on manual changes, timed rotation and login restoration.
-- Preserve black fields and silver filigree across palette changes; use a restrained silver accent when the wallpaper is neutral.
+- Keep wallpaper rotation visually isolated: changing wallpapers no longer rewrites appearance files, reloads Waybar/SwayNC/Hyprland, recolors SVGs or refreshes icon caches.
+- Preserve the saved desktop accent palette across manual changes, timed rotation and login restoration.
+- Redesign the cursor artwork in obsidian black, crimson and silver while retaining the Ouroboros dragon-talon identity.
 - Include theme assets, cursor configuration, cache refresh, Flatpak read-only theme access, deployment rollback and verification in the mandatory installer.
 
 

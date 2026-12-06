@@ -20,8 +20,8 @@ if not dataHome or dataHome == "" then dataHome = homePath .. "/.local/share" en
 hl.env("XCURSOR_THEME", "Ouroboros-Cursor")
 hl.env("HYPRCURSOR_THEME", "Ouroboros-Cursor")
 hl.env("XCURSOR_PATH", dataHome .. "/icons:" .. homePath .. "/.icons:/usr/share/icons")
-hl.env("XCURSOR_SIZE", "24")
-hl.env("HYPRCURSOR_SIZE", "24")
+hl.env("XCURSOR_SIZE", "30")
+hl.env("HYPRCURSOR_SIZE", "30")
 
 -- GTK 3/4: prefer the native Wayland backend but keep X11 for compatibility.
 hl.env("GDK_BACKEND", "wayland,x11")

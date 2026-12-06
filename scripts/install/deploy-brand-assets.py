@@ -19,7 +19,7 @@ import brand_palette  # noqa: E402
 
 ICON_THEME = "Ouroboros-Arcana"
 CURSOR_THEME = "Ouroboros-Cursor"
-CURSOR_SIZE = 24
+CURSOR_SIZE = 30
 ICON_FILES = (
     "firefox.svg", "easyeffects.svg", "qpwgraph.svg", "guitarix.svg", "calf.svg",
     "steam.svg", "prismlauncher.svg", "org.prismlauncher.PrismLauncher.svg",
@@ -57,22 +57,40 @@ XCURSOR_MAP = {
     "nwse-resize": ("resize_diag", 32, 32), "nesw-resize": ("resize_anti", 32, 32),
     "size_fdiag": ("resize_diag", 32, 32), "size_bdiag": ("resize_anti", 32, 32),
     "not-allowed": ("forbidden", 32, 32), "no-drop": ("forbidden", 32, 32),
+    "right_ptr": ("pointer", 7, 4), "top_left_arrow": ("pointer", 7, 4),
+    "left_ptr_watch": ("busy", 7, 4),
+    "hand1": ("hand", 29, 10), "help": ("hand", 29, 10), "context-menu": ("hand", 29, 10),
+    "copy": ("hand", 29, 10), "alias": ("hand", 29, 10), "dnd-copy": ("hand", 29, 10),
+    "dnd-link": ("hand", 29, 10), "dnd-ask": ("hand", 29, 10),
+    "dnd-move": ("move", 32, 32), "all-scroll": ("move", 32, 32),
+    "cross": ("crosshair", 32, 32), "cell": ("crosshair", 32, 32),
+    "circle": ("crosshair", 32, 32), "target": ("crosshair", 32, 32),
+    "vertical-text": ("text", 31, 31), "zoom-in": ("crosshair", 32, 32),
+    "zoom-out": ("crosshair", 32, 32),
+    "n-resize": ("resize_ns", 32, 32), "s-resize": ("resize_ns", 32, 32),
+    "top_side": ("resize_ns", 32, 32), "bottom_side": ("resize_ns", 32, 32),
+    "e-resize": ("resize_ew", 32, 32), "w-resize": ("resize_ew", 32, 32),
+    "left_side": ("resize_ew", 32, 32), "right_side": ("resize_ew", 32, 32),
+    "ne-resize": ("resize_anti", 32, 32), "sw-resize": ("resize_anti", 32, 32),
+    "top_right_corner": ("resize_anti", 32, 32), "bottom_left_corner": ("resize_anti", 32, 32),
+    "nw-resize": ("resize_diag", 32, 32), "se-resize": ("resize_diag", 32, 32),
+    "top_left_corner": ("resize_diag", 32, 32), "bottom_right_corner": ("resize_diag", 32, 32),
 }
 # Hyprcursor shape directory -> (source, overridden names, normalized hotspot).
 HYPRCURSOR_MAP = {
-    "left_ptr": ("pointer", ("default", "arrow", "left_ptr"), (0.1094, 0.0625)),
-    "hand": ("hand", ("pointer", "hand2", "pointing_hand"), (0.4531, 0.1563)),
-    "text": ("text", ("text", "xterm", "ibeam"), (0.5, 0.5)),
-    "wait": ("busy", ("wait", "watch"), (0.5, 0.5)),
+    "left_ptr": ("pointer", ("default", "arrow", "left_ptr", "right_ptr", "top_left_arrow"), (0.1094, 0.0625)),
+    "hand": ("hand", ("pointer", "hand2", "hand1", "pointing_hand", "help", "context-menu", "copy", "alias", "dnd-copy", "dnd-link", "dnd-ask"), (0.4531, 0.1563)),
+    "text": ("text", ("text", "xterm", "ibeam", "vertical-text"), (0.5, 0.5)),
+    "wait": ("busy", ("wait", "watch", "left_ptr_watch"), (0.5, 0.5)),
     "progress": ("busy", ("progress",), (0.5, 0.5)),
-    "crosshair": ("crosshair", ("crosshair",), (0.5, 0.5)),
-    "move": ("move", ("move", "fleur", "size_all"), (0.5, 0.5)),
+    "crosshair": ("crosshair", ("crosshair", "cross", "cell", "circle", "target", "zoom-in", "zoom-out"), (0.5, 0.5)),
+    "move": ("move", ("move", "fleur", "size_all", "all-scroll", "dnd-move"), (0.5, 0.5)),
     "grab": ("grab", ("grab", "openhand"), (0.4688, 0.4219)),
     "grabbing": ("grabbed", ("grabbing", "closedhand"), (0.4688, 0.4219)),
-    "ew-resize": ("resize_ew", ("ew-resize", "size_hor", "col-resize"), (0.5, 0.5)),
-    "ns-resize": ("resize_ns", ("ns-resize", "size_ver", "row-resize"), (0.5, 0.5)),
-    "nwse-resize": ("resize_diag", ("nwse-resize", "size_fdiag"), (0.5, 0.5)),
-    "nesw-resize": ("resize_anti", ("nesw-resize", "size_bdiag"), (0.5, 0.5)),
+    "ew-resize": ("resize_ew", ("ew-resize", "size_hor", "col-resize", "e-resize", "w-resize", "left_side", "right_side"), (0.5, 0.5)),
+    "ns-resize": ("resize_ns", ("ns-resize", "size_ver", "row-resize", "n-resize", "s-resize", "top_side", "bottom_side"), (0.5, 0.5)),
+    "nwse-resize": ("resize_diag", ("nwse-resize", "size_fdiag", "nw-resize", "se-resize", "top_left_corner", "bottom_right_corner"), (0.5, 0.5)),
+    "nesw-resize": ("resize_anti", ("nesw-resize", "size_bdiag", "ne-resize", "sw-resize", "top_right_corner", "bottom_left_corner"), (0.5, 0.5)),
     "not-allowed": ("forbidden", ("not-allowed", "no-drop"), (0.5, 0.5)),
 }
 SOURCE_FILES = (
@@ -258,15 +276,15 @@ def _build_cursor_theme(root: Path, stage: Path, *, runner: Runner = subprocess.
         for name in CURSOR_SOURCES
     }
 
-    # Render each source at both supported XCursor sizes exactly once. The
-    # xcursor generator consumes ordinary PNGs and the standard text manifest.
+    # Render each source at the configured XCursor size and its 2x variant.
+    # The generator consumes ordinary PNGs and the standard text manifest.
     with tempfile.TemporaryDirectory(prefix="ouroboros-cursor-build-") as temporary:
         temp = Path(temporary)
         png_paths: dict[tuple[str, int], Path] = {}
         for name, data in source_images.items():
             svg_path = temp / f"{name}.svg"
             svg_path.write_bytes(data)
-            for size in (24, 48):
+            for size in (CURSOR_SIZE, CURSOR_SIZE * 2):
                 png_path = temp / f"{name}-{size}.png"
                 _run(
                     [
@@ -285,7 +303,7 @@ def _build_cursor_theme(root: Path, stage: Path, *, runner: Runner = subprocess.
         for cursor_name, (source_name, hotspot_x, hotspot_y) in XCURSOR_MAP.items():
             config = temp / f"{cursor_name}.conf"
             entries = []
-            for size in (24, 48):
+            for size in (CURSOR_SIZE, CURSOR_SIZE * 2):
                 xhot = round(hotspot_x * size / 64)
                 yhot = round(hotspot_y * size / 64)
                 if not (0 <= xhot < size and 0 <= yhot < size):
@@ -478,6 +496,21 @@ def deploy(root: Path, home: Path, *, runner: Runner = subprocess.run) -> dict[s
             changed_files.append((path, backup))
             if backup is not None:
                 backups[f"{qt_version}.conf"] = backup
+
+        # Also set the generic XCursor default for applications that explicitly
+        # request "default" rather than reading XCURSOR_THEME.
+        default_cursor = (
+            "[Icon Theme]\n"
+            "Name=Ouroboros Default Cursor\n"
+            f"Inherits={CURSOR_THEME}\n"
+        ).encode("utf-8")
+        for icon_root in (icons_root, legacy_icons_root):
+            path = _safe_path(icon_root / "default" / "index.theme", home)
+            existing = path.read_bytes() if path.is_file() else None
+            backup = _atomic_write(path, default_cursor, home)
+            changed_files.append((path, backup))
+            if backup is not None:
+                backups[f"{icon_root.name}/default/index.theme"] = backup
 
         crest_dir = _safe_path(data_home / "ouroboros", home)
         crest_dir.mkdir(parents=True, exist_ok=True, mode=0o755)

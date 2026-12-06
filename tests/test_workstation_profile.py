@@ -53,8 +53,8 @@ class WorkstationProfileTests(unittest.TestCase):
             'hl.env("XCURSOR_THEME", "Ouroboros-Cursor")',
             'hl.env("HYPRCURSOR_THEME", "Ouroboros-Cursor")',
             'hl.env("XCURSOR_PATH", dataHome .. "/icons:" .. homePath .. "/.icons:/usr/share/icons")',
-            'hl.env("XCURSOR_SIZE", "24")',
-            'hl.env("HYPRCURSOR_SIZE", "24")',
+            'hl.env("XCURSOR_SIZE", "30")',
+            'hl.env("HYPRCURSOR_SIZE", "30")',
         )
         for declaration in expected:
             with self.subTest(declaration=declaration):
