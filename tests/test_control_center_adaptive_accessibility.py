@@ -43,12 +43,12 @@ class AdaptiveAccessibilityTests(unittest.TestCase):
         self.assertEqual(stylesheet, control_center_app.CSS)
         self.assertNotIn(b"prefers-contrast", stylesheet)
 
-    def test_gtk_4_20_enables_light_dark_and_contrast_preferences(self):
+    def test_gtk_4_20_keeps_dark_and_supports_contrast_preferences(self):
         stylesheet = control_center_app._stylesheet_for_gtk(VersionedGtk(4, 20))
-        self.assertIn(b"prefers-color-scheme: light", stylesheet)
         self.assertIn(b"prefers-contrast: more", stylesheet)
-        self.assertIn(b"and (prefers-color-scheme: light)", stylesheet)
         self.assertIn(b".refresh-button:focus", stylesheet)
+        self.assertNotIn(b"prefers-color-scheme: light", stylesheet)
+        self.assertNotIn(b"prefers-color-scheme:", stylesheet)
 
     def test_wayland_system_theme_portals_are_in_the_fixed_base_manifest(self):
         manifest = ROOT / "manifests" / "base.txt"
@@ -65,12 +65,11 @@ class AdaptiveAccessibilityTests(unittest.TestCase):
             }.issubset(packages)
         )
 
-    def test_light_palette_preserves_readable_text_and_status_colors(self):
+    def test_accessibility_palette_contains_dark_high_contrast_only(self):
         css = control_center_app.CSS_PREFERENCES.decode("utf-8")
-        self.assertIn(".status-card { background: #ffffff; border-color: #c1cada; }", css)
-        self.assertIn(".app-title, .page-title, .status-value { color: #182238; }", css)
-        self.assertIn(".state-good { color: #087447; }", css)
-        self.assertIn(".state-warning { color: #a51e43; }", css)
+        self.assertIn(".status-card { border: 2px solid #f8faff; }", css)
+        self.assertIn(".sidebar row:focus, .refresh-button:focus { border: 4px solid #ffffff; }", css)
+        self.assertNotIn("#ffffff; border-color: #c1cada", css)
 
     def test_high_contrast_adds_structural_borders_and_stronger_focus(self):
         css = control_center_app.CSS_PREFERENCES.decode("utf-8")
@@ -123,7 +122,7 @@ class AdaptiveAccessibilityTests(unittest.TestCase):
             )
             self.assertEqual(
                 provider.get_property("prefers-color-scheme"),
-                Gtk.InterfaceColorScheme.LIGHT,
+                Gtk.InterfaceColorScheme.DARK,
             )
             self.assertEqual(
                 provider.get_property("prefers-contrast"),
@@ -178,29 +177,23 @@ class PreferenceGtk(VersionedGtk):
 
 
 class SystemPreferenceBridgeTests(unittest.TestCase):
-    def test_unspecified_system_preferences_keep_the_default_dark_appearance(self):
+    def test_system_preferences_cannot_change_the_dark_color_scheme(self):
         settings = FakeSettings("unsupported", "unsupported")
         provider = FakeProvider()
         gtk = PreferenceGtk(4, 20, settings)
-
         retained = control_center_app._apply_system_preferences(gtk, provider)
-
         self.assertIs(retained, settings)
         self.assertEqual(provider.values["prefers-color-scheme"], "dark")
         self.assertEqual(provider.values["prefers-contrast"], "normal")
-        self.assertIn("notify::gtk-interface-color-scheme", settings.handlers)
+        self.assertNotIn("notify::gtk-interface-color-scheme", settings.handlers)
         self.assertIn("notify::gtk-interface-contrast", settings.handlers)
 
-    def test_explicit_light_preference_is_forwarded_to_css_provider(self):
+    def test_explicit_light_preference_is_ignored_by_the_dark_theme(self):
         gtk_type = PreferenceGtk.InterfaceColorScheme
         settings = FakeSettings(gtk_type.LIGHT, "unsupported")
         provider = FakeProvider()
-
-        control_center_app._apply_system_preferences(
-            PreferenceGtk(4, 20, settings), provider
-        )
-
-        self.assertEqual(provider.values["prefers-color-scheme"], gtk_type.LIGHT)
+        control_center_app._apply_system_preferences(PreferenceGtk(4, 20, settings), provider)
+        self.assertEqual(provider.values["prefers-color-scheme"], gtk_type.DARK)
         self.assertEqual(provider.values["prefers-contrast"], "normal")
 
     def test_explicit_high_contrast_preference_is_forwarded_to_css_provider(self):
@@ -215,21 +208,16 @@ class SystemPreferenceBridgeTests(unittest.TestCase):
         self.assertEqual(provider.values["prefers-color-scheme"], "dark")
         self.assertEqual(provider.values["prefers-contrast"], contrast_type.MORE)
 
-    def test_preference_changes_update_the_stylesheet_provider_live(self):
+    def test_contrast_updates_live_but_color_scheme_stays_dark(self):
         scheme_type = PreferenceGtk.InterfaceColorScheme
         contrast_type = PreferenceGtk.InterfaceContrast
         settings = FakeSettings("unsupported", "unsupported")
         provider = FakeProvider()
-
-        control_center_app._apply_system_preferences(
-            PreferenceGtk(4, 20, settings), provider
-        )
+        control_center_app._apply_system_preferences(PreferenceGtk(4, 20, settings), provider)
         settings.change("gtk-interface-color-scheme", scheme_type.LIGHT)
         settings.change("gtk-interface-contrast", contrast_type.MORE)
-
-        self.assertEqual(provider.values["prefers-color-scheme"], scheme_type.LIGHT)
+        self.assertEqual(provider.values["prefers-color-scheme"], scheme_type.DARK)
         self.assertEqual(provider.values["prefers-contrast"], contrast_type.MORE)
-
         settings.change("gtk-interface-color-scheme", scheme_type.DARK)
         settings.change("gtk-interface-contrast", "unsupported")
         self.assertEqual(provider.values["prefers-color-scheme"], scheme_type.DARK)
@@ -271,65 +259,32 @@ class PreviewThemeTests(unittest.TestCase):
         self.assertEqual(settings.values["gtk-interface-contrast"], "unsupported")
         self.assertEqual(settings.handlers, {})
 
-    def test_preview_light_high_contrast_sets_both_preferences(self):
+    def test_preview_high_contrast_uses_dark_colors_without_changing_settings(self):
         settings = FakeSettings("unsupported", "unsupported")
         provider = FakeProvider()
         gtk = PreferenceGtk(4, 20, settings)
-
-        control_center_app._apply_system_preferences(
-            gtk, provider, settings, listen_for_changes=False
-        )
-        control_center_app._apply_preview_theme(
-            gtk,
-            provider,
-            preview_light=True,
-            preview_high_contrast=True,
-        )
-
-        self.assertEqual(
-            provider.values["prefers-color-scheme"],
-            PreferenceGtk.InterfaceColorScheme.LIGHT,
-        )
-        self.assertEqual(
-            provider.values["prefers-contrast"],
-            PreferenceGtk.InterfaceContrast.MORE,
-        )
+        control_center_app._apply_system_preferences(gtk, provider, settings, listen_for_changes=False)
+        control_center_app._apply_preview_theme(gtk, provider, preview_high_contrast=True)
+        self.assertEqual(provider.values["prefers-color-scheme"], PreferenceGtk.InterfaceColorScheme.DARK)
+        self.assertEqual(provider.values["prefers-contrast"], PreferenceGtk.InterfaceContrast.MORE)
         self.assertEqual(settings.values["gtk-interface-color-scheme"], "unsupported")
         self.assertEqual(settings.values["gtk-interface-contrast"], "unsupported")
         self.assertEqual(settings.handlers, {})
 
-    def test_preview_light_overrides_only_the_css_provider(self):
-        settings = FakeSettings("unsupported", "unsupported")
+    def test_preview_high_contrast_disabled_is_a_no_op(self):
         provider = FakeProvider()
-        gtk = PreferenceGtk(4, 20, settings)
-
-        control_center_app._apply_system_preferences(
-            gtk, provider, settings, listen_for_changes=False
-        )
-        control_center_app._apply_preview_theme(gtk, provider, preview_light=True)
-
-        self.assertEqual(
-            provider.values["prefers-color-scheme"],
-            PreferenceGtk.InterfaceColorScheme.LIGHT,
-        )
-        self.assertEqual(provider.values["prefers-contrast"], "normal")
-        self.assertEqual(settings.values["gtk-interface-color-scheme"], "unsupported")
-        self.assertEqual(settings.values["gtk-interface-contrast"], "unsupported")
-        self.assertEqual(settings.handlers, {})
-
-    def test_preview_light_is_a_no_op_when_not_requested(self):
-        provider = FakeProvider()
-        control_center_app._apply_preview_theme(
-            PreferenceGtk(4, 20, None), provider, preview_light=False
-        )
+        control_center_app._apply_preview_theme(PreferenceGtk(4, 20, None), provider)
         self.assertEqual(provider.values, {})
 
-    def test_preview_light_fails_closed_on_older_gtk(self):
+    def test_preview_disabled_does_not_change_the_provider(self):
+        provider = FakeProvider()
+        control_center_app._apply_preview_theme(PreferenceGtk(4, 20, None), provider, preview_high_contrast=False)
+        self.assertEqual(provider.values, {})
+
+    def test_preview_high_contrast_fails_closed_on_older_gtk(self):
         provider = FakeProvider()
         with self.assertRaisesRegex(RuntimeError, "GTK 4.20 or newer"):
-            control_center_app._apply_preview_theme(
-                PreferenceGtk(4, 19, None), provider, preview_light=True
-            )
+            control_center_app._apply_preview_theme(PreferenceGtk(4, 19, None), provider, preview_high_contrast=True)
         self.assertEqual(provider.values, {})
 
     def test_preview_high_contrast_fails_closed_on_older_gtk(self):
