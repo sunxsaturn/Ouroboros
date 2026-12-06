@@ -76,6 +76,7 @@ HYPRCURSOR_MAP = {
     "not-allowed": ("forbidden", ("not-allowed", "no-drop"), (0.5, 0.5)),
 }
 SOURCE_FILES = (
+    "scripts/brand_palette.py",
     "brand/crest.svg",
     "brand/icons/index.theme",
     "brand/icons/scalable/apps/firefox.svg",
