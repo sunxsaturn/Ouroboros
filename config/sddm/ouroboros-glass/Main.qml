@@ -8,6 +8,40 @@ Item {
     width: Screen.width
     height: Screen.height
 
+    function readWallpaperPalette() {
+        var fallback = {
+            accent: "#b51e3a",
+            accentForeground: "#ffffff"
+        }
+        try {
+            var request = new XMLHttpRequest()
+            request.open("GET", "file:///var/lib/sddm/ouroboros/accent.json", false)
+            request.send()
+            if ((request.status === 0 || request.status === 200)
+                    && request.responseText.length > 0
+                    && request.responseText.length <= 4096) {
+                var saved = JSON.parse(request.responseText)
+                var colorPattern = /^#[0-9a-fA-F]{6}$/
+                if (saved.schema === 1
+                        && typeof saved.accent === "string"
+                        && colorPattern.test(saved.accent)) {
+                    fallback.accent = saved.accent
+                    if (typeof saved.accent_foreground === "string"
+                            && colorPattern.test(saved.accent_foreground)) {
+                        fallback.accentForeground = saved.accent_foreground
+                    }
+                }
+            }
+        } catch (error) {
+            // First boot or a missing snapshot safely keeps the crimson default.
+        }
+        return fallback
+    }
+
+    property var wallpaperPalette: readWallpaperPalette()
+    property color accentColor: wallpaperPalette.accent
+    property color accentForeground: wallpaperPalette.accentForeground
+
     function performLogin() {
         if (!username.text || !password.text) {
             message.text = "Enter your username and password."
@@ -46,7 +80,7 @@ Item {
         anchors.centerIn: parent
         color: "#a612151b"
         border.width: 1
-        border.color: "#66ffffff"
+        border.color: root.accentColor
 
         Column {
             anchors.fill: parent
@@ -55,7 +89,7 @@ Item {
 
             Text {
                 text: "OUROBOROS"
-                color: "#f4f5f7"
+                color: root.accentColor
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
                 font.letterSpacing: 3
@@ -83,7 +117,7 @@ Item {
                 text: userModel.lastUser
                 placeholderText: "Username"
                 color: "#ffffff"
-                selectionColor: "#9ba7b8"
+                selectionColor: root.accentColor
                 leftPadding: 16
                 rightPadding: 16
                 font.pixelSize: 15
@@ -91,7 +125,7 @@ Item {
                     radius: 12
                     color: "#4dffffff"
                     border.width: 1
-                    border.color: "#70ffffff"
+                    border.color: username.activeFocus ? root.accentColor : "#70ffffff"
                 }
                 onAccepted: password.forceActiveFocus()
             }
@@ -111,7 +145,7 @@ Item {
                     radius: 12
                     color: "#4dffffff"
                     border.width: 1
-                    border.color: "#70ffffff"
+                    border.color: password.activeFocus ? root.accentColor : "#70ffffff"
                 }
                 onAccepted: root.performLogin()
             }
@@ -123,12 +157,12 @@ Item {
                 model: sessionModel
                 index: sessionModel.lastIndex
                 color: "#38ffffff"
-                borderColor: "#55ffffff"
-                focusColor: "#c4ccd8"
-                hoverColor: "#aebbd0"
+                borderColor: root.accentColor
+                focusColor: root.accentColor
+                hoverColor: root.accentColor
                 menuColor: "#171b24"
                 textColor: "#f4f5f7"
-                arrowColor: "#38ffffff"
+                arrowColor: root.accentColor
                 arrowIcon: Qt.resolvedUrl("arrow-down.svg")
                 font.pixelSize: 14
             }
@@ -141,13 +175,15 @@ Item {
                 onClicked: root.performLogin()
                 background: Rectangle {
                     radius: 12
-                    color: loginButton.down ? "#8cffffff" : "#66ffffff"
+                    color: loginButton.down
+                        ? Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b, 0.78)
+                        : Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b, 0.48)
                     border.width: 1
-                    border.color: "#aaffffff"
+                    border.color: root.accentColor
                 }
                 contentItem: Text {
                     text: loginButton.text
-                    color: "#111318"
+                    color: root.accentForeground
                     font.pixelSize: 15
                     font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter
@@ -176,7 +212,7 @@ Item {
         Text {
             visible: sddm.canReboot
             text: "↻ Restart"
-            color: "#d9dce1"
+            color: root.accentColor
             font.pixelSize: 13
             MouseArea {
                 anchors.fill: parent
