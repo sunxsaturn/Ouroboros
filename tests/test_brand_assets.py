@@ -67,7 +67,7 @@ class BrandThemeTests(unittest.TestCase):
         self.assertIn("#0a0b0e", pointer)
         self.assertIn("#b51e3a", pointer)
         self.assertIn("#e2e5ec", pointer)
-        self.assertIn("obsidian cursor set", manifest)
+        self.assertIn("Regal sword, jeweled scepter and illuminated tome cursors", manifest)
 
     def test_cursor_artwork_uses_regal_weapons_and_an_arcane_tome(self):
         import xml.etree.ElementTree as ET
