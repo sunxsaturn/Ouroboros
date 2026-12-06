@@ -93,6 +93,8 @@ class BrandThemeTests(unittest.TestCase):
 
 
     def test_arcana_icons_use_medieval_heater_shields_and_crossed_broadswords(self):
+        import xml.etree.ElementTree as ET
+
         samples = (
             brand.brand_icons.render_svg("Firefox", "web"),
             brand.brand_icons.render_svg("Documents", "folder"),
@@ -109,6 +111,21 @@ class BrandThemeTests(unittest.TestCase):
                 self.assertEqual(len(weapons), 2)
                 self.assertIsNotNone(root.find(".//*[@data-role='semantic-glyph']"))
                 self.assertIn(b"heater shield", rendered)
+
+
+    def test_curated_application_marks_are_preserved_inside_medieval_sword_shields(self):
+        import xml.etree.ElementTree as ET
+
+        source = (ROOT / "brand/icons/scalable/apps/firefox.svg").read_bytes()
+        decorated = brand.brand_icons.decorate_existing_svg("Firefox Browser", source)
+        root = ET.fromstring(decorated)
+        self.assertEqual(root.attrib["data-theme"], "medieval-heraldic")
+        self.assertEqual(root.attrib["data-primary-motif"], "crossed-swords")
+        self.assertEqual(len(root.findall(".//*[@data-weapon='sword']")), 2)
+        rendered = decorated.decode("utf-8")
+        self.assertIn("M111 159q-15-35", rendered)
+        self.assertNotIn("M180 14 215 30", rendered)
+        self.assertIn('viewBox="40 30 280 300"', rendered)
 
     def test_all_cursor_sources_use_black_and_crimson_and_hand_states_are_swords(self):
         for name in brand.CURSOR_SOURCES:
@@ -277,6 +294,11 @@ class BrandThemeTests(unittest.TestCase):
             self.assertEqual(result["cursor"], icons / brand.CURSOR_THEME)
             self.assertTrue((result["icons"] / "scalable/apps/firefox.svg").is_file())
             self.assertTrue((result["icons"] / "templates/scalable/apps/firefox.svg").is_file())
+            firefox_theme = ET.fromstring(
+                (result["icons"] / "scalable/apps/firefox.svg").read_bytes()
+            )
+            self.assertEqual(firefox_theme.attrib["data-theme"], "medieval-heraldic")
+            self.assertEqual(len(firefox_theme.findall(".//*[@data-weapon='sword']")), 2)
             self.assertTrue((result["icons"] / "scalable/apps/org.archhyprland.Settings.svg").is_file())
             self.assertTrue((result["icons"] / "scalable/apps/libreoffice-calc.svg").is_file())
             self.assertTrue((result["icons"] / "scalable/apps/cockos-reaper.svg").is_file())
