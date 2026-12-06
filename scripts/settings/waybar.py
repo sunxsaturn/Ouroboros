@@ -16,7 +16,7 @@ from typing import Iterable
 
 from . import appearance
 
-THEMES = ("system", "light", "dark")
+THEMES = ("dark",)
 POSITIONS = ("top", "bottom", "left", "right")
 ICON_STYLES = ("text", "nerd")
 SURFACE_STYLES = ("capsule", "minimal", "flat", "translucent", "islands", "outline", "compact")
@@ -89,9 +89,9 @@ class WaybarSettingsError(RuntimeError):
 
 def default_preferences() -> dict[str, object]:
     return {
-        "theme": "system",
+        "theme": "dark",
         "position": "top",
-        "thickness": 56,
+        "thickness": 64,
         "spacing": 6,
         "font_family": "Noto Sans",
         "font_size": 13,
@@ -133,12 +133,12 @@ def apply_layout_preset(name: str, current: object | None = None) -> dict[str, o
         raise WaybarSettingsError("Current Waybar preferences are invalid.")
     presets = {
         "balanced": {
-            "thickness": 56, "spacing": 6, "module_padding": 8, "corner_radius": 8,
+            "thickness": 64, "spacing": 6, "module_padding": 8, "corner_radius": 8,
             "module_order": "project",
             "positions": default_preferences()["module_positions"],
         },
         "compact": {
-            "thickness": 56, "spacing": 3, "module_padding": 5, "corner_radius": 6,
+            "thickness": 64, "spacing": 3, "module_padding": 5, "corner_radius": 6,
             "module_order": "audio_first",
             "positions": {
                 "launcher": "left", "workspaces": "left", "window": "hidden",
@@ -150,7 +150,7 @@ def apply_layout_preset(name: str, current: object | None = None) -> dict[str, o
             },
         },
         "metrics": {
-            "thickness": 60, "spacing": 8, "module_padding": 10, "corner_radius": 10,
+            "thickness": 64, "spacing": 8, "module_padding": 10, "corner_radius": 10,
             "module_order": "metrics_first",
             "positions": {
                 "launcher": "left", "workspaces": "left", "window": "hidden",
@@ -162,7 +162,7 @@ def apply_layout_preset(name: str, current: object | None = None) -> dict[str, o
             },
         },
         "minimal": {
-            "thickness": 56, "spacing": 4, "module_padding": 6, "corner_radius": 6,
+            "thickness": 64, "spacing": 4, "module_padding": 6, "corner_radius": 6,
             "module_order": "audio_first",
             "positions": {
                 "launcher": "left", "workspaces": "left", "window": "hidden",
@@ -277,8 +277,8 @@ def normalize_preferences(
         raise WaybarSettingsError("Custom module order must contain every supported module exactly once.")
     if value["module_order"] != "custom" and module_sequence != list(MODULE_ORDER_PRESETS[value["module_order"]]):
         raise WaybarSettingsError("The selected ordering profile and module sequence do not match.")
-    if theme not in THEMES:
-        raise WaybarSettingsError("Theme must be System, Light or Dark.")
+    if theme != "dark":
+        raise WaybarSettingsError("Ouroboros uses the single Dark theme.")
     if position not in POSITIONS:
         raise WaybarSettingsError("Position must be Top, Bottom, Left or Right.")
     if icon_style not in ICON_STYLES:
@@ -303,7 +303,7 @@ def normalize_preferences(
     normalized["module_positions"] = normalized_positions
     normalized["module_sequence"] = list(module_sequence)
     for name, minimum, maximum in (
-        ("thickness", 56, 80),
+        ("thickness", 64, 80),
         ("spacing", 0, 32),
         ("font_size", 9, 24),
         ("module_padding", 0, 24),
@@ -440,7 +440,7 @@ def _preferences_from_existing_config(
         dimension = "width" if position in {"left", "right"} else "height"
         thickness = config.get(dimension)
         if isinstance(thickness, int) and not isinstance(thickness, bool) and 24 <= thickness <= 80:
-            preferences["thickness"] = max(56, thickness)
+            preferences["thickness"] = max(64, thickness)
     spacing = config.get("spacing")
     if isinstance(spacing, int) and not isinstance(spacing, bool) and 0 <= spacing <= 32:
         preferences["spacing"] = spacing
@@ -492,16 +492,16 @@ def load_preferences(
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise WaybarSettingsError("Saved Waybar preferences are invalid; no settings were changed.") from exc
-    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3, 4, 5, 6, 7, 8, 9}:
+    if not isinstance(value, dict) or value.get("schema") not in {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}:
         raise WaybarSettingsError("Saved Waybar preferences use an unsupported schema.")
     schema = value["schema"]
     payload = {key: item for key, item in value.items() if key != "schema"}
-    if schema == 9:
+    if schema == 10:
         return normalize_preferences(payload, fonts, nerd_font)
 
     migrated = default_preferences()
     for key in (
-        "theme", "position", "thickness", "spacing", "font_family", "font_size",
+        "position", "thickness", "spacing", "font_family", "font_size",
         "icon_style", "surface_style", "clock_format", "module_padding", "corner_radius",
     ):
         if key in payload:
@@ -522,7 +522,7 @@ def load_preferences(
     # minimum geometry required by the unified 44px icon layer.
     old_thickness = payload.get("thickness", migrated["thickness"])
     if isinstance(old_thickness, int) and not isinstance(old_thickness, bool):
-        migrated["thickness"] = max(56, old_thickness)
+        migrated["thickness"] = max(64, old_thickness)
 
     old_order = payload.get("module_order", "project")
     if old_order in MODULE_ORDER_PRESETS:
@@ -538,23 +538,9 @@ def load_preferences(
     return normalize_preferences(migrated, fonts, nerd_font)
 
 
-def _resolved_theme(theme: str) -> str:
-    if theme in {"light", "dark"}:
-        return theme
-    try:
-        mode = appearance.get_mode()
-    except (appearance.AppearanceError, OSError, ValueError):
-        mode = "system"
-    if mode in {"light", "dark"}:
-        return mode
-    try:
-        portal_mode = appearance.get_portal_color_scheme()
-    except (appearance.AppearanceError, OSError, ValueError):
-        portal_mode = None
-    # XDG Settings portal: 1 = prefer dark, 2 = prefer light. If unavailable,
-    # use a neutral dark preview rather than preventing Settings from opening.
-    return "light" if portal_mode == 2 else "dark"
-
+def _resolved_theme(_theme: str = "dark") -> str:
+    """The desktop has one supported surface mode; legacy choices migrate to it."""
+    return "dark"
 
 WAYBAR_ARCANA_ICON_FILES = {
     "#custom-launcher": "ouroboros-waybar-launcher.svg",
@@ -610,7 +596,7 @@ def _arcana_waybar_icon_css(home: Path | None = None) -> str:
     lines.append(
         "#workspaces button { background-image: url('" + inactive + "'); "
         "background-repeat: no-repeat; background-position: center; "
-        "background-size: 48px 48px; min-width: 50px; min-height: 50px; margin-top: 1px; margin-bottom: 1px; "
+        "background-size: 56px 56px; min-width: 58px; min-height: 58px; margin-top: 1px; margin-bottom: 1px; "
         "margin-left: 1px; margin-right: 1px; font-size: 0; color: transparent; padding-left: 1px; padding-right: 1px; }\n"
     )
     lines.append(
@@ -878,10 +864,10 @@ def render_style(
     nerd_font: str | None = None,
 ) -> bytes:
     project_root = root or Path(__file__).resolve().parents[2]
-    if theme_mode not in {"light", "dark"}:
-        raise WaybarSettingsError("The resolved Waybar palette must be Light or Dark.")
+    if theme_mode != "dark":
+        raise WaybarSettingsError("Ouroboros only supports the Dark theme.")
     try:
-        css = (project_root / "config" / "waybar" / "themes" / f"{theme_mode}.css").read_text(encoding="utf-8")
+        css = (project_root / "config" / "waybar" / "themes" / "dark.css").read_text(encoding="utf-8")
     except OSError as exc:
         raise WaybarSettingsError("The selected project Waybar theme is unavailable.") from exc
     family = str(preferences["font_family"])
@@ -932,7 +918,7 @@ def render_style(
     css += (
         "\n/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */\n"
         + managed_css
-        + "/* END ARCH HYPRLAND WALLPAPER PALETTE */\\n"
+        + "/* END ARCH HYPRLAND WALLPAPER PALETTE */\n"
     )
     if preferences["icon_style"] == "nerd":
         if not nerd_font:
@@ -1048,18 +1034,18 @@ def _update_config(config: dict[str, object], preferences: dict[str, object]) ->
     if positions["tray"] != "hidden" and not tray:
         tray = {"spacing": 8}
     tray = dict(tray)
-    tray_size = tray.get("icon-size", 48)
-    tray["icon-size"] = max(48, tray_size) if isinstance(tray_size, int) and not isinstance(tray_size, bool) else 48
+    tray_size = tray.get("icon-size", 52)
+    tray["icon-size"] = max(52, tray_size) if isinstance(tray_size, int) and not isinstance(tray_size, bool) else 52
     result["tray"] = tray
     position = str(preferences["position"])
     result["position"] = position
     result["spacing"] = int(preferences["spacing"])
     result["on-sigusr2"] = "reload"
     if position in {"top", "bottom"}:
-        result["height"] = max(56, int(preferences["thickness"]))
+        result["height"] = max(64, int(preferences["thickness"]))
         result.pop("width", None)
     else:
-        result["width"] = max(56, int(preferences["thickness"]))
+        result["width"] = max(64, int(preferences["thickness"]))
         result.pop("height", None)
     return result
 
