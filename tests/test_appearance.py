@@ -47,6 +47,7 @@ class AppearanceControllerTests(unittest.TestCase):
             "HOME": str(self.home),
             "XDG_CONFIG_HOME": str(self.config),
             "XDG_STATE_HOME": str(self.state),
+            "HYPRLAND_INSTANCE_SIGNATURE": "",
         })
         self.env.start()
         self.addCleanup(self.env.stop)
