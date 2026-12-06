@@ -20,7 +20,8 @@ The installation includes:
 - The managed Hyprland Lua profile, default keybindings, shell configuration and user-session startup.
 - Waybar, Fuzzel, Kitty, Zsh, Power Menu and application autostart.
 - Settings, Wallpapers, the built-in Image Viewer, Control Center and Ouroboros Glass SDDM theme.
-- Wallpaper rotation and wallpaper-derived accent synchronization.
+- The original Ouroboros Arcana heraldic icon theme and dragon-talon cursor theme, integrated across GTK, Qt, Hyprland and supported Flatpak apps.
+- Wallpaper rotation and wallpaper-derived accent synchronization, including automatic recoloring of Arcana application-glyph accents.
 - Supported data-volume discovery and UUID-based persistent mounts.
 
 ## Shipped application set
@@ -54,6 +55,7 @@ The Steam 32-bit runtime records are separate dependencies; the manifest contain
 | Compositor | Hyprland with one managed Lua configuration, 125% desktop scaling and validated deployment |
 | Display compatibility | Highest advertised physical mode/refresh; XWayland 1:1 output and SDL physical-mode hints for compatible games |
 | Login | SDDM with Ouroboros Glass; selected on first install |
+| Visual identity | Gothic Ouroboros Arcana application glyphs with wallpaper-reactive accents, fixed black/silver detailing and a dragon-talon cursor |
 | Panel | Waybar with seven presentation styles, wallpaper-aware styling and tooltips |
 | Launcher | Fuzzel |
 | Terminal | Kitty |
@@ -92,6 +94,7 @@ The Wallpapers application supports:
 - A user-level systemd timer and awww wallpaper backend.
 - Palette extraction on each wallpaper change.
 - Synchronizing supported GTK3/GTK4, Qt 5/6, Waybar, Fuzzel, SwayNC and Hyprland surfaces.
+- Recoloring saturated Arcana application-glyph accents from the same wallpaper palette while preserving black backgrounds and silver filigree; neutral wallpapers use silver-toned accents.
 - Preserving the global System/Light/Dark selection while changing wallpaper-derived accents.
 - Last-known-good restoration when publication of a new image or palette fails.
 
