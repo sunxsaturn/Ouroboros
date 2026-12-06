@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Original, deterministic Ouroboros Arcana glyph artwork for missing desktop icons.
 
-All glyphs are native SVG.  The surrounding black escutcheon, crimson inlay,
-and restrained silver detailing keep the complete icon family visually unified.
+All glyphs are native SVG. Obsidian circular medallions, fine silver rings,
+crimson filigree and recognizable app glyphs keep the icon family unified.
 """
 from __future__ import annotations
 
@@ -16,9 +16,8 @@ SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG_NAMESPACE)
 
 
-# Reusable, original vector symbols.  Each one is intentionally simple enough
-# to remain legible at panel and file-list sizes, while the shared escutcheon
-# supplies the illuminated-manuscript / heraldic identity.
+# Reusable, original vector symbols. Each remains legible at panel and file-list
+# sizes; the shared medallion supplies the Arcana identity without a crest or arms.
 SYMBOLS: dict[str, str] = {
     "reaper": """<path d="M48 137q26-62 52 0t52 0 52 0" fill="none" stroke="#b51e3a" stroke-width="13" stroke-linecap="round"/><path d="M54 165h148M75 191h106" stroke="#d9d5d7" stroke-width="7" stroke-linecap="round"/><path d="M128 72v40m-18-18 18-20 18 20" fill="none" stroke="#b51e3a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>""",
     "guitarix": """<rect x="58" y="73" width="140" height="116" rx="17" fill="#090b10" stroke="#b51e3a" stroke-width="9"/><path d="M75 98h106v20H75Z" fill="#70172a"/><circle cx="91" cy="150" r="20" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="6"/><circle cx="153" cy="150" r="20" fill="#0a0b0e" stroke="#d9d5d7" stroke-width="6"/><circle cx="91" cy="150" r="5" fill="#b51e3a"/><circle cx="153" cy="150" r="5" fill="#b51e3a"/><path d="M107 84v12m18-12v12m18-12v12" stroke="#d9d5d7" stroke-width="5"/>""",
