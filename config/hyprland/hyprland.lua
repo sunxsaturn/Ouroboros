@@ -13,6 +13,13 @@ hl.monitor({
     scale    = 1.25,
 })
 
+-- One original Ouroboros cursor theme serves Hyprcursor and legacy XCursor clients.
+local homePath = os.getenv("HOME") or ""
+local dataHome = os.getenv("XDG_DATA_HOME")
+if not dataHome or dataHome == "" then dataHome = homePath .. "/.local/share" end
+hl.env("XCURSOR_THEME", "Ouroboros-Cursor")
+hl.env("HYPRCURSOR_THEME", "Ouroboros-Cursor")
+hl.env("XCURSOR_PATH", dataHome .. "/icons:" .. homePath .. "/.icons:/usr/share/icons")
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 
