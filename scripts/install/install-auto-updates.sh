@@ -89,7 +89,7 @@ install -d -o root -g root -m 0755 \
     "$UNIT_DIR" \
     /var/lib/ouroboros \
     /var/lib/ouroboros/automatic-updates
-install -d -o root -g root -m 0700 /root/.cache/flatpak
+install -d -o root -g root -m 0700 /var/cache/flatpak
 runuser -u "$desktop_user" -- /usr/bin/mkdir -p \
     "$desktop_home/.local/share/flatpak" \
     "$desktop_home/.local/state" \
