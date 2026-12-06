@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy the single Ouroboros Arcana icon and regal arcane cursor themes."""
+"""Deploy the complete Ouroboros Arcana icon and sword cursor themes."""
 from __future__ import annotations
 
 import json
@@ -16,6 +16,7 @@ PROJECT_SCRIPTS = Path(__file__).resolve().parents[1]
 if str(PROJECT_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(PROJECT_SCRIPTS))
 import brand_palette  # noqa: E402
+import brand_icons  # noqa: E402
 
 ICON_THEME = "Ouroboros-Arcana"
 CURSOR_THEME = "Ouroboros-Cursor"
@@ -95,6 +96,7 @@ HYPRCURSOR_MAP = {
 }
 SOURCE_FILES = (
     "scripts/brand_palette.py",
+    "scripts/brand_icons.py",
     "brand/crest.svg",
     "brand/icons/index.theme",
     "brand/icons/scalable/apps/firefox.svg",
@@ -244,17 +246,41 @@ def _replace_tree(staging: Path, target: Path) -> Path | None:
 
 
 def _build_icon_theme(root: Path, stage: Path) -> None:
-    active = stage / "scalable" / "apps"
-    templates = stage / "templates" / "scalable" / "apps"
-    active.mkdir(parents=True, mode=0o755)
-    templates.mkdir(parents=True, mode=0o755)
+    active_root = stage / "scalable"
+    templates_root = stage / "templates" / "scalable"
+    active_root.mkdir(parents=True, mode=0o755)
+    templates_root.mkdir(parents=True, mode=0o755)
     (stage / "index.theme").write_bytes(_source_bytes(root, "brand/icons/index.theme"))
+
+    # Hand-authored application icons remain source SVGs in the repository.
+    # Store immutable originals for deterministic accent updates.
     for name in ICON_FILES:
-        source = _source_bytes(root, f"brand/icons/scalable/apps/{name}")
-        # Keep immutable originals outside the theme's indexed directories so
-        # wallpaper changes always start from the same vector source.
-        (templates / name).write_bytes(source)
-        (active / name).write_bytes(
+        relative = Path("apps") / name
+        source = _source_bytes(root, f"brand/icons/scalable/{relative.as_posix()}")
+        template = templates_root / relative
+        active = active_root / relative
+        template.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        active.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        template.write_bytes(source)
+        active.write_bytes(
+            brand_palette.recolor_svg(
+                source,
+                {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
+            )
+        )
+
+    # Fill the Freedesktop icon contexts with consistent original vector glyphs.
+    # The source module is deterministic and generates assets locally at install
+    # time, so the streamed installer only needs to fetch one canonical source.
+    for context, name, title, symbol in brand_icons.iter_assets():
+        relative = Path(context) / name
+        source = brand_icons.render_svg(title, symbol)
+        template = templates_root / relative
+        active = active_root / relative
+        template.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        active.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        template.write_bytes(source)
+        active.write_bytes(
             brand_palette.recolor_svg(
                 source,
                 {"schema": 1, "accent": "#b51e3a", "fallback_used": False},
