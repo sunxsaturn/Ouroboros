@@ -360,6 +360,7 @@ run_phase "Enable graphical-session wallpaper restoration" systemctl --user enab
 run_phase "Verify graphical-session wallpaper restoration is enabled" systemctl --user is-enabled --quiet arch-hyprland-wallpaper-restore.service
 run_phase "Enable daily user Flatpak updates" systemctl --user enable --now arch-hyprland-auto-update-user.timer
 run_phase "Verify daily user Flatpak updates are enabled" systemctl --user is-enabled --quiet arch-hyprland-auto-update-user.timer
+run_phase "Verify daily user Flatpak update timer is active" systemctl --user is-active --quiet arch-hyprland-auto-update-user.timer
 for binary in waybar awww-daemon zsh fastfetch firefox steam spotify-launcher flatpak easyeffects python3; do
     if ! command -v "$binary" >/dev/null 2>&1; then
         echo "Installation incomplete: required desktop executable is missing: $binary" >&2
@@ -465,6 +466,10 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
             exit 1
         }
     done
+    systemctl is-active --quiet ouroboros-auto-update.timer || {
+        echo "Installation incomplete: unattended system update timer is not active." >&2
+        exit 1
+    }
     systemctl is-enabled --quiet ouroboros-auto-update.timer || {
         echo "Installation incomplete: unattended system update timer is not enabled." >&2
         exit 1
