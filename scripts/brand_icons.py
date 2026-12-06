@@ -8,7 +8,12 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
+import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
+
+SVG_NAMESPACE = "http://www.w3.org/2000/svg"
+ET.register_namespace("", SVG_NAMESPACE)
 
 
 # Reusable, original vector symbols.  Each one is intentionally simple enough
@@ -34,7 +39,7 @@ SYMBOLS: dict[str, str] = {
     "system": """<circle cx="128" cy="128" r="53" fill="#0a0b0e" stroke="#b51e3a" stroke-width="11"/><circle cx="128" cy="128" r="19" fill="#70172a" stroke="#d9d5d7" stroke-width="7"/><path d="M128 51v24m0 106v24M51 128h24m106 0h24M73 73l17 17m76 76 17 17m0-110-17 17m-76 76-17 17" stroke="#b51e3a" stroke-width="15" stroke-linecap="round"/>""",
     "crest": """<path d="M128 48 190 68v65c0 42-26 68-62 86-36-18-62-44-62-86V68Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9"/><path d="m128 79 9 35 35 9-35 9-9 35-9-35-35-9 35-9Z" fill="#70172a" stroke="#d9d5d7" stroke-width="5"/><path d="m94 63 34-18 34 18" fill="none" stroke="#b51e3a" stroke-width="7"/>""",
     "game": """<path d="M68 95q8-24 34-24h52q26 0 34 24l13 68q5 27-18 27-15 0-29-24h-52q-14 24-29 24-23 0-18-27Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9"/><path d="M95 112v46m-23-23h46" stroke="#d9d5d7" stroke-width="10" stroke-linecap="round"/><circle cx="165" cy="119" r="8" fill="#b51e3a"/><circle cx="178" cy="146" r="8" fill="#d9d5d7"/>""",
-    "sword": """<path d="M73 61 184 53 158 148 115 105Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9" stroke-linejoin="round"/><path d="m83 65 75 83-10 10-83-75Z" fill="#70172a" stroke="#d9d5d7" stroke-width="6"/><path d="m109 133 35 35-18 18-35-35Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="7"/><path d="m127 169-12 12 23 23 12-12Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="7"/>""",
+    "sword": """<path d="M128 28 148 123 128 151 108 123Z" fill="#d9d5d7" stroke="#70172a" stroke-width="7" stroke-linejoin="round"/><path d="M128 42v91" stroke="#b51e3a" stroke-width="5" stroke-linecap="round"/><path d="M84 128q44-17 88 0l-12 18q-32-11-64 0Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="6" stroke-linejoin="round"/><path d="M113 143h30l10 43-25 22-25-22Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="7" stroke-linejoin="round"/><path d="M128 151v47m-9-26h18" stroke="#d9d5d7" stroke-width="4" stroke-linecap="round"/><circle cx="128" cy="211" r="11" fill="#b51e3a" stroke="#d9d5d7" stroke-width="4"/>""",
     "folder": """<path d="M49 88h65l18 18h85v99H49Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9" stroke-linejoin="round"/><path d="M54 119h166l-18 86H49Z" fill="#70172a" stroke="#d9d5d7" stroke-width="6" stroke-linejoin="round"/>""",
     "document": """<path d="M71 50h86l31 31v137H71Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9" stroke-linejoin="round"/><path d="M157 50v34h31" fill="none" stroke="#d9d5d7" stroke-width="7"/><path d="M91 111h75m-75 25h75m-75 25h58" stroke="#b51e3a" stroke-width="7" stroke-linecap="round"/>""",
     "pdf": """<path d="M71 50h86l31 31v137H71Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="9" stroke-linejoin="round"/><path d="M157 50v34h31" fill="none" stroke="#d9d5d7" stroke-width="7"/><path d="M91 137h80M107 119l-16 18 16 18m48-36 16 18-16 18" fill="none" stroke="#b51e3a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>""",
@@ -241,26 +246,158 @@ ICON_ARTWORK: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 
-def render_svg(title: str, symbol: str) -> bytes:
-    """Render one original SVG heraldic glyph with safe, known source fragments."""
-    if not title or symbol not in SYMBOLS:
-        raise ValueError("Unknown Arcana icon title or symbol.")
+def _render_heraldic_svg(title: str, glyph_markup: str) -> bytes:
+    """Render a medieval Arcana sigil around a trusted, validated centre glyph."""
+    if not title or not glyph_markup:
+        raise ValueError("Unknown Arcana icon title or glyph.")
     safe_title = escape(title)
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" data-theme="medieval-heraldic" data-primary-motif="crossed-swords">
 <title>{safe_title}</title>
+<desc>Obsidian heater shield with engraved silver edging, crossed crimson-and-steel broadswords, and a distinct heraldic centre glyph.</desc>
 <defs>
   <radialGradient id="obsidian"><stop stop-color="#241018"/><stop offset=".72" stop-color="#10090d"/><stop offset="1" stop-color="#080b10"/></radialGradient>
   <linearGradient id="crimson" x2="0" y2="1"><stop stop-color="#d13b56"/><stop offset=".5" stop-color="#b51e3a"/><stop offset="1" stop-color="#70172a"/></linearGradient>
+  <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0edf1"/><stop offset=".48" stop-color="#aeb4c0"/><stop offset="1" stop-color="#d9d5d7"/></linearGradient>
+  <linearGradient id="blade" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#8e96a5"/><stop offset=".46" stop-color="#f0edf1"/><stop offset="1" stop-color="#aeb4c0"/></linearGradient>
 </defs>
-<path d="M128 9 153 20 183 16 196 42 225 59 217 88 241 112 221 137 224 168 193 182 181 212 151 206 128 247 105 206 75 212 63 182 32 168 35 137 15 112 39 88 31 59 60 42 73 16 103 20Z" fill="url(#obsidian)" stroke="url(#crimson)" stroke-width="6" stroke-linejoin="round"/>
-<circle cx="128" cy="128" r="91" fill="none" stroke="#70172a" stroke-width="3"/>
-<circle cx="128" cy="128" r="81" fill="none" stroke="#b51e3a" stroke-width="2" stroke-dasharray="3 8"/>
-<g fill="#b51e3a"><path d="m128 31 6 13-6-4-6 4Z"/><path d="m128 225-6-13 6 4 6-4Z"/><path d="m31 128 13-6-4 6 4 6Z"/><path d="m225 128-13-6 4 6-4 6Z"/><circle cx="70" cy="70" r="3"/><circle cx="186" cy="70" r="3"/><circle cx="70" cy="186" r="3"/><circle cx="186" cy="186" r="3"/></g>
-<g>{SYMBOLS[symbol]}</g>
+<!-- Medieval heater shield: the silhouette replaces the old radial star medallion. -->
+<path d="M128 9 216 37v75c0 64-35 105-88 135-53-30-88-71-88-135V37Z" fill="url(#obsidian)" stroke="url(#crimson)" stroke-width="7" stroke-linejoin="round"/>
+<path d="M128 20 204 44v68c0 56-29 93-76 121-47-28-76-65-76-121V44Z" fill="none" stroke="url(#silver)" stroke-width="2.5" opacity=".82"/>
+<path d="M128 29 194 50v61c0 49-25 82-66 108-41-26-66-59-66-108V50Z" fill="none" stroke="#70172a" stroke-width="2" stroke-dasharray="2 7"/>
+<!-- Small crown, rivets and engraved side flourishes. -->
+<path d="m103 37 8-13 17 10 17-10 8 13v10h-50Z" fill="url(#crimson)" stroke="url(#silver)" stroke-width="2" stroke-linejoin="round"/>
+<path d="M111 39v-5m17 1v-7m17 12v-6" stroke="#d9d5d7" stroke-width="2" stroke-linecap="round"/>
+<g fill="#b51e3a" stroke="#d9d5d7" stroke-width="1.5">
+  <circle cx="61" cy="57" r="3.5"/><circle cx="195" cy="57" r="3.5"/>
+  <circle cx="52" cy="112" r="3.5"/><circle cx="204" cy="112" r="3.5"/>
+  <circle cx="128" cy="226" r="3.5"/>
+</g>
+<g fill="none" stroke="#b51e3a" stroke-width="2.5" stroke-linecap="round" opacity=".9">
+  <path d="M52 76q12-9 20 2-9 2-10 12m132-14q-12-9-20 2 9 2 10 12"/>
+  <path d="M57 143q13 4 10 18m132-18q-13 4-10 18"/>
+</g>
+<!-- Crossed broadswords are the family motif; each blade is separately tagged for tests. -->
+<g id="heraldic-crossed-broadswords" opacity=".88">
+  <g data-weapon="sword" transform="rotate(-45 128 128)" stroke-linejoin="round">
+    <path d="M128 17 143 100 128 119 113 100Z" fill="url(#blade)" stroke="#70172a" stroke-width="4"/>
+    <path d="M128 28v78" stroke="#b51e3a" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M91 101q37-14 74 0l-9 15q-28-9-56 0Z" fill="url(#crimson)" stroke="#0a0b0e" stroke-width="4"/>
+    <path d="M118 112h20l9 39-19 17-19-17Z" fill="#10090d" stroke="#b51e3a" stroke-width="4"/>
+    <path d="M128 119v38m-6-20h12" stroke="#d9d5d7" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="128" cy="169" r="8" fill="url(#crimson)" stroke="url(#silver)" stroke-width="3"/>
+  </g>
+  <g data-weapon="sword" transform="rotate(45 128 128)" stroke-linejoin="round">
+    <path d="M128 17 143 100 128 119 113 100Z" fill="url(#blade)" stroke="#70172a" stroke-width="4"/>
+    <path d="M128 28v78" stroke="#b51e3a" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M91 101q37-14 74 0l-9 15q-28-9-56 0Z" fill="url(#crimson)" stroke="#0a0b0e" stroke-width="4"/>
+    <path d="M118 112h20l9 39-19 17-19-17Z" fill="#10090d" stroke="#b51e3a" stroke-width="4"/>
+    <path d="M128 119v38m-6-20h12" stroke="#d9d5d7" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="128" cy="169" r="8" fill="url(#crimson)" stroke="url(#silver)" stroke-width="3"/>
+  </g>
+</g>
+<!-- Distinct application/file/device glyphs remain legible above the swords. -->
+<g data-role="semantic-glyph" transform="translate(128 128) scale(.68) translate(-128 -128)">
+{glyph_markup}
+</g>
 <path d="m113 232 15-9 15 9" fill="none" stroke="#b51e3a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 """
     return svg.encode("utf-8")
+
+
+def render_svg(title: str, symbol: str) -> bytes:
+    """Render a generated semantic glyph in the medieval crossed-sword frame."""
+    if symbol not in SYMBOLS:
+        raise ValueError("Unknown Arcana icon title or symbol.")
+    glyph = (
+        '<g data-role="semantic-glyph" '
+        'transform="translate(128 128) scale(.68) translate(-128 -128)">'
+        f'{SYMBOLS[symbol]}</g>'
+    )
+    return _render_heraldic_svg(title, glyph)
+
+
+def decorate_existing_svg(title: str, source: bytes) -> bytes:
+    """Retain a curated app's original central glyph inside the medieval sword shield.
+
+    The old shared starburst/ring background is removed, but app-specific paths,
+    shapes and gradients remain. Only a small, explicit SVG vocabulary is accepted.
+    """
+    if not title or not source or len(source) > 2 * 1024 * 1024:
+        raise ValueError("The curated application icon is empty or oversized.")
+    try:
+        root = ET.fromstring(source)
+    except (UnicodeError, ET.ParseError) as exc:
+        raise ValueError("The curated application icon is not valid SVG XML.") from exc
+    if root.tag != f"{{{SVG_NAMESPACE}}}svg":
+        raise ValueError("The curated application icon does not have an SVG root.")
+    view_box = root.get("viewBox", "")
+    parts = [part for part in re.split(r"[ ,]+", view_box.strip()) if part]
+    try:
+        values = [float(part) for part in parts]
+    except ValueError as exc:
+        raise ValueError("The curated application icon has an invalid viewBox.") from exc
+    if len(values) != 4 or values[2] <= 0 or values[3] <= 0:
+        raise ValueError("The curated application icon has an invalid viewBox.")
+
+    allowed = {
+        "defs", "linearGradient", "radialGradient", "stop", "path", "circle",
+        "ellipse", "rect", "g", "polygon", "polyline", "line", "clipPath",
+    }
+    for node in root.iter():
+        local = node.tag.rsplit("}", 1)[-1]
+        if local not in allowed and node is not root:
+            raise ValueError(f"Unsupported element in curated application SVG: {local}")
+        for key, value in node.attrib.items():
+            if key.casefold().startswith("on"):
+                raise ValueError("Event handlers are not accepted in curated application SVGs.")
+            if key.rsplit("}", 1)[-1] == "href" and not value.startswith("#"):
+                raise ValueError("External SVG references are not accepted.")
+
+    def shared_background(node: ET.Element) -> bool:
+        local = node.tag.rsplit("}", 1)[-1]
+        if local == "path":
+            return (
+                node.get("fill") == "url(#f)"
+                and node.get("stroke") == "url(#s)"
+            ) or node.get("d", "").startswith("M180 14 215 30")
+        if local == "circle":
+            return (
+                node.get("cx") == "180"
+                and node.get("cy") == "180"
+                and float(node.get("r", "0")) >= 100
+            )
+        if local == "g":
+            return any(
+                child.tag.rsplit("}", 1)[-1] == "path"
+                and child.get("d", "").startswith("m180 45")
+                for child in node
+            )
+        return False
+
+    retained = [
+        ET.tostring(child, encoding="unicode")
+        for child in root
+        if not shared_background(child)
+    ]
+    if not any("<path" in item or "<circle" in item or "<rect" in item for item in retained):
+        raise ValueError("The curated application icon contains no retained central glyph.")
+
+    # The known Arcana app assets share a 360-unit viewBox. The cropped nested
+    # viewport removes residual empty margins while preserving each brand mark.
+    nested = (
+        '<svg x="32" y="34" width="192" height="188" '
+        'viewBox="40 30 280 300" preserveAspectRatio="xMidYMid meet">'
+        + "".join(retained)
+        + "</svg>"
+    )
+    glyph = (
+        '<g data-role="semantic-glyph" '
+        'transform="translate(128 128) scale(.68) translate(-128 -128)">'
+        + nested
+        + "</g>"
+    )
+    return _render_heraldic_svg(title, glyph)
 
 
 def iter_assets():

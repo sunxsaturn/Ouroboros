@@ -75,8 +75,8 @@ class BrandThemeTests(unittest.TestCase):
 
         expected = {
             "pointer.svg": "Obsidian Crimson Sword Pointer",
-            "selection_sword.svg": "Crimson Sword Selection Cursor",
-            "busy.svg": "Crimson Sword Idle Cursor",
+            "selection_sword.svg": "Crimson Sword Cursor",
+            "busy.svg": "Crimson Sword Cursor",
             "grab.svg": "Obsidian Crimson Ready Sword",
             "grabbed.svg": "Obsidian Crimson Crossed Swords",
             "crosshair.svg": "Crossed Sword Rune Target",
@@ -91,6 +91,42 @@ class BrandThemeTests(unittest.TestCase):
                 self.assertEqual(root.find("{http://www.w3.org/2000/svg}title").text, title)
 
 
+
+    def test_arcana_icons_use_medieval_heater_shields_and_crossed_broadswords(self):
+        import xml.etree.ElementTree as ET
+
+        samples = (
+            brand.brand_icons.render_svg("Firefox", "web"),
+            brand.brand_icons.render_svg("Documents", "folder"),
+            brand.brand_icons.render_svg("Sword", "sword"),
+            brand.brand_icons.render_application_fallback("Unlisted application", "unlisted-app"),
+        )
+        for rendered in samples:
+            with self.subTest(svg=rendered[:100]):
+                root = ET.fromstring(rendered)
+                self.assertEqual(root.attrib.get("data-theme"), "medieval-heraldic")
+                self.assertEqual(root.attrib.get("data-primary-motif"), "crossed-swords")
+                self.assertIsNotNone(root.find("{http://www.w3.org/2000/svg}desc"))
+                weapons = root.findall(".//*[@data-weapon='sword']")
+                self.assertEqual(len(weapons), 2)
+                self.assertIsNotNone(root.find(".//*[@data-role='semantic-glyph']"))
+                self.assertIn(b"heater shield", rendered)
+
+
+    def test_curated_application_marks_are_preserved_inside_medieval_sword_shields(self):
+        import xml.etree.ElementTree as ET
+
+        source = (ROOT / "brand/icons/scalable/apps/firefox.svg").read_bytes()
+        decorated = brand.brand_icons.decorate_existing_svg("Firefox Browser", source)
+        root = ET.fromstring(decorated)
+        self.assertEqual(root.attrib["data-theme"], "medieval-heraldic")
+        self.assertEqual(root.attrib["data-primary-motif"], "crossed-swords")
+        self.assertEqual(len(root.findall(".//*[@data-weapon='sword']")), 2)
+        rendered = decorated.decode("utf-8")
+        self.assertIn("M111 159q-15-35", rendered)
+        self.assertNotIn("M180 14 215 30", rendered)
+        self.assertIn('viewBox="40 30 280 300"', rendered)
+
     def test_all_cursor_sources_use_black_and_crimson_and_hand_states_are_swords(self):
         for name in brand.CURSOR_SOURCES:
             content = (ROOT / f"brand/cursors/source/{name}.svg").read_text(encoding="utf-8")
@@ -101,6 +137,13 @@ class BrandThemeTests(unittest.TestCase):
                 self.assertNotIn("#c6cbd5", content)
         self.assertEqual(brand.XCURSOR_MAP["hand2"], ("selection_sword", 32, 3))
         self.assertEqual(brand.XCURSOR_MAP["wait"][0], "busy")
+        self.assertEqual(
+            (ROOT / "brand/cursors/source/selection_sword.svg").read_bytes(),
+            (ROOT / "brand/cursors/source/busy.svg").read_bytes(),
+            "Idle and selection cursor artwork must be byte-for-byte identical.",
+        )
+        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][0], "selection_sword")
+        self.assertEqual(brand.HYPRCURSOR_MAP["wait"][0], "busy")
         self.assertEqual(brand.XCURSOR_MAP["left_ptr"], ("pointer", 5, 3))
         self.assertEqual(brand.XCURSOR_MAP["openhand"], ("grab", 7, 7))
         self.assertEqual(brand.XCURSOR_MAP["closedhand"], ("grabbed", 8, 5))
@@ -137,9 +180,13 @@ class BrandThemeTests(unittest.TestCase):
         import xml.etree.ElementTree as ET
         for context, filename, title, symbol in brand.brand_icons.iter_assets():
             with self.subTest(context=context, filename=filename):
-                root = ET.fromstring(brand.brand_icons.render_svg(title, symbol))
+                rendered = brand.brand_icons.render_svg(title, symbol)
+                root = ET.fromstring(rendered)
                 self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
                 self.assertIsNotNone(root.find("{http://www.w3.org/2000/svg}title"))
+                self.assertEqual(root.attrib.get("data-theme"), "medieval-heraldic")
+                self.assertEqual(root.attrib.get("data-primary-motif"), "crossed-swords")
+                self.assertEqual(len(root.findall(".//*[@data-weapon='sword']")), 2)
 
 
     def test_installed_app_icon_inventory_adds_arcana_sigils_for_unknown_apps(self):
@@ -211,6 +258,8 @@ class BrandThemeTests(unittest.TestCase):
             self.assertEqual(sum(c[0] == "xcursorgen" for c in calls), len(unique_xcursor_shapes))
 
     def test_deploy_installs_themes_configures_toolkits_and_limits_flatpak_access(self):
+        import xml.etree.ElementTree as ET
+
         calls = []
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / "home"
@@ -251,6 +300,20 @@ class BrandThemeTests(unittest.TestCase):
             self.assertEqual(result["cursor"], icons / brand.CURSOR_THEME)
             self.assertTrue((result["icons"] / "scalable/apps/firefox.svg").is_file())
             self.assertTrue((result["icons"] / "templates/scalable/apps/firefox.svg").is_file())
+            firefox_theme = ET.fromstring(
+                (result["icons"] / "scalable/apps/firefox.svg").read_bytes()
+            )
+            self.assertEqual(firefox_theme.attrib["data-theme"], "medieval-heraldic")
+            self.assertEqual(len(firefox_theme.findall(".//*[@data-weapon='sword']")), 2)
+            for name in brand.ICON_FILES:
+                with self.subTest(application_icon=name):
+                    icon_root = ET.fromstring(
+                        (result["icons"] / "scalable/apps" / name).read_bytes()
+                    )
+                    self.assertEqual(icon_root.attrib.get("data-theme"), "medieval-heraldic")
+                    self.assertEqual(
+                        len(icon_root.findall(".//*[@data-weapon='sword']")), 2
+                    )
             self.assertTrue((result["icons"] / "scalable/apps/org.archhyprland.Settings.svg").is_file())
             self.assertTrue((result["icons"] / "scalable/apps/libreoffice-calc.svg").is_file())
             self.assertTrue((result["icons"] / "scalable/apps/cockos-reaper.svg").is_file())

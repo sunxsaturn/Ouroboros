@@ -203,11 +203,14 @@ def _build_icon_theme(root: Path, stage: Path) -> None:
     templates_root.mkdir(parents=True, mode=0o755)
     (stage / "index.theme").write_bytes(_source_bytes(root, "brand/icons/index.theme"))
 
-    # Hand-authored application icons remain source SVGs in the repository.
-    # Store immutable originals for deterministic accent updates.
+    # Curated application marks retain their original central artwork, but the
+    # old shared starburst background is replaced by the medieval sword shield.
+    # The decorated SVG becomes the immutable wallpaper-recoloring template.
     for name in ICON_FILES:
         relative = Path("apps") / name
-        source = _source_bytes(root, f"brand/icons/scalable/{relative.as_posix()}")
+        original = _source_bytes(root, f"brand/icons/scalable/{relative.as_posix()}")
+        title = Path(name).stem.replace(".", " ").replace("-", " ").replace("_", " ").title()
+        source = brand_icons.decorate_existing_svg(title, original)
         template = templates_root / relative
         active = active_root / relative
         template.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
