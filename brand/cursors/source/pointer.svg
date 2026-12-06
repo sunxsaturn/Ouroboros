@@ -1,10 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Regal Sword Pointer</title>
-<path d="M5 3 13 46 23 34 31 48 39 43 30 29 49 27Z" fill="#e2e5ec" stroke="#0a0b0e" stroke-width="3.4" stroke-linejoin="round"/>
-<path d="m8 11 27 20-11 5-5 10Z" fill="#c6cbd5" stroke="#70172a" stroke-width="1.8" stroke-linejoin="round"/>
-<path d="m13 17 17 13-7 4Z" fill="#ffffff" opacity=".8"/>
-<path d="m22 37 8-7 9 13-9 6Z" fill="#70172a" stroke="#0a0b0e" stroke-width="2"/>
-<path d="m19 39 18-12m-7 2 6-7 7 8-8 6" fill="none" stroke="#e2e5ec" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="m27 34 8 4-7 7-7-7Z" fill="#b51e3a" stroke="#e2e5ec" stroke-width="1.5"/>
-<path d="m31 47 8-5 9 15-9 5Z" fill="#0a0b0e" stroke="#e2e5ec" stroke-width="2"/>
-<path d="m35 48 8 12" stroke="#b51e3a" stroke-width="2"/>
-<path d="m5 3 8 43 5-7" fill="none" stroke="#ffffff" stroke-width="1.2" opacity=".8"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Obsidian Crimson Sword Pointer</title>
+<path d="M5 3 37 35 32 41 3 12Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="3.2" stroke-linejoin="round"/>
+<path d="m9 8 25 25" stroke="#b51e3a" stroke-width="2.4" stroke-linecap="round"/>
+<path d="m23 31 17-17 7 7-17 17Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="m29 37 7-7 19 19-7 7Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="m35 37 6-6 7 7-6 6Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2"/>
+<path d="m49 49 7 7-5 5-7-7Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2.4"/>
+<path d="m14 12 18 18" stroke="#70172a" stroke-width="1.7" stroke-linecap="round"/></svg>
