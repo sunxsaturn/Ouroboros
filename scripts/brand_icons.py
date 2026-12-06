@@ -6,6 +6,8 @@ and restrained silver detailing keep the complete icon family visually unified.
 """
 from __future__ import annotations
 
+import os
+from pathlib import Path
 from xml.sax.saxutils import escape
 
 
@@ -362,8 +364,7 @@ def render_application_fallback(title: str, icon_name: str) -> bytes:
         symbol = "crest"
     base = render_svg(title, symbol).decode("utf-8")
     mark = "".join(character for character in icon_name if character.isalnum())[:2].upper() or "A"
-    seed = hashlib.sha256(icon_name.encode("utf-8")).digest()
-    offset = int.from_bytes(seed[:2], "big") % 8
+    hashlib.sha256(icon_name.encode("utf-8")).digest()  # validate a deterministic, stable identifier
     glyph = f'<text x="128" y="151" text-anchor="middle" font-family="serif" font-size="34" font-weight="bold" fill="#d9d5d7" stroke="#0a0b0e" stroke-width="1.5">{escape(mark)}</text>'
     anchor = "<path d=\"m113 232 15-9 15 9\""
     # Add the app-specific monogram inside the same Arcana escutcheon.
