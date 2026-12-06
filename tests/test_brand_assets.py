@@ -423,7 +423,7 @@ class BrandThemeTests(unittest.TestCase):
             (ROOT / "brand/cursors/source/busy.svg").read_bytes(),
             "Idle and selection cursor artwork must be byte-for-byte identical.",
         )
-        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][0], "selection_sword")
+        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][0], "pointer")
         self.assertEqual(brand.HYPRCURSOR_MAP["wait"][0], "busy")
         self.assertEqual(brand.XCURSOR_MAP["left_ptr"], ("pointer", 5, 3))
         self.assertEqual(brand.XCURSOR_MAP["openhand"], ("grab", 32, 7))
