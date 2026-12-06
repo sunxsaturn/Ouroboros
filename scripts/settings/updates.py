@@ -213,6 +213,65 @@ def download_updates(runner: Callable = subprocess.run) -> dict[str, object]:
     }
 
 
+def _read_auto_update_report(path: Path, expected_uid: int) -> dict[str, object] | None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise UpdateCheckError("Could not inspect the automatic-update report.") from exc
+    if (
+        stat.S_ISLNK(info.st_mode)
+        or not stat.S_ISREG(info.st_mode)
+        or info.st_uid != expected_uid
+        or info.st_mode & 0o022
+        or info.st_size > 64 * 1024
+    ):
+        raise UpdateCheckError("The automatic-update report is unsafe.")
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise UpdateCheckError("The automatic-update report is invalid.") from exc
+    if (
+        not isinstance(value, dict)
+        or value.get("schema") != 1
+        or value.get("scope") not in {"system", "user"}
+        or value.get("status") not in {"completed", "no_updates", "partial", "failed"}
+        or not isinstance(value.get("completed_at"), str)
+        or not isinstance(value.get("results"), dict)
+    ):
+        raise UpdateCheckError("The automatic-update report has an unsupported format.")
+    return value
+
+
+def read_auto_update_history(home: Path | None = None) -> dict[str, dict[str, object] | None]:
+    """Read the last system and user scheduled update reports without writes."""
+    system_report = _read_auto_update_report(
+        Path("/var/lib/ouroboros/automatic-updates/latest-system.json"), 0
+    )
+    try:
+        current_home = (home if home is not None else Path.home()).resolve(strict=True)
+    except OSError as exc:
+        raise UpdateCheckError("The desktop user's home directory is unavailable.") from exc
+    state_value = os.environ.get("XDG_STATE_HOME")
+    state_home = Path(state_value) if state_value else current_home / ".local" / "state"
+    if not state_home.is_absolute():
+        raise UpdateCheckError("XDG_STATE_HOME must be absolute.")
+    state_home = Path(os.path.abspath(state_home))
+    if state_home == current_home or current_home not in state_home.parents:
+        raise UpdateCheckError("Automatic-update state must remain inside the user's home.")
+    current = current_home
+    for part in state_home.relative_to(current_home).parts:
+        current = current / part
+        if current.is_symlink():
+            raise UpdateCheckError("A symlink in the user update-report path is refused.")
+    user_report = _read_auto_update_report(
+        state_home / "ouroboros" / "automatic-updates" / "latest-user.json",
+        os.getuid(),
+    )
+    return {"system": system_report, "user": user_report}
+
+
 def _version_parts(value: str):
     """Parse SemVer including multi-part prerelease identifiers such as alpha.110.5."""
     if not isinstance(value, str):
