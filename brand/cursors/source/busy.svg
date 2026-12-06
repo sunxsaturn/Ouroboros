@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Crimson Sword Idle Cursor</title>
-<circle cx="32" cy="32" r="27" fill="none" stroke="#b51e3a" stroke-width="2" stroke-dasharray="3 5" opacity=".95"/>
-<path d="M32 5 41 31 36 39H28L23 31Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="3" stroke-linejoin="round"/>
-<path d="m32 10 3 21-3 5-3-5Z" fill="#b51e3a"/>
-<path d="M12 39q20-8 40 0l-5 8q-15-5-30 0Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2.8" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Crimson Sword Cursor</title>
+<path d="M32 3 41 31 36 39H28L23 31Z" fill="#b51e3a" stroke="#0a0b0e" stroke-width="3" stroke-linejoin="round"/>
+<path d="m32 8 3 22-3 6-3-6Z" fill="#0a0b0e"/>
+<path d="m30 10 1 20" stroke="#b51e3a" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M12 39q20-8 40 0l-5 8q-15-5-30 0Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2.8" stroke-linejoin="round"/>
 <path d="M28 43h8l4 12-8 7-8-7Z" fill="#0a0b0e" stroke="#b51e3a" stroke-width="2.8" stroke-linejoin="round"/>
 <path d="m32 47 3 7-3 3-3-3Z" fill="#b51e3a"/>
 <circle cx="32" cy="56" r="4" fill="#b51e3a" stroke="#0a0b0e" stroke-width="2"/>
-<path d="m8 22 6 2m36 16 6 2M10 44l6-2m32-22 6-2" stroke="#b51e3a" stroke-width="2.5" stroke-linecap="round"/></svg>
+<path d="m32 16 2 4-2 4-2-4Z" fill="#0a0b0e"/></svg>
