@@ -208,7 +208,7 @@ def set_pointer_style(style: str, home: Path | None = None, *, runner: Runner = 
             raise CursorPaletteError("The saved pointer style preference is unsafe or oversized.")
         previous = path.read_bytes()
         previous_mode = path.stat().st_mode & 0o777
-    payload = (json.dumps({"schema": 1, "pointer_style": style}, sort_keys=True) + "\\n").encode("utf-8")
+    payload = (json.dumps({"schema": 1, "pointer_style": style}, sort_keys=True) + "\n").encode("utf-8")
     _atomic_user_write(path, payload)
     try:
         try:
