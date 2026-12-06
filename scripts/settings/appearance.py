@@ -19,6 +19,10 @@ import sys
 import tempfile
 from typing import Callable, Sequence
 
+SCRIPT_DIR = Path(__file__).resolve().parents[1]
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
 import accent_policy
 
 SCHEMA = "org.gnome.desktop.interface"
