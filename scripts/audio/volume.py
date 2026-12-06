@@ -137,9 +137,9 @@ def _h510_muted(sink: str, *, runner: Runner = subprocess.run) -> bool:
 
 def _adjust_h510(sink: str, action: str, *, runner: Runner = subprocess.run) -> None:
     if action == "mute":
-        target = "no" if _h510_muted(sink, runner=runner) else "yes"
+        target = "0" if _h510_muted(sink, runner=runner) else "1"
         run_command(["pactl", "set-sink-mute", sink, target], runner=runner)
-        if _h510_muted(sink, runner=runner) != (target == "yes"):
+        if _h510_muted(sink, runner=runner) != (target == "1"):
             raise VolumeControlError("PulseAudio did not confirm the H510 mute change.")
         return
     current = _get_h510_percent(sink, runner=runner)

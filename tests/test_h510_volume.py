@@ -59,7 +59,7 @@ class VolumeHotkeyTests(unittest.TestCase):
             elif len(argv)==4 and argv[:3]==["pactl","set-sink-volume",H510]:
                 state["percent"]=int(argv[3].rstrip("%")); out=""
             elif len(argv)==4 and argv[:3]==["pactl","set-sink-mute",H510]:
-                state["muted"]=argv[3]=="yes"; out=""
+                state["muted"]=argv[3]=="1"; out=""
             else: raise AssertionError(argv)
             return subprocess.CompletedProcess(argv,0,stdout=out,stderr="")
         return calls,runner,state
@@ -98,6 +98,12 @@ class VolumeHotkeyTests(unittest.TestCase):
         self.assertEqual(volume.run_action("up",runner=runner),"h510")
         self.assertEqual(state["percent"],30)
         self.assertIn(["pw-dump"],calls)
+
+    def test_selected_h510_mute_uses_explicit_safe_state_and_verifies_it(self):
+        calls,runner,state=self.h510_runner()
+        volume.run_action("mute",runner=runner)
+        self.assertTrue(state["muted"])
+        self.assertIn(["pactl","set-sink-mute",H510,"1"],calls)
 
     def test_selected_h510_without_soft_mixer_fails_closed(self):
         calls,runner,state=self.h510_runner(soft=False)

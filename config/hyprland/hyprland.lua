@@ -13,8 +13,6 @@ hl.monitor({
     scale    = 1.25,
 })
 
-hl.env("XCURSOR_THEME", "Ouroboros-Cursor")
-hl.env("HYPRCURSOR_THEME", "Ouroboros-Cursor")
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 

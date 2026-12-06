@@ -38,7 +38,7 @@ class KeybindingSettingsTests(unittest.TestCase):
         for name in names:
             with self.subTest(name=name):
                 self.assertEqual(definitions.count(name), 1)
-    def test_loads_all_42_default_shortcuts_from_tracked_profile(self):
+    def test_loads_all_45_default_shortcuts_from_tracked_profile(self):
         items = keybindings.load_keybindings(ROOT)
         self.assertEqual(len(items), 45)
         shortcuts = {item.binding_id: item.shortcut for item in items}
