@@ -10,7 +10,7 @@ After 1.5.0 is validated and published, the project returns to maintenance mode.
 
 ## What is frozen
 
-The following work remains out of scope; the current exception is the owner-authorized 1.4.0 desktop-scaling update stated above:
+The following work remains out of scope; the current exception is the owner-authorized 1.5.0 visual-identity update stated above:
 
 - Additional desktop features, Settings pages, applications or optional install profiles beyond the explicitly authorized 1.5.0 original theme and cursor update.
 - Additional themes or cursors beyond the single owner-approved Ouroboros Arcana identity; unrelated visual redesigns remain frozen.
