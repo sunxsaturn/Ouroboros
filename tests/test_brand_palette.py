@@ -105,6 +105,28 @@ class BrandPaletteTests(unittest.TestCase):
                     self.assertNotEqual(active.read_bytes(), self.svg)
                     self.assertNotIn(b"#c91e3d", active.read_bytes())
 
+
+    def test_recolors_master_heraldic_crest_from_immutable_template(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            home.mkdir()
+            data_home = home / ".local/share"
+            crest_dir = data_home / "ouroboros"
+            template = crest_dir / "templates/crest.svg"
+            active = crest_dir / "crest.svg"
+            template.parent.mkdir(parents=True)
+            template.write_bytes(self.svg)
+            active.write_bytes(self.svg.replace(b"#c91e3d", b"#a10020"))
+            palette = {"schema": 1, "accent": "#2864c7", "fallback_used": False}
+
+            with patch.dict(os.environ, {"XDG_DATA_HOME": str(data_home)}):
+                changed = brand_palette.apply_wallpaper_palette(palette, home=home)
+
+            self.assertTrue(changed)
+            self.assertEqual(template.read_bytes(), self.svg)
+            self.assertNotEqual(active.read_bytes(), self.svg)
+            self.assertNotIn(b"#c91e3d", active.read_bytes())
+
     def test_missing_icon_theme_is_a_safe_noop(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / "home"
