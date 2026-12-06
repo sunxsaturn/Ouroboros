@@ -74,7 +74,7 @@ class BrandThemeTests(unittest.TestCase):
 
         expected = {
             "pointer.svg": "Obsidian Crimson Sword Pointer",
-            "hand.svg": "Crimson Sword Selection Cursor",
+            "selection_sword.svg": "Crimson Sword Selection Cursor",
             "busy.svg": "Crimson Sword Idle Cursor",
             "grab.svg": "Obsidian Crimson Ready Sword",
             "grabbed.svg": "Obsidian Crimson Crossed Swords",
@@ -98,13 +98,15 @@ class BrandThemeTests(unittest.TestCase):
                 self.assertIn("#b51e3a", content)
                 self.assertNotIn("#e2e5ec", content)
                 self.assertNotIn("#c6cbd5", content)
-        self.assertEqual(brand.XCURSOR_MAP["hand2"], ("hand", 32, 4))
+        self.assertEqual(brand.XCURSOR_MAP["hand2"], ("selection_sword", 32, 3))
         self.assertEqual(brand.XCURSOR_MAP["wait"][0], "busy")
-        self.assertEqual(brand.XCURSOR_MAP["openhand"][0], "grab")
-        self.assertEqual(brand.XCURSOR_MAP["closedhand"][0], "grabbed")
-        self.assertEqual(brand.HYPRCURSOR_MAP["grab"][0], "grab")
-        self.assertEqual(brand.HYPRCURSOR_MAP["grabbing"][0], "grabbed")
-        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][2], (0.5000, 0.0625))
+        self.assertEqual(brand.XCURSOR_MAP["left_ptr"], ("pointer", 5, 3))
+        self.assertEqual(brand.XCURSOR_MAP["openhand"], ("grab", 7, 7))
+        self.assertEqual(brand.XCURSOR_MAP["closedhand"], ("grabbed", 8, 5))
+        self.assertEqual(brand.HYPRCURSOR_MAP["grab"], ("grab", ("grab", "openhand"), (0.1094, 0.1094)))
+        self.assertEqual(brand.HYPRCURSOR_MAP["grabbing"], ("grabbed", ("grabbing", "closedhand"), (0.1250, 0.0781)))
+        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][0], "selection_sword"
+        self.assertEqual(brand.HYPRCURSOR_MAP["hand"][2], (0.5000, 0.0469)))
 
 
     def test_arcana_covers_common_freedesktop_icon_contexts_and_missing_apps(self):
@@ -191,7 +193,7 @@ class BrandThemeTests(unittest.TestCase):
             self.assertTrue((stage / "cursors/not-allowed").is_file())
             self.assertTrue((stage / "hyprcursors/left_ptr/image.svg").is_file())
             meta = (stage / "hyprcursors/left_ptr/meta.hl").read_text(encoding="utf-8")
-            self.assertIn("hotspot_x = 0.1094", meta)
+            self.assertIn("hotspot_x = 0.0781", meta)
             self.assertIn("define_override = default", meta)
             self.assertIn("define_size = 64, image.svg", meta)
             self.assertEqual(sum(c[0] == "xcursorgen" for c in calls), len(brand.XCURSOR_MAP))
