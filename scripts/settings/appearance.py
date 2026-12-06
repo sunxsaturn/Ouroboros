@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Persist and apply the user's System / Light / Dark appearance preference."""
+"""Enforce the single Obsidian Dark desktop appearance."""
 from __future__ import annotations
 
 import argparse
@@ -217,7 +217,7 @@ def _ensure_state(keys: set[str], runner: RUNNER) -> dict[str, object]:
     baseline = _capture_baseline(keys, runner)
     state = {
         "schema": 2,
-        "mode": "system",
+        "mode": "dark",
         "original": baseline["gsettings"],
         "files": baseline["files"],
     }
@@ -279,7 +279,7 @@ def _restore_user_file(path: Path, state: dict[str, object], name: str) -> None:
         raise AppearanceError(f"Could not inspect the managed appearance file: {path.name}") from exc
     if hashlib.sha256(current).hexdigest() != last_hash:
         raise AppearanceError(
-            f"{path.name} changed outside Customization. It was left untouched; review it before restoring System mode."
+            f"{path.name} changed outside Customization. It was left untouched; review it before restoring the managed Obsidian theme."
         )
     if record.get("exists"):
         try:
@@ -754,9 +754,7 @@ def _write_waybar_fallback_palette(palette_mode: str, root: Path, state: dict[st
             print("Ouroboros: preserving style.css because it changed outside Customization; GTK/Qt and other appearance consumers will continue.")
             return False
 
-    # Once Waybar Studio preferences exist, the selected Waybar theme owns
-    # this stylesheet. System mode follows the global palette; explicit Light
-    # or Dark remains an intentional Waybar-only override.
+    # Waybar Studio preferences use the same fixed dark theme as the desktop.
     waybar_state = _safe_user_path(_config_home() / "arch-hyprland-desktop" / "waybar.json")
     if waybar_state.is_symlink():
         print("Ouroboros: preserving the existing Waybar stylesheet because Waybar Studio preferences are symlinked; other appearance consumers will continue.")
@@ -932,9 +930,9 @@ def _previous_managed_gtk_candidates(
         if isinstance(original_values, dict):
             original_theme = _unquote_gvariant(str(original_values.get("gtk-theme", "'Adwaita'")))
     theme_names = [GTK_THEME]
-    if mode in {"light", "dark"}:
+    if mode == "dark":
         theme_names.append("Adwaita")
-        palette_modes = [mode]
+        palette_modes = ["dark"]
     else:
         if original_theme:
             theme_names.append(original_theme)
