@@ -90,7 +90,7 @@ def _prepare_wallpaper(
         if folder is None:
             return "No mounted local wallpaper folder was ready; no wallpaper preferences were created."
         if engine.initialize_default_library(home=home, directories=[folder]):
-            return f"Activated {folder} with random 15-minute rotation."
+            return f"Activated {folder} with random one-minute rotation."
         return "The default wallpaper library was not changed because saved preferences took priority."
 
     try:
