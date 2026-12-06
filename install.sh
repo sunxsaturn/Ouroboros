@@ -102,6 +102,7 @@ for required in \
     scripts/install/discover-data-disks.py scripts/install/deploy-hyprland-config.sh scripts/install/enable-wol.sh \
     scripts/install/enable-core-services.sh scripts/install/mount-data-disks.sh \
     scripts/install/deploy-control-center.py scripts/install/deploy-settings.py \
+    scripts/install/deploy-brand-assets.py \
     scripts/install/install-sddm-helper.sh \
     scripts/ci/compile_python_sources.py scripts/ci/validate_manifest.py \
     scripts/ci/host_m1_complete_acceptance.py \
@@ -128,6 +129,60 @@ for required in \
     config/qt-colors/dark.conf config/qt-colors/light.conf \
     config/fuzzel/themes/dark.ini config/fuzzel/themes/light.ini \
     config/zsh/.zshrc \
+    brand/crest.svg \
+    brand/icons/index.theme \
+    brand/icons/scalable/apps/firefox.svg \
+    brand/icons/scalable/apps/easyeffects.svg \
+    brand/icons/scalable/apps/qpwgraph.svg \
+    brand/icons/scalable/apps/guitarix.svg \
+    brand/icons/scalable/apps/calf.svg \
+    brand/icons/scalable/apps/steam.svg \
+    brand/icons/scalable/apps/prismlauncher.svg \
+    brand/icons/scalable/apps/org.prismlauncher.PrismLauncher.svg \
+    brand/icons/scalable/apps/heroic.svg \
+    brand/icons/scalable/apps/com.heroicgameslauncher.hgl.svg \
+    brand/icons/scalable/apps/discord.svg \
+    brand/icons/scalable/apps/com.discordapp.Discord.svg \
+    brand/icons/scalable/apps/spotify.svg \
+    brand/icons/scalable/apps/spotify-launcher.svg \
+    brand/icons/scalable/apps/com.spotify.Client.svg \
+    brand/icons/scalable/apps/whatsie.svg \
+    brand/icons/scalable/apps/com.ktechpit.whatsie.svg \
+    brand/icons/scalable/apps/reaper.svg \
+    brand/icons/scalable/apps/hyprshot.svg \
+    brand/icons/scalable/apps/thunar.svg \
+    brand/icons/scalable/apps/org.xfce.thunar.svg \
+    brand/icons/scalable/apps/utilities-terminal.svg \
+    brand/icons/scalable/apps/fuzzel.svg \
+    brand/icons/scalable/apps/ouroboros-settings.svg \
+    brand/icons/scalable/apps/org.archhyprland.Settings.svg \
+    brand/icons/scalable/apps/ouroboros-power.svg \
+    brand/icons/scalable/apps/org.archhyprland.PowerMenu.svg \
+    brand/icons/scalable/apps/ouroboros-wallpaper.svg \
+    brand/icons/scalable/apps/org.archhyprland.Wallpaper.svg \
+    brand/icons/scalable/apps/ouroboros-image-viewer.svg \
+    brand/icons/scalable/apps/org.ouroboros.ImageViewer.svg \
+    brand/icons/scalable/apps/ouroboros-control-center.svg \
+    brand/icons/scalable/apps/org.archhyprland.ControlCenter.svg \
+    brand/icons/scalable/apps/ouroboros-crest.svg \
+    brand/icons/scalable/apps/preferences-system.svg \
+    brand/icons/scalable/apps/system-shutdown.svg \
+    brand/icons/scalable/apps/preferences-desktop-wallpaper.svg \
+    brand/icons/scalable/apps/image-x-generic.svg \
+    brand/cursors/index.theme \
+    brand/cursors/manifest.hl \
+    brand/cursors/source/pointer.svg \
+    brand/cursors/source/hand.svg \
+    brand/cursors/source/text.svg \
+    brand/cursors/source/busy.svg \
+    brand/cursors/source/crosshair.svg \
+    brand/cursors/source/move.svg \
+    brand/cursors/source/grab.svg \
+    brand/cursors/source/grabbed.svg \
+    brand/cursors/source/resize_ew.svg \
+    brand/cursors/source/resize_ns.svg \
+    brand/cursors/source/resize_diag.svg \
+    brand/cursors/source/forbidden.svg \
     config/sddm/ouroboros-glass/metadata.desktop \
     config/sddm/ouroboros-glass/theme.conf \
     config/sddm/ouroboros-glass/Main.qml \
@@ -200,6 +255,7 @@ run_complete_preflight() {
     run_phase "Preflight Hyprland deployment" bash "$ROOT/scripts/install/deploy-hyprland-config.sh" --dry-run
     run_phase "Preflight Control Center deployment" python "$ROOT/scripts/install/deploy-control-center.py" --dry-run
     run_phase "Preflight Settings, Waybar and wallpaper deployment" python "$ROOT/scripts/install/deploy-settings.py" --dry-run
+    run_phase "Preflight original icon and cursor themes" python "$ROOT/scripts/install/deploy-brand-assets.py" --dry-run
     run_phase "Preflight SDDM helper and theme" bash "$ROOT/scripts/install/install-sddm-helper.sh" --dry-run
     run_phase "Preflight Wake-on-LAN configuration" bash "$ROOT/scripts/install/enable-wol.sh" --dry-run
     run_phase "Preflight core services" bash "$ROOT/scripts/install/enable-core-services.sh" --dry-run
@@ -258,6 +314,7 @@ run_phase "Verify every declared base package and all 15 workstation application
 run_phase "Install restricted SDDM helper, policy and greeter theme" sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
 run_phase "Deploy read-only Control Center" python "$ROOT/scripts/install/deploy-control-center.py"
 run_phase "Deploy Settings, Waybar, Wallpapers and Zsh" python "$ROOT/scripts/install/deploy-settings.py"
+run_phase "Deploy original Ouroboros icon and cursor themes" python "$ROOT/scripts/install/deploy-brand-assets.py"
 
 # Verify that the exact startup assets the Hyprland hook consumes are present.
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -289,7 +346,18 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
     config_home="${XDG_CONFIG_HOME:-$home/.config}"
     data_home="${XDG_DATA_HOME:-$home/.local/share}"
     current="$home/.local/lib/arch-hyprland-desktop/settings/current"
+    icons="$data_home/icons"
     required=(
+        "$icons/Ouroboros-Arcana/index.theme"
+        "$icons/Ouroboros-Arcana/scalable/apps/org.archhyprland.Settings.svg"
+        "$icons/Ouroboros-Arcana/scalable/apps/org.archhyprland.ControlCenter.svg"
+        "$icons/Ouroboros-Cursor/index.theme"
+        "$icons/Ouroboros-Cursor/manifest.hl"
+        "$icons/Ouroboros-Cursor/cursors/left_ptr"
+        "$icons/Ouroboros-Cursor/cursors/hand2"
+        "$icons/Ouroboros-Cursor/hyprcursors/left_ptr/meta.hl"
+        "$icons/Ouroboros-Cursor/hyprcursors/left_ptr/image.svg"
+        "$data_home/ouroboros/crest.svg"
         "$config_home/hypr/hyprland.lua"
         "$config_home/waybar/config.jsonc"
         "$config_home/waybar/style.css"
