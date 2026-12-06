@@ -2367,8 +2367,16 @@ class SettingsApplication:
                     report.get("arch", {}).get("status") == "updates"
                     or report.get("flatpak", {}).get("status") == "updates"
                 )
-                if auto_download and pending:
-                    report["download"] = updates.download_updates()
+                if auto_download:
+                    report["download"] = (
+                        updates.download_updates()
+                        if pending
+                        else {
+                            "status": "none",
+                            "message": "No Arch or Flatpak package downloads were needed.",
+                            "sources": {},
+                        }
+                    )
             except Exception as exc:
                 report={
                     "checked_at":"",
