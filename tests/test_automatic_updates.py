@@ -178,6 +178,9 @@ class AutomaticUpdateTests(unittest.TestCase):
         self.assertIn("--user", user_service)
         self.assertIn("OnCalendar=", user_timer)
         self.assertIn("Persistent=true", user_timer)
+        installer = (ROOT / "scripts/install/install-auto-updates.sh").read_text(encoding="utf-8")
+        self.assertIn("systemctl is-enabled --quiet ouroboros-auto-update.timer", installer)
+        self.assertIn("systemctl is-active --quiet ouroboros-auto-update.timer", installer)
         self.assertIn('"reboot_required": False', SOURCE.read_text(encoding="utf-8"))
         self.assertNotIn("systemctl reboot", SOURCE.read_text(encoding="utf-8"))
 
