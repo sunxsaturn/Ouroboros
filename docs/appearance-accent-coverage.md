@@ -17,6 +17,7 @@ The wallpaper image and rotation state are committed first. Palette extraction a
 | SwayNC | Notification cards and notification center | CSS-only reload, and only when its generated stylesheet changes |
 | Hyprland | Active and inactive window borders | Lua provider receives a targeted live `hyprctl eval` config merge; no compositor reload |
 | Kitty | Cursor, selection, URL, ANSI accent slots and active tab | Managed include is updated for the next Kitty launch |
+| XDG Desktop Portal Settings | `org.freedesktop.appearance/accent-color` | User-session Ouroboros backend observes the saved palette and emits `SettingChanged`; portal-aware apps can update live |
 | Arcana icons | Application, MIME, folder, device, status, action, category and emblem artwork | Original SVG templates are retained; unchanged files are skipped and icon caches refresh only when needed |
 | Master heraldic crest | Crimson/wallpaper-derived ornamental details | Recolored from its immutable SVG template |
 | Ouroboros Cursor | Pointer, sword-selection, idle, drag, resize and other sword glyphs | Hyprcursor SVGs and 30/60 px XCursor binaries are rebuilt from immutable sources; duplicate XCursor shapes share one render; Hyprland refreshes only its cursor manager with `hyprctl setcursor` |
@@ -37,4 +38,4 @@ python ~/.local/lib/arch-hyprland-desktop/settings/current/scripts/wallpaper/eng
 
 A fresh session automatically restores the wallpaper-derived accent. GTK/Qt applications and Kitty that were already open may need to be restarted to read their updated files. Applications that ship a fixed palette, draw their own controls, ignore toolkit styling, or do not consume the relevant theme APIs may continue using their own colors. The project does not inject styles into proprietary clients or patch application binaries.
 
-The standard XDG Settings portal accent property is read-only from an ordinary desktop client; the project-managed files above are the authoritative palette integrations.
+The wallpaper accent portal is also part of the live pipeline. Ouroboros's user-session Settings backend reads the saved palette and emits the standard `org.freedesktop.appearance/accent-color` `SettingChanged` signal when it changes. Portal-aware applications can therefore follow the wallpaper accent without being patched. The property is read-only to ordinary client applications; the Ouroboros backend is the trusted publisher.
