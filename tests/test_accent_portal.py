@@ -144,6 +144,42 @@ class AccentPortalTests(unittest.TestCase):
         self.assertEqual(values["accent-color"].unpack(), (40 / 255.0, 90 / 255.0, 200 / 255.0))
         self.assertEqual(values["reduced-motion"].unpack(), 1)
 
+
+    def test_palette_poll_emits_standard_setting_changed_signal(self):
+        initial = (20 / 255.0, 40 / 255.0, 60 / 255.0)
+        updated = (40 / 255.0, 90 / 255.0, 200 / 255.0)
+
+        class Connection:
+            def __init__(self):
+                self.emitted = []
+
+            def emit_signal(self, *args):
+                self.emitted.append(args)
+
+        class GLib:
+            @staticmethod
+            def Variant(signature, value):
+                return (signature, value)
+
+        backend = object.__new__(accent_portal.AccentPortalBackend)
+        backend.last_accent = initial
+        backend.connection = Connection()
+        backend.GLib = GLib
+
+        from unittest.mock import patch
+        with patch.object(accent_portal, "load_accent_rgb", return_value=updated):
+            self.assertTrue(backend._poll_palette())
+
+        self.assertEqual(backend.last_accent, updated)
+        self.assertEqual(len(backend.connection.emitted), 1)
+        signal = backend.connection.emitted[0]
+        self.assertEqual(signal[1], accent_portal.OBJECT_PATH)
+        self.assertEqual(signal[2], accent_portal.INTERFACE)
+        self.assertEqual(signal[3], "SettingChanged")
+        self.assertEqual(signal[4][1], "org.freedesktop.appearance")
+        self.assertEqual(signal[4][2], "accent-color")
+        self.assertEqual(signal[4][3], ("(ddd)", updated))
+
     def test_namespace_matching_supports_exact_and_glob_patterns(self):
         self.assertTrue(accent_portal.namespace_matches("org.freedesktop.appearance", []))
         self.assertTrue(accent_portal.namespace_matches("org.freedesktop.appearance", [""]))
