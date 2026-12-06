@@ -317,7 +317,7 @@ class SettingsApplication:
 
         cursor_card = self._card(
             "Ouroboros cursor",
-            "One unified cursor theme: a royal broadsword for both the idle pointer and clickable hand, with matching medieval symbols for text, movement, waiting and resizing. The wallpaper accent is applied live at 30 px.",
+            "The installed Ouroboros-Cursor uses one royal broadsword pointer for idle and clickable roles, with matching medieval text, movement, waiting and resize symbols. It stays at 30 px and keeps its authored colors; wallpaper changes recolor Arcana icons, not the cursor.",
         )
         try:
             self.cursor_style_selected = brand_cursor.load_pointer_style()
@@ -338,7 +338,7 @@ class SettingsApplication:
             ))
         else:
             page.append(self._label(
-                "Single theme: Ouroboros-Cursor · Royal broadsword · 30 px. Idle and clickable pointers are byte-identical; role-specific text, drag, wait and resize artwork remains in the same theme."
+                "Single installed theme: Ouroboros-Cursor · Royal broadsword · 30 px. Idle and clickable pointers share identical artwork; original cursor colors are preserved across wallpaper changes."
             ))
 
         page.append(self._label(
@@ -2022,7 +2022,7 @@ class SettingsApplication:
         except (hyprland.HyprlandSettingsError, ValueError) as exc:
             self._update_status(f"Hyprland preview unavailable: {exc}")
             return
-        theme = waybar._resolved_theme("system")
+        theme = "dark"
         _background, _foreground, _surface, active_accent, secondary_accent = _settings_preview_palette(theme)
         css = (
             f".hyprland-preview-active {{ background: alpha({active_accent}, 0.14); "
