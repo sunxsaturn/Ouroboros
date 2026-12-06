@@ -993,9 +993,7 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
             sys.path.insert(0, scripts_root)
         from settings import waybar as waybar_settings
         try:
-            installed_fonts = waybar_settings.available_fonts()
-            if not installed_fonts:
-                raise DeploymentError("No supported font is available for the dark Waybar stylesheet.")
+            installed_fonts = waybar_settings.available_fonts() or ("sans-serif",)
             saved_waybar = waybar_settings.load_preferences(
                 home=home,
                 fonts=installed_fonts,
