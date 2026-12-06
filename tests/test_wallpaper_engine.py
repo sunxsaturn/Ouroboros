@@ -332,9 +332,9 @@ class WallpaperEngineTests(unittest.TestCase):
 
         self.assertEqual(calls, ["icons", "cursor", "appearance", "Waybar", "sddm"])
         self.assertEqual(len(failures), 4)
-        self.assertIn("Waybar", failures[0])
+        self.assertIn("Arcana icons", failures[0])
         self.assertIn("simulated live border failure", failures[1])
-        self.assertIn("Arcana icons", failures[2])
+        self.assertIn("Waybar", failures[2])
         self.assertIn("simulated SDDM accent snapshot failure", failures[3])
 
     def test_wallpaper_palette_update_also_refreshes_the_greeter_background_snapshot(self):
