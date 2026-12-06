@@ -734,6 +734,9 @@ def _write_waybar_fallback_palette(palette_mode: str, root: Path, state: dict[st
     Preserve it byte-for-byte and report that Waybar alone was skipped; GTK, Qt,
     Fuzzel, SwayNC, Hyprland and Kitty must still be able to apply the same mode.
     """
+    if palette_mode != "dark":
+        raise AppearanceError("Ouroboros supports only the Obsidian Dark Waybar palette.")
+    palette_mode = "dark"
     path = _user_files()["waybar"]
     record = _file_record(state, "waybar")
     expected = str(record.get("last_written_sha256", ""))
