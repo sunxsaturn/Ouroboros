@@ -1,6 +1,6 @@
 # M6 — Wallpapers, Rotation and Dynamic Desktop Palette
 
-**Status — Ouroboros 1.0.0: PASS (owner-confirmed).** The owner confirmed wallpaper changes update accents across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty without changing the selected Light/Dark mode, and that automatic timed rotation keeps the wallpaper and derived accents synchronized. The documented normal rotation target is 15 minutes; the exact configured interval and number of observed cycles were not recorded. Qt 5/6 and XDG Desktop Portal support was verified at the interface/configuration level, not as separate visual acceptance.
+**Status — Ouroboros 1.0.0: PASS (owner-confirmed).** The owner confirmed wallpaper changes update accents across Waybar, GTK, Fuzzel, SwayNC, Hyprland and Kitty without changing the selected Light/Dark mode, and that automatic timed rotation keeps the wallpaper and derived accents synchronized. The current default rotation target is one minute; the earlier 15-minute schema-1 default is migrated on first load. Qt 5/6 and XDG Desktop Portal support was verified at the interface/configuration level, not as separate visual acceptance.
 
 ## Product direction
 
@@ -30,7 +30,7 @@ The Wallpapers application is separate from the central Settings app:
 
 ### Rotation
 
-- Configurable interval, including practical presets (for example 5, 10, 15, 30 minutes, 1 hour) and a custom value.
+- Configurable interval with a one-minute default, plus 5 minutes, 10 minutes, 15 minutes, 30 minutes and 1-hour presets; custom values range from 1 minute to 24 hours.
 - Start, pause and resume controls.
 - Next and previous wallpaper actions.
 - Sequential or random order, with no immediate repeat when more than one image is available.
@@ -92,7 +92,7 @@ The GTK4 Wallpapers application is deployed from the same installer bundle as Se
 
 - Select one existing local folder with a native folder picker. The scanner inspects only direct children; it never crawls home or unrelated disks.
 - Support PNG, JPEG, WebP, AVIF and GIF extensions when decoders are installed. Symlink files are skipped; decode failures are reported and another candidate is tried.
-- Choose 5, 10, 15, 30 or 60-minute presets, or a custom interval from 5 minutes to 24 hours.
+- Choose 1, 5, 10, 15, 30 or 60-minute presets, or a custom interval from 1 minute to 24 hours.
 - Choose sequential or random order. Random mode avoids immediately repeating the current image when more than one image exists.
 - Start/pause rotation; apply Next and Previous manually; show the current image, selected folder and image count.
 - A user-level systemd timer checks the persisted due time every 15 seconds (1-second timer accuracy). The one-shot service rotates only when active and when the selected interval has elapsed, so the schedule is not reset by the polling frequency. A due change is applied within at most one timer polling interval under a healthy user session. The awww daemon is a separate user service started when a wallpaper is applied.
@@ -115,7 +115,7 @@ Wallpaper now includes a collapsed **Live-session acceptance** section with a **
 - A separate read-only state inspection validates the selected folder, direct-child image count, current image path, successful image decode, stored palette source and freshly extracted accent pair.
 - It checks that GTK3/GTK4, Qt 5/6 (when installed), Fuzzel, SwayNC, Hyprland and Waybar managed files contain the current wallpaper accent.
 - It does not change wallpapers, import session variables, start/reload/stop units, capture screenshots or modify configuration/preferences.
-- A passing report is only readiness; the user still visually confirms a manual Next transition and one timed change (5-minute interval recommended for acceptance).
+- A passing report is only readiness; the user still visually confirms a manual Next transition and one timed change (1-minute interval recommended for acceptance).
 
 Physical CI deliberately remains isolated and is expected to report that it cannot see the interactive desktop. The app-level action provides the real-session check without weakening runner permissions.
 

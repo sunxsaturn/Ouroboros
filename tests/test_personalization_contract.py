@@ -58,9 +58,15 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
         for color in ('red','green','blue','purple'): self.assertIn('return "'+color+'"', family)
         self.assertIn('return None', family)
         self.assertIn('Hues from 15° to 75° (orange/yellow/brown) are prohibited', self.wallpaper)
-        self.assertIn('"interval_seconds":900', self.wallpaper.replace(' ',''))
-        self.assertIn('prefs["interval_seconds"] = 900', self.wallpaper)
+        self.assertIn('"interval_seconds":60', self.wallpaper.replace(' ',''))
+        self.assertIn('prefs["interval_seconds"] = 60', self.wallpaper)
         self.assertIn('fallback_used', self.wallpaper)
+
+    def test_wallpapers_ui_offers_one_minute_default_and_custom_values(self):
+        source = read('scripts/wallpaper/app.py')
+        self.assertIn('["1 minute", "5 minutes", "10 minutes", "15 minutes", "30 minutes", "1 hour", "Custom"]', source)
+        self.assertIn('Gtk.SpinButton.new_with_range(1, 1440, 1)', source)
+        self.assertIn('standard = {60: 0, 300: 1, 600: 2, 900: 3, 1800: 4, 3600: 5}', source)
 
     def test_zsh_and_session_startup(self):
         for token in ('HISTSIZE=10000','SAVEHIST=10000','HIST_IGNORE_DUPS','vcs_info','PROMPT=','fastfetch --logo arch','alias ll=','alias update=','bindkey -e'): self.assertIn(token,self.zsh)
