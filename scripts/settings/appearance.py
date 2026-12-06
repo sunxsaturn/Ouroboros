@@ -968,8 +968,8 @@ def _previous_managed_gtk_candidates(
     return candidates
 
 
-def _managed_gtk_settings(payload: bytes) -> dict[str, str | None] | None:
-    """Read only the GTK values owned by Ouroboros, ignoring unrelated preferences."""
+def _managed_gtk_brand_settings(payload: bytes) -> dict[str, str | None] | None:
+    """Read only the three GTK preferences owned by the brand asset deployer."""
     parser = configparser.ConfigParser(interpolation=None)
     parser.optionxform = str
     try:
@@ -979,20 +979,14 @@ def _managed_gtk_settings(payload: bytes) -> dict[str, str | None] | None:
     if not parser.has_section("Settings"):
         return None
     settings = parser["Settings"]
-    keys = (
-        "gtk-theme-name",
-        "gtk-application-prefer-dark-theme",
-        *(key for key, _value in BRAND_GTK_SETTINGS),
-    )
-    return {key: settings.get(key, fallback=None) for key in keys}
+    return {key: settings.get(key, fallback=None) for key, _value in BRAND_GTK_SETTINGS}
 
 
 def reconcile_managed_gtk_settings() -> bool:
-    """Adopt the Arcana delta while preserving unrelated GTK preferences.
+    """Adopt only the Arcana icon/cursor changes, preserving all other GTK values.
 
-    Reconciliation compares only keys owned by Ouroboros. This also upgrades
-    installations where an older deployer wrote Adwaita before the Arcana
-    deployer inserted its three GTK preferences.
+    Appearance's widget theme and dark-mode preference are managed separately;
+    this reconciliation belongs exclusively to the brand asset deployer.
     """
     state = _load_state()
     if state is None:
@@ -1019,27 +1013,14 @@ def reconcile_managed_gtk_settings() -> bool:
         if digest == expected_hash:
             continue
 
-        matched = False
-        for previous in _previous_managed_gtk_candidates(state, name, record):
-            if hashlib.sha256(previous).hexdigest() != expected_hash:
-                continue
-            expected_after_brand = previous
-            for key, value in BRAND_GTK_SETTINGS:
-                expected_after_brand = _merge_gtk_brand_setting(expected_after_brand, key, value)
-
-            # The brand deployer edits only these three keys. Users may also
-            # have changed fonts, animations, or other GTK preferences; those
-            # unrelated values must not prevent icon/cursor deployment.
-            if (
-                _managed_gtk_settings(expected_after_brand)
-                == _managed_gtk_settings(data)
-            ):
-                matched = True
-                break
-        if not matched:
+        expected_brand = {key: value for key, value in BRAND_GTK_SETTINGS}
+        actual_brand = _managed_gtk_brand_settings(data)
+        # Appearance owns the widget theme and dark-mode preference; the
+        # brand deployer owns only the Arcana icon and cursor preferences.
+        # Do not reject valid user changes to the other GTK settings here.
+        if actual_brand != expected_brand:
             raise AppearanceError(
-                f"{path.name} has conflicting Ouroboros-managed GTK theme/icon/cursor values; "
-                "it was left untouched."
+                f"{path.name} has conflicting Arcana icon/cursor values; it was left untouched."
             )
         record["last_written_sha256"] = digest
         changed = True
