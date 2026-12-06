@@ -192,13 +192,33 @@ class AppearanceControllerTests(unittest.TestCase):
             path.write_bytes(data)
         self.assertTrue(appearance.reconcile_managed_gtk_settings())
 
-    def test_gtk_settings_reconciliation_refuses_unrelated_edits(self):
+    def test_gtk_settings_reconciliation_preserves_unrelated_user_edits(self):
         appearance.set_mode("dark", runner=self.runner, root=ROOT)
         gtk3 = self.config / "gtk-3.0" / "settings.ini"
         data = gtk3.read_bytes()
         for key, value in appearance.BRAND_GTK_SETTINGS:
             data = appearance._merge_gtk_brand_setting(data, key, value)
-        gtk3.write_bytes(data + b"gtk-font-name = User Changed\n")
+        customized = data + b"gtk-font-name = User Changed\n"
+        gtk3.write_bytes(customized)
+
+        self.assertTrue(appearance.reconcile_managed_gtk_settings())
+        self.assertEqual(gtk3.read_bytes(), customized)
+        state = appearance._load_state()
+        self.assertEqual(
+            state["files"]["gtk3"]["last_written_sha256"],
+            appearance.hashlib.sha256(customized).hexdigest(),
+        )
+
+    def test_gtk_settings_reconciliation_still_rejects_conflicting_managed_values(self):
+        appearance.set_mode("dark", runner=self.runner, root=ROOT)
+        gtk3 = self.config / "gtk-3.0" / "settings.ini"
+        data = gtk3.read_bytes()
+        for key, value in appearance.BRAND_GTK_SETTINGS:
+            data = appearance._merge_gtk_brand_setting(data, key, value)
+        data = appearance._merge_gtk_brand_setting(
+            data, "gtk-icon-theme-name", "Another-Icon-Theme"
+        )
+        gtk3.write_bytes(data)
         with self.assertRaises(appearance.AppearanceError):
             appearance.reconcile_managed_gtk_settings()
 
