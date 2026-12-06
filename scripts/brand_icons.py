@@ -342,6 +342,35 @@ GLYPHS: dict[str, str] = {
     "guitar": '<path d="M143 68q-29-16-49 4-20 22-4 45l-25 36 26 25 36-26q24 17 43-4 19-20 4-45l37-37-19-18-37 36q-8-9-12-16Z" fill="#35264f" stroke="#e5e7f1" stroke-width="8"/><circle cx="116" cy="120" r="14" fill="#b51e3a" stroke="#e5e7f1" stroke-width="5"/>',
 };
 
+
+GLYPH_ALIASES: dict[str, str] = {
+    "settings": "chip", "music": "audio", "office": "spreadsheet",
+    "book": "spreadsheet", "pdf": "spreadsheet", "document": "spreadsheet",
+    "package": "archive", "server": "database", "computer": "chip",
+    "ssd": "disk", "usb": "disk", "disc": "disk",
+    "printer": "presentation", "scanner": "camera", "phone": "presentation",
+    "tablet": "presentation", "headphones": "audio", "speakers": "audio",
+    "keyboard": "terminal", "mouse": "tools", "mail": "spreadsheet",
+    "calendar": "spreadsheet", "clock": "info", "font": "spreadsheet",
+    "home": "folder", "desktop": "computer", "trash": "archive",
+    "trash-full": "archive", "download": "down", "network-offline": "network",
+    "bluetooth": "network", "bluetooth-off": "network", "save": "spreadsheet",
+    "send": "network", "select": "info", "folder-new": "folder",
+    "zoom-in": "search", "zoom-out": "search", "grid": "spreadsheet",
+    "list": "spreadsheet", "fullscreen": "presentation", "exit": "settings",
+    "power": "settings", "lock": "chip", "unlock": "chip",
+    "alert": "info", "warning": "info", "error": "close", "question": "info",
+    "play": "game", "pause": "audio", "stop": "close",
+    "next": "game", "previous": "spreadsheet", "right": "game", "left": "spreadsheet",
+    "volume-high": "audio", "volume-medium": "audio", "volume-low": "audio",
+    "volume-muted": "audio", "microphone": "audio",
+    "battery": "disk", "battery-low": "disk", "battery-empty": "disk",
+    "battery-charge": "disk", "bell": "info", "update": "refresh",
+    "star": "blade", "shield": "blade", "sync": "refresh",
+    "share": "network", "link": "network", "check": "info",
+    "cancel": "close", "monitor": "presentation", "tools": "terminal",
+}
+
 DECORATIVE_CONTEXTS = {"actions", "status", "emblems"}
 
 
@@ -349,9 +378,10 @@ def render_icon(name: str, glyph: str, context: str) -> bytes:
     """Return one original vector icon in the Arcana illuminated-manuscript style."""
     if context not in ICON_CATALOG or name not in ICON_CATALOG[context]:
         raise ValueError(f"Unknown Arcana icon catalogue entry: {context}/{name}")
-    if ICON_CATALOG[context][name] != glyph or glyph not in GLYPHS:
+    canonical = GLYPH_ALIASES.get(glyph, glyph)
+    if ICON_CATALOG[context][name] != glyph or canonical not in GLYPHS:
         raise ValueError(f"Invalid Arcana glyph mapping: {context}/{name}/{glyph}")
-    symbol = GLYPHS[glyph]
+    symbol = GLYPHS[canonical]
     if context in DECORATIVE_CONTEXTS:
         artwork = (
             '<circle cx="128" cy="128" r="101" fill="none" stroke="#596078" stroke-width="3" opacity=".65"/>'
