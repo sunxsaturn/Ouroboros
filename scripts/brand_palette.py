@@ -83,20 +83,18 @@ def _contrast_ratio(first: tuple[int, int, int], second: tuple[int, int, int]) -
 
 def _palette_surface(palette: object) -> tuple[str, tuple[int, int, int]]:
     """Return the active surface mode and a validated icon contrast background."""
-    mode = palette.get("mode", "dark") if isinstance(palette, dict) else "dark"
-    if mode not in {"dark", "light"}:
-        mode = "dark"
+    mode = "dark"
     if isinstance(palette, dict):
         surface = palette.get("surface_tint")
         if isinstance(surface, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", surface):
             return mode, _hex_rgb(surface)
         accent = palette.get("accent")
         if isinstance(accent, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
-            background = (12, 12, 12) if mode == "dark" else (246, 246, 246)
+            background = (12, 12, 12)
             foreground = _hex_rgb(accent)
             mixed = tuple(round(left * 0.86 + right * 0.14) for left, right in zip(background, foreground))
             return mode, mixed
-    return mode, (12, 12, 12) if mode == "dark" else (246, 246, 246)
+    return "dark", (12, 12, 12)
 
 
 def _contrast_safe_color(
@@ -116,16 +114,12 @@ def _contrast_safe_color(
         return original
     # Preserve source shading where possible; only move brightness far enough
     # to make accent details distinct against the current wallpaper surface.
-    levels = (
-        (value + (1.0 - value) * step / 100 for step in range(1, 101))
-        if mode == "dark"
-        else (value * (1.0 - step / 100) for step in range(1, 101))
-    )
+    levels = (value + (1.0 - value) * step / 100 for step in range(1, 101))
     for level in levels:
         candidate = render(level)
         if _contrast_ratio(candidate, background) >= 3.0:
             return candidate
-    return render(1.0 if mode == "dark" else 0.0)
+    return render(1.0)
 
 
 def recolor_svg(source: bytes, palette: object) -> bytes:
