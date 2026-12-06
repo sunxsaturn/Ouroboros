@@ -2302,7 +2302,7 @@ class SettingsApplication:
         card.append(self.updates_download_status)
 
         auto_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
-        auto_label = self._label("Automatically download updates after each check")
+        auto_label = self._label("Automatically download available updates after each manual check")
         auto_label.set_hexpand(True)
         self.updates_auto_switch = Gtk.Switch()
         self.updates_auto_switch.set_active(self.updates_auto_download)
