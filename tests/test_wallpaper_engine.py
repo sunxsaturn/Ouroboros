@@ -14,7 +14,7 @@ class WallpaperEngineTests(unittest.TestCase):
              "WAYLAND_DISPLAY":"wayland-1","XDG_RUNTIME_DIR":str(self.home/"runtime")})
         self.env.start(); self.addCleanup(self.env.stop)
     def tearDown(self): self.tmp.cleanup()
-    def test_first_login_selects_known_library_and_enables_15_minute_rotation(self):
+    def test_first_login_selects_known_library_and_enables_one_minute_rotation(self):
         image = self.folder / "first.png"
         image.write_bytes(b"image")
         with patch.object(engine, "set_rotation_active", return_value=engine.defaults()) as activate:
@@ -23,9 +23,36 @@ class WallpaperEngineTests(unittest.TestCase):
             ))
         saved = engine.load_preferences(self.home)
         self.assertEqual(saved["folder"], str(self.folder.resolve()))
-        self.assertEqual(saved["interval_seconds"], 900)
+        self.assertEqual(saved["interval_seconds"], 60)
         self.assertEqual(saved["order"], "random")
         activate.assert_called_once_with(True, self.home)
+
+    def test_legacy_default_rotation_migrates_to_one_minute_and_keeps_custom_intervals(self):
+        import json
+
+        old_default = dict(
+            engine.defaults(),
+            schema=1,
+            folder=str(self.folder),
+            active=True,
+            interval_seconds=900,
+            next_change=1900,
+        )
+        path = engine.preferences_path(self.home)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(old_default), encoding="utf-8")
+        with patch.object(engine.time, "time", return_value=1000):
+            migrated = engine.load_preferences(self.home)
+        self.assertEqual(migrated["schema"], 2)
+        self.assertEqual(migrated["interval_seconds"], 60)
+        self.assertEqual(migrated["next_change"], 1060)
+        persisted = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(persisted["schema"], 2)
+        self.assertEqual(persisted["interval_seconds"], 60)
+
+        custom = dict(engine.defaults(), schema=1, interval_seconds=1800)
+        engine.save_preferences(custom, self.home)
+        self.assertEqual(engine.load_preferences(self.home)["interval_seconds"], 1800)
 
     def test_first_login_does_not_override_existing_wallpaper_preferences(self):
         existing = engine.defaults()
@@ -90,9 +117,13 @@ class WallpaperEngineTests(unittest.TestCase):
             self.assertEqual(engine.validate_folder(folder), folder.resolve())
             self.assertEqual(engine.scan_folder(folder), [image])
     def test_invalid_interval_or_unknown_field_rejected(self):
-        for n in (60,299,86401,True):
+        for n in (0,59,86401,True):
             with self.subTest(interval=n),self.assertRaises(engine.WallpaperError):
                 engine.normalize(dict(engine.defaults(),interval_seconds=n))
+        self.assertEqual(
+            engine.normalize(dict(engine.defaults(), interval_seconds=60))["interval_seconds"],
+            60,
+        )
         with self.assertRaises(engine.WallpaperError):
             engine.normalize(dict(engine.defaults(),shell_command="touch /tmp/no"))
     def test_prohibited_hues_use_image_derived_neutral_fallback(self):

@@ -339,9 +339,9 @@ button.wallpaper-primary {{
             "Choose how often the wallpaper changes. The desktop appearance stays unchanged.",
         )
         self.interval = Gtk.DropDown.new_from_strings(
-            ["5 minutes", "10 minutes", "15 minutes", "30 minutes", "1 hour", "Custom"]
+            ["1 minute", "5 minutes", "10 minutes", "15 minutes", "30 minutes", "1 hour", "Custom"]
         )
-        self.custom = Gtk.SpinButton.new_with_range(5, 1440, 5)
+        self.custom = Gtk.SpinButton.new_with_range(1, 1440, 1)
         self.interval.connect("notify::selected", self.interval_changed)
         self.order = Gtk.DropDown.new_from_strings(["Sequential", "Random"])
         grid = Gtk.Grid(column_spacing=14, row_spacing=10)
@@ -380,7 +380,7 @@ button.wallpaper-primary {{
         self.live_check_label.set_selectable(True)
         acceptance_box.append(self.live_check_label)
         acceptance_box.append(self.label(
-            "For timed acceptance, select 5 minutes, start rotation and observe one scheduled change."
+            "For timed acceptance, select 1 minute, start rotation and observe one scheduled change."
         ))
         acceptance_expander.set_child(acceptance_box)
         acceptance.append(acceptance_expander)
@@ -400,14 +400,14 @@ button.wallpaper-primary {{
         self.window.present()
 
     def interval_changed(self, *_args):
-        self.custom.set_sensitive(self.interval.get_selected() == 5)
+        self.custom.set_sensitive(self.interval.get_selected() == 6)
 
     def load_controls(self):
         seconds = int(self.prefs["interval_seconds"])
-        standard = {300: 0, 600: 1, 900: 2, 1800: 3, 3600: 4}
-        self.interval.set_selected(standard.get(seconds, 5))
-        self.custom.set_value(max(5, seconds // 60))
-        self.custom.set_sensitive(self.interval.get_selected() == 5)
+        standard = {60: 0, 300: 1, 600: 2, 900: 3, 1800: 4, 3600: 5}
+        self.interval.set_selected(standard.get(seconds, 6))
+        self.custom.set_value(max(1, seconds // 60))
+        self.custom.set_sensitive(self.interval.get_selected() == 6)
         self.order.set_selected(0 if self.prefs["order"] == "sequential" else 1)
         self.toggle.set_label("Pause automatic rotation" if self.prefs["active"] else "Start automatic rotation")
         self.update_schedule_label()
@@ -633,7 +633,7 @@ button.wallpaper-primary {{
             self.render_gallery()
 
     def _control_preferences(self):
-        values = (300, 600, 900, 1800, 3600)
+        values = (60, 300, 600, 900, 1800, 3600)
         index = self.interval.get_selected()
         seconds = values[index] if index < len(values) else self.custom.get_value_as_int() * 60
         return {

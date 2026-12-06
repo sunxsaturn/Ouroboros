@@ -19,6 +19,7 @@ This file is a concise index, not a replacement for the version-specific release
 - Standardize on one Ouroboros-Cursor theme with a Royal Broadsword pointer for both idle and clickable roles; migrate old pointer preferences, propagate cursor variables into systemd/D-Bus activation and refresh Hyprland's live cursor manager at session start.
 - Check Flatpak applications and runtimes in both per-user and system installations; download system refs through Polkit, retain stdout and stderr in failure reports, and keep every Flatpak operation download-only.
 - Install pacman-contrib and its fakeroot requirement in the base manifest; run privileged checkupdates downloads with a root-created temporary database under /run rather than the predictable /tmp/checkup-db-0 path.
+- Set wallpaper rotation to a one-minute default, allow one-minute custom intervals, and migrate the old schema-1 15-minute default without overwriting deliberately chosen custom intervals.
 - Accept the installer-managed desktop-user ACL on the root-owned SDDM wallpaper snapshot while continuing to reject world-writable directories; cover both permissions in wallpaper-engine tests.
 - Keep wallpaper-derived Arcana SVG accents legible against dark and light surfaces by enforcing a 3:1 non-text contrast floor while preserving silver and black artwork.
 - Add explicit Arch and Flatpak download-only actions to Settings, plus an opt-in automatic-download-after-manual-check preference; use checkupdates --download and Flatpak --no-deploy without installing or deploying software.

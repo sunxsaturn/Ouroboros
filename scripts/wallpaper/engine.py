@@ -17,15 +17,21 @@ FIELDS={"folder","interval_seconds","order","active","current","next_change","hi
 class WallpaperError(RuntimeError): pass
 
 def defaults():
-    return {"schema":1,"folder":"","interval_seconds":900,"order":"sequential","active":False,
+    return {"schema":2,"folder":"","interval_seconds":60,"order":"sequential","active":False,
             "current":"","next_change":0,"history":[],"last_error":""}
 
 def normalize(value):
-    if not isinstance(value,dict) or value.get("schema")!=1 or set(value)-{"schema"}!=FIELDS:
+    if not isinstance(value,dict) or value.get("schema") not in {1,2} or set(value)-{"schema"}!=FIELDS:
         raise WallpaperError("Wallpaper preferences contain missing or unknown fields.")
-    out=defaults(); out.update(value); n=out["interval_seconds"]
-    if isinstance(n,bool) or not isinstance(n,int) or not 300<=n<=86400:
-        raise WallpaperError("Rotation interval must be between 5 minutes and 24 hours.")
+    out=defaults(); out.update(value)
+    # Schema 1 shipped with a 15-minute first-run default. Migrate only that
+    # untouched default; deliberately selected intervals remain unchanged.
+    if value.get("schema")==1 and out["interval_seconds"]==900:
+        out["interval_seconds"]=60
+    out["schema"]=2
+    n=out["interval_seconds"]
+    if isinstance(n,bool) or not isinstance(n,int) or not 60<=n<=86400:
+        raise WallpaperError("Rotation interval must be between 1 minute and 24 hours.")
     if out["order"] not in {"sequential","random"}: raise WallpaperError("Choose Sequential or Random.")
     if not isinstance(out["active"],bool) or not isinstance(out["folder"],str): raise WallpaperError("Wallpaper state is invalid.")
     if not isinstance(out["current"],str) or not isinstance(out["last_error"],str): raise WallpaperError("Wallpaper state is invalid.")
@@ -125,8 +131,21 @@ def save_preferences(value,home=None):
 def load_preferences(home=None):
     raw=_read(preferences_path(home))
     if raw is None: return defaults()
-    try: p=normalize(json.loads(raw.decode("utf-8")))
-    except (UnicodeError,json.JSONDecodeError) as exc: raise WallpaperError("Saved Wallpaper preferences are invalid.") from exc
+    try:
+        saved=json.loads(raw.decode("utf-8"))
+        p=normalize(saved)
+    except (UnicodeError,json.JSONDecodeError) as exc:
+        raise WallpaperError("Saved Wallpaper preferences are invalid.") from exc
+    if saved.get("schema")==1:
+        if saved.get("interval_seconds")==900 and p["active"] and p["folder"]:
+            p["next_change"]=int(time.time())+p["interval_seconds"]
+        # Persist the schema upgrade once, including the 15-to-1-minute
+        # migration, so every timer tick does not repeat the conversion.
+        _write(
+            preferences_path(home),
+            (json.dumps(p, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+            home=home,
+        )
     if p["folder"]:
         try:
             validate_folder(p["folder"])
@@ -767,7 +786,7 @@ def initialize_default_library(home=None, directories=None):
     """Select and activate a known local wallpaper library only on first run.
 
     Existing preferences, including an intentional empty/paused selection, are
-    never changed. The first-run defaults are a 15-minute random rotation.
+    never changed. The first-run default is a one-minute random rotation.
     """
     if _read(preferences_path(home)) is not None:
         return False
@@ -781,7 +800,7 @@ def initialize_default_library(home=None, directories=None):
             continue
         prefs = defaults()
         prefs["folder"] = str(folder)
-        prefs["interval_seconds"] = 900
+        prefs["interval_seconds"] = 60
         prefs["order"] = "random"
         save_preferences(prefs, home)
         # set_rotation_active applies the first image, starts awww, and enables
@@ -937,7 +956,7 @@ def main():
             print("Wallpaper-derived accents synchronized across Ouroboros.")
         elif args.initialize:
             initialized = initialize_default_library()
-            print("Default wallpaper library selected and 15-minute rotation enabled." if initialized else "No new default wallpaper library was selected; existing preferences were preserved or no known folder was available.")
+            print("Default wallpaper library selected and one-minute rotation enabled." if initialized else "No new default wallpaper library was selected; existing preferences were preserved or no known folder was available.")
         elif args.sync_sddm:
             prefs=load_preferences()
             if not prefs["folder"] or not prefs["current"]:
