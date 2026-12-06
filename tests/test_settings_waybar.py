@@ -374,7 +374,7 @@ class WaybarSettingsTests(unittest.TestCase):
                 self.assertNotIn("#ffff00", css.lower())
                 self.assertNotIn("#ffa500", css.lower())
                 self.assertNotIn("#a52a2a", css.lower())
-        for theme in ("light", "dark"):
+        for theme in ("dark",):
             for style in waybar.SURFACE_STYLES:
                 with self.subTest(theme=theme, style=style):
                     css = waybar._surface_style_css(style, theme)
@@ -482,16 +482,10 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(saved_state["module_positions"]["cpu"], "hidden")
         self.assertEqual(stat.S_IMODE(state.stat().st_mode), 0o600)
         self.assertTrue(result["reloaded"])
-        light_style = (self.waybar_home / "style-light.css").read_text(encoding="utf-8")
-        dark_style = (self.waybar_home / "style-dark.css").read_text(encoding="utf-8")
-        self.assertIn("rgba(12, 12, 12", light_style)
-        self.assertIn("rgba(12, 12, 12", dark_style)
-        self.assertIn("font-size: 15px;", light_style)
-        self.assertIn("font-size: 15px;", dark_style)
-        self.assertIn("padding-left: 12px;", light_style)
-        self.assertIn("padding-left: 12px;", dark_style)
-        self.assertIn("border-radius: 6px;", light_style)
-        self.assertIn("border-radius: 6px;", dark_style)
+        self.assertFalse((self.waybar_home / "style-light.css").exists())
+        self.assertFalse((self.waybar_home / "style-dark.css").exists())
+        self.assertTrue(list(self.waybar_home.glob("style-light.css.backup.*")))
+        self.assertTrue(list(self.waybar_home.glob("style-dark.css.backup.*")))
         backups = list(self.waybar_home.glob("*.backup.*"))
         self.assertEqual(len(backups), 4)
         self.assertIn(original_style, [path.read_text(encoding="utf-8") for path in backups])
