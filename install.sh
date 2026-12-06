@@ -197,9 +197,9 @@ for required in \
     scripts/wallpaper/engine.py scripts/wallpaper/session.py \
     scripts/image_viewer/__init__.py scripts/image_viewer/app.py \
     scripts/session/startup.py config/hyprland/hyprland.lua config/waybar/config.jsonc \
-    config/waybar/themes/dark.css config/waybar/themes/light.css \
-    config/qt-colors/dark.conf config/qt-colors/light.conf \
-    config/fuzzel/themes/dark.ini config/fuzzel/themes/light.ini \
+    config/waybar/themes/dark.css \
+    config/qt-colors/dark.conf \
+    config/fuzzel/themes/dark.ini \
     config/zsh/.zshrc \
     config/sddm/ouroboros-glass/metadata.desktop \
     config/sddm/ouroboros-glass/theme.conf \
@@ -402,11 +402,8 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         "$current/config/hyprland/hyprland.lua"
         "$current/scripts/session/startup.py"
         "$current/config/waybar/themes/dark.css"
-        "$current/config/waybar/themes/light.css"
         "$current/config/fuzzel/themes/dark.ini"
-        "$current/config/fuzzel/themes/light.ini"
         "$current/config/qt-colors/dark.conf"
-        "$current/config/qt-colors/light.conf"
         "$config_home/systemd/user/arch-hyprland-awww.service"
         "$config_home/systemd/user/arch-hyprland-waybar.service"
         "$config_home/systemd/user/arch-hyprland-wallpaper.service"
