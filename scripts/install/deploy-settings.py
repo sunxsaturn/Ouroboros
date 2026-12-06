@@ -266,16 +266,16 @@ def _merge_waybar_config(default_data: bytes, existing_data: bytes | None) -> by
     # unified Arcana artwork. Enforce the minimum readable bar and tray sizes.
     position = result.get("position", "top")
     dimension = "width" if position in {"left", "right"} else "height"
-    existing_thickness = result.get(dimension, 56)
+    existing_thickness = result.get(dimension, 64)
     if isinstance(existing_thickness, int) and not isinstance(existing_thickness, bool):
-        result[dimension] = max(56, existing_thickness)
+        result[dimension] = max(64, existing_thickness)
     else:
         result[dimension] = 56
     tray = result.get("tray")
     if isinstance(tray, dict):
         tray = dict(tray)
-        tray_size = tray.get("icon-size", 40)
-        tray["icon-size"] = max(40, tray_size) if isinstance(tray_size, int) and not isinstance(tray_size, bool) else 40
+        tray_size = tray.get("icon-size", 52)
+        tray["icon-size"] = max(52, tray_size) if isinstance(tray_size, int) and not isinstance(tray_size, bool) else 52
         result["tray"] = tray
 
     # Module geometry and custom properties remain user-owned. The shipped
@@ -990,8 +990,8 @@ def deploy(project_root: Path, home: Path, settings_only: bool = False) -> dict[
         scripts_root = str(current / "scripts")
         if scripts_root not in sys.path:
             sys.path.insert(0, scripts_root)
+        from settings import waybar as waybar_settings
         try:
-            from settings import waybar as waybar_settings
             installed_fonts = waybar_settings.available_fonts()
             if not installed_fonts:
                 raise DeploymentError("No supported font is available for the dark Waybar stylesheet.")
