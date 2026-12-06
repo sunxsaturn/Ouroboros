@@ -226,7 +226,6 @@ class BrandThemeTests(unittest.TestCase):
             }
             with patch.dict(os.environ, environment, clear=False), \
                  patch.object(brand.os, "geteuid", return_value=1000), \
-                 patch.object(brand.brand_icons, "_application_icon_roots", return_value=()), \\\n                 patch.object(brand.shutil, "which", side_effect=lambda name, path=None: {
                      "rsvg-convert": "/usr/bin/rsvg-convert",
                      "xcursorgen": "/usr/bin/xcursorgen",
                      "gsettings": None,
