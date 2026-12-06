@@ -6,11 +6,19 @@ Every successful wallpaper change derives a palette from a bounded 64×64 image 
 
 The wallpaper image and rotation state are committed first. Palette extraction and consumer publication run afterward as a separate best-effort phase. A decoder error, unavailable service or damaged theme cannot roll back a successfully changed wallpaper or prevent the remaining consumers from updating. The operation is serialized across the timer and UI so two rotations cannot interleave their palette writes. Failures are recorded in the wallpaper preference's `last_error` field and printed to the session log.
 
+## Obsidian widget theme
+
+Ouroboros-Obsidian is a real GTK theme, not an Adwaita recolor or a small user-CSS accent patch. The deployer installs separate GTK 3 and GTK 4 light/dark stylesheets under both the XDG theme directory ($XDG_DATA_HOME/themes/Ouroboros-Obsidian) and the legacy ~/.themes/Ouroboros-Obsidian location, selects that theme in GSettings and both GTK settings.ini files, and retains the Arcana icon and cursor choices. Flatpak receives read-only access to this one theme directory; no broad home-directory permission is granted.
+
+Wallpaper-derived CSS overrides only named accent, selection and focus roles. The theme's obsidian, silver and light-mode surfaces remain stable, so wallpaper rotation cannot repaint whole widgets or introduce a competing palette. Settings deployment preserves other GTK settings and makes a dated backup before taking ownership of an existing Waybar stylesheet. Saved Waybar Studio preferences remain authoritative.
+
+GTK applications already open when the theme changes may need to be restarted; a new login is not required. Applications that ship their own controls or opt out of system theming remain outside toolkit styling.
+
 ## Consumers
 
 | Component | Wallpaper-derived roles | Update behavior |
 |---|---|---|
-| GTK 3 and GTK 4 | Accent, selection, focus, suggested actions and progress | Managed CSS is atomically written; already-open apps may need restarting |
+| GTK 3 and GTK 4 | Obsidian widget theme for windows, headers, buttons, entries, menus, lists, popovers, switches, scales and scrollbars; wallpaper accent, selection, focus, suggested actions and progress | Versioned GTK 3/4 assets are installed in XDG and legacy theme roots; managed accent CSS is atomically written. Already-open apps may need restarting |
 | Qt 5 and Qt 6 | Highlight and accent palette roles | Generated palette files are atomically written; already-open apps may need restarting |
 | Waybar | Workspaces, module accents, launcher, borders and surfaces | Only changed CSS is published; running Waybar receives its CSS-reload signal, never a process restart |
 | Fuzzel | Prompt, match, selection and border | Config is updated for the next launch |

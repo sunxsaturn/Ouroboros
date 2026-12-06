@@ -408,6 +408,8 @@ class BrandThemeTests(unittest.TestCase):
             (old_icon / "old.txt").write_text("preserve as backup", encoding="utf-8")
             (old_cursor / "old.txt").write_text("preserve as backup", encoding="utf-8")
             config = home / ".config"
+            gtk_theme = home / ".themes" / brand.GTK_THEME
+            (gtk_theme / "gtk-4.0").mkdir(parents=True)
             (config / "gtk-3.0").mkdir(parents=True)
             (config / "gtk-3.0/settings.ini").write_text(
                 "[Settings]\ngtk-theme-name=Adwaita\ngtk-cursor-theme-name=OldCursor\n",
@@ -494,8 +496,9 @@ class BrandThemeTests(unittest.TestCase):
             self.assertTrue(list(icons.glob(f"{brand.CURSOR_THEME}.backup.*")))
             flatpak = next(call for call in calls if Path(call[0]).name == "flatpak")
             permissions = [part for part in flatpak if part.startswith("--filesystem=")]
-            self.assertEqual(len(permissions), 1)
+            self.assertEqual(len(permissions), 2)
             self.assertEqual(permissions[0], f"--filesystem={home / '.icons'}:ro")
+            self.assertEqual(permissions[1], f"--filesystem={gtk_theme}:ro")
             self.assertTrue(any((config / "gtk-3.0").glob("settings.ini.backup.*")))
 
 

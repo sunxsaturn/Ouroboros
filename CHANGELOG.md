@@ -4,6 +4,10 @@ This file is a concise index, not a replacement for the version-specific release
 
 ## Unreleased — Ouroboros Arcana visual identity
 
+- Ship and activate a complete first-party Obsidian GTK 3/4 widget theme instead of selecting Adwaita; install light/dark assets in modern and legacy theme roots with transactional replacement, dated backups and symlink refusal.
+- Make Settings refresh reapply the saved GTK theme and Waybar Studio render while retaining neutral widget surfaces and per-user layout preferences.
+- Expose only the dedicated Obsidian GTK theme directory read-only to Flatpak; reconcile GTK icon/cursor settings writes without invalidating appearance-state safety hashes.
+
 - Give the complete Arcana icon family a medieval heater-shield identity with engraved silver edging and crossed broadswords behind distinct application/file/device glyphs; apply the same motif to dynamic fallback sigils.
 - Make idle/wait and selection cursor artwork byte-for-byte identical while retaining role-appropriate hotspots; keep the 30/60 px Hyprcursor and XCursor outputs.
 - Build both Hyprcursor and legacy XCursor assets from the same SVG source files; install with official Arch rendering/generation tools only.
