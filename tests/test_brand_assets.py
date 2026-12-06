@@ -132,6 +132,31 @@ class BrandThemeTests(unittest.TestCase):
                 self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
                 self.assertIsNotNone(root.find("{http://www.w3.org/2000/svg}title"))
 
+
+    def test_installed_app_icon_inventory_adds_arcana_sigils_for_unknown_apps(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            applications = Path(temporary) / "applications"
+            applications.mkdir()
+            (applications / "sample.desktop").write_text(
+                "[Desktop Entry]\\nName=Sample App\\nIcon=sample-arcana-app\\n",
+                encoding="utf-8",
+            )
+            (applications / "known.desktop").write_text(
+                "[Desktop Entry]\\nName=Firefox\\nIcon=firefox\\n",
+                encoding="utf-8",
+            )
+            (applications / "absolute.desktop").write_text(
+                "[Desktop Entry]\\nName=Absolute Icon\\nIcon=/usr/share/pixmaps/custom.png\\n",
+                encoding="utf-8",
+            )
+            discovered = list(brand.brand_icons.iter_installed_application_icons((applications,)))
+            self.assertEqual(discovered, [("sample-arcana-app.svg", "sample-arcana-app")])
+            import xml.etree.ElementTree as ET
+            fallback = brand.brand_icons.render_application_fallback("Sample App", "sample-arcana-app")
+            root = ET.fromstring(fallback)
+            self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+            self.assertIn(b"SA", fallback)
+
     def fake_runner(self, calls):
         def runner(argv, **kwargs):
             command = list(argv)
@@ -201,7 +226,7 @@ class BrandThemeTests(unittest.TestCase):
             }
             with patch.dict(os.environ, environment, clear=False), \
                  patch.object(brand.os, "geteuid", return_value=1000), \
-                 patch.object(brand.shutil, "which", side_effect=lambda name, path=None: {
+                 patch.object(brand.brand_icons, "_application_icon_roots", return_value=()), \\\n                 patch.object(brand.shutil, "which", side_effect=lambda name, path=None: {
                      "rsvg-convert": "/usr/bin/rsvg-convert",
                      "xcursorgen": "/usr/bin/xcursorgen",
                      "gsettings": None,
