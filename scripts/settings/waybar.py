@@ -592,16 +592,19 @@ def _arcana_waybar_icon_css(home: Path | None = None) -> str:
         lines.append(
             f"{selector} {{ background-image: url('{image(filename)}'); "
             "background-repeat: no-repeat; background-position: center; "
-            "background-size: 22px 22px; min-width: 24px; min-height: 24px; "
-            "padding-left: 4px; padding-right: 4px; font-size: 0; color: transparent; }\n"
+            "background-size: 28px 28px; min-width: 30px; min-height: 28px; margin-top: 2px; margin-bottom: 2px; "
+            "padding-left: 1px; padding-right: 1px; font-size: 0; color: transparent; }\n"
         )
+    lines.append(
+        "#workspaces { margin-top: 2px; margin-bottom: 2px; padding-top: 1px; padding-bottom: 1px; }\n"
+    )
     inactive = image("ouroboros-waybar-workspace-idle.svg")
     active = image("ouroboros-waybar-workspace-active.svg")
     lines.append(
         "#workspaces button { background-image: url('" + inactive + "'); "
         "background-repeat: no-repeat; background-position: center; "
-        "background-size: 18px 18px; min-width: 22px; min-height: 24px; "
-        "font-size: 0; color: transparent; padding-left: 3px; padding-right: 3px; }\n"
+        "background-size: 24px 24px; min-width: 26px; min-height: 26px; margin-left: 1px; margin-right: 1px; "
+        "font-size: 0; color: transparent; padding-left: 1px; padding-right: 1px; }\n"
     )
     lines.append(
         "#workspaces button.focused, #workspaces button.active, #workspaces button.urgent { "

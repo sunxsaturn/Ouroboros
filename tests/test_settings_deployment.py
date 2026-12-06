@@ -377,6 +377,7 @@ class SettingsDeploymentTests(unittest.TestCase):
             },
             "custom/example": {"format": "Keep me"},
             "custom/private": {"exec": "user-command"},
+            "tray": {"spacing": 5, "show-passive-items": False, "icon-size": 32},
         }
         default_bytes = json.dumps(template).encode("utf-8")
         existing_bytes = json.dumps(existing).encode("utf-8")
@@ -389,6 +390,9 @@ class SettingsDeploymentTests(unittest.TestCase):
         self.assertNotIn("custom/power-menu", rendered["modules-right"])
         self.assertEqual(rendered["custom/example"], existing["custom/example"])
         self.assertEqual(rendered["custom/private"], existing["custom/private"])
+        self.assertEqual(rendered["tray"]["icon-size"], 32)
+        self.assertEqual(rendered["tray"]["spacing"], 5)
+        self.assertFalse(rendered["tray"]["show-passive-items"])
         self.assertEqual(rendered["custom/audio"]["format"], "{text}")
         self.assertEqual(rendered["cpu"]["format"], template["cpu"]["format"])
         self.assertEqual(rendered["cpu"]["interval"], 7)

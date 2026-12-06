@@ -90,6 +90,7 @@ class WaybarSettingsTests(unittest.TestCase):
         listed = set(config["modules-left"] + config["modules-center"] + config["modules-right"])
         self.assertTrue(set(waybar.MODULE_IDS.values()).issubset(listed))
         self.assertEqual(config["disk"]["path"], "/")
+        self.assertEqual(config["tray"]["icon-size"], 24)
         self.assertNotIn("/mnt/storage", json.dumps(config))
 
     def test_rejects_arbitrary_values_and_out_of_range_numbers(self):
@@ -704,6 +705,11 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertIn("ouroboros-waybar-workspace-idle.svg", css)
         self.assertIn("audio-volume-muted.svg", css)
         self.assertIn("network-offline.svg", css)
+        self.assertIn("background-size: 28px 28px", css)
+        self.assertIn("min-width: 30px; min-height: 28px", css)
+        self.assertIn("background-size: 24px 24px", css)
+        self.assertIn("min-width: 26px; min-height: 26px", css)
+        self.assertIn("#workspaces { margin-top: 2px; margin-bottom: 2px;", css)
 
     def test_every_waybar_surface_style_keeps_the_arcana_icon_layer(self):
         for style in waybar.SURFACE_STYLES:
@@ -714,6 +720,8 @@ class WaybarSettingsTests(unittest.TestCase):
             self.assertIn("ouroboros-waybar-launcher.svg", rendered)
             self.assertIn("ouroboros-waybar-updates.svg", rendered)
             self.assertIn("#workspaces button.focused", rendered)
+            self.assertIn("background-size: 28px 28px", rendered)
+            self.assertIn("background-size: 24px 24px", rendered)
 
     def test_wallpaper_palette_tokens_are_rejected_for_prohibited_hues(self):
         palette = {

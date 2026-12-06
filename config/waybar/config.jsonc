@@ -150,6 +150,7 @@
     "escape": true
   },
   "tray": {
+    "icon-size": 24,
     "spacing": 8,
     "show-passive-items": true
   }
