@@ -138,15 +138,15 @@ class BrandThemeTests(unittest.TestCase):
             applications = Path(temporary) / "applications"
             applications.mkdir()
             (applications / "sample.desktop").write_text(
-                "[Desktop Entry]\\nName=Sample App\\nIcon=sample-arcana-app\\n",
+                "[Desktop Entry]\nName=Sample App\nIcon=sample-arcana-app\n",
                 encoding="utf-8",
             )
             (applications / "known.desktop").write_text(
-                "[Desktop Entry]\\nName=Firefox\\nIcon=firefox\\n",
+                "[Desktop Entry]\nName=Firefox\nIcon=firefox\n",
                 encoding="utf-8",
             )
             (applications / "absolute.desktop").write_text(
-                "[Desktop Entry]\\nName=Absolute Icon\\nIcon=/usr/share/pixmaps/custom.png\\n",
+                "[Desktop Entry]\nName=Absolute Icon\nIcon=/usr/share/pixmaps/custom.png\n",
                 encoding="utf-8",
             )
             discovered = list(brand.brand_icons.iter_installed_application_icons((applications,)))
