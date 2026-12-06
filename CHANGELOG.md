@@ -4,7 +4,8 @@ This file is a concise index, not a replacement for the version-specific release
 
 ## Unreleased — Ouroboros Arcana visual identity
 
-- Extend Ouroboros Arcana across application icons and the Freedesktop file, folder, device, status, action, category and emblem families; generate themed fallback sigils for installed desktop-entry icons not in the curated list.
+- Give the complete Arcana icon family a medieval heater-shield identity with engraved silver edging and crossed broadswords behind distinct application/file/device glyphs; apply the same motif to dynamic fallback sigils.
+- Make idle/wait and selection cursor artwork byte-for-byte identical while retaining role-appropriate hotspots; keep the 30/60 px Hyprcursor and XCursor outputs.
 - Build both Hyprcursor and legacy XCursor assets from the same SVG source files; install with official Arch rendering/generation tools only.
 - Restore wallpaper-derived accents across GTK/Qt, Waybar, Fuzzel, SwayNC, Hyprland, Kitty, the full Arcana icon family, master crest and both cursor formats.
 - Publish accents after committing the wallpaper; isolate consumer failures, serialize concurrent updates and keep the wallpaper change successful even if a theme consumer fails.
