@@ -4,6 +4,17 @@ After=graphical-session.target arch-hyprland-awww.service
 Requires=arch-hyprland-awww.service
 
 [Service]
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+UMask=0077
+TasksMax=64
 Type=oneshot
 ExecStart=@PYTHON@ @WALLPAPER_ROOT@/scripts/wallpaper/engine.py --restore
 TimeoutStartSec=25
