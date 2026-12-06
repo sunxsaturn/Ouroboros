@@ -45,7 +45,7 @@ CURSOR_SOURCES = (
 # XCursor shape name -> (source image, hotspot x, hotspot y).
 XCURSOR_MAP = {
     "left_ptr": ("pointer", 7, 4), "default": ("pointer", 7, 4), "arrow": ("pointer", 7, 4),
-    "hand2": ("hand", 29, 10), "pointer": ("hand", 29, 10), "pointing_hand": ("hand", 29, 10),
+    "hand2": ("hand", 32, 4), "pointer": ("hand", 32, 4), "pointing_hand": ("hand", 32, 4),
     "text": ("text", 31, 31), "xterm": ("text", 31, 31), "ibeam": ("text", 31, 31),
     "wait": ("busy", 32, 32), "watch": ("busy", 32, 32), "progress": ("busy", 32, 32),
     "crosshair": ("crosshair", 32, 32),
@@ -59,9 +59,9 @@ XCURSOR_MAP = {
     "not-allowed": ("forbidden", 32, 32), "no-drop": ("forbidden", 32, 32),
     "right_ptr": ("pointer", 7, 4), "top_left_arrow": ("pointer", 7, 4),
     "left_ptr_watch": ("busy", 7, 4),
-    "hand1": ("hand", 29, 10), "help": ("hand", 29, 10), "context-menu": ("hand", 29, 10),
-    "copy": ("hand", 29, 10), "alias": ("hand", 29, 10), "dnd-copy": ("hand", 29, 10),
-    "dnd-link": ("hand", 29, 10), "dnd-ask": ("hand", 29, 10),
+    "hand1": ("hand", 32, 4), "help": ("hand", 32, 4), "context-menu": ("hand", 32, 4),
+    "copy": ("hand", 32, 4), "alias": ("hand", 32, 4), "dnd-copy": ("hand", 32, 4),
+    "dnd-link": ("hand", 32, 4), "dnd-ask": ("hand", 32, 4),
     "dnd-move": ("move", 32, 32), "all-scroll": ("move", 32, 32),
     "cross": ("crosshair", 32, 32), "cell": ("crosshair", 32, 32),
     "circle": ("crosshair", 32, 32), "target": ("crosshair", 32, 32),
@@ -79,7 +79,7 @@ XCURSOR_MAP = {
 # Hyprcursor shape directory -> (source, overridden names, normalized hotspot).
 HYPRCURSOR_MAP = {
     "left_ptr": ("pointer", ("default", "arrow", "left_ptr", "right_ptr", "top_left_arrow"), (0.1094, 0.0625)),
-    "hand": ("hand", ("pointer", "hand2", "hand1", "pointing_hand", "help", "context-menu", "copy", "alias", "dnd-copy", "dnd-link", "dnd-ask"), (0.4531, 0.1563)),
+    "hand": ("hand", ("pointer", "hand2", "hand1", "pointing_hand", "help", "context-menu", "copy", "alias", "dnd-copy", "dnd-link", "dnd-ask"), (0.5000, 0.0625)),
     "text": ("text", ("text", "xterm", "ibeam", "vertical-text"), (0.5, 0.5)),
     "wait": ("busy", ("wait", "watch", "left_ptr_watch"), (0.5, 0.5)),
     "progress": ("busy", ("progress",), (0.5, 0.5)),
