@@ -13,6 +13,8 @@ hl.monitor({
     scale    = 1.25,
 })
 
+hl.env("XCURSOR_THEME", "Ouroboros-Cursor")
+hl.env("HYPRCURSOR_THEME", "Ouroboros-Cursor")
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 
@@ -126,6 +128,10 @@ hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " up"), { repeating = true, locked = true })
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " down"), { repeating = true, locked = true })
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mute"), { locked = true })
+-- Microphone controls target the current default PipeWire input.
+hl.bind(mainMod .. " + SHIFT + XF86AudioRaiseVolume", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mic-up"), { repeating = true, locked = true })
+hl.bind(mainMod .. " + SHIFT + XF86AudioLowerVolume", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mic-down"), { repeating = true, locked = true })
+hl.bind(mainMod .. " + SHIFT + XF86AudioMute", hl.dsp.exec_cmd("/usr/bin/python3 " .. string.format("%q", volumeController) .. " mic-mute"), { locked = true })
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
