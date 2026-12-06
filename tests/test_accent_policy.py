@@ -18,6 +18,8 @@ class AccentPolicyTests(unittest.TestCase):
             "#20aeb5": "cyan",
             "#2864c7": "blue",
             "#7046bb": "purple",
+            "#8b3be0": "purple",
+            "#d52b55": "red",
             "#a0a0a0": "neutral",
             "#f5f5f5": "neutral",
             "#171717": "neutral",
@@ -43,8 +45,12 @@ class AccentPolicyTests(unittest.TestCase):
         self.assertEqual(accent_policy.hue_family(165), "cyan")
         self.assertEqual(accent_policy.hue_family(195), "blue")
         self.assertEqual(accent_policy.hue_family(255), "purple")
-        self.assertIsNone(accent_policy.hue_family(285))
-        self.assertIsNone(accent_policy.hue_family(359.999))
+        self.assertEqual(accent_policy.hue_family(285), "purple")
+        self.assertEqual(accent_policy.hue_family(299.999), "purple")
+        self.assertIsNone(accent_policy.hue_family(300))
+        self.assertIsNone(accent_policy.hue_family(344.999))
+        self.assertEqual(accent_policy.hue_family(345), "red")
+        self.assertEqual(accent_policy.hue_family(359.999), "red")
         self.assertIsNone(accent_policy.hue_family(360))
         self.assertIsNone(accent_policy.hue_family(-0.1))
         self.assertIsNone(accent_policy.hue_family(True))
