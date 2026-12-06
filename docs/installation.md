@@ -37,7 +37,8 @@ After the preflight passes, the unattended installer:
 10. Deploys the Settings application and its Appearance, Network, Waybar, Hyprland, Keybindings, Audio, Notifications, Login Screen and Updates sections.
 11. Installs the Power Menu application and launcher.
 12. Installs the Wallpapers application, wallpaper daemon/restore/rotation units, and wallpaper-derived accent portal. On first graphical login, an existing Wallpapers Sun folder on the SSD is detected and activated automatically when present; otherwise the Wallpapers app offers the local folder picker.
-13. Deploys the Waybar defaults and themes, wallpaper-linked GTK/Qt/Fuzzel/SwayNC/Hyprland accent integration, the managed Zsh configuration and built-in prompt theme. The installer refreshes the already-approved sudo credential interactively, then updates the current user's login shell through a non-interactive privileged `chsh` call so PAM prompts cannot be hidden inside a captured subprocess.
+13. Deploys the Waybar defaults and themes, wallpaper-linked GTK/Qt/Fuzzel/SwayNC/Hyprland accent integration, the managed Zsh configuration and built-in prompt theme. The installer refreshes the approved sudo credential interactively, then updates the user's login shell through a privileged `chsh` call.
+14. Installs the single Ouroboros Arcana icon theme and dragon-talon cursor theme. The same assets are made available through the XDG and legacy `~/.icons` paths; GTK 3/4, Qt 5/6, Hyprcursor and XCursor are configured, and Flatpak receives read-only access to `~/.icons`.
 
 The full installer does not require separate manual commands to install or deploy Settings, keybindings, applications, Power Menu, Wallpapers, Image Viewer, wallpaper services, Control Center or the SDDM helper. These are all included in the one `install.sh` apply path.\n\n## First session
 
@@ -55,7 +56,7 @@ A self-hosted runner is optional and is not installed by the desktop installer. 
 
 ## Application source policy
 
-The fixed list is in `manifests/applications.toml`; every entry is installed on every normal installation. Native packages are pinned to official `core`, `extra` and `multilib` repositories. Only explicitly declared fallback applications use the canonical Flathub remote. The installer automatically disables Arch testing repositories before the system upgrade, preserving a `.ouroboros-backup` of each changed Pacman configuration file. It refuses AUR package sources and unrelated unapproved Pacman repositories, and does not silently widen Flatpak permissions. Ouroboros package targets are explicitly qualified to official Arch repositories.
+The fixed list is in `manifests/applications.toml`; every entry is installed on every normal installation. Native packages are pinned to official `core`, `extra` and `multilib` repositories. Only explicitly declared fallback applications use the canonical Flathub remote. The installer automatically disables Arch testing repositories before the system upgrade, preserving a `.ouroboros-backup` of each changed Pacman configuration file. It refuses AUR package sources and unrelated unapproved Pacman repositories, and does not silently widen Flatpak permissions. Ouroboros package targets are explicitly qualified to official Arch repositories. The original theme build uses official `librsvg` and `xorg-xcursorgen` packages; no AUR or external theme download is used.
 
 ## Storage and safety boundaries
 
