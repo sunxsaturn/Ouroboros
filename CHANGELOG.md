@@ -4,11 +4,11 @@ This file is a concise index, not a replacement for the version-specific release
 
 ## Unreleased — Ouroboros Arcana visual identity
 
-- Add the original Gothic heraldic crest, individual application glyphs and obsidian-black and crimson sword cursor theme.
+- Extend Ouroboros Arcana across application icons and the Freedesktop file, folder, device, status, action, category and emblem families; generate themed fallback sigils for installed desktop-entry icons not in the curated list.
 - Build both Hyprcursor and legacy XCursor assets from the same SVG source files; install with official Arch rendering/generation tools only.
 - Keep wallpaper rotation visually isolated: changing wallpapers no longer rewrites appearance files, reloads Waybar/SwayNC/Hyprland, recolors SVGs or refreshes icon caches.
 - Preserve the saved desktop accent palette across manual changes, timed rotation and login restoration.
-- Redesign every cursor glyph in obsidian black and crimson; use a sword for both link selection and idle/wait states.
+- Redesign every cursor glyph in obsidian black and crimson; use swords for pointer, selection, idle/wait and drag states, with crossed swords while dragging. No hand, gauntlet, tome or scepter artwork remains.
 - Include theme assets, cursor configuration, cache refresh, Flatpak read-only theme access, deployment rollback and verification in the mandatory installer.
 
 
