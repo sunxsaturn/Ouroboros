@@ -55,6 +55,16 @@ def command(argv: list[str], timeout: int = 8) -> subprocess.CompletedProcess[st
     return result
 
 
+def require_update_timers_active() -> None:
+    """Verify the installed system and user automatic-update timers without changing them."""
+    require_active("arch-hyprland-auto-update-user.timer")
+    system_timer = command(["systemctl", "is-active", "--quiet", "ouroboros-auto-update.timer"])
+    require(
+        system_timer.returncode == 0,
+        "Required system automatic-update timer is not active: ouroboros-auto-update.timer",
+    )
+
+
 def h510_profile_diagnostic() -> str:
     """Report only the H510 hardware row and profile state; never dump other audio streams."""
     devices = command(["wpctl", "list", "audio", "devices"])
@@ -96,6 +106,7 @@ def verify_live_session() -> dict[str, object]:
     require_active("arch-hyprland-waybar.service")
     require_active("pipewire.service")
     require_active("wireplumber.service")
+    require_update_timers_active()
 
     waybar_config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "waybar" / "config.jsonc"
     waybar_style = waybar_config.parent / "style.css"
