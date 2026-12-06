@@ -443,11 +443,8 @@ def _set_manager_refreshed(theme: Path, refreshed: bool, home: Path) -> None:
 
 
 def _active_hyprland_signature() -> str | None:
-    """Resolve the live compositor safely, including from a systemd user service."""
-    signature = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "").strip()
+    """Resolve a live, user-owned Hyprland control socket, including from systemd."""
     runtime_value = os.environ.get("XDG_RUNTIME_DIR", "")
-    if signature and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", signature):
-        return signature
     if not runtime_value:
         return None
     runtime = Path(runtime_value)
@@ -458,24 +455,50 @@ def _active_hyprland_signature() -> str | None:
         if runtime_info.st_uid != os.getuid() or not stat.S_ISDIR(runtime_info.st_mode):
             return None
         instances_root = runtime / "hypr"
-        if instances_root.is_symlink() or not instances_root.is_dir():
+        if instances_root.is_symlink():
             return None
-        candidates = []
-        for instance in instances_root.iterdir():
-            if (
-                not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", instance.name)
-                or instance.is_symlink() or not instance.is_dir()
-            ):
+        root_info = instances_root.lstat()
+        if (
+            not stat.S_ISDIR(root_info.st_mode)
+            or root_info.st_uid != os.getuid()
+        ):
+            return None
+
+        requested = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "").strip()
+        names = (
+            [requested]
+            if requested and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", requested)
+            else sorted(item.name for item in instances_root.iterdir())
+        )
+        live: list[str] = []
+        for name in names:
+            if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", name):
                 continue
-            socket_path = instance / ".socket.sock"
+            instance = instances_root / name
             try:
+                instance_info = instance.lstat()
+                socket_path = instance / ".socket.sock"
                 socket_info = socket_path.lstat()
             except OSError:
                 continue
-            if stat.S_ISSOCK(socket_info.st_mode) and socket_info.st_uid == os.getuid():
-                candidates.append(instance.name)
-        # Multiple compositors without an explicit signature are ambiguous.
-        return candidates[0] if len(candidates) == 1 else None
+            if (
+                not stat.S_ISDIR(instance_info.st_mode)
+                or instance_info.st_uid != os.getuid()
+                or not stat.S_ISSOCK(socket_info.st_mode)
+                or socket_info.st_uid != os.getuid()
+            ):
+                continue
+            # Do not trust stale variables or orphaned socket inodes.
+            probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                probe.settimeout(0.25)
+                probe.connect(str(socket_path))
+            except OSError:
+                continue
+            finally:
+                probe.close()
+            live.append(name)
+        return live[0] if len(live) == 1 else None
     except OSError:
         return None
 
