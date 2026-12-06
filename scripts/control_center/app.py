@@ -40,40 +40,12 @@ headerbar { background: #101625; color: #edf1fb; border-bottom: 1px solid #29334
 # System preference media queries are supported by GTK 4.20 and newer.
 # Older GTK 4 releases keep the default dark appearance and scalable type.
 CSS_PREFERENCES = b"""
-@media (prefers-color-scheme: light) {
-  window, .app-shell { background: #f4f6fb; color: #182238; }
-  headerbar, .sidebar { background: #e8edf6; color: #182238; }
-  headerbar { border-bottom-color: #c4cede; }
-  .app-title, .page-title, .status-value { color: #182238; }
-  .app-subtitle, .page-description { color: #40506b; }
-  .sidebar row:selected { background: #d8e1f6; color: #17264c; }
-  .sidebar row:focus { border-color: #233fbd; }
-  .status-card { background: #ffffff; border-color: #c1cada; }
-  .status-name { color: #35445d; }
-  .status-detail { color: #42516a; }
-  .state-good { color: #087447; }
-  .state-warning { color: #a51e43; }
-  .state-unknown { color: #34425c; }
-  .notice { background: #e4eafa; border-color: #8798c2; color: #1e2e54; }
-  .refresh-button { background: #354b99; color: #ffffff; }
-  .refresh-button:hover { background: #263d86; }
-  .refresh-button:focus { border-color: #233fbd; }
-}
-
 @media (prefers-contrast: more) {
   .page-description, .status-name, .status-detail { color: #f8faff; }
   .status-card { border: 2px solid #f8faff; }
   .sidebar row { border-color: #f8faff; }
   .refresh-button { border-color: #f8faff; }
   .sidebar row:focus, .refresh-button:focus { border: 4px solid #ffffff; }
-}
-
-@media (prefers-contrast: more) and (prefers-color-scheme: light) {
-  .page-description, .status-name, .status-detail { color: #172238; }
-  .status-card { border: 2px solid #172238; }
-  .sidebar row { border-color: #172238; }
-  .refresh-button { border-color: #172238; }
-  .sidebar row:focus, .refresh-button:focus { border: 4px solid #233fbd; }
 }
 """
 
@@ -128,7 +100,7 @@ def _load_stylesheet(provider, stylesheet: bytes):
 
 
 def _apply_system_preferences(Gtk, provider, settings=None, listen_for_changes=True):
-    """Bridge GTK's desktop preferences into this app's CSS media-query provider."""
+    """Keep the Obsidian dark scheme fixed while honoring contrast preferences."""
     try:
         supported = Gtk.get_major_version() > 4 or (
             Gtk.get_major_version() == 4 and Gtk.get_minor_version() >= 20
@@ -137,55 +109,35 @@ def _apply_system_preferences(Gtk, provider, settings=None, listen_for_changes=T
         supported = False
     if not supported:
         return None
-
-    # Keep the established dark appearance when the desktop has no preference
-    # portal or reports an unsupported/default color scheme.
-    provider.set_property(
-        "prefers-color-scheme", Gtk.InterfaceColorScheme.DARK
-    )
-    provider.set_property(
-        "prefers-contrast", Gtk.InterfaceContrast.NO_PREFERENCE
-    )
-
+    provider.set_property("prefers-color-scheme", Gtk.InterfaceColorScheme.DARK)
+    provider.set_property("prefers-contrast", Gtk.InterfaceContrast.NO_PREFERENCE)
     settings = settings or Gtk.Settings.get_default()
     if settings is None:
         return None
 
-    def update_preferences(*_args):
-        system_scheme = settings.get_property("gtk-interface-color-scheme")
-        scheme = (
-            Gtk.InterfaceColorScheme.LIGHT
-            if system_scheme == Gtk.InterfaceColorScheme.LIGHT
-            else Gtk.InterfaceColorScheme.DARK
-        )
+    def update_contrast(*_args):
         system_contrast = settings.get_property("gtk-interface-contrast")
         contrast = (
             Gtk.InterfaceContrast.MORE
             if system_contrast == Gtk.InterfaceContrast.MORE
             else Gtk.InterfaceContrast.NO_PREFERENCE
         )
-        provider.set_property("prefers-color-scheme", scheme)
+        provider.set_property("prefers-color-scheme", Gtk.InterfaceColorScheme.DARK)
         provider.set_property("prefers-contrast", contrast)
 
-    update_preferences()
+    update_contrast()
     if listen_for_changes:
-        settings.connect(
-            "notify::gtk-interface-color-scheme", update_preferences
-        )
-        settings.connect(
-            "notify::gtk-interface-contrast", update_preferences
-        )
+        settings.connect("notify::gtk-interface-contrast", update_contrast)
     return settings
 
 
 def _apply_preview_theme(
     Gtk,
     provider,
-    preview_light: bool = False,
     preview_high_contrast: bool = False,
 ):
-    """Apply isolated theme previews without changing desktop settings."""
-    if not (preview_light or preview_high_contrast):
+    """Apply an isolated high-contrast dark preview without changing desktop settings."""
+    if not preview_high_contrast:
         return
     try:
         supported = Gtk.get_major_version() > 4 or (
@@ -194,15 +146,9 @@ def _apply_preview_theme(
     except AttributeError:
         supported = False
     if not supported:
-        raise RuntimeError("Theme previews require GTK 4.20 or newer.")
-    if preview_light:
-        provider.set_property(
-            "prefers-color-scheme", Gtk.InterfaceColorScheme.LIGHT
-        )
-    if preview_high_contrast:
-        provider.set_property(
-            "prefers-contrast", Gtk.InterfaceContrast.MORE
-        )
+        raise RuntimeError("Accessibility previews require GTK 4.20 or newer.")
+    provider.set_property("prefers-color-scheme", Gtk.InterfaceColorScheme.DARK)
+    provider.set_property("prefers-contrast", Gtk.InterfaceContrast.MORE)
 
 
 def _card(Gtk, item: StatusItem):
@@ -252,10 +198,8 @@ class ControlCenterApplication:
 
     def __init__(
         self,
-        preview_light: bool = False,
         preview_high_contrast: bool = False,
     ):
-        self.preview_light = preview_light
         self.preview_high_contrast = preview_high_contrast
         self.Gdk, self.Gio, self.Gtk = _gtk_modules()
         self.application = self.Gtk.Application(
@@ -313,14 +257,11 @@ class ControlCenterApplication:
             self._css_preferences_settings = _apply_system_preferences(
                 Gtk,
                 provider,
-                listen_for_changes=not (
-                    self.preview_light or self.preview_high_contrast
-                ),
+                listen_for_changes=not self.preview_high_contrast,
             )
             _apply_preview_theme(
                 Gtk,
                 provider,
-                preview_light=self.preview_light,
                 preview_high_contrast=self.preview_high_contrast,
             )
             Gtk.StyleContext.add_provider_for_display(
@@ -419,9 +360,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="show the read-only launch plan")
     mode.add_argument("--check", action="store_true", help="collect status without opening a window")
-    mode.add_argument("--preview-light", action="store_true", help="temporarily preview the light palette without changing system settings")
     mode.add_argument("--preview-high-contrast", action="store_true", help="temporarily preview high contrast in the default dark palette")
-    mode.add_argument("--preview-light-high-contrast", action="store_true", help="temporarily preview the light palette with increased contrast")
     args = parser.parse_args(argv)
 
     try:
@@ -434,20 +373,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"PASS: collected {len(snapshot.items)} read-only status items.")
             print("No state-changing operation is available in this alpha.")
             return 0
-        if (
-            args.preview_light
-            or args.preview_high_contrast
-            or args.preview_light_high_contrast
-        ):
-            application = ControlCenterApplication(
-                preview_light=(
-                    args.preview_light or args.preview_light_high_contrast
-                ),
-                preview_high_contrast=(
-                    args.preview_high_contrast
-                    or args.preview_light_high_contrast
-                ),
-            )
+        if args.preview_high_contrast:
+            application = ControlCenterApplication(preview_high_contrast=True)
             return application.run([sys.argv[0]])
         application = ControlCenterApplication()
         return application.run(sys.argv if argv is None else [sys.argv[0], *argv])
