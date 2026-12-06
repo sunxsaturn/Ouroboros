@@ -72,7 +72,7 @@ class BrandThemeTests(unittest.TestCase):
         self.assertIn("#0a0b0e", pointer)
         self.assertIn("#b51e3a", pointer)
         self.assertIn("wallpaper-recolored", root.find("{http://www.w3.org/2000/svg}desc").text)
-        self.assertIn("wallpaper accents", manifest.casefold())
+        self.assertIn("wallpaper-recolored", manifest.casefold())
 
 
     def test_cursor_artwork_uses_a_regal_medieval_symbol_for_each_pointer_role(self):
