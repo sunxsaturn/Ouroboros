@@ -136,6 +136,7 @@ class BrandThemeTests(unittest.TestCase):
             self.assertEqual(result["icons"], icons / brand.ICON_THEME)
             self.assertEqual(result["cursor"], icons / brand.CURSOR_THEME)
             self.assertTrue((result["icons"] / "scalable/apps/firefox.svg").is_file())
+            self.assertTrue((result["icons"] / "templates/scalable/apps/firefox.svg").is_file())
             self.assertTrue((result["icons"] / "scalable/apps/org.archhyprland.Settings.svg").is_file())
             self.assertTrue((result["cursor"] / "cursors/left_ptr").is_file())
             self.assertTrue((result["cursor"] / "hyprcursors/hand/meta.hl").is_file())
