@@ -276,15 +276,15 @@ def _build_cursor_theme(root: Path, stage: Path, *, runner: Runner = subprocess.
         for name in CURSOR_SOURCES
     }
 
-    # Render each source at both supported XCursor sizes exactly once. The
-    # xcursor generator consumes ordinary PNGs and the standard text manifest.
+    # Render each source at the configured XCursor size and its 2x variant.
+    # The generator consumes ordinary PNGs and the standard text manifest.
     with tempfile.TemporaryDirectory(prefix="ouroboros-cursor-build-") as temporary:
         temp = Path(temporary)
         png_paths: dict[tuple[str, int], Path] = {}
         for name, data in source_images.items():
             svg_path = temp / f"{name}.svg"
             svg_path.write_bytes(data)
-            for size in (24, 48):
+            for size in (CURSOR_SIZE, CURSOR_SIZE * 2):
                 png_path = temp / f"{name}-{size}.png"
                 _run(
                     [
@@ -303,7 +303,7 @@ def _build_cursor_theme(root: Path, stage: Path, *, runner: Runner = subprocess.
         for cursor_name, (source_name, hotspot_x, hotspot_y) in XCURSOR_MAP.items():
             config = temp / f"{cursor_name}.conf"
             entries = []
-            for size in (24, 48):
+            for size in (CURSOR_SIZE, CURSOR_SIZE * 2):
                 xhot = round(hotspot_x * size / 64)
                 yhot = round(hotspot_y * size / 64)
                 if not (0 <= xhot < size and 0 <= yhot < size):
