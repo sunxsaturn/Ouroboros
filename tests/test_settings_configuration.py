@@ -142,7 +142,9 @@ class SettingsConfigurationTests(unittest.TestCase):
         self.assertIn("apply_current_wallpaper_to_login_screen", app)
         self.assertIn("wallpaper_engine.load_preferences()", app)
         self.assertIn("BACKGROUND_ROOT = Path(\"/var/lib/sddm/ouroboros\")", helper)
-        self.assertIn("source: config.background", qml)
+        self.assertIn('source: "file:///var/lib/sddm/ouroboros/background.png"', qml)
+        self.assertIn('source: "file:///var/lib/sddm/ouroboros/crest.svg"', qml)
+        self.assertNotIn("source: config.background", qml)
         self.assertIn('color: "#4dffffff"', qml)
         self.assertIn("ouroboros-glass", installer)
 

@@ -3,5 +3,17 @@ Description=Ouroboros: advance the selected local wallpaper when due
 After=graphical-session.target
 
 [Service]
+TimeoutStartSec=60
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+UMask=0077
+TasksMax=64
 Type=oneshot
 ExecStart=@PYTHON@ @WALLPAPER_ROOT@/scripts/wallpaper/engine.py --tick

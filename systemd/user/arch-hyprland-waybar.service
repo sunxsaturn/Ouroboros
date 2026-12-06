@@ -4,6 +4,17 @@ After=graphical-session-pre.target
 PartOf=graphical-session.target
 
 [Service]
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+UMask=0077
+TasksMax=128
 Type=simple
 ExecStartPre=/usr/bin/test -s %h/.config/waybar/config.jsonc
 ExecStartPre=/usr/bin/test -s %h/.config/waybar/style.css

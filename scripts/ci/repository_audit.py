@@ -354,6 +354,66 @@ def audit() -> int:
     if "--labels arch-headless" not in headless_setup or "arch-headless" not in headless_resume:
         errors.append("isolated service runner must use the distinct arch-headless label")
 
+    # Graphical user services are unprivileged, but still receive defense-in-depth
+    # sandboxing. These controls deliberately do not make HOME or /var read-only:
+    # wallpaper rotation reads the user's library and writes only ACL-authorized
+    # snapshots under /var/lib/sddm/ouroboros.
+    service_hardening = (
+        "NoNewPrivileges=yes",
+        "PrivateTmp=yes",
+        "ProtectSystem=full",
+        "ProtectKernelTunables=yes",
+        "ProtectKernelModules=yes",
+        "ProtectControlGroups=yes",
+        "LockPersonality=yes",
+        "RestrictSUIDSGID=yes",
+        "RestrictRealtime=yes",
+        "UMask=0077",
+    )
+    for relative in (
+        "systemd/user/arch-hyprland-awww.service",
+        "systemd/user/arch-hyprland-waybar.service",
+        "systemd/user/arch-hyprland-wallpaper.service",
+        "systemd/user/arch-hyprland-wallpaper-restore.service",
+    ):
+        unit = (ROOT / relative).read_text(encoding="utf-8")
+        service_section = unit.split("[Service]", 1)[-1].split("[Install]", 1)[0]
+        missing = [item for item in service_hardening if item not in service_section]
+        if missing:
+            errors.append(f"{relative} is missing systemd hardening: " + ", ".join(missing))
+        if "ProtectHome=" in service_section:
+            errors.append(f"{relative} must not block access to the user's wallpaper library or settings.")
+
+    # Third-party Actions are immutable commit-pinned and checkout credentials
+    # must never persist into subsequent workflow steps.
+    for relative in (".github/workflows/portable-arch-ci.yml", ".github/workflows/physical-ci.yml"):
+        workflow = (ROOT / relative).read_text(encoding="utf-8")
+        workflow_lines = workflow.splitlines()
+        try:
+            permission_index = workflow_lines.index("permissions:")
+        except ValueError:
+            permission_index = -1
+        if (
+            permission_index < 0
+            or permission_index + 1 >= len(workflow_lines)
+            or workflow_lines[permission_index + 1].strip() != "contents: read"
+        ):
+            errors.append(f"{relative} must declare contents: read as its workflow permission ceiling.")
+        if "persist-credentials: false" not in workflow:
+            errors.append(f"{relative} must disable persisted checkout credentials.")
+        for line in workflow.splitlines():
+            stripped = line.strip()
+            if not stripped.startswith("uses:"):
+                continue
+            reference = stripped.split("uses:", 1)[1].strip()
+            if reference.startswith("./"):
+                continue
+            action, separator, revision = reference.rpartition("@")
+            if not separator or not re.fullmatch(r"[0-9a-f]{40}", revision):
+                errors.append(f"{relative} uses an unpinned GitHub Action: {reference}")
+    if "pull_request:" in physical or "pull_request_target:" in physical:
+        errors.append("Physical CI must never execute untrusted pull-request code on the persistent desktop runner.")
+
     if errors:
         for error in errors:
             print(f"FAIL: {error}", file=sys.stderr)

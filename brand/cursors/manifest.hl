@@ -1,4 +1,4 @@
 name = "Ouroboros Cursor"
-description = "Wallpaper-recolored medieval cursors with selectable dragon talon, broadsword, scepter or quill pointer"
-version = 1.6
+description = "Wallpaper-recolored medieval cursors with selectable dragon talon, broadsword, scepter, quill or arcane grimoire pointer"
+version = 1.7
 cursors_directory = "hyprcursors"

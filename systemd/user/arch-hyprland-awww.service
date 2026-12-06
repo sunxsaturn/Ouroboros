@@ -3,6 +3,17 @@ Description=Ouroboros wallpaper daemon (awww)
 After=graphical-session.target
 
 [Service]
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+UMask=0077
+TasksMax=128
 Type=simple
 ExecStart=/usr/bin/awww-daemon
 Restart=on-failure

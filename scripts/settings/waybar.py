@@ -549,7 +549,78 @@ def _resolved_theme(theme: str) -> str:
     return "light" if portal_mode == 2 else "dark"
 
 
-def _wallpaper_palette_css(palette: object, theme_mode: str | None = None) -> str:
+WAYBAR_ARCANA_ICON_FILES = {
+    "#custom-launcher": "ouroboros-waybar-launcher.svg",
+    "#custom-power-menu": "ouroboros-waybar-power.svg",
+    "#window": "ouroboros-waybar-window.svg",
+    "#mpris": "ouroboros-waybar-media.svg",
+    "#cpu": "ouroboros-waybar-cpu.svg",
+    "#memory": "ouroboros-waybar-memory.svg",
+    "#temperature": "ouroboros-waybar-temperature.svg",
+    "#disk": "ouroboros-waybar-disk.svg",
+    "#network": "ouroboros-waybar-network.svg",
+    "#bluetooth": "ouroboros-waybar-bluetooth.svg",
+    "#custom-audio": "ouroboros-waybar-audio.svg",
+    "#custom-notifications": "ouroboros-waybar-notifications.svg",
+    "#language": "ouroboros-waybar-language.svg",
+    "#idle_inhibitor": "ouroboros-waybar-idle.svg",
+    "#custom-updates": "ouroboros-waybar-updates.svg",
+}
+
+
+def _arcana_waybar_icon_css(home: Path | None = None) -> str:
+    """Use the recolorable Ouroboros Arcana SVGs for every Waybar symbol."""
+    current_home = _home_path(home)
+    data_value = os.environ.get("XDG_DATA_HOME")
+    data_home = Path(data_value) if data_value else current_home / ".local" / "share"
+    if not data_home.is_absolute():
+        raise WaybarSettingsError("XDG_DATA_HOME must be absolute for Waybar Arcana icons.")
+    data_home = _safe_path(data_home, current_home)
+    status_root = _safe_path(
+        data_home / "icons" / "Ouroboros-Arcana" / "scalable" / "status",
+        current_home,
+    )
+
+    def image(name: str) -> str:
+        return (status_root / name).as_uri()
+
+    lines = [
+        "\n/* Ouroboros Arcana: all Waybar symbols are real, wallpaper-recolored SVGs. */\n",
+        "/* The clock remains typographic; every other built-in module uses Arcana art. */\n",
+    ]
+    for selector, filename in WAYBAR_ARCANA_ICON_FILES.items():
+        lines.append(
+            f"{selector} {{ background-image: url('{image(filename)}'); "
+            "background-repeat: no-repeat; background-position: center; "
+            "background-size: 22px 22px; min-width: 24px; min-height: 24px; "
+            "padding-left: 4px; padding-right: 4px; font-size: 0; color: transparent; }\n"
+        )
+    inactive = image("ouroboros-waybar-workspace-idle.svg")
+    active = image("ouroboros-waybar-workspace-active.svg")
+    lines.append(
+        "#workspaces button { background-image: url('" + inactive + "'); "
+        "background-repeat: no-repeat; background-position: center; "
+        "background-size: 18px 18px; min-width: 22px; min-height: 24px; "
+        "font-size: 0; color: transparent; padding-left: 3px; padding-right: 3px; }\n"
+    )
+    lines.append(
+        "#workspaces button.focused, #workspaces button.active, #workspaces button.urgent { "
+        "background-image: url('" + active + "'); }\n"
+    )
+    lines.append(
+        "#custom-audio.muted, #custom-audio.audio-muted { "
+        "background-image: url('" + image("audio-volume-muted.svg") + "'); }\n"
+        "#network.disconnected { background-image: url('" + image("network-offline.svg") + "'); }\n"
+        "#idle_inhibitor.activated { background-image: url('" + image("ouroboros-waybar-idle.svg") + "'); }\n"
+    )
+    return "".join(lines)
+
+
+def _wallpaper_palette_css(
+    palette: object,
+    theme_mode: str | None = None,
+    home: Path | None = None,
+) -> str:
     """Render all Waybar accent colors from the active wallpaper, never a fixed hue."""
     if not isinstance(palette, dict) or palette.get("schema") != 1:
         return ""
@@ -638,7 +709,7 @@ def _wallpaper_palette_css(palette: object, theme_mode: str | None = None) -> st
         f"#temperature.critical, #custom-audio.audio-warning, #custom-audio.audio-error {{ color: {accent_text}; border-color: {hex_color(border)}; }}\n"
         f"#tray {{ border-color: {hex_color(border)}; }}\n"
         f"tooltip {{ border-color: {hex_color(border)}; }}\n"
-    )
+    ) + _arcana_waybar_icon_css(home)
 
 def load_wallpaper_palette(home: Path | None = None) -> dict[str, object] | None:
     current_home = _home_path(home)
@@ -650,16 +721,16 @@ def load_wallpaper_palette(home: Path | None = None) -> dict[str, object] | None
         palette = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise WaybarSettingsError("Saved wallpaper palette is invalid.") from exc
-    if not _wallpaper_palette_css(palette):
+    if not _wallpaper_palette_css(palette, home=current_home):
         raise WaybarSettingsError("Saved wallpaper palette has invalid color tokens.")
     return palette
 
 
 def apply_wallpaper_palette(palette: object, home: Path | None = None, reload: bool = True) -> bool:
-    css = _wallpaper_palette_css(palette)
+    current_home = _home_path(home)
+    css = _wallpaper_palette_css(palette, home=current_home)
     if not css:
         raise WaybarSettingsError("The supplied wallpaper palette is invalid.")
-    current_home = _home_path(home)
     _config, style_path, _state = _paths(current_home)
     original = _read_regular(style_path) or b""
     marker = b"\n/* BEGIN ARCH HYPRLAND WALLPAPER PALETTE */"
@@ -683,7 +754,7 @@ def _surface_style_css(surface_style: str, theme_mode: str) -> str:
     module_selectors = (
         "#workspaces, #clock, #mpris, #cpu, #memory, #temperature, #disk, "
         "#network, #bluetooth, #custom-audio, #custom-notifications, #language, "
-        "#idle_inhibitor, #custom-launcher, #tray"
+        "#idle_inhibitor, #custom-launcher, #custom-power-menu, #custom-updates, #tray"
     )
     if surface_style == "minimal":
         return (
@@ -794,6 +865,8 @@ def render_style(
     palette = load_wallpaper_palette()
     if palette is not None:
         css += _wallpaper_palette_css(palette, theme_mode)
+    else:
+        css += _arcana_waybar_icon_css()
     if preferences["icon_style"] == "nerd":
         if not nerd_font:
             raise WaybarSettingsError("Nerd Font icons are unavailable.")

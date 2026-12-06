@@ -686,6 +686,35 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertIn("border-color:", first_css)
         self.assertIn("border-color:", second_css)
 
+    def test_every_waybar_module_uses_a_recolorable_arcana_svg_icon(self):
+        css = waybar._arcana_waybar_icon_css(self.home)
+        expected_selectors = {
+            "#custom-launcher", "#custom-power-menu", "#workspaces button",
+            "#window", "#mpris", "#cpu", "#memory", "#temperature", "#disk",
+            "#network", "#bluetooth", "#custom-audio", "#custom-notifications",
+            "#language", "#idle_inhibitor", "#custom-updates",
+        }
+        for selector in expected_selectors:
+            with self.subTest(selector=selector):
+                self.assertIn(selector + " {", css)
+        for filename in waybar.WAYBAR_ARCANA_ICON_FILES.values():
+            self.assertIn(filename, css)
+            self.assertIn("file://", css)
+        self.assertIn("ouroboros-waybar-workspace-active.svg", css)
+        self.assertIn("ouroboros-waybar-workspace-idle.svg", css)
+        self.assertIn("audio-volume-muted.svg", css)
+        self.assertIn("network-offline.svg", css)
+
+    def test_every_waybar_surface_style_keeps_the_arcana_icon_layer(self):
+        for style in waybar.SURFACE_STYLES:
+            rendered = waybar.render_style(
+                self.preferences(surface_style=style),
+                "dark", root=ROOT, nerd_font=NERD_FONT,
+            ).decode("utf-8")
+            self.assertIn("ouroboros-waybar-launcher.svg", rendered)
+            self.assertIn("ouroboros-waybar-updates.svg", rendered)
+            self.assertIn("#workspaces button.focused", rendered)
+
     def test_wallpaper_palette_tokens_are_rejected_for_prohibited_hues(self):
         palette = {
             "schema": 1, "mode": "dark", "accent": "#4a70cc",
