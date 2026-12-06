@@ -70,7 +70,7 @@ def set_auto_download_enabled(enabled: bool) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     if path.is_symlink() or (path.exists() and not path.is_file()):
         raise UpdateCheckError("Refusing to replace an unsafe update preference file.")
-    payload = (json.dumps({"schema": UPDATE_PREFS_SCHEMA, "auto_download": enabled}, sort_keys=True) + "\\n").encode("utf-8")
+    payload = (json.dumps({"schema": UPDATE_PREFS_SCHEMA, "auto_download": enabled}, sort_keys=True) + "\n").encode("utf-8")
     if path.exists() and path.read_bytes() == payload:
         return enabled
     descriptor, temporary = tempfile.mkstemp(prefix=".updates.", dir=path.parent)
