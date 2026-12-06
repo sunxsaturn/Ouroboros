@@ -12,6 +12,7 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
         cls.waybar = json.loads(read('config/waybar/config.jsonc'))
         cls.dark = read('config/waybar/themes/dark.css')
         cls.wallpaper = read('scripts/wallpaper/engine.py')
+        cls.accent_policy = read('scripts/accent_policy.py')
         cls.zsh = read('config/zsh/.zshrc')
         cls.startup = read('scripts/session/startup.py')
         cls.m5 = read('docs/m5-visual-customization.md').lower()
@@ -50,14 +51,17 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
         self.assertTrue((ROOT/'config/sddm/ouroboros-glass/theme.conf').is_file())
 
     def test_wallpaper_rotation_and_allowed_accent_families(self):
-        family = self.wallpaper.split('def _family(h):',1)[1].split('def palette_from_pixels',1)[0]
-        for color in ('red','green','blue','purple'): self.assertIn('return "'+color+'"', family)
-        self.assertIn('return None', family)
-        self.assertIn('excluded yellow/orange/brown hue band', self.wallpaper)
+        for family in ('red', 'green', 'cyan', 'blue', 'purple'):
+            self.assertIn(f'"{family}"', self.accent_policy)
+        self.assertIn('Yellow, orange, brown and pink', self.accent_policy)
+        self.assertIn('hue_family(h * 360.0)', self.accent_policy)
+        self.assertIn('def _family(h):', self.wallpaper)
+        self.assertIn('return accent_policy.hue_family(h)', self.wallpaper)
         self.assertIn('item["weight"] >= ranked[0][1]["weight"] * 0.22', self.wallpaper)
         self.assertIn('mode = "dark"', self.wallpaper)
-        self.assertIn('"interval_seconds":60', self.wallpaper.replace(' ',''))
-        self.assertIn('prefs["interval_seconds"] = 60', self.wallpaper)
+        self.assertIn('"interval_seconds":60', self.wallpaper.replace(' ', ''))
+        self.assertNotIn('accent_override', self.wallpaper)
+        self.assertNotIn('set_accent_color', self.wallpaper)
         self.assertIn('fallback_used', self.wallpaper)
 
     def test_wallpapers_ui_offers_one_minute_default_and_custom_values(self):
