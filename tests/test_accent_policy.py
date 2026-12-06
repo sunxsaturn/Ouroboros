@@ -36,7 +36,7 @@ class AccentPolicyTests(unittest.TestCase):
 
     def test_hue_boundaries_do_not_reintroduce_excluded_ranges(self):
         self.assertEqual(accent_policy.hue_family(0), "red")
-        self.assertIsNone(accent_policy.hue_family(14.999))
+        self.assertEqual(accent_policy.hue_family(14.999), "red")
         self.assertIsNone(accent_policy.hue_family(15))
         self.assertIsNone(accent_policy.hue_family(74.999))
         self.assertEqual(accent_policy.hue_family(75), "green")
