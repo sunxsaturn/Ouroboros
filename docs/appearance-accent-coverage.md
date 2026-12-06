@@ -4,7 +4,7 @@
 
 Every successful wallpaper change derives a palette from a bounded 64×64 image sample. Eligible accent families are red, green, blue and purple; yellow, orange and brown are deliberately excluded. Images without an eligible chromatic accent receive a restrained grayscale accent derived from that image's luminance.
 
-The wallpaper image and rotation state are committed first. Palette extraction and consumer publication run afterward as a separate best-effort phase. A decoder error, unavailable service or damaged theme cannot roll back a successfully changed wallpaper or prevent the remaining consumers from updating. The operation is serialized across the timer and UI so two rotations cannot interleave their palette writes. Failures are recorded in the wallpaper preference's `last_error` field and printed to the session log.
+The wallpaper image and rotation state are committed first. Palette extraction and consumer publication run afterward as a separate best-effort phase. A user-edited Waybar stylesheet is preserved independently and cannot roll back the GTK/Qt appearance update; Waybar alone is reported as skipped until the stylesheet is reconciled. A decoder error, unavailable service or damaged theme cannot roll back a successfully changed wallpaper or prevent the remaining consumers from updating. The operation is serialized across the timer and UI so two rotations cannot interleave their palette writes. Failures are recorded in the wallpaper preference's `last_error` field and printed to the session log.
 
 ## Obsidian widget theme
 

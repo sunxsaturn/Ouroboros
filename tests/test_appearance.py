@@ -214,6 +214,25 @@ class AppearanceControllerTests(unittest.TestCase):
         gtk3 = self.config / "gtk-3.0" / "settings.ini"
         self.assertFalse(gtk3.exists())
 
+    def test_modified_waybar_stylesheet_does_not_block_gtk_or_other_theme_activation(self):
+        first = appearance.set_mode("dark", runner=self.runner, root=ROOT)
+        self.assertTrue(first["waybar_updated"])
+        stylesheet = self.config / "waybar" / "style.css"
+        user_style = stylesheet.read_bytes() + b"\\n/* user-owned Waybar adjustment */\\n#custom-user-adjustment { opacity: 0.91; }\\n"
+        stylesheet.write_bytes(user_style)
+
+        result = appearance.set_mode("light", runner=self.runner, root=ROOT)
+
+        self.assertFalse(result["waybar_updated"])
+        self.assertEqual(stylesheet.read_bytes(), user_style)
+        self.assertEqual(self.values["gtk-theme"], "'Ouroboros-Obsidian'")
+        self.assertEqual(self.values["color-scheme"], "'prefer-light'")
+        for version in ("gtk-3.0", "gtk-4.0"):
+            settings = (self.config / version / "settings.ini").read_text(encoding="utf-8")
+            self.assertIn("gtk-theme-name = Ouroboros-Obsidian", settings)
+            self.assertIn("gtk-application-prefer-dark-theme = false", settings)
+        self.assertEqual(appearance.get_mode(runner=self.runner), "light")
+
     def test_saved_waybar_theme_and_typography_survive_global_appearance_changes(self):
         waybar_root = self.config / "waybar"
         waybar_root.mkdir(parents=True)

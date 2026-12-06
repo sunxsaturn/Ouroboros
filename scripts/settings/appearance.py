@@ -739,17 +739,40 @@ def _write_fuzzel_config(palette_mode: str, root: Path, state: dict[str, object]
     record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
 
 
-def _write_waybar_fallback_palette(palette_mode: str, root: Path, state: dict[str, object]) -> None:
+def _write_waybar_fallback_palette(palette_mode: str, root: Path, state: dict[str, object]) -> bool:
+    """Update the managed Waybar style without allowing it to block other appearance consumers.
+
+    A stylesheet edited outside Customization is user-owned until explicitly reviewed.
+    Preserve it byte-for-byte and report that Waybar alone was skipped; GTK, Qt,
+    Fuzzel, SwayNC, Hyprland and Kitty must still be able to apply the same mode.
+    """
     path = _user_files()["waybar"]
     record = _file_record(state, "waybar")
-    _ensure_managed_file_unchanged(path, record)
+    expected = str(record.get("last_written_sha256", ""))
+
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        print("Ouroboros: preserving an unsafe or non-regular Waybar stylesheet; other appearance consumers will continue.")
+        return False
+    if expected:
+        if not path.is_file():
+            print("Ouroboros: preserving the user's removed Waybar stylesheet; other appearance consumers will continue.")
+            return False
+        try:
+            current = path.read_bytes()
+        except OSError as exc:
+            print(f"Ouroboros: preserving an unreadable Waybar stylesheet ({exc}); other appearance consumers will continue.")
+            return False
+        if hashlib.sha256(current).hexdigest() != expected:
+            print("Ouroboros: preserving style.css because it changed outside Customization; GTK/Qt and other appearance consumers will continue.")
+            return False
 
     # Once Waybar Studio preferences exist, the selected Waybar theme owns
     # this stylesheet. System mode follows the global palette; explicit Light
     # or Dark remains an intentional Waybar-only override.
     waybar_state = _safe_user_path(_config_home() / "arch-hyprland-desktop" / "waybar.json")
     if waybar_state.is_symlink():
-        raise AppearanceError("Refusing a symlinked Waybar Studio preference file.")
+        print("Ouroboros: preserving the existing Waybar stylesheet because Waybar Studio preferences are symlinked; other appearance consumers will continue.")
+        return False
     if waybar_state.is_file():
         from . import waybar as waybar_settings
         try:
@@ -766,15 +789,16 @@ def _write_waybar_fallback_palette(palette_mode: str, root: Path, state: dict[st
                 waybar_settings.available_nerd_font(),
             )
         except (OSError, ValueError, waybar_settings.WaybarSettingsError) as exc:
-            raise AppearanceError(f"Could not synchronize the saved Waybar theme: {exc}") from exc
+            print(f"Ouroboros: preserving the existing Waybar stylesheet because its saved preferences could not be rendered: {exc}")
+            return False
     else:
         source = root / "config" / "waybar" / "themes" / f"{palette_mode}.css"
         if not source.is_file() or source.is_symlink():
-            raise AppearanceError("The matching Waybar fallback palette is missing or unsafe.")
+            print("Ouroboros: preserving the existing Waybar stylesheet because the fallback palette is missing or unsafe.")
+            return False
         data = source.read_bytes()
-    if path.is_symlink() or (path.exists() and not path.is_file()):
-        raise AppearanceError("Refusing an unsafe Waybar stylesheet.")
-    if path.exists() and not record.get("last_written_sha256"):
+
+    if path.exists() and not expected:
         try:
             current = path.read_bytes()
         except OSError as exc:
@@ -792,7 +816,7 @@ def _write_waybar_fallback_palette(palette_mode: str, root: Path, state: dict[st
                 raise AppearanceError("Could not back up the previous Waybar stylesheet; it was left untouched.") from exc
     _atomic_write(path, data, 0o600)
     record["last_written_sha256"] = hashlib.sha256(data).hexdigest()
-
+    return True
 
 def _write_gtk3_settings(mode: str, palette_mode: str, state: dict[str, object]) -> None:
     """Select the bundled widget theme in both GTK generations, preserving other keys."""
@@ -1229,7 +1253,7 @@ def set_mode(mode: str, *, runner: RUNNER = subprocess.run, root: Path | None = 
         wallpaper_palette = _load_wallpaper_palette(palette_mode)
         _write_gtk3_settings(mode, palette_mode, state)
         _write_fuzzel_config(palette_mode, project_root, state, wallpaper_palette)
-        _write_waybar_fallback_palette(palette_mode, project_root, state)
+        waybar_updated = _write_waybar_fallback_palette(palette_mode, project_root, state)
         qt5 = _write_qt_palette("5", palette_mode, project_root, mode, state, wallpaper_palette)
         qt6 = _write_qt_palette("6", palette_mode, project_root, mode, state, wallpaper_palette)
         if wallpaper_palette is not None:
@@ -1274,6 +1298,7 @@ def set_mode(mode: str, *, runner: RUNNER = subprocess.run, root: Path | None = 
         "qt5": qt5,
         "qt6": qt6,
         "wallpaper_accents": wallpaper_palette is not None,
+        "waybar_updated": waybar_updated,
     }
 
 
@@ -1438,6 +1463,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = set_mode(mode)
             print(f"Reapplied the saved {result['mode']} appearance; resolved palette: {result['palette']}.")
             print(f"GTK theme: {GTK_THEME}. Some already-open GTK/Qt applications may need restarting.")
+            if not result.get("waybar_updated", True):
+                print("Waybar stylesheet was preserved because it contains changes outside Customization; the other appearance components were refreshed.")
             return 0
         if args.ensure_default:
             result = ensure_default_mode()
