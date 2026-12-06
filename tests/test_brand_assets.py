@@ -164,6 +164,71 @@ class BrandThemeTests(unittest.TestCase):
                         "Ouroboros Scribe Quill Pointer",
                     )
 
+    def test_live_hyprland_resolver_recovers_when_systemd_keeps_a_stale_signature(self):
+        import socket
+
+        with tempfile.TemporaryDirectory() as temporary:
+            runtime = Path(temporary) / "runtime"
+            instance = runtime / "hypr" / "live-session"
+            instance.mkdir(parents=True)
+            socket_path = instance / ".socket.sock"
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                listener.bind(str(socket_path))
+                listener.listen(1)
+                with patch.dict(os.environ, {
+                    "XDG_RUNTIME_DIR": str(runtime),
+                    "HYPRLAND_INSTANCE_SIGNATURE": "stale-session",
+                }):
+                    self.assertEqual(
+                        brand.brand_cursor._active_hyprland_signature(),
+                        "live-session",
+                    )
+            finally:
+                listener.close()
+
+    def test_sddm_greeter_reads_the_canonical_wallpaper_snapshot(self):
+        source = (ROOT / "config/sddm/ouroboros-glass/Main.qml").read_text(encoding="utf-8")
+        self.assertIn(
+            'source: "file:///var/lib/sddm/ouroboros/background.png"',
+            source,
+        )
+        self.assertIn(
+            'source: "file:///var/lib/sddm/ouroboros/crest.svg"',
+            source,
+        )
+        self.assertNotIn("source: config.background", source)
+
+    def test_every_waybar_icon_asset_belongs_to_the_arcana_status_context(self):
+        required = {
+            *brand.brand_icons.ICON_ARTWORK["status"].keys(),
+        }
+        expected_waybar = {
+            "ouroboros-waybar-launcher.svg",
+            "ouroboros-waybar-power.svg",
+            "ouroboros-waybar-workspace-active.svg",
+            "ouroboros-waybar-workspace-idle.svg",
+            "ouroboros-waybar-window.svg",
+            "ouroboros-waybar-media.svg",
+            "ouroboros-waybar-cpu.svg",
+            "ouroboros-waybar-memory.svg",
+            "ouroboros-waybar-temperature.svg",
+            "ouroboros-waybar-disk.svg",
+            "ouroboros-waybar-network.svg",
+            "ouroboros-waybar-bluetooth.svg",
+            "ouroboros-waybar-audio.svg",
+            "ouroboros-waybar-notifications.svg",
+            "ouroboros-waybar-language.svg",
+            "ouroboros-waybar-idle.svg",
+            "ouroboros-waybar-updates.svg",
+        }
+        self.assertTrue(expected_waybar.issubset(required))
+        rendered = {
+            filename for _context, filename, _title, _symbol
+            in brand.brand_icons.iter_assets()
+        }
+        self.assertTrue(expected_waybar.issubset(rendered))
+
     def test_live_palette_update_refreshes_hyprcursor_even_when_signature_is_unchanged(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / "home"
