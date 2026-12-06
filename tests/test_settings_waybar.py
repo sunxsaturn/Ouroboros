@@ -29,8 +29,8 @@ class WaybarSettingsTests(unittest.TestCase):
         self.style_path = self.waybar_home / "style.css"
         self.config_path.write_bytes((ROOT / "config/waybar/config.jsonc").read_bytes())
         self.style_path.write_text("/* user stylesheet */\n", encoding="utf-8")
-        (self.waybar_home / "style-light.css").write_bytes((ROOT / "config/waybar/themes/light.css").read_bytes())
-        (self.waybar_home / "style-dark.css").write_bytes((ROOT / "config/waybar/themes/dark.css").read_bytes())
+        (self.waybar_home / "style-light.css").write_text("/* obsolete light stylesheet */\n", encoding="utf-8")
+        (self.waybar_home / "style-dark.css").write_text("/* obsolete theme-specific stylesheet */\n", encoding="utf-8")
         self.env = patch.dict(os.environ, {
             "HOME": str(self.home),
             "XDG_CONFIG_HOME": str(self.config_home),
@@ -67,7 +67,7 @@ class WaybarSettingsTests(unittest.TestCase):
             waybar.default_preferences(), fonts=FONTS, nerd_font=NERD_FONT
         )
         self.assertEqual(value["position"], "top")
-        self.assertEqual(value["theme"], "system")
+        self.assertEqual(value["theme"], "dark")
         self.assertEqual(value["font_family"], "Noto Sans")
         self.assertEqual(value["module_positions"]["workspaces"], "left")
         self.assertEqual(value["module_positions"]["clock"], "center")
@@ -90,7 +90,7 @@ class WaybarSettingsTests(unittest.TestCase):
         listed = set(config["modules-left"] + config["modules-center"] + config["modules-right"])
         self.assertTrue(set(waybar.MODULE_IDS.values()).issubset(listed))
         self.assertEqual(config["disk"]["path"], "/")
-        self.assertEqual(config["tray"]["icon-size"], 40)
+        self.assertEqual(config["tray"]["icon-size"], 52)
         self.assertNotIn("/mnt/storage", json.dumps(config))
 
     def test_rejects_arbitrary_values_and_out_of_range_numbers(self):
@@ -127,7 +127,7 @@ class WaybarSettingsTests(unittest.TestCase):
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
         result = waybar._update_config(config, self.preferences(position="left", thickness=40))
         self.assertEqual(result["position"], "left")
-        self.assertEqual(result["width"], 56)
+        self.assertEqual(result["width"], 64)
         self.assertNotIn("height", result)
 
     def test_bottom_position_uses_height_instead_of_width(self):
@@ -135,7 +135,7 @@ class WaybarSettingsTests(unittest.TestCase):
         config["width"] = 1600
         result = waybar._update_config(config, self.preferences(position="bottom", thickness=42))
         self.assertEqual(result["position"], "bottom")
-        self.assertEqual(result["height"], 56)
+        self.assertEqual(result["height"], 64)
         self.assertNotIn("width", result)
 
     def test_modules_can_be_repositioned_or_hidden_without_losing_custom_modules(self):
@@ -196,7 +196,7 @@ class WaybarSettingsTests(unittest.TestCase):
     def test_layout_presets_are_curated_and_preserve_non_layout_preferences(self):
         original = self.preferences(theme="dark", font_family="DejaVu Sans", font_size=17, clock_format="long_24")
         compact = waybar.apply_layout_preset("compact", original)
-        self.assertEqual(compact["thickness"], 56)
+        self.assertEqual(compact["thickness"], 64)
         self.assertEqual(compact["module_order"], "audio_first")
         self.assertEqual(compact["module_sequence"], list(waybar.MODULE_ORDER_PRESETS["audio_first"]))
         self.assertEqual(compact["module_positions"]["cpu"], "hidden")
@@ -337,13 +337,14 @@ class WaybarSettingsTests(unittest.TestCase):
         with self.assertRaises(waybar.WaybarSettingsError):
             waybar._update_config(config, self.preferences())
 
-    def test_theme_system_follows_global_palette_mode(self):
-        with patch.object(waybar.appearance, "get_mode", return_value="system"), patch.object(
-            waybar.appearance, "get_portal_color_scheme", return_value=2
-        ):
-            self.assertEqual(waybar._resolved_theme("system"), "light")
-        with patch.object(waybar.appearance, "get_mode", return_value="dark"):
-            self.assertEqual(waybar._resolved_theme("system"), "dark")
+    def test_only_dark_waybar_theme_is_supported(self):
+        self.assertEqual(waybar.THEMES, ("dark",))
+        self.assertEqual(waybar._resolved_theme("system"), "dark")
+        self.assertEqual(waybar._resolved_theme("light"), "dark")
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.normalize_preferences(self.preferences(theme="light"), fonts=FONTS, nerd_font=NERD_FONT)
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.render_style(self.preferences(), "light", ROOT)
 
     def test_style_renderer_changes_only_curated_typography_and_icon_family(self):
         prefs = self.preferences(
@@ -383,17 +384,15 @@ class WaybarSettingsTests(unittest.TestCase):
         with self.assertRaises(waybar.WaybarSettingsError):
             waybar._surface_style_css("neon", "dark")
 
-    def test_translucent_style_sets_real_alpha_on_waybar_panel_and_modules(self):
+    def test_translucent_style_sets_real_alpha_on_dark_waybar_panel_and_modules(self):
         dark = waybar._surface_style_css("translucent", "dark")
-        light = waybar._surface_style_css("translucent", "light")
         self.assertIn("window#waybar", dark)
         self.assertIn("background-color: rgba(12, 12, 12, 0.48)", dark)
-        self.assertIn("background-color: rgba(246, 246, 246, 0.62)", light)
         self.assertIn("background: transparent;", dark)
         self.assertIn("rgba(255, 255, 255, 0.16)", dark)
-        self.assertIn("rgba(255, 255, 255, 0.68)", light)
         self.assertNotIn("opacity:", dark)
-        self.assertNotIn("opacity:", light)
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar._surface_style_css("translucent", "light")
 
     def test_schema_seven_preferences_migrate_updates_without_losing_saved_layout(self):
         state_dir = self.config_home / "arch-hyprland-desktop"
@@ -436,7 +435,7 @@ class WaybarSettingsTests(unittest.TestCase):
         original_style = self.style_path.read_text(encoding="utf-8")
         result = self.apply(self.preferences(
             position="bottom",
-            thickness=56,
+            thickness=64,
             spacing=5,
             font_size=15,
             module_padding=12,
@@ -451,7 +450,7 @@ class WaybarSettingsTests(unittest.TestCase):
         ))
         saved = json.loads(self.config_path.read_text(encoding="utf-8"))
         self.assertEqual(saved["position"], "bottom")
-        self.assertEqual(saved["height"], 56)
+        self.assertEqual(saved["height"], 64)
         self.assertEqual(saved["spacing"], 5)
         self.assertEqual(saved["on-sigusr2"], "reload")
         expected_positions = {
@@ -473,7 +472,7 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertIn("font-size: 15px;", css)
         state = self.config_home / "arch-hyprland-desktop" / "waybar.json"
         saved_state = json.loads(state.read_text(encoding="utf-8"))
-        self.assertEqual(saved_state["schema"], 9)
+        self.assertEqual(saved_state["schema"], 10)
         self.assertEqual(saved_state["surface_style"], "flat")
         self.assertEqual(saved_state["font_size"], 15)
         self.assertEqual(saved_state["clock_format"], "compact_24")
@@ -497,43 +496,40 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(len(backups), 4)
         self.assertIn(original_style, [path.read_text(encoding="utf-8") for path in backups])
 
-    def test_system_theme_falls_back_when_appearance_backends_are_unavailable(self):
-        error = waybar.appearance.AppearanceError("GSettings is unavailable")
-        with patch.object(waybar.appearance, "get_mode", side_effect=error), \
-             patch.object(waybar.appearance, "get_portal_color_scheme", return_value=None):
+    def test_dark_theme_does_not_follow_legacy_appearance_preferences(self):
+        with patch.object(waybar.appearance, "get_mode", return_value="light"), patch.object(
+            waybar.appearance, "get_portal_color_scheme", return_value=2
+        ):
             self.assertEqual(waybar._resolved_theme("system"), "dark")
 
-    def test_system_theme_generates_both_palette_variants_and_active_fallback(self):
-        preferences = self.preferences(theme="system", font_size=16)
-        with patch.object(waybar, "_resolved_theme", return_value="dark"):
-            with patch.object(waybar.os, "geteuid", return_value=1000), patch.object(
-                waybar, "request_reload", return_value=True
-            ):
-                waybar.apply_settings(
-                    preferences, root=ROOT, home=self.home,
-                    fonts=FONTS, nerd_font=NERD_FONT,
-                )
-        active = self.style_path.read_text(encoding="utf-8")
-        light = (self.waybar_home / "style-light.css").read_text(encoding="utf-8")
-        dark = (self.waybar_home / "style-dark.css").read_text(encoding="utf-8")
-        self.assertIn("rgba(12, 12, 12", active)
-        self.assertIn("rgba(246, 246, 246", light)
-        self.assertIn("rgba(12, 12, 12", dark)
-        for stylesheet in (active, light, dark):
-            self.assertIn("font-size: 16px;", stylesheet)
+    def test_apply_removes_obsolete_appearance_specific_stylesheets(self):
+        legacy_light = self.waybar_home / "style-light.css"
+        legacy_dark = self.waybar_home / "style-dark.css"
+        self.assertTrue(legacy_light.exists())
+        self.assertTrue(legacy_dark.exists())
+        self.apply(self.preferences(font_size=16))
+        self.assertTrue(self.style_path.is_file())
+        self.assertFalse(legacy_light.exists())
+        self.assertFalse(legacy_dark.exists())
+        self.assertTrue(list(self.waybar_home.glob("style-light.css.backup.*")))
+        self.assertTrue(list(self.waybar_home.glob("style-dark.css.backup.*")))
+        stylesheet = self.style_path.read_text(encoding="utf-8")
+        self.assertIn("rgba(12, 12, 12", stylesheet)
+        self.assertIn("font-size: 16px;", stylesheet)
 
-    def test_explicit_theme_overrides_both_system_variants_consistently(self):
-        self.apply(self.preferences(theme="light"))
-        light = (self.waybar_home / "style-light.css").read_bytes()
-        dark = (self.waybar_home / "style-dark.css").read_bytes()
-        self.assertEqual(light, dark)
-        self.assertIn(b"rgba(246, 246, 246", light)
+    def test_light_theme_is_rejected_without_modifying_files(self):
+        original_config = self.config_path.read_bytes()
+        original_style = self.style_path.read_bytes()
+        with self.assertRaises(waybar.WaybarSettingsError):
+            self.apply(self.preferences(theme="light"))
+        self.assertEqual(self.config_path.read_bytes(), original_config)
+        self.assertEqual(self.style_path.read_bytes(), original_style)
 
     def test_apply_side_position_persists_and_requests_reload(self):
-        self.apply(self.preferences(position="right", thickness=56))
+        self.apply(self.preferences(position="right", thickness=64))
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
         self.assertEqual(config["position"], "right")
-        self.assertEqual(config["width"], 56)
+        self.assertEqual(config["width"], 64)
         self.assertNotIn("height", config)
 
     def test_apply_rejects_jsonc_comments_without_changing_user_files(self):
@@ -618,44 +614,39 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertEqual(loaded["module_sequence"], list(waybar.MODULE_ORDER_PRESETS["project"]))
         self.assertEqual(loaded["module_positions"]["clock"], "center")
 
-    def test_wallpaper_accent_drives_all_waybar_highlights_in_both_modes(self):
+    def test_wallpaper_accent_drives_all_waybar_highlights_in_dark_mode(self):
         state_dir = self.config_home / "arch-hyprland-desktop"
         state_dir.mkdir(parents=True, exist_ok=True)
         palette = {
-            "schema": 1,
-            "source": "test-image",
-            "mode": "dark",
-            "accent": "#285ec7",
-            "secondary": "#7556b5",
-            "surface_tint": "#101a33",
-            "border": "#1c315a",
-            "focus": "#285ec7",
-            "foreground": "#edf1ff",
+            "schema": 1, "source": "test-image", "mode": "dark",
+            "accent": "#285ec7", "secondary": "#7556b5",
+            "surface_tint": "#101a33", "border": "#1c315a",
+            "focus": "#285ec7", "foreground": "#edf1ff",
             "fallback_used": False,
         }
         (state_dir / "wallpaper-palette.json").write_text(json.dumps(palette), encoding="utf-8")
         dark = waybar.render_style(self.preferences(), "dark", ROOT).decode("utf-8")
-        light = waybar.render_style(self.preferences(), "light", ROOT).decode("utf-8")
         self.assertIn("Active wallpaper palette", dark)
-        self.assertIn("Active wallpaper palette", light)
         self.assertIn("#custom-launcher", dark)
         self.assertIn("#workspaces button.focused", dark)
         self.assertIn("#custom-audio", dark)
         self.assertIn("border-bottom-color:", dark)
         self.assertIn("background: rgba(12, 12, 12", dark)
-        self.assertIn("background: rgba(246, 246, 246", light)
         self.assertNotIn("#6257ad", dark)
-        self.assertNotIn("#5147a8", light)
+        with self.assertRaises(waybar.WaybarSettingsError):
+            waybar.render_style(self.preferences(), "light", ROOT)
 
-    def test_waybar_base_themes_are_monochrome_until_a_wallpaper_is_active(self):
+    def test_waybar_has_only_one_monochrome_dark_base_theme(self):
         import re
-        for filename in ("dark.css", "light.css"):
-            css = (ROOT / "config" / "waybar" / "themes" / filename).read_text(encoding="utf-8")
-            hex_colors = re.findall(r"#[0-9a-fA-F]{6}", css)
-            self.assertTrue(hex_colors)
-            for value in hex_colors:
-                self.assertEqual(len({value[index:index + 2].lower() for index in (1, 3, 5)}), 1)
-            self.assertIn("Wallpaper supplies all accent color", css)
+        themes = ROOT / "config" / "waybar" / "themes"
+        self.assertTrue((themes / "dark.css").is_file())
+        self.assertFalse((themes / "light.css").exists())
+        css = (themes / "dark.css").read_text(encoding="utf-8")
+        hex_colors = re.findall(r"#[0-9a-fA-F]{6}", css)
+        self.assertTrue(hex_colors)
+        for value in hex_colors:
+            self.assertEqual(len({value[index:index + 2].lower() for index in (1, 3, 5)}), 1)
+        self.assertIn("Wallpaper supplies all accent color", css)
 
     def test_neutral_wallpaper_fallback_is_accepted_and_still_drives_waybar(self):
         palette = {
@@ -705,10 +696,10 @@ class WaybarSettingsTests(unittest.TestCase):
         self.assertIn("ouroboros-waybar-workspace-idle.svg", css)
         self.assertIn("audio-volume-muted.svg", css)
         self.assertIn("network-offline.svg", css)
-        self.assertIn("background-size: 48px 48px", css)
-        self.assertIn("min-width: 50px; min-height: 50px", css)
-        self.assertIn("background-size: 42px 42px", css)
-        self.assertIn("min-width: 44px; min-height: 44px", css)
+        self.assertIn("background-size: 56px 56px", css)
+        self.assertIn("min-width: 58px; min-height: 58px", css)
+        self.assertIn("background-size: 52px 52px", css)
+        self.assertIn("min-width: 54px; min-height: 54px", css)
         self.assertIn("#workspaces { margin-top: 2px; margin-bottom: 2px;", css)
 
     def test_every_waybar_surface_style_keeps_the_arcana_icon_layer(self):
@@ -720,8 +711,8 @@ class WaybarSettingsTests(unittest.TestCase):
             self.assertIn("ouroboros-waybar-launcher.svg", rendered)
             self.assertIn("ouroboros-waybar-updates.svg", rendered)
             self.assertIn("#workspaces button.focused", rendered)
-            self.assertIn("background-size: 48px 48px", rendered)
-            self.assertIn("background-size: 42px 42px", rendered)
+            self.assertIn("background-size: 56px 56px", rendered)
+            self.assertIn("background-size: 52px 52px", rendered)
 
     def test_wallpaper_palette_uses_neutral_silver_for_prohibited_hues(self):
         palette = {
@@ -747,7 +738,7 @@ class WaybarSettingsTests(unittest.TestCase):
             rendered = waybar.render_style(self.preferences(), "dark", ROOT).decode("utf-8")
         self.assertIn("ouroboros-waybar-launcher.svg", rendered)
         self.assertIn("ouroboros-waybar-updates.svg", rendered)
-        self.assertIn("background-size: 48px 48px", rendered)
+        self.assertIn("background-size: 56px 56px", rendered)
         self.assertIn("Active wallpaper palette", rendered)
         self.assertNotIn("#e0a020", rendered)
         self.assertNotIn("#c37a27", rendered)
@@ -812,7 +803,7 @@ class WaybarSettingsTests(unittest.TestCase):
             json.dumps({"schema": 8, **legacy}), encoding="utf-8"
         )
         loaded = waybar.load_preferences(home=self.home, fonts=FONTS, nerd_font=NERD_FONT)
-        self.assertEqual(loaded["thickness"], 56)
+        self.assertEqual(loaded["thickness"], 64)
 
     def test_saved_preferences_load_and_corrupt_state_fails_closed(self):
         state_dir = self.config_home / "arch-hyprland-desktop"
@@ -849,7 +840,7 @@ class WaybarSettingsTests(unittest.TestCase):
                 for token in forbidden:
                     self.assertNotIn(token, rendered)
         self.assertIn("transparent", waybar._surface_style_css("islands", "dark"))
-        self.assertIn("border: 1px solid", waybar._surface_style_css("outline", "light"))
+        self.assertIn("border: 1px solid", waybar._surface_style_css("outline", "dark"))
         self.assertIn("Compact", waybar._surface_style_css("compact", "dark"))
 
     def test_design_themes_do_not_change_the_existing_module_catalog_or_order(self):
@@ -893,7 +884,7 @@ class WaybarSettingsTests(unittest.TestCase):
             home=self.home, fonts=FONTS, nerd_font=NERD_FONT
         )
         self.assertEqual(preferences["position"], "bottom")
-        self.assertEqual(preferences["thickness"], 56)
+        self.assertEqual(preferences["thickness"], 64)
         self.assertEqual(preferences["spacing"], 9)
         self.assertEqual(preferences["module_positions"]["window"], "left")
         self.assertEqual(preferences["module_positions"]["network"], "right")
