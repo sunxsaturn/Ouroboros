@@ -53,7 +53,7 @@ class DesktopPersonalizationContractTests(unittest.TestCase):
     def test_wallpaper_rotation_and_allowed_accent_families(self):
         for family in ('red', 'green', 'cyan', 'blue', 'purple'):
             self.assertIn(f'"{family}"', self.accent_policy)
-        self.assertIn('Yellow, orange, brown and pink', self.accent_policy)
+        self.assertIn('except yellow, orange, brown and pink', self.accent_policy)
         self.assertIn('return hue_family(hue * 360.0)', self.accent_policy)
         self.assertIn('def _family(h):', self.wallpaper)
         self.assertIn('return accent_policy.hue_family(h)', self.wallpaper)
