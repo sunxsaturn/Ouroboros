@@ -25,7 +25,7 @@ MAX_REFS = 1000
 MAX_MESSAGE = 600
 REF_PATTERN = re.compile(r"^(?:app|runtime)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 SYSTEM_STATE = Path("/var/lib/ouroboros/automatic-updates")
-SYSTEM_LOCK = Path("/run/lock/ouroboros-automatic-updates.lock")
+SYSTEM_LOCK = Path("/run/ouroboros/automatic-updates.lock")
 COMMAND_TIMEOUT = 90 * 60
 
 
@@ -97,16 +97,9 @@ def _flatpak_refs(
     *,
     runner: Callable = subprocess.run,
 ) -> tuple[list[str], dict[str, str] | None]:
-    result = _run(
-        [flatpak, installation, "list", "--columns=ref"],
-        runner=runner,
-        timeout=60,
-        scope="user" if installation == "--user" else "system",
-    )
-    # _run returns a compact status but list output is needed separately; use
-    # a bounded, direct read here so refs can be validated before becoming argv.
-    if result["status"] == "failed":
-        return [], result
+    if installation not in {"--user", "--system"}:
+        raise AutoUpdateError("Unknown Flatpak installation scope.")
+    scope = "user" if installation == "--user" else "system"
     try:
         completed = runner(
             [flatpak, installation, "list", "--columns=ref"],
@@ -118,18 +111,18 @@ def _flatpak_refs(
             timeout=60,
             check=False,
             shell=False,
-            env=_environment("user" if installation == "--user" else "system"),
+            env=_environment(scope),
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except subprocess.TimeoutExpired:
+        return [], {"status": "failed", "message": "Flatpak ref listing timed out."}
+    except OSError as exc:
         return [], {"status": "failed", "message": f"Flatpak ref listing failed: {type(exc).__name__}."}
     if completed.returncode != 0:
         return [], {"status": "failed", "message": _message(completed.stdout or "", completed.stderr or "")}
     refs: list[str] = []
     for raw in (completed.stdout or "").splitlines():
         value = raw.strip()
-        if not value:
-            continue
-        if REF_PATTERN.fullmatch(value):
+        if value and REF_PATTERN.fullmatch(value):
             refs.append(value)
     refs = list(dict.fromkeys(refs))
     if len(refs) > MAX_REFS:
@@ -231,7 +224,7 @@ def _safe_directory(path: Path, expected_uid: int, mode: int) -> None:
         raise AutoUpdateError(f"Refusing a symlinked update state directory: {path}")
     path.mkdir(parents=True, exist_ok=True, mode=mode)
     info = path.lstat()
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != expected_uid or info.st_mode & 0o002:
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != expected_uid or info.st_mode & 0o022:
         raise AutoUpdateError(f"Update state directory ownership or permissions are unsafe: {path}")
     os.chmod(path, mode)
 
@@ -250,10 +243,18 @@ def _state_paths(scope: str) -> tuple[Path, Path, int, int]:
     state_home = Path(os.path.abspath(state_home))
     if state_home == home or home not in state_home.parents:
         raise AutoUpdateError("User update state must remain inside the home directory.")
-    if state_home.is_symlink() or (state_home.exists() and not state_home.is_dir()):
-        raise AutoUpdateError("The user state directory is unsafe.")
+    current = home
+    for part in state_home.relative_to(home).parts:
+        current = current / part
+        if current.is_symlink():
+            raise AutoUpdateError("A symlink in the user update state path is refused.")
+        if not current.exists():
+            current.mkdir(mode=0o700)
+        info = current.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+            raise AutoUpdateError("A user update state directory has unsafe ownership or permissions.")
     state = state_home / "ouroboros" / "automatic-updates"
-    lock = state_home / "ouroboros" / "automatic-updates.lock"
+    lock = Path(os.environ.get("XDG_RUNTIME_DIR", str(state_home / "ouroboros"))) / "ouroboros-auto-updates.lock"
     return state, lock, os.getuid(), 0o600
 
 
@@ -285,8 +286,12 @@ def _publish_report(directory: Path, payload: dict[str, object], expected_uid: i
 
 
 def _acquire_lock(path: Path, expected_uid: int):
-    if path.parent.is_symlink() or not path.parent.is_dir():
+    parent = path.parent
+    if parent.is_symlink() or not parent.is_dir():
         raise AutoUpdateError("The update lock directory is unsafe.")
+    parent_info = parent.lstat()
+    if not stat.S_ISDIR(parent_info.st_mode) or parent_info.st_uid != expected_uid or parent_info.st_mode & 0o022:
+        raise AutoUpdateError("The update lock directory ownership or permissions are unsafe.")
     flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
     descriptor = os.open(path, flags, 0o600)
     info = os.fstat(descriptor)
@@ -313,7 +318,12 @@ def execute(scope: str, *, runner: Callable = subprocess.run, which: Callable = 
     if scope == "system":
         _safe_directory(state_dir.parent, 0, 0o755)
         _safe_directory(state_dir, 0, 0o755)
+        if lock_path.parent.is_symlink():
+            raise AutoUpdateError("The system lock directory is symlinked.")
         lock_path.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        parent_info = lock_path.parent.lstat()
+        if not stat.S_ISDIR(parent_info.st_mode) or parent_info.st_uid != 0 or parent_info.st_mode & 0o022:
+            raise AutoUpdateError("The system lock directory must be root-owned and not group/world writable.")
     else:
         _safe_directory(state_dir.parent, expected_uid, 0o700)
         _safe_directory(state_dir, expected_uid, 0o700)
