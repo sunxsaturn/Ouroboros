@@ -183,6 +183,25 @@ class WallpaperEngineTests(unittest.TestCase):
             with self.subTest(color=color):
                 p=engine.palette_from_pixels([color]*10,"dark"); self.assertFalse(p["fallback_used"])
                 self.assertGreaterEqual(engine._contrast(engine._rgb(p["accent"]),engine._rgb(p["accent_foreground"])),4.5)
+    def test_saturated_allowed_hues_remain_eligible_at_extreme_brightness(self):
+        import colorsys
+
+        samples = (
+            ((255, 0, 0), "red"),
+            ((0, 255, 0), "green"),
+            ((0, 255, 255), "cyan"),
+            ((0, 0, 255), "blue"),
+            ((100, 0, 255), "purple"),
+            ((24, 12, 80), "blue"),
+        )
+        for color, family in samples:
+            with self.subTest(color=color):
+                palette = engine.palette_from_pixels([color] * 20, "dark")
+                self.assertFalse(palette["fallback_used"])
+                rgb = engine._rgb(palette["accent"])
+                hue = colorsys.rgb_to_hsv(*(channel / 255 for channel in rgb))[0] * 360
+                self.assertEqual(engine._family(hue), family)
+
     def test_wallpaper_is_the_only_automatic_accent_source(self):
         self.assertFalse(hasattr(engine, "set_accent_color"))
         self.assertFalse(hasattr(engine, "clear_accent_color"))
