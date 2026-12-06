@@ -323,7 +323,7 @@ run_phase "Verify every declared base package and all 15 workstation application
 run_phase "Install restricted SDDM helper, policy and greeter theme" sudo bash "$ROOT/scripts/install/install-sddm-helper.sh" --apply
 run_phase "Deploy read-only Control Center" python "$ROOT/scripts/install/deploy-control-center.py"
 run_phase "Deploy Settings, Waybar, Wallpapers and Zsh" python "$ROOT/scripts/install/deploy-settings.py"
-run_phase "Deploy original Ouroboros Arcana icon and black-and-crimson sword cursor themes" python "$ROOT/scripts/install/deploy-brand-assets.py"
+run_phase "Deploy complete Ouroboros Arcana icon families and sword-only cursor glyphs" python "$ROOT/scripts/install/deploy-brand-assets.py"
 
 # Verify that the exact startup assets the Hyprland hook consumes are present.
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -417,6 +417,14 @@ run_phase "Verify complete desktop configuration, themes, launchers and user ser
         "$data_home/icons/Ouroboros-Arcana/index.theme"
         "$data_home/icons/Ouroboros-Arcana/scalable/apps/firefox.svg"
         "$data_home/icons/Ouroboros-Arcana/templates/scalable/apps/firefox.svg"
+        "$data_home/icons/Ouroboros-Arcana/scalable/apps/cockos-reaper.svg"
+        "$data_home/icons/Ouroboros-Arcana/scalable/mimetypes/application-pdf.svg"
+        "$data_home/icons/Ouroboros-Arcana/scalable/places/folder.svg"
+        "$data_home/icons/Ouroboros-Arcana/scalable/devices/drive-harddisk.svg"
+        "$data_home/icons/Ouroboros-Arcana/scalable/status/dialog-error.svg"
+        "$data_home/icons/Ouroboros-Arcana/scalable/actions/edit-copy.svg"
+        "$data_home/icons/Ouroboros-Arcana/scalable/categories/applications-office.svg"
+        "$data_home/icons/Ouroboros-Arcana/scalable/emblems/emblem-default.svg"
         "$data_home/icons/Ouroboros-Cursor/index.theme"
         "$data_home/icons/Ouroboros-Cursor/manifest.hl"
         "$data_home/icons/Ouroboros-Cursor/cursors/left_ptr"
